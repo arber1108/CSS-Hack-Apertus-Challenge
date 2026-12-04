@@ -32,12 +32,12 @@
 </head>
 <body>
 <h1>Spracherkennung testen</h1>
-<div class="status">Taste gedrückt halten, sprechen, loslassen. Oder eine Audiodatei hochladen.</div>
+<div class="status">Auf "Aufnahme starten" klicken, sprechen, nochmals klicken. Oder Leertaste gedrückt halten. Das Ergebnis erscheint unten. Oder eine Audiodatei hochladen.</div>
 
 <div class="model" id="model">Modell wird geladen …</div>
 
 <div class="controls">
-  <button id="rec" disabled>Gedrückt halten zum Sprechen</button>
+  <button id="rec" disabled>Aufnahme starten</button>
   <label>oder Datei: <input type="file" id="file" accept="audio/*"></label>
   <span class="status" id="status"></span>
 </div>
@@ -47,7 +47,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-let recorder = null, chunks = [], stream = null;
+let recorder = null, chunks = [], stream = null, starting = false, timer = null, t0 = 0;
 
 async function loadModel() {
   try {
@@ -56,45 +56,62 @@ async function loadModel() {
     $("model").innerHTML = `Aktives Modell: <b>${esc(h.stt.model)}</b><br>Laufzeit: <b>${esc(h.stt.backend)}</b> · Gerät: <b>${esc(h.stt.device)}</b>`;
     $("rec").disabled = false;
   } catch (e) {
-    $("model").innerHTML = `<span class="error">Backend nicht erreichbar.</span>`;
+    $("model").innerHTML = `<span class="error">Backend nicht erreichbar. Läuft der Server?</span>`;
     setTimeout(loadModel, 3000);
   }
 }
 
+function setButton(recording) {
+  $("rec").classList.toggle("recording", recording);
+  $("rec").textContent = recording ? "Stopp und senden" : "Aufnahme starten";
+}
+
 async function start() {
-  if (recorder) return;
+  if (recorder || starting) return;
+  starting = true;
+  $("status").textContent = "Mikrofon wird geöffnet …";
   try {
     stream = stream || await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = [];
+    const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]
+      .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      const type = rec.mimeType || "audio/webm";
+      const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+      send(new Blob(chunks, { type }), "aufnahme." + ext);
+    };
+    rec.start(250);
+    recorder = rec;
+    t0 = Date.now();
+    setButton(true);
+    timer = setInterval(() => { $("status").textContent = `Aufnahme läuft … ${((Date.now() - t0) / 1000).toFixed(0)} s`; }, 250);
   } catch (e) {
-    $("status").innerHTML = `<span class="error">Kein Mikrofonzugriff: ${esc(e.message)}</span>`;
-    return;
+    recorder = null;
+    $("status").innerHTML = `<span class="error">Kein Mikrofonzugriff: ${esc(e.message)}. Bitte im Browser erlauben.</span>`;
+  } finally {
+    starting = false;
   }
-  chunks = [];
-  recorder = new MediaRecorder(stream);
-  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  recorder.onstop = () => send(new Blob(chunks, { type: recorder.mimeType }), "aufnahme.webm");
-  recorder.start();
-  $("rec").classList.add("recording");
-  $("rec").textContent = "Aufnahme läuft … loslassen zum Senden";
 }
 
 function stop() {
   if (!recorder) return;
   const r = recorder;
   recorder = null;
+  clearInterval(timer);
+  setButton(false);
   r.stop();
-  $("rec").classList.remove("recording");
-  $("rec").textContent = "Gedrückt halten zum Sprechen";
 }
 
 async function send(blob, name) {
-  $("status").textContent = "Wird transkribiert …";
+  $("status").textContent = `Wird transkribiert … (${(blob.size / 1024).toFixed(0)} KB)`;
   const form = new FormData();
   form.append("audio", blob, name);
   const t0 = performance.now();
   try {
     const res = await fetch("/api/stt", { method: "POST", body: form });
-    const body = await res.json();
+    const body = await res.json().catch(() => ({ detail: { code: "http_" + res.status, message: { de: "Serverfehler " + res.status } } }));
     const roundtrip = Math.round(performance.now() - t0);
     $("status").textContent = "";
     show(res.ok ? body : null, res.ok ? null : body.detail, roundtrip, name);
@@ -127,11 +144,9 @@ function show(r, err, roundtrip, name) {
 }
 
 const btn = $("rec");
-btn.addEventListener("pointerdown", (e) => { e.preventDefault(); start(); });
-btn.addEventListener("pointerup", stop);
-btn.addEventListener("pointerleave", stop);
-document.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && !btn.disabled) { e.preventDefault(); start(); } });
-document.addEventListener("keyup", (e) => { if (e.code === "Space") stop(); });
+btn.addEventListener("click", () => (recorder ? stop() : start()));
+document.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && !btn.disabled && e.target.tagName !== "INPUT") { e.preventDefault(); start(); } });
+document.addEventListener("keyup", (e) => { if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); stop(); } });
 $("file").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) send(f, f.name); e.target.value = ""; });
 loadModel();
 </script>

@@ -7,7 +7,7 @@
 | STT_DEVICE | auto | faster-whisper only: auto, cpu or cuda |
 | STT_COMPUTE_TYPE | auto | faster-whisper only: auto = int8 on CPU, float16 on CUDA |
 | STT_LANGUAGE | (auto-detect) | force a language code, e.g. de |
-| STT_MIN_CONFIDENCE | 0.35 | below this, needs_repeat is set |
+| STT_MIN_CONFIDENCE | 0.5 | below this, needs_repeat is set |
 | STT_MIN_SPEECH_S | 0.5 | less voiced audio than this is rejected |
 | STT_MAX_AUDIO_S | 60 | longer audio is cut |
 | STT_MAX_UPLOAD_MB | 10 | larger uploads are rejected |
@@ -58,7 +58,7 @@ class Settings:
             device=env("STT_DEVICE", "auto"),
             compute_type=env("STT_COMPUTE_TYPE", "auto"),
             language=env("STT_LANGUAGE") or None,
-            min_confidence=float(env("STT_MIN_CONFIDENCE", "0.35")),
+            min_confidence=float(env("STT_MIN_CONFIDENCE", "0.5")),
             min_speech_s=float(env("STT_MIN_SPEECH_S", "0.5")),
             max_audio_s=float(env("STT_MAX_AUDIO_S", "60")),
             max_upload_mb=float(env("STT_MAX_UPLOAD_MB", "10")),

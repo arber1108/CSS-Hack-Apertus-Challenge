@@ -31,3 +31,18 @@ def test_cuts_long_audio():
     audio, duration = prepare(wav_bytes(5.0), 0.5, max_audio_s=2)
     assert abs(duration - 5.0) < 0.01
     assert len(audio) == 2 * SAMPLE_RATE
+
+
+@pytest.mark.parametrize("args", [
+    [],                                               # plain MP4, index at the end (needs seeking)
+    ["-movflags", "frag_keyframe+empty_moov"],        # fragmented MP4 (Safari MediaRecorder)
+])
+def test_decodes_mp4_variants(tmp_path, args):
+    import subprocess
+
+    src = tmp_path / "in.wav"
+    src.write_bytes(wav_bytes(2.0))
+    out = tmp_path / "out.m4a"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-c:a", "aac", *args, str(out)], check=True)
+    audio = decode(out.read_bytes())
+    assert abs(len(audio) / SAMPLE_RATE - 2.0) < 0.1

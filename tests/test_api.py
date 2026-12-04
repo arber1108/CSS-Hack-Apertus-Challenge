@@ -78,3 +78,10 @@ def test_record_page(client):
     assert r.status_code == 200
     assert "/api/stt" in r.text and "/health" in r.text
     assert "http://" not in r.text and "https://" not in r.text  # no CDNs or external assets
+
+
+def test_subtitle_hallucination_is_dropped(client):
+    body = post(client(FakeBackend("Sous-titrage Société Radio-Canada", confidence=0.6, language="fr")),
+                wav_bytes(2.0)).json()
+    assert body["transcript_de"] == ""
+    assert body["needs_repeat"] is True

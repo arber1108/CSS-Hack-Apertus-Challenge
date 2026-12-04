@@ -1,11 +1,16 @@
-"""Decode uploaded audio in memory and check it before transcription.
+"""Decode uploaded audio and check it before transcription.
 
-Nothing touches the disk: bytes go to ffmpeg over stdin, PCM comes back over stdout.
+Bytes go to ffmpeg over stdin and PCM comes back over stdout, so normally nothing touches
+the disk. Only formats that need seeking (MP4/M4A with the index at the end, as written by
+some phones and recorders) are written to a private temporary file, which is deleted right
+after decoding.
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
+import tempfile
 
 import numpy as np
 
@@ -20,18 +25,33 @@ class AudioError(ValueError):
         self.code = code
 
 
-def decode(data: bytes) -> np.ndarray:
-    """Any format ffmpeg reads -> mono float32 at 16 kHz."""
-    if not data:
-        raise AudioError("empty_audio", "no audio data received")
+_FFMPEG_OUT = ["-f", "f32le", "-ac", "1", "-ar", str(SAMPLE_RATE), "pipe:1"]
+
+
+def _ffmpeg(source: str, data: bytes | None) -> subprocess.CompletedProcess:
     try:
-        proc = subprocess.run(
-            ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-             "-f", "f32le", "-ac", "1", "-ar", str(SAMPLE_RATE), "pipe:1"],
+        return subprocess.run(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", source, *_FFMPEG_OUT],
             input=data, capture_output=True, check=False, timeout=30,
         )
     except FileNotFoundError as e:  # pragma: no cover - deployment error
         raise RuntimeError("ffmpeg is not installed") from e
+
+
+def decode(data: bytes) -> np.ndarray:
+    """Any format ffmpeg reads -> mono float32 at 16 kHz."""
+    if not data:
+        raise AudioError("empty_audio", "no audio data received")
+    proc = _ffmpeg("pipe:0", data)
+    if proc.returncode != 0 or not proc.stdout:
+        # Seekable formats (MP4 with moov at the end) cannot be read from a pipe.
+        fd, path = tempfile.mkstemp(suffix=".audio")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            proc = _ffmpeg(path, None)
+        finally:
+            os.unlink(path)
     if proc.returncode != 0 or not proc.stdout:
         raise AudioError("unreadable_audio", proc.stderr.decode(errors="replace")[:200])
     return np.frombuffer(proc.stdout, dtype=np.float32).copy()

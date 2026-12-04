@@ -6,6 +6,7 @@ duration of the call.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from typing import Literal
@@ -20,6 +21,17 @@ from .config import SAMPLE_RATE, Settings
 from .personal_data import detect_personal_data
 
 Language = Literal["gsw", "de", "fr", "it", "other"]
+
+# Whisper invents subtitle credits on silence, noise or music. Treat them as "not understood".
+_HALLUCINATIONS = re.compile(
+    r"untertitel|sous-titr|amara\.org|radio-canada|zdf|swr|vielen dank fürs zuschauen"
+    r"|merci d'avoir regardé|abonniert|sottotitoli",
+    re.IGNORECASE,
+)
+
+
+def looks_hallucinated(text: str) -> bool:
+    return bool(_HALLUCINATIONS.search(text))
 
 
 class SttResult(BaseModel):
@@ -58,6 +70,8 @@ class SttService:
         result = self.backend.transcribe(audio, self.settings.language)
         del audio
         text = result.text
+        if looks_hallucinated(text):
+            text = ""
         needs_repeat = not text or result.confidence < self.settings.min_confidence
         return SttResult(
             request_id=str(uuid.uuid4()),

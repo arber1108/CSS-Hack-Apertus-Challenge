@@ -40,4 +40,4 @@ class FakeBackend:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(backend="mlx", model="fake", device="cpu", compute_type="int8", language=None,
-                    min_confidence=0.35, min_speech_s=0.5, max_audio_s=60, max_upload_mb=1)
+                    min_confidence=0.5, min_speech_s=0.5, max_audio_s=60, max_upload_mb=1)
