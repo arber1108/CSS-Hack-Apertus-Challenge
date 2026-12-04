@@ -70,6 +70,20 @@ const TEXTS = {
     termsPlaceholder: 'Platzhalter: Hier stehen später die Nutzungsbedingungen der CSS für den Assistenten.',
     privacyPlaceholder:
       'Platzhalter: Hier steht später die Datenschutzerklärung der CSS. Der Assistent speichert keine Gesprächsinhalte.',
+    about: 'So arbeitet der Assistent',
+    aboutIntro: 'Sie sprechen Mundart, der Assistent antwortet in Text. Jede Antwort mit Fakten zeigt ihre Quelle.',
+    aboutStepTitles: ['Sprache erkennen', 'Antwort mit Quelle', 'Rechnen ohne KI', 'Grenzen'],
+    aboutStepTexts: [
+      'Whisper (Open Weights) schreibt Ihre Mundart mit. Sie sehen das Transkript in Ihrer Nachricht.',
+      'Apertus, das offene Schweizer Sprachmodell, antwortet nur mit Inhalten aus BAG- und CSS-Quellen.',
+      'Franchise und Selbstbehalt (10 %, max. CHF 700 pro Jahr, Kinder CHF 350) rechnet ein fester Rechner.',
+      'Keine Quelle, keine Antwort. Keine persönliche Empfehlung, keine medizinische Beratung. Sonst nennt er Ihnen die passende CSS-Kontaktstelle.',
+    ],
+    aboutSovTitle: 'Souverän betrieben',
+    aboutSovText:
+      'Nur Apertus und offene Hilfsmodelle, kein geschlossener KI-Dienst. Ihre Aufnahme wird auf unserem Server in Text umgewandelt, an Apertus (CSCS, Schweiz) geht nur der Text.',
+    aboutPrivacy: 'Das Gespräch wird nicht gespeichert. Der Verlauf bleibt nur in diesem Fenster.',
+    aboutBack: 'Zurück zum Gespräch',
     newChat: 'Neues Gespräch',
   },
   fr: {
@@ -139,6 +153,20 @@ const TEXTS = {
     termsPlaceholder: 'Texte provisoire : les conditions d’utilisation de la CSS pour l’assistant figureront ici.',
     privacyPlaceholder:
       'Texte provisoire : la déclaration de protection des données de la CSS figurera ici. L’assistant n’enregistre pas le contenu des conversations.',
+    about: 'Comment fonctionne l’assistant',
+    aboutIntro: 'Vous parlez, l’assistant répond par écrit. Chaque réponse factuelle indique sa source.',
+    aboutStepTitles: ['Reconnaître la parole', 'Réponse avec source', 'Calcul sans IA', 'Limites'],
+    aboutStepTexts: [
+      'Whisper (open weights) transcrit ce que vous dites. Vous voyez la transcription dans votre message.',
+      'Apertus, le modèle de langage ouvert suisse, répond uniquement avec des contenus de l’OFSP et de la CSS.',
+      'Franchise et quote-part (10 %, max. CHF 700 par an, enfants CHF 350) sont calculées par un calculateur fixe.',
+      'Pas de source, pas de réponse. Pas de recommandation personnelle, pas de conseil médical. Sinon, il vous indique le bon contact CSS.',
+    ],
+    aboutSovTitle: 'Exploitation souveraine',
+    aboutSovText:
+      'Seulement Apertus et des modèles ouverts, aucun service d’IA fermé. Votre enregistrement est transcrit sur notre serveur, seul le texte va à Apertus (CSCS, Suisse).',
+    aboutPrivacy: 'La conversation n’est pas enregistrée. L’historique reste uniquement dans cette fenêtre.',
+    aboutBack: 'Retour à la conversation',
     newChat: 'Nouvelle conversation',
   },
   it: {
@@ -207,6 +235,20 @@ const TEXTS = {
     termsPlaceholder: 'Testo provvisorio: qui figureranno le condizioni d’uso della CSS per l’assistente.',
     privacyPlaceholder:
       'Testo provvisorio: qui figurerà l’informativa sulla protezione dei dati della CSS. L’assistente non salva il contenuto delle conversazioni.',
+    about: 'Come funziona l’assistente',
+    aboutIntro: 'Lei parla, l’assistente risponde per iscritto. Ogni risposta con fatti indica la sua fonte.',
+    aboutStepTitles: ['Riconoscere la voce', 'Risposta con fonte', 'Calcolo senza IA', 'Limiti'],
+    aboutStepTexts: [
+      'Whisper (open weights) trascrive ciò che dice. Vede la trascrizione nel suo messaggio.',
+      'Apertus, il modello linguistico aperto svizzero, risponde solo con contenuti dell’UFSP e della CSS.',
+      'Franchigia e aliquota (10 %, max. CHF 700 all’anno, bambini CHF 350) le calcola un calcolatore fisso.',
+      'Nessuna fonte, nessuna risposta. Nessuna raccomandazione personale, nessuna consulenza medica. Altrimenti le indica il contatto CSS giusto.',
+    ],
+    aboutSovTitle: 'Gestione sovrana',
+    aboutSovText:
+      'Solo Apertus e modelli aperti, nessun servizio di IA chiuso. La registrazione viene trascritta sul nostro server, ad Apertus (CSCS, Svizzera) va solo il testo.',
+    aboutPrivacy: 'La conversazione non viene salvata. La cronologia resta solo in questa finestra.',
+    aboutBack: 'Torna alla conversazione',
     newChat: 'Nuova conversazione',
   },
 } satisfies Record<Lang, Record<string, string | string[]>>;

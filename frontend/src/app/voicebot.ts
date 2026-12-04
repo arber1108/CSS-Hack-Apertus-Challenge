@@ -76,6 +76,11 @@ export class Voicebot implements OnDestroy {
   protected readonly contacts = computed(() => contacts(this.activeLang()));
   /** Which placeholder text is open in the banner when no URL is configured. */
   protected readonly legalOpen = signal<'terms' | 'privacy' | null>(null);
+  /** Transparency screen (Figma screen 9, CSS-59): replaces the chat until "Back to the conversation". */
+  protected readonly view = signal<'chat' | 'about'>('chat');
+  protected readonly aboutSteps = computed(() =>
+    this.t().aboutStepTitles.map((title, i) => ({ title, text: this.t().aboutStepTexts[i] })),
+  );
   protected readonly chf = chf;
   protected readonly link = safeLink;
 
@@ -97,6 +102,21 @@ export class Voicebot implements OnDestroy {
 
   protected setLang(lang: Lang): void {
     this.activeLang.set(lang);
+  }
+
+  protected showAbout(): void {
+    if (this.mode() === 'listening') return;
+    this.view.set('about');
+  }
+
+  protected closeAbout(): void {
+    this.view.set('chat');
+  }
+
+  /** Header back arrow: leaves the transparency screen first, otherwise tells the host app. */
+  protected back(): void {
+    if (this.view() === 'about') this.closeAbout();
+    else this.dismiss.emit();
   }
 
   protected acceptConsent(): void {

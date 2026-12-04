@@ -292,6 +292,38 @@ describe('Voicebot consent banner (CSS-38)', () => {
   });
 });
 
+describe('Voicebot transparency screen (CSS-59, Figma screen 9)', () => {
+  it('opens from the chat footer and goes back to the conversation', async () => {
+    const { fixture, root } = await setup();
+    root().querySelector<HTMLButtonElement>('.footer .about-link')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about-title')?.textContent).toContain('So arbeitet der Assistent');
+    expect(root().querySelectorAll('.about .factor').length).toBe(4);
+    expect(root().textContent).toContain('Apertus');
+    expect(root().textContent).toContain('nicht gespeichert');
+    expect(root().querySelector('.footer')).toBeNull();
+    root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about')).toBeNull();
+    expect(root().querySelectorAll('.suggestion').length).toBe(3);
+  });
+
+  it('can be opened from the consent banner, and the back arrow returns instead of dismissing', async () => {
+    const { fixture, root } = await setup('fr', false);
+    let dismissed = 0;
+    fixture.componentInstance.dismiss.subscribe(() => dismissed++);
+    root().querySelector<HTMLButtonElement>('.consent .about-link')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about-title')?.textContent).toContain('Comment fonctionne');
+    root().querySelector<HTMLButtonElement>('.header .icon-btn')!.click();
+    await fixture.whenStable();
+    expect(dismissed).toBe(0);
+    expect(root().querySelector('.consent')).not.toBeNull();
+    root().querySelector<HTMLButtonElement>('.header .icon-btn')!.click();
+    expect(dismissed).toBe(1);
+  });
+});
+
 describe('recentHistory (CSS-27)', () => {
   const pair = (i: number): ChatMessage[] => [
     { id: 2 * i, from: 'user', text: `Frage ${i}` },

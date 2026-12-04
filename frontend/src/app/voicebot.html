@@ -1,6 +1,6 @@
 <section class="shell" [attr.lang]="activeLang()" [attr.aria-label]="t().title">
   <header class="header">
-    <button class="icon-btn" type="button" (click)="dismiss.emit()" aria-label="Zurück / Retour / Indietro">
+    <button class="icon-btn" type="button" (click)="back()" aria-label="Zurück / Retour / Indietro">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
     </button>
     <div class="titles">
@@ -15,6 +15,30 @@
     </div>
   </header>
 
+  @if (view() === 'about') {
+  <div class="scroller about" role="region" [attr.aria-label]="t().about">
+    <h2 class="about-title">{{ t().about }}</h2>
+    <p class="about-intro">{{ t().aboutIntro }}</p>
+    <div class="card">
+      @for (s of aboutSteps(); track $index) {
+        <div class="factor">
+          <span class="badge">{{ $index + 1 }}</span>
+          <div><p class="factor-title">{{ s.title }}</p><p class="factor-text">{{ s.text }}</p></div>
+        </div>
+      }
+    </div>
+    <div class="card summary">
+      <p class="card-label primary">{{ t().aboutSovTitle }}</p>
+      <p>{{ t().aboutSovText }}</p>
+      <p class="note">{{ t().aboutPrivacy }}</p>
+    </div>
+    <button type="button" class="btn secondary" (click)="closeAbout()">{{ t().aboutBack }}</button>
+    <p class="disclaimer about-disclaimer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+      {{ t().disclaimer }}
+    </p>
+  </div>
+  } @else {
   <div class="scroller" #scroller role="log" aria-live="polite">
     <div class="row bot">
       <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg></span>
@@ -226,6 +250,7 @@
                   (click)="toggleLegal('privacy')">{{ t().privacy }}</button>
         }
       </p>
+      <button type="button" class="link-btn inline about-link" (click)="showAbout()">{{ t().about }}</button>
       @if (legalOpen(); as which) {
         <p class="legal-text" role="note">{{ which === 'terms' ? t().termsPlaceholder : t().privacyPlaceholder }}</p>
       }
@@ -273,9 +298,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
         {{ t().disclaimer }}
       </p>
+      <button type="button" class="link-btn inline about-link" (click)="showAbout()">{{ t().about }}</button>
       @if (messages().length) {
         <button type="button" class="link-btn inline" (click)="reset()" [disabled]="mode() !== 'idle'">{{ t().newChat }}</button>
       }
     </footer>
+  }
   }
 </section>

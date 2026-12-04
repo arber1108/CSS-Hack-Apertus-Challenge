@@ -77,6 +77,12 @@ button:disabled { cursor: default; opacity: .5; }
 span.chip-source { color: var(--vb-muted); }
 .chip-source svg { width: 14px; height: 14px; }
 
+/* Transparency screen (Figma screen 9, CSS-59); reuses .card, .factor, .summary, .btn. */
+.about-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+.about-intro { margin: 0; font-size: 13px; line-height: 18px; color: var(--vb-muted); }
+.about-disclaimer { margin-top: auto; padding: 4px 16px; font-size: 12px; line-height: 16px; }
+.about-link { align-self: center; }
+
 /* Answer cards (Figma screens 5–8). */
 .card { background: var(--vb-surface); border: 1px solid var(--vb-line); border-radius: 14px; box-shadow: var(--vb-shadow); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
 .card p { margin: 0; }
