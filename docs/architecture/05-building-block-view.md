@@ -16,6 +16,7 @@
 | HTTP API | Entry point for the widget; CORS; serves the widget at `/widget/` | `POST /api/stt`, `GET /health` | `src/api/` |
 | Speech to text | Audio to the stage-1 JSON (transcript, amounts, personal-data flag) | `SttService.transcribe(bytes)` | `src/stt/` |
 | **Router** | One Apertus call sorts a turn into `answer`, `clarify`, `decline`, `emergency`, with probabilities and a fallback to `clarify` when unsure. Self-contained, configured by environment variables, model switch 8B / 70B by `ROUTER_MODEL` | Python `route(text, history) -> RouterResult`; HTTP `POST /api/route` (for the Java backend); demo page `GET /router` | `src/router/` ([router.md](../router.md)) |
+| Certainty gate | Decides answer or no answer (CSS-33): five "not sure" conditions, fixed templates instead of a guess | `assess(Signals) -> Verdict`, `safe_reply(verdict, language)` | `src/certainty.py`, `src/safe_templates.py`, `src/prompts/answer_correctness.md` |
 | **TODO** | | | `src/...` |
 
 ## 5.2 Level 2

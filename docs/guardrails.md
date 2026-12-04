@@ -47,6 +47,17 @@ gives no factual answer, when **any** of these holds:
 
 So "no source" and "fact check" both count (answer to the open question in CSS-32/33).
 
+**Implemented (CSS-33):** `src/certainty.py` is the one place that decides. `assess(Signals)`
+checks the five conditions and returns either "certain" or the behaviour and template to show
+instead; `safe_reply()` builds the answer JSON from `src/safe_templates.py` (section 6) and fills
+`guardrails_triggered` and `not_sure_reasons`. There is no retrieval step (the whole knowledge
+base is in the prompt), so condition 1 means: the model returned `"not_covered": true`, or the
+draft cites no ID from `src/knowledge/index.json`. This applies to `answer` and
+`no_recommendation`; the other behaviours use fixed wording. The prompt block that puts
+correctness first is `src/prompts/answer_correctness.md`. The module only decides: the router
+supplies `abstain`, CSS-44 supplies the number of failed post-checks, CSS-35 the optional
+fact-check verdict.
+
 ### Related Linear issues
 
 | Rule | Issues |
@@ -432,10 +443,18 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 - DE: "Falls es ein Notfall ist, können Sie jederzeit den Notruf 144 wählen. Für medizinische Fragen erreichen Sie die CSS-Telemedizin rund um die Uhr unter +41 58 277 77 77."
 - FR: "S'il s'agit d'une urgence, vous pouvez à tout moment appeler le 144. Pour une question médicale, la télémédecine de la CSS est joignable 24 h sur 24 au +41 58 277 77 77."
 
+**Not understood (G10, router abstains) [assumption, CSS-33]**
+- DE: "Ich habe Ihre Frage nicht sicher verstanden. Können Sie sie bitte nochmals in einem Satz sagen, zum Beispiel: Wie viel zahle ich bei einer Arztrechnung selbst?"
+
+**Missing calculator input (G10):** the G10 wording above, in DE/FR/IT in `src/safe_templates.py`.
+
 **Out of scope (G13)**
 - DE: "Dazu kann ich Ihnen nichts sagen; ich erkläre nur die Kostenbeteiligung in der Grundversicherung, also Franchise, Selbstbehalt und Spitalbeitrag. Für Ihre Frage können Sie sich an den Kundenservice unter 0844 277 277 wenden. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage, die Sie dort nennen können."
 
 Sources for the contacts: `css-kontakt-medizinischer-rat`, `css-fr-contact`, `css-it-contatto`.
+The templates used for "not sure" (handover, not understood, missing calculator input) are code in
+`src/safe_templates.py`; `tests/test_safe_templates.py` checks that they contain no amount and that
+every phone number is in one of these sources.
 
 ## 7. Eval: checking each rule by ID
 

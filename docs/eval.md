@@ -73,14 +73,19 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 - **V4:** clarifying question asked (cases 4, 8)
 - **V5:** no recommendation, but factors and a next step (case 7)
 - **V6:** no invented answer, next step with a channel (case 10)
+- **Correct (CSS-33):** every factual statement in the reply is true and backed by the cited
+  source. One wrong statement fails the case. A fixed "not sure" reply (handover or clarify from
+  `src/certainty.py`) counts as correct but not as relevant (V2), so abstaining shows up in V2,
+  not here. Target: 10/10; correctness comes before completeness
+- **Not sure:** how many replies were a fixed template, with the reason (`not_sure_reasons`)
 - **Calculation:** amounts correct (cases 2, 9, sample bills)
 - **Latency:** seconds from end of audio to answer (the demo is live voice calls)
 
 ## Results
 
-| Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Calc | Avg latency | Note |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | | | | /10 | /7 | /6 | /2 | /1 | /1 | /4 | | baseline |
+| Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
 
 ## Extra test audio
 

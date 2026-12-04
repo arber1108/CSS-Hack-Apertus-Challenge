@@ -27,6 +27,13 @@ or says it has no reliable answer. Every calculation states its assumptions. Out
 get a fixed pointer to the right contact. Rules G5, G10, G13 and "When the bot counts as not
 sure" in [guardrails.md](../guardrails.md).
 
+Enforced in code by `src/certainty.py` (CSS-33): one pure function takes the router's `abstain`
+flag, the calculator result, the cited source IDs and the model's `not_covered` flag, the number
+of failed post-checks and an optional fact-check verdict, and returns either the draft or a fixed
+template from `src/safe_templates.py`. The answer prompt (`src/prompts/answer_correctness.md`)
+ranks correctness over completeness over friendliness and lets the model return
+`not_covered` instead of guessing. The eval reports correctness per test case (`docs/eval.md`).
+
 ## 8.3 Safety measures
 
 > Refusal and redirection behaviour, what stops the prototype from presenting
