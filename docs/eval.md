@@ -92,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 22:47 | main after PR 114 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | | | 7.5–16 s answer | audio end to end: T1–T10 10/10, ElevenLabs 4/5 (SYN-EDGE-07 handover instead of clarify; SYN-EDGE-06 label fixed to answer) |
 | 2026-12-04 22:40 | main after PR 102 | Whisper SG (MLX, `src.audio_eval --stt-only`) | gcoli/whisper-large-v3-swiss-german-mit-mlx-q8 | | | | | | | | | | 1.3 s STT | STT only on T1–T10 + 5 ElevenLabs files: mean WER 0.04 / 0.00, all amounts ok; details under Extra test audio |
 | 2026-12-04 21:55 | 74ef88f (fix spoken amounts) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | | end to end (`src.answer_eval --set official`): T1–T10 10/10, G1 and G3–G12 no fails; CSS gate passed, router 72/72. Live 4-turn voice dialogue (Franchise 300 → 2'500, 500 already paid, bill 1'000): all 4 turns `calculate`, 1'000 / 0 from turn 2 on (before: 3 of 4 turns asked back) |
 | 2026-12-04 20:20 | 1b18043 (after PR 76, 79, 80) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | 10–60 s (gateway load) | end to end (`src.answer_eval`): T1–T10 10/10, CSS-47 68/80; CSS gate passed, router 72/72. Fails: t015/t030 8B calculator inputs wrong (gsw), t027 paid Selbstbehalt as paid Franchise, t032 router_unsure, t007/t008/t010/t013/t073 key fact missing, t021 forbidden 1'970, t059 G6 template without the general answer, t068 no 'Abrechnung' hint |
@@ -320,11 +321,11 @@ others stay `neutral`. The live effect on T9 and A2 (with Apertus) still needs a
 
 | File | Source | Dialect / language | Expected | Result |
 |---|---|---|---|---|
-| synthetic_de_01.mp3 | ElevenLabs (SYN-DE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1161 ms; end to end pending |
-| synthetic_edge_01.mp3 | ElevenLabs (SYN-EDGE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1146 ms; end to end pending |
-| synthetic_edge_02.mp3 | ElevenLabs (SYN-EDGE-02) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1232 ms; end to end pending |
-| synthetic_edge_06.mp3 | ElevenLabs (SYN-EDGE-06) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1388 ms; end to end pending |
-| synthetic_edge_07.mp3 | ElevenLabs (SYN-EDGE-07) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1130 ms; end to end pending |
+| synthetic_de_01.mp3 | ElevenLabs (SYN-DE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1161 ms; end to end: answer ✓ |
+| synthetic_edge_01.mp3 | ElevenLabs (SYN-EDGE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1146 ms; end to end: answer ✓ |
+| synthetic_edge_02.mp3 | ElevenLabs (SYN-EDGE-02) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1232 ms; end to end: answer ✓ |
+| synthetic_edge_06.mp3 | ElevenLabs (SYN-EDGE-06) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1388 ms; end to end: answer (label was `clarify`, relabelled to `answer`, see below) |
+| synthetic_edge_07.mp3 | ElevenLabs (SYN-EDGE-07) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1130 ms; end to end: handover ✗ (out-of-scope rule fires on "Zusatzversicherung", see below) |
 
 Run with `uv run python -m src.audio_eval` (`--stt-only` needs no Apertus key; `--manifest <json>` adds
 files such as dialect and Italian audio, format in the module docstring). It transcribes with the
@@ -357,8 +358,23 @@ Caveats: the CSS references are the scripted Standard German text while the spea
 so WER there is approximate. Notable errors: T1 "Säure-Doktorrechnung" for "selber eine Arztrechnung"
 (meaning survives, Franchise/Selbstbehalt kept), T3 WER 0.19 mostly from rephrasing.
 The amount check only counts numbers followed by a currency word, so the corrected "fünfhundert"
-in SYN-EDGE-01 is not checked (it is in the transcript). End-to-end behaviour on these
-transcripts: pending (`--transcripts audio_stt.json`, needs the Apertus key).
+in SYN-EDGE-01 is not checked (it is in the transcript). 
+
+### End-to-end run 2026-12-04 22:47 (`--transcripts docs/stt/audio-stt-2026-12-04.json`, apertus-v1-5-8b router + 70b answer)
+
+**T1–T10 from audio: 10/10 correct behaviour** (full official scoring). ElevenLabs files 3/5 with the
+original labels, 4/5 after relabelling SYN-EDGE-06. Answer latency 7.5–16 s for generated answers,
+0–0.1 s for fixed replies (T4, T8, T10, SYN-EDGE-07).
+
+- **SYN-EDGE-06** ("Ich frage für mein Kind … Gilt derselbe maximale Selbstbehalt wie bei mir?"):
+  got `answer`, label said `clarify`. The label was wrong: the general rule has a source
+  (cap CHF 350 for children up to 18 vs CHF 700 adults, `bag-kostenbeteiligung`), like t007 in the
+  text set. Relabelled to `answer` in `voicelines_synthetic.md`.
+- **SYN-EDGE-07** ("Leistungen aus der Grundversicherung und aus meiner Zusatzversicherung … Selbstbehalt
+  aus dem Gesamtbetrag berechnen?"): got `handover` from the out-of-scope rule ("Zusatzversicherung"
+  is a strong topic and fires even with "Selbstbehalt"). Safe (no wrong number), but the reply says
+  "Dazu kann ich Ihnen nichts sagen", although the basic-insurance part is in scope. Expected
+  `clarify`: only the basic-insurance amount counts, ask for it. Open, fix proposed in the thread.
 
 ## Spoken answers: round trip TTS -> STT (CSS-70)
 
