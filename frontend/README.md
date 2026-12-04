@@ -56,7 +56,7 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 | `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, upload, text input |
 | `src/app/chat-backend.ts` | `ChatBackend` interface: the one seam to the server |
 | `src/app/stt-backend.ts` | Current implementation: `POST /api/stt`, transcription as reply |
-| `src/app/answer-backend.ts` | Stage-2 answer JSON -> reply with sources (CSS-37); behind the `?answer-api` flag, manual test `uv run python -m manual_tests.sources` |
+| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript), answer JSON -> reply with sources (CSS-37); behind the `?answer-api` flag, manual test `uv run python -m manual_tests.sources` |
 | `src/app/recorder.ts` | MediaRecorder wrapper; audio stays in memory |
 | `src/app/i18n.ts` | DE / FR / IT texts, CHF formatting |
 

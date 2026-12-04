@@ -45,4 +45,41 @@ describe('AnswerChatBackend', () => {
     await new AnswerChatBackend(fetchFn).send({ kind: 'text', text: 'Und mindestens?' }, { lang: 'de', apiBase: '', history });
     expect(body).toEqual({ text: 'Und mindestens?', lang: 'de', history });
   });
+
+  it('sends voice to speech to text first, then the transcript to /api/answer', async () => {
+    const urls: string[] = [];
+    let body: unknown;
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      urls.push(url);
+      if (url.endsWith('/api/stt')) {
+        return new Response(JSON.stringify({
+          transcript_raw: 'Mini Franchise isch 300', transcript_de: 'Meine Franchise ist 300', language: 'de',
+          model: 'whisper', latency_ms: 1200, amounts_chf: [300], personal_data_detected: false, needs_repeat: false,
+        }));
+      }
+      body = JSON.parse(init.body as string);
+      return new Response(JSON.stringify({ route: 'answer', answer_text: 'Sie zahlen …', sources: [] }));
+    }) as unknown as typeof fetch;
+    const audio = new Blob(['x']);
+    const reply = await new AnswerChatBackend(fetchFn).send({ kind: 'audio', audio, filename: 'a.webm' }, { lang: 'de', apiBase: '' });
+    expect(urls).toEqual(['/api/stt', '/api/answer']);
+    expect(body).toEqual({ text: 'Mini Franchise isch 300', lang: 'de' });
+    expect(reply.text).toBe('Sie zahlen …');
+    expect(reply.transcript).toBe('Mini Franchise isch 300');
+    expect(reply.amountsChf).toEqual([300]);
+  });
+
+  it('does not call /api/answer when speech to text asks to repeat', async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({
+        transcript_raw: '', transcript_de: '', language: 'de', model: 'whisper', latency_ms: 900,
+        amounts_chf: [], personal_data_detected: false, needs_repeat: true,
+      }));
+    }) as unknown as typeof fetch;
+    const reply = await new AnswerChatBackend(fetchFn).send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, { lang: 'de', apiBase: '' });
+    expect(urls).toEqual(['/api/stt']);
+    expect(reply.needsRepeat).toBe(true);
+  });
 });
