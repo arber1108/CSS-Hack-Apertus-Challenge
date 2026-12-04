@@ -32,3 +32,6 @@ docs/architecture/arc42-architecture.generated.md
 
 # Router runs on the synthetic text test set (src/testset_router.py)
 data/synthetic_text/results/
+
+# Search index built by `python -m src.retrieval build` (CSS-50)
+.search_index/
