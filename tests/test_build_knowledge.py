@@ -22,17 +22,20 @@ HTML = f"""<html><head><title>Testseite Franchise</title></head><body>
 
 
 class FakeResponse:
-    def __init__(self, text: str) -> None:
-        self.text, self.content = text, text.encode()
+    def __init__(self, text: str, status_code: int = 200) -> None:
+        self.text, self.content, self.status_code = text, text.encode(), status_code
         self.headers = {"content-type": "text/html; charset=utf-8"}
 
     def raise_for_status(self) -> None:
-        pass
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
 
 
 class FakeClient:
     def __init__(self) -> None:
         self.urls: list[str] = []
+        self.robots = "User-agent: *\nDisallow:\n"
+        self.page = HTML
 
     def __enter__(self):
         return self
@@ -41,8 +44,10 @@ class FakeClient:
         pass
 
     def get(self, url: str) -> FakeResponse:
+        if url.endswith("/robots.txt"):
+            return FakeResponse(self.robots)
         self.urls.append(url)
-        return FakeResponse(HTML)
+        return FakeResponse(self.page)
 
 
 def read_front_matter(path: Path) -> tuple[dict, str]:
@@ -124,6 +129,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(bk, "URLS_FILE", urls)
     monkeypatch.setattr(bk, "CURATED", [{"id": "hand-made", "url": "https://example.org/c", "lang": "de", "topic": "x"}])
     monkeypatch.setattr(bk, "client", lambda: fake)
+    monkeypatch.setattr(bk, "REQUEST_DELAY_SECONDS", 0)
     return out, urls, curated, fake
 
 
@@ -179,3 +185,48 @@ def test_too_little_text_fails(sandbox, monkeypatch):
     monkeypatch.setattr(fake, "get", lambda url: FakeResponse("<html><body><p>kurz</p></body></html>"))
     assert run(monkeypatch, "--new") == 1
     assert not (out / "page-one.md").exists()
+
+
+# --- CSS-49 safety checks ---------------------------------------------------------------
+
+def test_page_disallowed_by_robots_txt_is_not_fetched(sandbox, monkeypatch):
+    out, _, _, fake = sandbox
+    fake.robots = "User-agent: *\nDisallow: /1\n"
+    assert run(monkeypatch, "--new") == 1
+    assert fake.urls == [] and not (out / "page-one.md").exists()
+
+
+def test_missing_robots_txt_allows_the_page(sandbox, monkeypatch):
+    out, _, _, fake = sandbox
+    gate = bk.RobotsGate(type("C", (), {"get": lambda self, url: FakeResponse("", 404)})())
+    assert gate.allows("https://example.org/1")
+    assert run(monkeypatch, "--new") == 0 and (out / "page-one.md").exists()
+
+
+def test_unreadable_robots_txt_stops_the_scrape():
+    gate = bk.RobotsGate(type("C", (), {"get": lambda self, url: FakeResponse("", 503)})())
+    with pytest.raises(RuntimeError):
+        gate.allows("https://example.org/1")
+
+
+def test_scraped_page_with_deductible_recommendation_is_not_written(sandbox, monkeypatch):
+    out, _, _, fake = sandbox
+    fake.page = HTML.replace("Testseite Franchise</h1>", "Franchise richtig wählen</h1>")
+    assert run(monkeypatch, "--new") == 1
+    assert not (out / "page-one.md").exists()
+
+
+def test_every_new_list_entry_is_one_page_without_crawling():
+    """CSS-49: only listed URLs; no wildcard, no index or sitemap pages."""
+    for s in bk.load_url_list():
+        assert "*" not in s["url"] and not s["url"].rstrip("/").endswith(("sitemap.xml", "robots.txt"))
+
+
+def test_index_is_written_as_utf8_and_lf(sandbox, monkeypatch):
+    """On Windows the default encoding is cp1252; index.json must still be UTF-8 (CSS-49)."""
+    out, urls, _, fake = sandbox
+    fake.page = HTML.replace("Testseite Franchise", "Quote-part médicaments")
+    assert run(monkeypatch, "--new") == 0
+    raw = (out / "index.json").read_bytes()
+    assert "médicaments".encode("utf-8") in raw and b"\r\n" not in raw
+    assert b"\r\n" not in (out / "page-one.md").read_bytes()

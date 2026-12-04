@@ -73,7 +73,7 @@ def test_backend_failure_is_503(client):
 
 def test_health(client):
     assert client(FakeBackend()).get("/health").json() == {
-        "status": "ok", "stt": {"model": "fake", "backend": "fake", "device": "none"}}
+        "status": "ok", "stt": {"model": "fake", "backend": "fake", "device": "none"}, "tts": None, "tts_status": "off"}
 
 
 def test_record_page(client):
@@ -118,7 +118,7 @@ def test_answer_endpoint(monkeypatch, settings):
 
     seen = {}
 
-    def fake(text, lang=None, history=None):
+    def fake(text, lang=None, history=None, **kw):
         seen.update(text=text, lang=lang)
         return {"answer": {"route": "explain", "answer_text": "ok", "sources": [], "checks": []}}
 
@@ -146,7 +146,7 @@ def test_answer_log_has_no_personal_data(monkeypatch, settings, caplog):
 
     secret = "Lea Muster 756.1234.5678.97"
 
-    def fake(text, lang=None, history=None):
+    def fake(text, lang=None, history=None, **kw):
         return {
             "router": {"label": "answer", "abstain": False, "confidence": 0.93},
             "answer": {"route": "explain", "answer_text": f"Hallo {text}", "sources": [{"id": "bag-franchise"}],

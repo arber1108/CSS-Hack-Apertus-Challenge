@@ -32,7 +32,9 @@ _WORDS: dict[str, int | None] = {
     # Italian
     "uno": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sette": 7, "otto": 8,
     "nove": 9, "dieci": 10, "venti": 20, "trenta": 30, "quaranta": 40, "cinquanta": 50,
-    "cento": 100, "mila": 1000,
+    "cento": 100, "mila": 1000, "sei": 6, "undici": 11, "dodici": 12, "tredici": 13,
+    "quattordici": 14, "quindici": 15, "sedici": 16, "diciassette": 17, "diciotto": 18,
+    "diciannove": 19, "sessanta": 60, "settanta": 70, "ottanta": 80, "novanta": 90,
 }
 _MAX_LEN = max(map(len, _WORDS))
 

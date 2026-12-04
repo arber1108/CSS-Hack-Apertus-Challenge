@@ -6,7 +6,8 @@ GET  /          the MVP: redirects to the chat widget (/widget/) once it is buil
 GET  /record    record page for testing speech to text in the browser
 POST /api/stt   multipart field "audio" (any format ffmpeg reads) -> stage-1 JSON
 POST /api/bill/answer  JSON {pdf_base64, text?, lang?}; only the two challenge sample PDFs
-GET  /health    status plus the active STT model, runtime and device
+POST /api/tts   {"text", "lang"} -> the checked answer read aloud, streamed WAV (mono 16-bit, 24 kHz), CSS-70
+GET  /health    status plus the active STT and TTS models, runtimes and devices
 GET  /widget/   chat widget <css-voicebot> (Angular Element), built from frontend/ with `npm run build`
 
 CORS: CORS_ORIGINS (comma-separated) lists the hosts that may embed the widget and call the API
@@ -20,22 +21,29 @@ import binascii
 import json
 import logging
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import anyio.to_thread
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, Field
 
 from src import answer as answer_pipeline
+from src.profile import from_request
 from src.router import RouterError
 from src.sample_bill import SampleBillError, read_sample_bill
 from src.stt import AudioError, Settings, SttResult, SttService
 from src.stt.backends import load_backend
+from src.tts import TtsService, TtsSettings
+from src.tts.backends import load_backend as load_tts_backend
+from src.tts.service import wav_header
 
 log = logging.getLogger("voicebot")
 STATIC = Path(__file__).parent / "static"
@@ -80,6 +88,14 @@ USER_MESSAGES = {
         "de": "Die Spracherkennung ist gerade nicht verfügbar. Sie können Ihre Frage eintippen.",
         "fr": "La reconnaissance vocale n'est pas disponible. Vous pouvez taper votre question.",
     },
+    "tts_unavailable": {
+        "de": "Die Sprachausgabe ist gerade nicht verfügbar. Die Antwort steht im Chat.",
+        "fr": "La sortie vocale n'est pas disponible. La réponse est affichée dans le chat.",
+    },
+    "nothing_to_say": {
+        "de": "Dieser Text enthält nichts zum Vorlesen.",
+        "fr": "Ce texte ne contient rien à lire.",
+    },
 }
 
 
@@ -99,7 +115,31 @@ async def lifespan(app: FastAPI):
         service.warm_up()
         app.state.stt = service
         log.info("STT ready: %s", service.backend.name)
+    if not hasattr(app.state, "tts"):  # tests set their own (or None)
+        app.state.tts = None
+        # In the background: the chat works (text only) while the voice loads, and /health is "ok" early.
+        threading.Thread(target=load_tts, args=(app,), name="tts-load", daemon=True).start()
     yield
+
+
+def load_tts(app: FastAPI) -> None:
+    """The voice is an add-on (CSS-70): if it is off or cannot load, the bot answers in text only."""
+    settings = TtsSettings.from_env()
+    if not settings.enabled:
+        app.state.tts_status = "off"
+        log.info("TTS disabled (TTS_ENABLED=0)")
+        return
+    app.state.tts_status = "loading"
+    try:
+        service = TtsService(load_tts_backend(settings), settings)
+        service.warm_up()
+    except Exception:
+        app.state.tts_status = "failed"
+        log.exception("TTS not available, answers stay text only")
+        return
+    app.state.tts = service
+    app.state.tts_status = "ready"
+    log.info("TTS ready: %s", service.backend.name)
 
 
 app = FastAPI(title="CSS Voicebot", version="0.1.0", lifespan=lifespan)
@@ -129,7 +169,11 @@ def record_page() -> FileResponse:
 @app.get("/health")
 def health(request: Request) -> dict:
     stt: SttService | None = getattr(request.app.state, "stt", None)
-    return {"status": "ok" if stt else "starting", "stt": stt.backend.info if stt else None}
+    tts: TtsService | None = getattr(request.app.state, "tts", None)
+    # tts: None while loading, when off (TTS_ENABLED=0) or when it failed; tts_status says which.
+    return {"status": "ok" if stt else "starting", "stt": stt.backend.info if stt else None,
+            "tts": tts.backend.info if tts else None,
+            "tts_status": "ready" if tts else getattr(request.app.state, "tts_status", "off")}
 
 
 @app.post("/api/stt", response_model=SttResult)
@@ -150,12 +194,21 @@ def speech_to_text(request: Request, audio: UploadFile = File(...)) -> SttResult
         raise _error(503, "stt_unavailable") from None
 
 
+class ProfileIn(BaseModel):
+    deductible: int | None = Field(default=None, ge=0, le=2500)
+    paid: float = Field(default=0, ge=0, le=3200)
+    is_child: bool = False
+
+
 class AnswerRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     lang: str | None = None  # UI language or detected dialect; the text's own language wins
     # Earlier turns, [{"role": "user"|"assistant", "content": ...}], kept in the browser (CSS-27, CSS-30).
     # The pipeline uses the last 5 exchanges; the cap only bounds the request.
     history: list[dict[str, str]] | None = Field(default=None, max_length=40)
+    # Context bar of the widget (CSS-71): {"deductible", "paid", "is_child"}. Kept in the browser,
+    # never stored or logged here (CSS-30).
+    profile: ProfileIn | None = None
 
 
 def turn_log(record: dict, latency_ms: int) -> dict:
@@ -186,7 +239,11 @@ def answer(body: AnswerRequest) -> dict:
     """
     start = time.perf_counter()
     try:
-        record = answer_pipeline.respond(body.text, body.lang, body.history)
+        profile = from_request(body.profile.model_dump() if body.profile else None)
+    except ValueError:
+        raise HTTPException(422, detail={"code": "invalid_profile"}) from None
+    try:
+        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile)
     except RouterError as error:
         # Only the error type: a model error message can echo the caller's words (CSS-30).
         log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
@@ -241,3 +298,44 @@ async def answer_sample_bill(request: Request) -> dict:
     log.info("bill answer %s", json.dumps(turn_log(record, round((time.perf_counter() - start) * 1000)),
                                     ensure_ascii=False))
     return record["answer"]
+
+
+class TtsRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    lang: str | None = None  # language of the answer (answer JSON "language") or the UI language
+
+
+@app.post("/api/tts", response_class=StreamingResponse)
+def text_to_speech(body: TtsRequest, request: Request) -> StreamingResponse:
+    """Reads a checked answer aloud (CSS-70): streamed WAV, mono 16-bit PCM.
+
+    The widget sends the answer text it got from /api/answer, so only text that passed the
+    guardrails is spoken. Numbers are read as words; links are not read. Nothing is stored or
+    logged; when the client disconnects, synthesis stops.
+    """
+    tts: TtsService | None = getattr(request.app.state, "tts", None)
+    if tts is None:
+        raise _error(503, "tts_unavailable")
+    if len(body.text) > tts.settings.max_chars:
+        raise _error(413, "too_large")
+    language, sentences = tts.prepare(body.text, body.lang)
+    if not sentences:
+        raise _error(422, "nothing_to_say")
+
+    async def audio():
+        yield wav_header(tts.sample_rate)
+        synthesis = tts.start(sentences, language)
+        try:
+            # On client disconnect (stop button, barge-in CSS-64) Starlette cancels this generator.
+            # abandon_on_cancel: do not wait for the chunk the model is making right now, run the
+            # finally block at once, so synthesis stops and the next request does not queue behind
+            # the old answer. cancel() also wakes the abandoned reader thread.
+            while (chunk := await anyio.to_thread.run_sync(synthesis.next_chunk, abandon_on_cancel=True)) is not None:
+                yield chunk
+        except Exception:
+            log.exception("TTS failed")  # no text in logs; the stream just ends
+        finally:
+            synthesis.cancel()
+
+    return StreamingResponse(audio(), media_type="audio/wav", headers={
+        "Cache-Control": "no-store", "X-Sample-Rate": str(tts.sample_rate), "X-Language": language})

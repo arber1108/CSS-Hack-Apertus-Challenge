@@ -2,7 +2,7 @@
 
 The voicebot UI as a Web Component (Angular Elements, Angular 22, zoneless, Shadow DOM).
 CSS can drop it into the myCSS Angular / Ionic app, or any other page, with one tag.
-Look: Figma mockup from CSS-12. Decision: arc42 AD5.
+Look: design standards in `docs/design-standards.md` (CSS-72, arc42 AD15); screens from the Figma board (CSS-12). Decision: arc42 AD5.
 
 The bot answers with Apertus via `POST /api/answer` (voice goes through `POST /api/stt` first).
 The separate PDF button is for the two synthetic challenge samples and calls
@@ -57,8 +57,10 @@ view (public sample bill "Lea", franchise 2'500) with an assistant card. "Assist
 button opens a fresh widget; its back arrow closes it, so each open starts a new conversation with the
 consent banner. `/widget/#assistant` opens the widget directly (e.g. for the live demo).
 
-Theme colours via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`
-(see `src/app/voicebot.css`). No CDN, no external fonts: the bundle is self-contained (~160 kB, ~48 kB gzip).
+Theme via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`; all tokens
+(colours, spacing, radii, shadows, `--vb-font`) are listed in `docs/design-standards.md` and at the top of
+`src/app/voicebot.css`. No CDN, no external fonts: Nunito Sans (OFL 1.1) is inlined in `main.js`, so the bundle
+is self-contained (~273 kB, ~97 kB gzip).
 
 In an Angular host, add `CUSTOM_ELEMENTS_SCHEMA` to the component that uses the tag, and load
 `main.js` once (e.g. as a script in `angular.json` or with a dynamic `import()`).

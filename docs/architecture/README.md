@@ -4,7 +4,7 @@ Architecture of this project, following the [arc42](https://arc42.org) template.
 
 - **Challenge partner:** CSS
 - **Challenge:** Voicebot for Swiss Health Insurance Customers
-- **Team:** `team name`
+- **Team:** RemontadAI
 - **Status:** `draft` — sections marked **TODO** still need filling in
 - **Last updated:** `YYYY-MM-DD`
 
@@ -19,6 +19,8 @@ Architecture of this project, following the [arc42](https://arc42.org) template.
 > then summarise and link from the report rather than duplicating it.
 >
 > `build.sh` concatenates all twelve into one document, for PDF export.
+
+**Start here:** [Architecture at a glance](overview.md), six diagrams on one page.
 
 ## Sections
 

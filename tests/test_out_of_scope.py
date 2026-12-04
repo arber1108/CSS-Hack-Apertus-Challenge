@@ -125,3 +125,14 @@ def test_detect_english(text, english):
 def test_english_note_is_german_with_number():
     note = english_note()
     assert "0844 277 277" in note and "Deutsch" in note
+
+
+def test_mixed_basic_and_supplementary_bill_is_not_out_of_scope_handover():
+    """SYN-EDGE-07: the basic part is in scope, so the bot asks for it (src.answer) instead of handing over."""
+    from src.out_of_scope import is_mixed_bill
+
+    text = ("Auf meiner Rechnung stehen Leistungen aus der Grundversicherung und aus meiner Zusatzversicherung. "
+            "Kannst du aus dem Gesamtbetrag meinen Selbstbehalt berechnen?")
+    assert is_mixed_bill(text)
+    assert not is_mixed_bill("Was kostet die Zusatzversicherung?")
+    assert not is_mixed_bill("Zahlt die Zusatzversicherung meinen Selbstbehalt?")

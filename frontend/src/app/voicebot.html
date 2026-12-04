@@ -7,6 +7,11 @@
       <h1>{{ t().title }}</h1>
       <p>{{ t().subtitle }}</p>
     </div>
+    @if (view() === 'chat') {
+      <button class="icon-btn about-link" type="button" (click)="showAbout()" [attr.aria-label]="t().about" [title]="t().about">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+      </button>
+    }
     <div class="langs" role="group" aria-label="Sprache / Langue / Lingua">
       @for (l of LANGS; track l) {
         <button type="button" [class.active]="l === activeLang()" [attr.aria-pressed]="l === activeLang()"
@@ -14,6 +19,86 @@
       }
     </div>
   </header>
+
+  @if (view() === 'chat' && consented()) {
+  <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle">
+    <div class="ctx-chips-row" role="group" [attr.aria-label]="t().barOpen">
+      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'who'" (click)="openBar('who')"
+              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
+        <strong>{{ profile().child ? t().child : t().adult }}</strong>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'franchise'" (click)="openBar('franchise')"
+              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
+        <span>{{ t().barFranchise }}</span>
+        <strong>{{ profile().franchise !== null ? amount(profile().franchise!) : '–' }}</strong>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+    </div>
+    @if (barFlash() && profile().origin === 'chat' && !barOpen()) {
+      <p class="ctx-toast" role="status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
+        {{ t().fromChatToast }}
+      </p>
+    }
+    @if (barOpen()) {
+      <div class="ctx-card" id="ctx-panel">
+        @if (profile().franchise !== null) {
+          <div class="ctx-top">
+            <svg class="donut" viewBox="0 0 100 100" aria-hidden="true">
+              @let d = donut();
+              <circle cx="50" cy="50" r="40" class="track franchise" [attr.stroke-dasharray]="d.franchise" [attr.stroke-dashoffset]="d.offset" />
+              <circle cx="50" cy="50" r="40" class="track copay" [attr.stroke-dasharray]="d.copay" [attr.stroke-dashoffset]="d.copayOffset" />
+              @if (paidSplit().franchisePaid > 0) {
+                <circle cx="50" cy="50" r="40" class="arc franchise" [attr.stroke-dasharray]="d.paidF" [attr.stroke-dashoffset]="d.offset" />
+              }
+              @if (paidSplit().copayPaid > 0) {
+                <circle cx="50" cy="50" r="40" class="arc copay" [attr.stroke-dasharray]="d.paidC" [attr.stroke-dashoffset]="d.copayOffset" />
+              }
+            </svg>
+            <div class="donut-label" aria-hidden="true"><strong>{{ amount(profile().paid) }}</strong><small>{{ t().of }} {{ amount(paidMax()) }}</small></div>
+            <div class="ctx-sums">
+              <p class="ctx-label">{{ t().paidLabel }}</p>
+              <p class="sum"><b class="key franchise"></b><span>{{ t().barFranchise }}</span><strong>{{ amount(paidSplit().franchisePaid) }} / {{ amount(profile().franchise!) }}</strong></p>
+              <p class="sum"><b class="key copay"></b><span>{{ t().barCopay }}</span><strong>{{ amount(paidSplit().copayPaid) }} / {{ amount(copayCap()) }}</strong></p>
+            </div>
+          </div>
+        }
+        <div class="segmented" role="radiogroup" [attr.aria-label]="t().barTitle">
+          <button type="button" role="radio" [attr.aria-checked]="!profile().child" [class.active]="!profile().child"
+                  (click)="pickChild(false)">{{ t().adult }}</button>
+          <button type="button" role="radio" [attr.aria-checked]="profile().child" [class.active]="profile().child"
+                  (click)="pickChild(true)">{{ t().child }}</button>
+        </div>
+        <p class="ctx-label" id="ctx-franchise">{{ t().franchiseLabel }}</p>
+        <div class="ctx-tiles" role="radiogroup" aria-labelledby="ctx-franchise">
+          @for (f of franchiseOptions(); track f) {
+            <button type="button" role="radio" class="ctx-tile" [class.active]="profile().franchise === f"
+                    [attr.aria-checked]="profile().franchise === f" (click)="pickFranchise(f)">{{ amount(f) }}</button>
+          }
+        </div>
+        @if (profile().franchise !== null) {
+          <label class="ctx-row" for="ctx-paid">
+            <span class="ctx-label">{{ t().paidLabel }}</span><strong>{{ chf(profile().paid) }}</strong>
+          </label>
+          <input id="ctx-paid" class="ctx-range" type="range" min="0" [max]="paidMax()" [step]="PAID_STEP"
+                 [value]="profile().paid" (input)="setPaid($event)"
+                 [style.--fill.%]="percent(profile().paid, paidMax())" />
+        }
+        <p class="ctx-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+          <span>{{ t().copayFixed.replace('{cap}', amount(copayCap())) }} {{ t().barPrivacy }}</span>
+        </p>
+        <div class="ctx-actions">
+          @if (profile().franchise !== null || profile().child) {
+            <button type="button" class="link-btn" (click)="clearProfile()">{{ t().barClear }}</button>
+          }
+          <button type="button" class="ctx-done" (click)="toggleBar()">{{ t().barDone }}</button>
+        </div>
+      </div>
+    }
+  </section>
+  }
 
   @if (view() === 'about') {
   <div class="scroller about" role="region" [attr.aria-label]="t().about">
@@ -41,13 +126,13 @@
   } @else {
   <div class="scroller" #scroller role="log" aria-live="polite">
     <div class="row bot">
-      <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg></span>
-      <div class="bubble">{{ t().greeting }}</div>
+      <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 13.5s1.5 2.5 4 2.5 4-2.5 4-2.5" /><path d="M9 9v.5M15 9v.5" /></svg></span>
+      <div class="bubble greeting"><strong>{{ hello() }}!</strong> {{ t().greeting }}</div>
     </div>
 
     @if (consent() === 'declined') {
       <div class="row bot">
-        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg></span>
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 13.5s1.5 2.5 4 2.5 4-2.5 4-2.5" /><path d="M9 9v.5M15 9v.5" /></svg></span>
         <div class="bubble"><strong>{{ t().declinedTitle }}</strong> {{ t().declinedText }}</div>
       </div>
       <section class="declined" [attr.aria-label]="t().declinedFacts">
@@ -77,7 +162,14 @@
       <div class="suggestions">
         @for (s of t().suggestions; track s) {
           <button type="button" class="suggestion" (click)="submitText(s)" [disabled]="mode() !== 'idle' || !consented()">
-            <span>{{ s }}</span>
+            <span class="suggestion-icon" aria-hidden="true">
+              @switch ($index) {
+                @case (0) { <svg viewBox="0 0 24 24"><path d="M12 4v16M5 8h14M5 8l-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z" /></svg> }
+                @case (1) { <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3" /></svg> }
+                @default { <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg> }
+              }
+            </span>
+            <span class="suggestion-text">{{ s }}</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
           </button>
         }
@@ -110,14 +202,33 @@
         </div>
       } @else {
         <div class="row bot">
-          <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg></span>
+          <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 13.5s1.5 2.5 4 2.5 4-2.5 4-2.5" /><path d="M9 9v.5M15 9v.5" /></svg></span>
           <div class="bot-col">
             <div class="bubble" [class.error]="m.reply?.error" [class.pending]="m.pending">
               @if (m.pending) {
                 <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                @let step = pendingText(m);
+                <span class="text step" [attr.data-step]="step">{{ step }}</span>
+              } @else {
+                <span class="text">{{ m.text }}</span>
               }
-              <span class="text">{{ m.text }}</span>
             </div>
+            @if (!m.pending && m.reply?.speech && !m.reply?.error) {
+              <button type="button" class="listen" [class.playing]="playingId() === m.id" (click)="toggleListen(m)"
+                      [attr.aria-pressed]="playingId() === m.id"
+                      [attr.aria-label]="playingId() === m.id ? t().listenStop : t().listen">
+                @if (playingId() === m.id) {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>
+                  {{ t().listenStop }}
+                } @else {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7" /></svg>
+                  {{ t().listen }}
+                }
+              </button>
+            }
+            @if (m.pending) {
+              <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+            }
             @if (m.reply?.amountsChf?.length) {
               <div class="chips" [attr.aria-label]="t().amounts">
                 <span class="chips-label">{{ t().amounts }}</span>
@@ -166,6 +277,23 @@
                 <p class="note">{{ t().summaryPrivacy }}</p>
               </div>
             }
+            @if (m.reply?.sources?.length) {
+              <div class="sources" role="note" [attr.aria-label]="t().sources">
+                <span class="sources-label">{{ t().sources }}</span>
+                <ol>
+                  @for (s of m.reply!.sources!; track $index) {
+                    <li>
+                      @if (link(s.url); as href) {
+                        <a class="chip-source" [href]="href" target="_blank" rel="noopener noreferrer">{{ s.title }}
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a>
+                      } @else {
+                        <span class="chip-source">{{ s.title }}</span>
+                      }
+                    </li>
+                  }
+                </ol>
+              </div>
+            }
             @if (m.reply && nextOptions(m.reply).length) {
               @for (o of nextOptions(m.reply); track o.label) {
                 <a class="option" [href]="o.href" [attr.target]="o.href.startsWith('http') ? '_blank' : null" rel="noopener noreferrer">
@@ -184,23 +312,6 @@
             @if (m.reply?.route === 'recommendation_redirect') {
               <a class="btn secondary" [href]="contacts()[4].href" target="_blank" rel="noopener noreferrer">{{ t().comparePremiums }}</a>
               <a class="btn primary" [href]="contacts()[0].href">{{ t().callCss }}</a>
-            }
-            @if (m.reply?.sources?.length) {
-              <div class="sources" role="note" [attr.aria-label]="t().sources">
-                <span class="sources-label">{{ t().sources }}</span>
-                <ol>
-                  @for (s of m.reply!.sources!; track $index) {
-                    <li>
-                      @if (link(s.url); as href) {
-                        <a class="chip-source" [href]="href" target="_blank" rel="noopener noreferrer">{{ s.title }}
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a>
-                      } @else {
-                        <span class="chip-source">{{ s.title }}</span>
-                      }
-                    </li>
-                  }
-                </ol>
-              </div>
             }
             @if (m.reply && clarifyReplies(m.reply).length && $last) {
               <p class="note quick-caption">{{ clarifyCaption() }}</p>
@@ -221,6 +332,21 @@
               <div class="flag" role="note">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17v.5" /></svg>
                 {{ t().personalData }}
+              </div>
+            }
+            @if (canRate(m) && $last) {
+              <div class="feedback" role="group" [attr.aria-label]="t().feedbackAsk">
+                @if (m.feedback) {
+                  <p class="note feedback-thanks">{{ m.feedback === 'up' ? t().feedbackThanks : t().feedbackSorry }}</p>
+                } @else {
+                  <span class="note">{{ t().feedbackAsk }}</span>
+                  <button type="button" class="thumb" (click)="rate(m, 'up')" [attr.aria-label]="t().feedbackYes" [title]="t().feedbackYes">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.3 20H7" /></svg>
+                  </button>
+                  <button type="button" class="thumb" (click)="rate(m, 'down')" [attr.aria-label]="t().feedbackNo" [title]="t().feedbackNo">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" style="transform: rotate(180deg)"><path d="M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.3 20H7" /></svg>
+                  </button>
+                }
               </div>
             }
             @if (m.reply?.meta) {
@@ -271,7 +397,12 @@
         <span class="pulse" aria-hidden="true"></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
       </button>
-      <p class="listening-title">{{ t().listening }}</p>
+      <div class="meter" aria-hidden="true">
+        @for (l of levels(); track $index) {
+          <i [style.transform]="'scaleY(' + l + ')'"></i>
+        }
+      </div>
+      <p class="listening-title">{{ t().listening }} <span class="rec-time" [attr.aria-label]="t().recording">{{ recordTime() }}</span></p>
       <p class="hint">{{ t().listeningHint }}</p>
       <button type="button" class="done-btn" (click)="stopRecording()">
         <span class="square" aria-hidden="true"></span>{{ t().done }}
@@ -279,8 +410,8 @@
       <button type="button" class="link-btn" (click)="cancelRecording()">{{ t().cancel }}</button>
     </div>
   } @else {
-    <footer class="footer">
-      @if (canRecord) {
+    <footer class="footer" [class.compact]="messages().length > 0">
+      @if (canRecord && !messages().length) {
         <button type="button" class="mic big" (click)="startRecording()" [disabled]="mode() !== 'idle'"
                 [attr.aria-label]="t().mic">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
@@ -299,10 +430,17 @@
           PDF
           <input type="file" accept="application/pdf,.pdf" (change)="onBillFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
         </label>
-        <button type="submit" class="icon-btn send" [attr.aria-label]="t().send" [title]="t().send"
-                [disabled]="(!draft().trim() && !selectedBill()) || mode() !== 'idle'">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" /></svg>
-        </button>
+        @if (canRecord && messages().length && !draft().trim() && !selectedBill()) {
+          <button type="button" class="mic small" (click)="startRecording()" [disabled]="mode() !== 'idle'"
+                  [attr.aria-label]="t().mic" [title]="t().mic">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
+          </button>
+        } @else {
+          <button type="submit" class="icon-btn send" [attr.aria-label]="t().send" [title]="t().send"
+                  [disabled]="(!draft().trim() && !selectedBill()) || mode() !== 'idle'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" /></svg>
+          </button>
+        }
       </form>
       @if (selectedBill(); as bill) {
         <div class="attachment-card selected-pdf" role="status">
@@ -316,7 +454,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
         {{ t().disclaimer }}
       </p>
-      <button type="button" class="link-btn inline about-link" (click)="showAbout()">{{ t().about }}</button>
       @if (messages().length) {
         <button type="button" class="link-btn inline" (click)="reset()" [disabled]="mode() !== 'idle'">{{ t().newChat }}</button>
       }

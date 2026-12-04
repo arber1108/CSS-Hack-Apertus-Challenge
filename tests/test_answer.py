@@ -466,3 +466,20 @@ def test_clarifying_questions_name_what_they_ask_for():
                            rule={"id": "G10-R3", "check": "bill_missing", "reply": "Wie hoch ist die Rechnung?"})
     rule = respond("Franchise 300, was zahle ich?", "de", llm=llm(), router=lambda t, h=None, r=fake: r)
     assert rule["answer"]["clarify_kind"] == "bill_missing"
+
+
+def test_mixed_bill_asks_for_basic_amount_without_llm():
+    from src import answer
+
+    def boom(*_a, **_k):
+        raise AssertionError("no LLM call expected")
+
+    text = ("Auf meiner Rechnung stehen Leistungen aus der Grundversicherung und aus meiner Zusatzversicherung. "
+            "Kannst du aus dem Gesamtbetrag meinen Selbstbehalt berechnen?")
+    record = answer.respond(text, "de", llm=boom, router=boom)
+    reply = record["answer"]
+    assert reply["route"] == "clarify" and "Grundversicherung" in reply["answer_text"]
+    assert [s["id"] for s in reply["sources"]] == ["css-kostenbeteiligung"]
+    fr = answer.respond("Ma facture contient l'assurance de base et une assurance complémentaire. "
+                        "Pouvez-vous calculer ma quote-part ?", "fr", llm=boom, router=boom)
+    assert fr["answer"]["route"] == "clarify"

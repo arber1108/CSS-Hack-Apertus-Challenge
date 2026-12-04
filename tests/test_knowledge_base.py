@@ -7,20 +7,13 @@ import re
 
 import pytest
 
+from scripts import build_knowledge as bk
 from src.knowledge_base import KNOWLEDGE_DIR, build_context, load_sources
 
 SOURCES = {s.id: s for s in load_sources()}
 
 # Phrases from CSS pages that recommend a deductible (test case 7, rule 2: no recommendations).
-FORBIDDEN = [
-    "Franchise richtig wählen",
-    "Choisir la bonne franchise",
-    "Scegliere la franchigia giusta",
-    "Wir empfehlen Ihnen eine",
-    "nous vous recommandons une franchise",
-    r"unter CHF 2['’]?000",
-    r"unter 2['’]?000 Franken",
-]
+FORBIDDEN = bk.FORBIDDEN_PHRASES  # one list for the script and the test (CSS-49)
 
 
 def test_every_file_has_url_date_and_index_entry() -> None:

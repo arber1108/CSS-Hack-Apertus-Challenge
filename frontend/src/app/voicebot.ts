@@ -15,9 +15,11 @@ import {
 
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
+import { EMPTY_PROFILE, Profile, cap, detect, franchises, maxPaid, PAID_STEP, split, toRequest, withFranchise } from './context-bar';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
+import { TtsPlayer } from './tts-player';
 
 export interface ChatMessage {
   id: number;
@@ -28,6 +30,8 @@ export interface ChatMessage {
   attachment?: { name: string; kind: 'audio' | 'pdf'; size: number };
   pending?: boolean;
   reply?: BotReply;
+  /** Thumbs up/down under an answer (CSS-69). Kept in this window only, never sent or stored. */
+  feedback?: 'up' | 'down';
 }
 
 type Mode = 'idle' | 'listening' | 'busy';
@@ -46,6 +50,7 @@ type Mode = 'idle' | 'listening' | 'busy';
 export class Voicebot implements OnDestroy {
   private readonly backend = inject(CHAT_BACKEND);
   private readonly recorder = new Recorder();
+  private readonly player = new TtsPlayer();
   private nextId = 1;
 
   /** Attribute `lang`: de | fr | it. */
@@ -83,13 +88,45 @@ export class Voicebot implements OnDestroy {
   protected readonly aboutSteps = computed(() =>
     this.t().aboutStepTitles.map((title, i) => ({ title, text: this.t().aboutStepTexts[i] })),
   );
+  /** "Good morning / day / evening" by the local time when the widget opens (CSS-69). */
+  protected readonly hello = computed(() => this.t().hello[dayPart(new Date().getHours())]);
+  /** Voice output (CSS-70): the answer whose "Listen" button is playing, null if none. In memory only. */
+  protected readonly playingId = signal<number | null>(null);
   protected readonly chf = chf;
   protected readonly link = safeLink;
+
+  /**
+   * Context bar (CSS-71): Franchise and amount already paid, sent with every question as `profile`.
+   * Filled by hand or from what the caller says; kept in memory only (CSS-30).
+   */
+  protected readonly profile = signal<Profile>(EMPTY_PROFILE);
+  protected readonly barOpen = signal(false);
+  /** Which chip opened the card (highlighted). */
+  protected readonly barFocus = signal<'who' | 'franchise'>('franchise');
+  /** Short highlight when the chat filled the bar. */
+  protected readonly barFlash = signal(false);
+  protected readonly franchiseOptions = computed(() => franchises(this.profile().child));
+  protected readonly paidMax = computed(() => maxPaid(this.profile()));
+  protected readonly paidSplit = computed(() => split(this.profile()));
+  protected readonly copayCap = computed(() => cap(this.profile().child));
+  protected readonly PAID_STEP = PAID_STEP;
+  private flashTimer?: ReturnType<typeof setTimeout>;
+
+  /** Seconds the current answer has been loading; drives the changing status line (CSS-69). */
+  protected readonly waited = signal(0);
+  /** Level bars and timer while recording (CSS-69). */
+  protected readonly levels = signal<number[]>(BAR_SHAPE.map(() => 0.15));
+  protected readonly recordTime = signal('0:00');
+  private waitTimer?: ReturnType<typeof setInterval>;
+  private meterTimer?: ReturnType<typeof setInterval>;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly textInput = viewChild<ElementRef<HTMLInputElement>>('textInput');
 
   constructor() {
+    this.player.onSpeaking = (on) => {
+      if (!on) this.playingId.set(null);
+    };
     effect(() => this.activeLang.set(toLang(this.lang())));
     effect(() => {
       this.messages();
@@ -100,6 +137,61 @@ export class Voicebot implements OnDestroy {
 
   ngOnDestroy(): void {
     this.recorder.cancel();
+    this.stopAudio();
+    this.stopMeter();
+    clearInterval(this.waitTimer);
+    clearTimeout(this.flashTimer);
+  }
+
+  /** Stops the answer that is being read aloud, at once. For barge-in (CSS-64). */
+  stopAudio(): void {
+    this.player.stop();
+    this.playingId.set(null);
+  }
+
+  /** "Listen" / "Stop" under an answer: reads that answer aloud, or stops it (CSS-70). */
+  protected toggleListen(m: ChatMessage): void {
+    if (this.playingId() === m.id) {
+      this.stopAudio();
+      return;
+    }
+    const speech = m.reply?.speech;
+    if (!speech) return;
+    this.stopAudio();
+    this.playingId.set(m.id);
+    void this.player.play(speech, m.reply?.lang ?? this.activeLang(), this.apiBase()).then(() => {
+      // Nothing came back (no voice on the server): show the button as idle again.
+      if (this.playingId() === m.id && !this.player.active) this.playingId.set(null);
+    });
+  }
+
+  /**
+   * Status line in the loading bubble. Voice turns start with "writing down what you said",
+   * then the steps move on every few seconds. Time-based, not real backend progress.
+   */
+  protected pendingText(m: ChatMessage): string {
+    const t = this.t();
+    const steps = m.via === 'voice' || m.via === 'file' ? [t.transcribing, ...t.thinking] : t.thinking;
+    return steps[Math.min(Math.floor(this.waited() / STEP_SECONDS), steps.length - 1)];
+  }
+
+  private startMeter(): void {
+    this.stopMeter();
+    let phase = 0;
+    this.meterTimer = setInterval(() => {
+      const level = this.recorder.level();
+      phase += 0.35;
+      // Each bar follows the level with its own shape and a small wobble, so it looks like a voice.
+      this.levels.set(BAR_SHAPE.map((k, i) => Math.max(0.12, Math.min(1, level * k * (0.8 + 0.2 * Math.sin(phase + i))))));
+      this.recordTime.set(formatSeconds(this.recorder.elapsed(), 0));
+    }, 80);
+  }
+
+  private stopMeter(): void {
+    clearInterval(this.meterTimer);
+    this.meterTimer = undefined;
+    this.levels.set(BAR_SHAPE.map(() => 0.15));
+    this.recordTime.set('0:00');
   }
 
   protected setLang(lang: Lang): void {
@@ -142,9 +234,12 @@ export class Voicebot implements OnDestroy {
 
   protected async startRecording(): Promise<void> {
     if (this.mode() !== 'idle' || !this.consented()) return;
+    this.stopAudio(); // the user talks: the bot stops talking
+    this.player.unlock(); // inside the click, so the answer may play by itself later (autoplay rules)
     try {
       await this.recorder.start();
       this.mode.set('listening');
+      this.startMeter();
     } catch {
       this.push({ from: 'bot', text: this.t().micDenied, reply: { text: this.t().micDenied, error: true } });
     }
@@ -152,6 +247,7 @@ export class Voicebot implements OnDestroy {
 
   protected async stopRecording(): Promise<void> {
     if (this.mode() !== 'listening') return;
+    this.stopMeter();
     const rec = await this.recorder.stop();
     this.mode.set('idle');
     if (!rec) return;
@@ -161,6 +257,7 @@ export class Voicebot implements OnDestroy {
 
   protected cancelRecording(): void {
     this.recorder.cancel();
+    this.stopMeter();
     this.mode.set('idle');
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
@@ -235,26 +332,127 @@ export class Voicebot implements OnDestroy {
     });
   }
 
+  /** Thumbs under an answer: only changes what this window shows (no logging, CSS-30). */
+  protected rate(m: ChatMessage, value: 'up' | 'down'): void {
+    this.messages.update((list) => list.map((x) => (x.id === m.id ? { ...x, feedback: value } : x)));
+  }
+
+  /** Thumbs only under real answers, not under errors or while loading. */
+  protected canRate(m: ChatMessage): boolean {
+    return m.from === 'bot' && !m.pending && !!m.reply && !m.reply.error;
+  }
+
   protected rephrase(): void {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
+  protected toggleBar(): void {
+    this.barOpen.update((open) => !open);
+  }
+
+  /** A chip opens the card; the same chip again closes it (Figma CSS-71, variant B). */
+  protected openBar(focus: 'who' | 'franchise'): void {
+    if (this.barOpen() && this.barFocus() === focus) {
+      this.barOpen.set(false);
+      return;
+    }
+    this.barFocus.set(focus);
+    this.barOpen.set(true);
+  }
+
+  /** Swiss number without "CHF", e.g. 2'500. */
+  protected amount(value: number): string {
+    return chf(value).replace('CHF ', '');
+  }
+
+  /**
+   * Ring of the card: the circle is Franchise + Selbstbehalt cap. Two light tracks (Franchise,
+   * Selbstbehalt), the paid part drawn over them. Values are stroke-dasharray strings (r = 40).
+   */
+  protected readonly donut = computed(() => {
+    const p = this.profile();
+    const c = 2 * Math.PI * 40;
+    const total = Math.max(1, maxPaid(p));
+    const gap = 2;
+    const fLen = (c * (p.franchise ?? 0)) / total;
+    const cLen = c - fLen;
+    const { franchisePaid, copayPaid } = this.paidSplit();
+    const dash = (len: number) => `${Math.max(0, len)} ${c}`;
+    return {
+      offset: c / 4,
+      copayOffset: c / 4 - fLen,
+      franchise: dash(fLen - gap),
+      copay: dash(cLen - gap),
+      paidF: dash(Math.min(fLen - gap, (c * franchisePaid) / total)),
+      paidC: dash(Math.min(cLen - gap, (c * copayPaid) / total)),
+    };
+  });
+
+  protected pickChild(child: boolean): void {
+    const p = this.profile();
+    if (p.child === child) return;
+    const keep = p.franchise !== null && franchises(child).includes(p.franchise) ? p.franchise : null;
+    this.profile.set(withFranchise(p, keep, child));
+  }
+
+  protected pickFranchise(value: number): void {
+    const p = this.profile();
+    this.profile.set(withFranchise(p, p.franchise === value ? null : value));
+  }
+
+  protected setPaid(event: Event): void {
+    const paid = Number((event.target as HTMLInputElement).value);
+    this.profile.update((p) => ({ ...p, paid: Math.min(Math.max(0, paid), maxPaid(p)), origin: 'picked' }));
+  }
+
+  protected clearProfile(): void {
+    this.profile.set(EMPTY_PROFILE);
+  }
+
+  /** Share of the bar segment that is filled, 0 to 100. */
+  protected percent(part: number, whole: number): number {
+    return whole > 0 ? Math.round((100 * Math.min(part, whole)) / whole) : 0;
+  }
+
+  /** What the caller said can fill the bar ("Franchise 2'500, schon 500 bezahlt"). */
+  private learnFrom(text: string): void {
+    const next = detect(text, this.profile());
+    if (!next) return;
+    this.profile.set(next);
+    this.barFlash.set(true);
+    clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => this.barFlash.set(false), 1600);
+  }
+
   protected reset(): void {
+    this.stopAudio();
     this.messages.set([]);
     this.selectedBill.set(null);
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
   async send(input: ChatInput, userText: string, via: ChatMessage['via'], attachment?: ChatMessage['attachment']): Promise<void> {
+    this.stopAudio();
+    this.player.unlock(); // still inside the user's click or key press
     this.mode.set('busy');
     const history = recentHistory(this.messages());
     const user = this.push({ from: 'user', text: userText, via, attachment });
-    const bot = this.push({ from: 'bot', text: this.t().transcribing, pending: true });
+    const bot = this.push({ from: 'bot', text: this.t().transcribing, via, pending: true });
+    this.waited.set(0);
+    clearInterval(this.waitTimer);
+    this.waitTimer = setInterval(() => this.waited.update((s) => s + 1), 1000);
     let reply: BotReply;
     try {
-      reply = await this.backend.send(input, { lang: this.activeLang(), apiBase: this.apiBase(), history });
+      reply = await this.backend.send(input, {
+        lang: this.activeLang(),
+        apiBase: this.apiBase(),
+        history,
+        profile: toRequest(this.profile()),
+      });
     } catch {
       reply = { text: this.t().offline, error: true };
+    } finally {
+      clearInterval(this.waitTimer);
     }
     this.messages.update((list) =>
       list.map((m) => {
@@ -264,7 +462,11 @@ export class Voicebot implements OnDestroy {
         return m;
       }),
     );
+    if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
     this.mode.set('idle');
+    // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.
+    const answered = this.messages().find((m) => m.id === bot.id);
+    if (answered && reply.speech && !reply.error) this.toggleListen(answered);
   }
 
   private push(m: Omit<ChatMessage, 'id'>): ChatMessage {
@@ -290,7 +492,17 @@ export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHA
   return exchanges > 0 ? turns.slice(-2 * exchanges) : [];
 }
 
-function formatSeconds(s: number): string {
-  const total = Math.max(1, Math.round(s));
+/** 0 morning (before 11), 1 day, 2 evening (from 18). */
+export function dayPart(hour: number): 0 | 1 | 2 {
+  return hour < 11 ? 0 : hour < 18 ? 1 : 2;
+}
+
+/** Seconds per status line while an answer loads. */
+const STEP_SECONDS = 3;
+/** Relative height of each level bar while recording: high in the middle, low at the edges. */
+const BAR_SHAPE = [0.45, 0.7, 0.95, 1.15, 0.95, 0.7, 0.45];
+
+function formatSeconds(s: number, min = 1): string {
+  const total = Math.max(min, Math.round(s));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }

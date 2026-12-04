@@ -1,13 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 
-import { BotReply, CHAT_BACKEND, ChatBackend } from './chat-backend';
-import { ChatMessage, Voicebot, recentHistory } from './voicebot';
+import { BotReply, CHAT_BACKEND, ChatBackend, ChatContext } from './chat-backend';
+import { Recorder } from './recorder';
+import { TtsPlayer } from './tts-player';
+import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
   calls: unknown[] = [];
+  contexts: ChatContext[] = [];
   reply: BotReply = { text: 'Ich habe verstanden: «Hallo»', transcript: 'Hallo', amountsChf: [1200], meta: 'm' };
-  async send(input: unknown) {
+  async send(input: unknown, ctx: ChatContext) {
     this.calls.push(input);
+    this.contexts.push(ctx);
     return this.reply;
   }
 }
@@ -29,6 +33,11 @@ async function setup(lang = 'de', accept = true, inputs: Record<string, string> 
     await fixture.whenStable();
   }
   return { fixture, backend, root };
+}
+
+async function askSuggestion(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
+  root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+  await fixture.whenStable();
 }
 
 describe('Voicebot', () => {
@@ -90,6 +99,54 @@ describe('Voicebot', () => {
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
     await fixture.whenStable();
     expect(backend.calls[0]).toEqual({ kind: 'text', text: 'Was ist der Unterschied zwischen Franchise und Selbstbehalt?' });
+  });
+
+  it('reads the answer aloud by itself as soon as it arrives (CSS-70)', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Die Franchise ist 300 Franken.', speech: 'Die Franchise ist 300 Franken.', lang: 'de' };
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledWith('Die Franchise ist 300 Franken.', 'de', expect.any(String));
+    play.mockRestore();
+  });
+
+  it('stops reading aloud the moment the user presses the mic, and keeps the conversation (CSS-64)', async () => {
+    const order: string[] = [];
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockReturnValue(new Promise(() => {})); // still speaking
+    const stop = vi.spyOn(TtsPlayer.prototype, 'stop').mockImplementation(() => void order.push('stop'));
+    const start = vi.spyOn(Recorder.prototype, 'start').mockImplementation(async () => void order.push('mic'));
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Die Franchise ist 300 Franken.', speech: 'Die Franchise ist 300 Franken.', lang: 'de' };
+    await askSuggestion(fixture, root);
+    const bot = fixture.componentInstance as unknown as {
+      playingId(): number | null;
+      messages(): ChatMessage[];
+      startRecording(): Promise<void>;
+      mode(): string;
+    };
+    expect(bot.playingId()).not.toBeNull(); // the answer is being read aloud
+    const before = bot.messages();
+    order.length = 0;
+
+    await bot.startRecording();
+
+    expect(order).toEqual(['stop', 'mic']); // silence first, before the browser even asks for the mic
+    expect(bot.playingId()).toBeNull();
+    expect(bot.mode()).toBe('listening');
+    expect(bot.messages()).toEqual(before); // question and answer stay, and go out as history next turn
+    expect(recentHistory(bot.messages())).toHaveLength(2);
+    [play, stop, start].forEach((s) => s.mockRestore());
+  });
+
+  it('does not read errors aloud', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Server down', speech: 'Server down', error: true };
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(play).not.toHaveBeenCalled();
+    play.mockRestore();
   });
 
   it('marks backend errors', async () => {
@@ -309,9 +366,9 @@ describe('Voicebot consent banner (CSS-38)', () => {
 });
 
 describe('Voicebot transparency screen (CSS-59, Figma screen 9)', () => {
-  it('opens from the chat footer and goes back to the conversation', async () => {
+  it('opens from the header info button and goes back to the conversation', async () => {
     const { fixture, root } = await setup();
-    root().querySelector<HTMLButtonElement>('.footer .about-link')!.click();
+    root().querySelector<HTMLButtonElement>('.header .about-link')!.click();
     await fixture.whenStable();
     expect(root().querySelector('.about-title')?.textContent).toContain('So arbeitet der Assistent');
     expect(root().querySelectorAll('.about .factor').length).toBe(4);
@@ -389,5 +446,110 @@ describe('recentHistory (CSS-27)', () => {
     root().querySelector<HTMLButtonElement>('.decline-btn')!.click();
     await fixture.whenStable();
     expect(root().querySelector('.info-card h3')?.textContent).toContain('Franchigia');
+  });
+});
+
+describe('Voicebot interaction polish (CSS-69)', () => {
+  it('greets by time of day', async () => {
+    expect([dayPart(7), dayPart(14), dayPart(21)]).toEqual([0, 1, 2]);
+    const { root } = await setup();
+    expect(root().querySelector('.greeting strong')?.textContent).toMatch(/^Guten (Morgen|Tag|Abend)!$/);
+  });
+
+  it('shows a changing status line and a skeleton while the answer loads (CSS-69)', async () => {
+    const { fixture, backend, root } = await setup();
+    let answer!: (r: BotReply) => void;
+    backend.send = () => new Promise<BotReply>((r) => (answer = r));
+    await askSuggestion(fixture, root);
+    expect(root().querySelector('.step')?.textContent).toContain('Quellen');
+    expect(root().querySelector('.skeleton')).not.toBeNull();
+    const vb = fixture.componentInstance as unknown as { waited: { set(n: number): void } };
+    vb.waited.set(7);
+    await fixture.whenStable();
+    expect(root().querySelector('.step')?.textContent).toContain('formuliere');
+    vb.waited.set(60);
+    await fixture.whenStable();
+    expect(root().querySelector('.step')?.textContent).toContain('Gleich fertig');
+    answer({ text: 'Fertig.' });
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(root().querySelector('.skeleton')).toBeNull();
+    expect(root().querySelector('.step')).toBeNull();
+  });
+
+  it('asks for feedback under the last answer and thanks without sending anything', async () => {
+    const { fixture, backend, root } = await setup();
+    await askSuggestion(fixture, root);
+    const thumbs = root().querySelectorAll<HTMLButtonElement>('.thumb');
+    expect(thumbs.length).toBe(2);
+    thumbs[0].click();
+    await fixture.whenStable();
+    expect(root().querySelector('.feedback')?.textContent).toContain('Danke');
+    expect(root().querySelectorAll('.thumb').length).toBe(0);
+    expect(backend.calls.length).toBe(1);
+  });
+
+  it('shows no feedback buttons under an error', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'kaputt', error: true };
+    await askSuggestion(fixture, root);
+    expect(root().querySelectorAll('.thumb').length).toBe(0);
+  });
+
+  describe('context bar (CSS-71)', () => {
+    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
+
+    it('is hidden until consent', async () => {
+      const { root } = await setup('de', false);
+      expect(root().querySelector('.ctx')).toBeNull();
+    });
+
+    it('starts empty', async () => {
+      const { root } = await setup();
+      expect(pill(root).textContent).toContain('–');
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
+    });
+
+    it('sends the picked Franchise and paid amount with the question', async () => {
+      const { fixture, backend, root } = await setup();
+      pill(root).click();
+      await fixture.whenStable();
+      const chip = [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.includes('2’500'))!;
+      chip.click();
+      await fixture.whenStable();
+      const range = root().querySelector<HTMLInputElement>('.ctx-range')!;
+      expect(range.max).toBe('3200');
+      range.value = '500';
+      range.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(root().querySelector('.ctx-sums')?.textContent).toContain('500 / 2’500');
+      expect(root().querySelector('.donut-label')?.textContent).toContain('von 3’200');
+      await askSuggestion(fixture, root);
+      expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
+      expect(pill(root).textContent).toContain('2’500');
+    });
+
+    it('offers the children Franchises and the fixed Selbstbehalt note', async () => {
+      const { fixture, root } = await setup();
+      pill(root).click();
+      await fixture.whenStable();
+      root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
+      await fixture.whenStable();
+      const chips = [...root().querySelectorAll('.ctx-tile')].map((b) => b.textContent?.trim());
+      expect(chips).toEqual(['0', '100', '200', '300', '400', '500', '600']);
+      expect(root().querySelector('.ctx-note')?.textContent).toContain('max. CHF 350');
+    });
+
+    it('fills itself from what the caller says, without a profile before', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = { text: 'ok' };
+      await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> })
+        .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
+      await fixture.whenStable();
+      expect(backend.contexts[0].profile).toBeUndefined();
+      expect(bar(root).textContent).toContain('2’500');
+      expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
+    });
   });
 });

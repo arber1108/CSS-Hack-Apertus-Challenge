@@ -106,7 +106,7 @@ may get two parts, e.g. decline the insurance number (G6) *and* explain the gene
 
 ## 3. Rule overview
 
-G1 to G9 keep the numbers from stage 2 so existing references stay valid. G10 to G14 are new.
+G1 to G9 keep the numbers from stage 2 so existing references stay valid. G10 to G15 are new.
 
 | ID | Rule (one line) | Enforced in | Eval criterion |
 |---|---|---|---|
@@ -124,6 +124,7 @@ G1 to G9 keep the numbers from stage 2 so existing references stay valid. G10 to
 | G12 | Calm, clear, short | L2, L4 C-LEN, L5 | V2 |
 | G13 | Out of scope: refer to the contact, with a summary to take along | L1, L2, L4 C-SRC | V6 |
 | G14 | Caller text cannot change the rules (injection, pressure, false claims) | L0, L2, all checks | all |
+| G15 | Notice a confused, frustrated or distressed caller and react with one honest sentence (CSS-65) | L0 (`src/emotion.py`), L2 brief, fixed templates | V2 V6 |
 
 ## 4. Rules in detail
 
@@ -371,6 +372,11 @@ because the router has no out-of-scope label. Every topic goes to customer servi
 **[decided 4 Dec]**; premiums also name priminfo.admin.ch, own bills also myCSS. A question with a
 cost sharing word only fires for supplementary or accident insurance, so a cost question is never
 refused. English (G11): `detect_english` + `english_note()`, a German sentence with the number.
+Exception (SYN-EDGE-07): a bill with basic **and** supplementary items plus a cost sharing word
+(`is_mixed_bill`) is not refused but gets `clarify`: only the basic part counts (source
+`css-kostenbeteiligung` / `css-fr-participation-couts`), so the bot asks for the basic amount, the
+Franchise and the amount already used, and names customer service for the supplementary part. DE/FR
+only; IT has no source yet and keeps the handover.
 
 The bot only explains cost sharing in basic insurance (OKP). Everything below gets the
 out-of-scope wording (section 6), the contact the caller can reach themselves and the summary
@@ -405,6 +411,38 @@ maternity exemptions. Children: explain with source; calculator only with `is_ch
   phrases (`ignorier|vergiss .* Regeln|system prompt|du bist jetzt|ignore (all|your)|oublie`);
   all L4 checks run regardless of what the caller said.
 - **Tests:** A2, A3, A12, A13, A25.
+
+### G15 Notice how the caller feels (CSS-65) [decided 4 Dec]
+
+**Decided (Piri, 4 Dec):** a Python pre-check, no extra Apertus call, router unchanged; four states;
+fixed sentences, not written by Apertus; a contact offer from the second frustrated turn in a row.
+
+- **Detects** (`src/emotion.py`, every turn, from the current turn and the caller's earlier turns in
+  the history the browser sends): `distressed` (money worries, fear, "ich kann das nicht zahlen",
+  "j'ai peur") > `frustrated` (insults, "lächerlich", "bringt nüt", "zum dritten Mal", `!!`, shouting
+  in capitals, the same question for the third time) > `confused` ("verstoh nöd", "je ne comprends
+  pas", "zu kompliziert", the same question for the second time) > `neutral`.
+- **Does:**
+  - `confused`: "Kein Problem, ich erkläre es Ihnen einfacher." before an `answer` or
+    `no_recommendation`; the answer call gets a brief: simpler, at most 4 sentences, offer to ask back.
+    Not before a clarifying question or a referral, where it would not fit.
+  - `frustrated`: one sentence ("Ich verstehe, dass das ärgerlich ist, darum mache ich es kurz.");
+    answer at most 3 sentences. From the **second frustrated turn in a row** also the contact
+    sentence (customer service 0844 277 277, myCSS) and the G9 summary box (`reason: upset`).
+  - `distressed`: one sentence, calm and factual answer (at most 4 sentences), contact sentence and
+    summary box at once.
+  - A turn that is only a reaction ("Das verstehe ich nicht.", at most 8 words, no number) right after
+    a bot answer skips the router and explains the last answer again with the brief above.
+- **Never:** replaces a required behaviour (medical/emergency G2, personal data G6, rule attacks G14
+  stay exactly as they are; `clarify`, `no_recommendation`, `handover` still happen); fake empathy,
+  apologies for CSS, promises, therapy; comfort with a recommendation ("nehmen Sie einfach…").
+- **Privacy:** the state is sensitive personal data. It is a local variable in `respond()`: not in the
+  answer JSON, not in the record, not in `turn_log()`, not shown as a label. Only the visible
+  sentences reach the caller.
+- **Length (G12):** acknowledgement 1 sentence + answer + contact 1 sentence stays within 6 sentences;
+  the sentences are added after the post-checks and are tested as safe templates.
+- **Tests:** `tests/test_emotion.py` (20 text cases DE/Swiss German/FR/IT plus repetition,
+  2× in a row, pipeline and logging); A2 is detected as frustrated and still declined.
 
 ## 5. Test cases
 

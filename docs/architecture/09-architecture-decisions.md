@@ -17,20 +17,11 @@
 | AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged. Measured: 70B judge +1.6 s mean, 0 flagged; 8B judge +0.4 s, 2 false positives; recommendation: keep it eval only (70B if ever live) |
 | AD10 | Data storage (CSS-30): the server stores **no personal data and no conversation**. The chat lives only in the browser; logs keep route, check results and latency per turn, nothing the caller said | accepted | 2026-12-04 | Nothing to secure, retain or delete on the server; no transcripts for debugging or quality review of real calls; eval runs use the test sets instead |
 | AD11 | Retrieval by default (CSS-51/53): a hybrid search (BM25 + bge-m3, `src/retrieval/`) passes the top 5 pieces plus the always-sources and the main page of the caller's language into the answer prompt; `RETRIEVAL=off`, a missing index or no hit falls back to the full context | accepted | 2026-12-04 | Shorter 70B prompt; text set 73/80 instead of 68/80, T1–T10 still 10/10 (`docs/eval.md`); needs the `search` group and a built index, else it silently uses the full context |
-| AD12 | CSS-57 demonstrates the two synthetic sample PDFs; synthetic header and layout check in the API, in-memory text extraction, calculator reconciliation, numeric-only Apertus context | accepted for demo | 2026-12-04 | Demonstrates upload without changing the prohibition on real personal bills; scans and other layouts require a later privacy and product decision |
 
-## AD12 — Synthetic PDF demo only
-
-The user chose to begin with the two challenge PDFs, while keeping photos and
-other bills for later. A general upload endpoint would conflict with G6 and AD10.
-The UI states that only the two samples may be selected, and the API requires
-their synthetic header and layout. The endpoint reads
-bounded JSON into memory rather than using multipart spooling. `pypdf` reads the
-text; the Python calculator reconciles printed totals and the annual balance.
-Apertus remains the router and answer model, but it sees only labelled amounts,
-the question, calculator output and sources. The detailed sample source is replaced
-by a numeric-only source on this path. The code and HTTP contract are in
-[file-upload.md](../file-upload.md). Real bill support requires a separate decision.
+| AD12 | Spoken answers with Qwen3-TTS 0.6B CustomVoice (open weights, Apache-2.0, self-hosted): MLX on the Mac, PyTorch in Docker; Standard German, French and Italian only, **no dialect voice** (Samuel, 4 Dec); numbers to words before TTS; the voice is an add-on behind `TTS_ENABLED` (CSS-70) | accepted | 2026-12-04 | First audio after ~0.3 s on the Mac, about 2x faster than real time; all amounts in the 21 test answers survive TTS -> STT (§10); Docker image grows by the weights and PyTorch; CPU-only TTS is slow |
+| AD14 | Context bar (CSS-71): the widget lets the caller pick adult/child, the Franchise (fixed steps) and the amount already paid this year; it is sent as `profile` with each question and kept in browser memory only. The pipeline reads it like the caller's own words (router input rules, calculator inputs, answer prompt); what the caller says in the current turn wins, and the widget fills the bar from what the caller says. The Selbstbehalt is not selectable (fixed by law) | accepted | 2026-12-04 | Saves the clarifying question for the Franchise (G10-R4) and makes multi-turn calculations stable. Not stored or logged (AD10); `turn_log` stays a whitelist |
+| AD15 | UI design standards (CSS-72): one token set (`--vb-*`) in the style of the public css.ch look; font **Nunito Sans** (OFL 1.1) inlined in the widget bundle instead of CSS's Museo Sans, whose licence does not allow bundling | accepted | 2026-12-04 | One consistent look that agents can follow from `docs/design-standards.md`; no CDN or font request at runtime; bundle +41 kB; the look is close to CSS but not identical |
+| AD16 | CSS-57 demonstrates the two synthetic sample PDFs; synthetic header and layout check in the API, in-memory text extraction, calculator reconciliation, numeric-only Apertus context | accepted for demo | 2026-12-04 | Demonstrates upload without changing the prohibition on real personal bills; scans and other layouts require a later privacy and product decision |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -284,6 +275,76 @@ by a numeric-only source on this path. The code and HTTP contract are in
   must be present where the bot runs; without them it falls back silently and only logs a warning.
   The Docker image has neither yet (open decision, CSS-55).
 
+## AD12 — Spoken answers with Qwen3-TTS, Standard German / French / Italian only
+
+- **Context:** CSS said text answers are enough, and speech output stayed extra E4 (AD2). A voicebot
+  that answers aloud is still the natural demo. Only open-weights models may run (TC1a). CSS-19
+  compared the open TTS models; CSS-70 built it.
+- **Options considered:**
+  - *Qwen3-TTS 0.6B CustomVoice* (Apache-2.0): native German, French and Italian, preset voices,
+    streaming; MLX build for the Mac. Bake-off on the Mac (M2 Pro, 4 Dec): first audio 0.3 s after
+    warm-up, about 2x faster than real time, all amounts heard correctly by our STT.
+  - *Kyutai Pocket TTS* (CC-BY-4.0, gated): CPU-friendly fallback; not needed after the bake-off.
+  - *Piper SwissDial* (`d41k4n/piper-swissdial`): the only open Swiss German voice, but CC BY-NC 4.0,
+    it needs dialect text (a second Apertus rewrite that could change amounts) and the STT cannot tell
+    which dialect the caller spoke.
+- **Decision:** Qwen3-TTS 0.6B CustomVoice, pinned revision, MLX on Apple Silicon and the official
+  `qwen-tts` package on PyTorch elsewhere. **No dialect voice** (Samuel, 4 Dec): the bot speaks
+  Standard German, French or Italian, chosen by the language of the answer. Only the checked answer
+  text is spoken; numbers, dates and phone numbers are turned into words first and links are not
+  read. TTS loads in the background and is optional (`TTS_ENABLED`); without it the widget is silent.
+- **Consequences:** ~2.5 GB more weights and PyTorch in the image; TTS on CPU works but is far slower
+  than real time, so the live demo runs on the Mac. A typed Swiss German answer is read with the
+  German voice. Dialect speech output for CSS would need a commercially licensed Swiss German TTS
+  (pitch, [scope.md §5](../scope.md#5-pitch-sovereign-speech-output-for-css-to-prepare)).
+
+## AD13 — Caller mood from a Python pre-check, fixed acknowledgement sentences (CSS-65)
+
+- **Context:** the bot should notice a confused, frustrated or distressed caller and react (CSS-65),
+  without a new external service, without logging the emotional state and without slowing the turn.
+- **Options considered:** an `emotion` field in the router (the router is a one-token logprob
+  classifier, AD6: an extra field breaks its confidence rule); a `tone` field from the 70B answer call
+  (no extra call, but fixed and safe replies never reach the model, and prompt rules alone proved
+  unreliable on the 70B, eval run 7); a separate 8B classifier call (+~0.4 s per turn); a Python
+  pre-check on wording and repeated questions.
+- **Decision (Piri, 4 Dec):** Python pre-check (`src/emotion.py`) with four states; reaction with
+  fixed sentences in `src/safe_templates.py` (`empathy_*`), not written by Apertus; contact offer from
+  the second frustrated turn in a row, at once when distressed; never a live handover (G9).
+- **Consequences:** 0 ms and no model in CI; deterministic and testable. Misses subtle tone and
+  irony; audio tone is not used. No new model, so nothing new in §8.6. The state lives only in a
+  local variable during the request (AD10).
+
+## AD15 — Design standards and a bundled open font (CSS-72)
+
+- **Context:** every screen was styled on its own, with Inter named in the CSS but never shipped, so
+  the font depended on the device. The widget must look like it belongs to myCSS, load nothing from a
+  CDN (hard rule 1) and the repo is public (hard rule 7).
+- **Options considered:** *Museo Sans, the font of css.ch:* closest look, but the exljbris licence
+  forbids passing the files to third parties and embedding them in software, so it cannot be in a
+  public repo or the bundle. *System fonts only:* nothing to ship, but a different look on every
+  device. *Nunito Sans:* SIL Open Font License 1.1, similar rounded humanist shapes, weights 300 to 700
+  in one variable file. *Mulish:* also free, a bit lighter and less close.
+- **Decision (Alperen, 4 Dec):** Nunito Sans, one variable woff2 (latin subset, 31 kB) inlined as a data
+  URL in `main.js` and registered by `frontend/src/app/font.ts`. Colours, spacing, radii, shadows,
+  components and accessibility rules are fixed as tokens in `docs/design-standards.md`, mirrored as
+  Figma variables and as `--vb-*` custom properties in `voicebot.css`.
+- **Consequences:** same look on every device, still one script tag to embed and no extra font
+  request. The bundle grows by about 41 kB. A host with a strict `font-src` policy must allow `data:`.
+  CSS can swap in Museo Sans with its own licence by overriding `--vb-font`.
+
 ---
 
 [← 8. Cross-cutting Concepts](08-crosscutting-concepts.md) · [Overview](README.md) · [10. Quality Requirements →](10-quality-requirements.md)
+
+## AD16 — Synthetic PDF demo only
+
+The user chose to begin with the two challenge PDFs, while keeping photos and
+other bills for later. A general upload endpoint would conflict with G6 and AD10.
+The UI states that only the two samples may be selected, and the API requires
+their synthetic header and layout. The endpoint reads
+bounded JSON into memory rather than using multipart spooling. `pypdf` reads the
+text; the Python calculator reconciles printed totals and the annual balance.
+Apertus remains the router and answer model, but it sees only labelled amounts,
+the question, calculator output and sources. The detailed sample source is replaced
+by a numeric-only source on this path. The code and HTTP contract are in
+[file-upload.md](../file-upload.md). Real bill support requires a separate decision.

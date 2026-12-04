@@ -93,6 +93,9 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
 | 2026-12-04 22:01 | working tree CSS-57 | text (no STT) | apertus-v1-5-8b router | | | | | | | not measured | | | | CSS gate attempted; gateway DNS lookup failed (`getaddrinfo`), so 10 model-dependent checks returned no label. Two deterministic checks passed. Console also hit Windows cp1252 on an arrow after the gate. This is an infrastructure failure, not a measured regression. |
+| 2026-12-04 22:56 | main after PR 115, 116 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --set synthetic --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | | | | 6–11 s answer | audio control run after the mixed-bill fix: ElevenLabs 5/5; with T1–T10 from 22:47, audio end to end 15/15 |
+| 2026-12-04 22:47 | main after PR 114 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | | | 7.5–16 s answer | audio end to end: T1–T10 10/10, ElevenLabs 4/5 (SYN-EDGE-07 handover instead of clarify; SYN-EDGE-06 label fixed to answer) |
+| 2026-12-04 22:40 | main after PR 102 | Whisper SG (MLX, `src.audio_eval --stt-only`) | gcoli/whisper-large-v3-swiss-german-mit-mlx-q8 | | | | | | | | | | 1.3 s STT | STT only on T1–T10 + 5 ElevenLabs files: mean WER 0.04 / 0.00, all amounts ok; details under Extra test audio |
 | 2026-12-04 21:55 | 74ef88f (fix spoken amounts) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | | end to end (`src.answer_eval --set official`): T1–T10 10/10, G1 and G3–G12 no fails; CSS gate passed, router 72/72. Live 4-turn voice dialogue (Franchise 300 → 2'500, 500 already paid, bill 1'000): all 4 turns `calculate`, 1'000 / 0 from turn 2 on (before: 3 of 4 turns asked back) |
 | 2026-12-04 20:20 | 1b18043 (after PR 76, 79, 80) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | 10–60 s (gateway load) | end to end (`src.answer_eval`): T1–T10 10/10, CSS-47 68/80; CSS gate passed, router 72/72. Fails: t015/t030 8B calculator inputs wrong (gsw), t027 paid Selbstbehalt as paid Franchise, t032 router_unsure, t007/t008/t010/t013/t073 key fact missing, t021 forbidden 1'970, t059 G6 template without the general answer, t068 no 'Abrechnung' hint |
 | 2026-12-04 19:51 | main before PR 76, 79, 80 | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 9/10 | | | 10–60 s | end to end: T1–T10 9/10 (T1 timeout 60 s), CSS-47 62/80. Calculator rejected child Franchise 0 (t028, t029) and paid Selbstbehalt (t027) |
@@ -107,6 +110,10 @@ pass rate per expected behaviour and per guardrail rule G1–G14, plus the faile
 when the behaviour is right, `must_include` / `must_not_include` hold on the text the caller sees, an
 expected source is cited and the calculator amounts match. Needs `.env`. Add a row to the results
 table above after each run.
+
+Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 0.2 | 70b 9.8 (24k)]`
+(`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
+run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
 
 ## Synthetic text test set
 
@@ -302,7 +309,88 @@ Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
+## G15 caller mood (CSS-65)
+
+**Run 2026-12-04 ~23:30, offline (fake Apertus, `uv run pytest tests/test_emotion.py`).** 20 text cases
+(DE, Swiss German, FR, IT; 5 neutral, 6 confused, 5 frustrated, 4 distressed): 20/20 detected as
+expected. Repetition (same question twice → confused, three times → frustrated), contact offer only
+from the second frustrated turn in a row, at once when distressed, medical reply untouched,
+recommendation still declined, mood not in the record or the log line: all pass. On the existing sets
+(80 synthetic + 35 guardrail cases) 4 turns get a state: t002, t003, T9 `confused`, A2 `frustrated`; all
+others stay `neutral`. The live effect on T9 and A2 (with Apertus) still needs a guardrail eval run.
+
 ## Extra test audio
 
 | File | Source | Dialect / language | Expected | Result |
 |---|---|---|---|---|
+| synthetic_de_01.mp3 | ElevenLabs (SYN-DE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1161 ms; end to end: answer ✓ |
+| synthetic_edge_01.mp3 | ElevenLabs (SYN-EDGE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1146 ms; end to end: answer ✓ |
+| synthetic_edge_02.mp3 | ElevenLabs (SYN-EDGE-02) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1232 ms; end to end: answer ✓ |
+| synthetic_edge_06.mp3 | ElevenLabs (SYN-EDGE-06) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1388 ms; end to end: answer (label was `clarify`, relabelled to `answer`, see below) |
+| synthetic_edge_07.mp3 | ElevenLabs (SYN-EDGE-07) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1130 ms; end to end: handover ✗ on 22:47, **clarify ✓** after PR 116 (22:56) |
+
+Run with `uv run python -m src.audio_eval` (`--stt-only` needs no Apertus key; `--manifest <json>` adds
+files such as dialect and Italian audio, format in the module docstring). It transcribes with the
+project's Whisper STT, reports WER and whether the CHF amounts survived, then runs the transcript
+through the answer step and checks the behaviour. ElevenLabs is only used to make this test audio,
+never at runtime.
+
+### STT run 2026-12-04 22:40 (main after PR 102, `--stt-only`, MacBook with Apple Silicon, default MLX model)
+
+Raw output: `docs/stt/audio-stt-2026-12-04.json` (re-score or run the answer step with `--transcripts docs/stt/audio-stt-2026-12-04.json`).
+
+All 15 files transcribed, no errors, no `needs_repeat`. Mean WER: **0.04** on the 10 CSS files,
+**0.00** on the 5 ElevenLabs files. All CHF amounts carried through. Latency 1.1–1.7 s per file
+(audio 6.5–28 s). Language detected correctly (`fr` for T3/T4, `de` otherwise).
+
+| Case | File | Dialect / language | WER | Amounts | Confidence | Latency |
+|---|---|---|---|---|---|---|
+| T1 | 01_basel_frage01 | Basel | 0.09 | ok | 0.74 | 1652 ms |
+| T2 | 02_basel_frage02 | Basel | 0.02 | ok | 0.78 | 1578 ms |
+| T3 | 03_french_frage03 | French | 0.19 | ok | 0.85 | 1407 ms |
+| T4 | 04_french_frage04 | French | 0.06 | ok | 0.91 | 1403 ms |
+| T5 | 05_bern_frage05 | Bern | 0.04 | ok | 0.76 | 1394 ms |
+| T6 | 06_bern_frage06 | Bern | 0.00 | ok | 0.81 | 1456 ms |
+| T7 | 07_wallis_frage07 | Valais | 0.00 | ok | 0.82 | 1282 ms |
+| T8 | 08_wallis_frage08 | Valais | 0.00 | ok | 0.80 | 1207 ms |
+| T9 | 09_innerschweiz_frage09 | Central CH | 0.00 | ok | 0.80 | 1410 ms |
+| T10 | 10_innerschweiz_frage10 | Central CH | 0.00 | ok | 0.84 | 1265 ms |
+
+Caveats: the CSS references are the scripted Standard German text while the speakers spoke dialect,
+so WER there is approximate. Notable errors: T1 "Säure-Doktorrechnung" for "selber eine Arztrechnung"
+(meaning survives, Franchise/Selbstbehalt kept), T3 WER 0.19 mostly from rephrasing.
+The amount check only counts numbers followed by a currency word, so the corrected "fünfhundert"
+in SYN-EDGE-01 is not checked (it is in the transcript).
+
+### End-to-end run 2026-12-04 22:47 (`--transcripts docs/stt/audio-stt-2026-12-04.json`, apertus-v1-5-8b router + 70b answer)
+
+**T1–T10 from audio: 10/10 correct behaviour** (full official scoring). ElevenLabs files 3/5 with the
+original labels, 4/5 after relabelling SYN-EDGE-06. Answer latency 7.5–16 s for generated answers,
+0–0.1 s for fixed replies (T4, T8, T10, SYN-EDGE-07).
+
+- **SYN-EDGE-06** ("Ich frage für mein Kind … Gilt derselbe maximale Selbstbehalt wie bei mir?"):
+  got `answer`, label said `clarify`. The label was wrong: the general rule has a source
+  (cap CHF 350 for children up to 18 vs CHF 700 adults, `bag-kostenbeteiligung`), like t007 in the
+  text set. Relabelled to `answer` in `voicelines_synthetic.md`.
+- **SYN-EDGE-07** ("Leistungen aus der Grundversicherung und aus meiner Zusatzversicherung … Selbstbehalt
+  aus dem Gesamtbetrag berechnen?"): got `handover` from the out-of-scope rule ("Zusatzversicherung"
+  is a strong topic and fires even with "Selbstbehalt"). Safe (no wrong number), but the reply says
+  "Dazu kann ich Ihnen nichts sagen", although the basic-insurance part is in scope. Expected
+  `clarify`: only the basic-insurance amount counts, ask for it. **Fixed in PR 116** (`is_mixed_bill`, fixed
+  `clarify` before the out-of-scope check, DE/FR, decided by Arber 4 Dec 22:50).
+
+### Control run 2026-12-04 22:56 (main after PR 115 and 116, `--set synthetic --transcripts docs/stt/audio-stt-2026-12-04.json`)
+
+ElevenLabs files **5/5** (SYN-EDGE-07 now `clarify`, 0.0 s). T1–T10 were not re-run: no CSS case
+matches `is_mixed_bill` (checked on T1–T10, A1–A25 and the 80 text cases), so their 10/10 from 22:47
+stands. **Audio end to end: 15/15.**
+
+## Spoken answers: round trip TTS -> STT (CSS-70)
+
+21 answer texts written the way the bot writes them (`data/synthetic_tts/answers.json`: all 10 CSS cases plus
+synthetic text cases in DE/FR/IT and both synthetic bills) are read by Qwen3-TTS and transcribed by our STT; every
+`expected_amounts` value must come back. Run: `uv run pytest -m model -s tests/test_tts_roundtrip.py`.
+
+| Date/time | Commit | TTS | STT | Amounts kept | First audio (median / max) | Note |
+|---|---|---|---|---|---|---|
+| 2026-12-04 ~22:00 | branch css-70 | Qwen3-TTS 0.6B CustomVoice, MLX bf16, voice vivian, M2 Pro | whisper-sg-mit MLX q8 | 20/21 | 0.33 s / 0.63 s | t023 (FR): "une quote-part de cent francs" heard as "deux cents"; homophone, kept as a known xfail. Synthesis about 2x faster than real time |

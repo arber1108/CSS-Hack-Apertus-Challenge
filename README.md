@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/arber1108/CSS-Hack-Apertus-Challenge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arber1108/CSS-Hack-Apertus-Challenge/actions/workflows/ci.yml)
 
-`team name`
+**Team: RemontadAI**
 
 Template repository for [Hack Apertus](https://hackapertus.ch/) submissions.
 Every project keeps the same layout, so organizers and judges find the same
@@ -39,7 +39,7 @@ Keep the files and directories as shown below — don't rename or move them.
 | `LICENSE` | Apache-2.0 |
 | `src/` | Your code |
 
-Project docs: [docs/scope.md](docs/scope.md) (what we build) and [docs/architecture/](docs/architecture/README.md) (arc42).
+Project docs: [docs/scope.md](docs/scope.md) (what we build) and [docs/architecture/](docs/architecture/README.md) (arc42), at a glance: [six diagrams](docs/architecture/overview.md).
 
 ## Environment
 
@@ -65,7 +65,7 @@ The submission must:
 
 ### Technical Report (pdf)
 - Update [technical_report.md](technical_report.md) in this repository with all the details for your submission.
-- Upload a pdf of your technical report to the root of the repo, named as `TeamName_Report.pdf`.
+- Upload a pdf of your technical report to the root of the repo, named as `RemontadAI_Report.pdf`.
 - Format: pdf, max. 6 pages w/o references
 - Submit the pdf of the technical report.
 

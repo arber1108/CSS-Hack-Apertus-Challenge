@@ -73,6 +73,10 @@ export interface BotReply {
   notSure?: string[];
   /** What a clarifying question asks for (CSS-58): picks the quick-reply chips, see quick-replies.ts. */
   clarifyKind?: string | null;
+  /** Whole checked answer text to read aloud (CSS-70); absent = nothing is spoken. */
+  speech?: string;
+  /** Language the answer is written in (answer JSON `language`), picks the voice. */
+  lang?: string;
   /** Small technical line under the bubble, e.g. model and latency. */
   meta?: string;
   error?: boolean;
@@ -95,6 +99,8 @@ export interface ChatContext {
    * browser; the server stores nothing (CSS-30).
    */
   history?: HistoryTurn[];
+  /** Context bar (CSS-71): Franchise and amount already paid, kept in this window only (CSS-30). */
+  profile?: { deductible: number | null; paid: number; is_child: boolean };
 }
 
 export interface HistoryTurn {

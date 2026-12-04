@@ -9,6 +9,11 @@ PDF) and writes one Markdown file per source to src/knowledge/, with a front mat
 carries the URL and the retrieval date, so that every answer can cite where it comes from.
 Also writes index.json. Files curated by hand (CURATED below) are never overwritten.
 
+Safety checks for every fetched page (CSS-49):
+- robots.txt of the host is read first; a page it disallows is skipped and reported as FAIL.
+- one request per second, no link following: only the URLs listed in knowledge_urls.txt are fetched.
+- a page whose text contains a deductible recommendation (FORBIDDEN_PHRASES) is not written.
+
 Add a source: add one line to scripts/knowledge_urls.txt, then from the repo root:
     uv run scripts/build_knowledge.py --new      # only sources without a file yet
     uv run scripts/build_knowledge.py --only bag-kostenbeteiligung
@@ -21,9 +26,13 @@ import argparse
 import hashlib
 import io
 import json
+import re
 import sys
+import time
+import urllib.robotparser
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import trafilatura
@@ -32,6 +41,19 @@ from pypdf import PdfReader
 OUT_DIR = Path("src/knowledge")
 URLS_FILE = Path(__file__).with_name("knowledge_urls.txt")
 USER_AGENT = "Mozilla/5.0 (compatible; HackApertus-Basel-CSS-Voicebot/0.1; knowledge base builder for a hackathon prototype)"
+REQUEST_DELAY_SECONDS = 1.0
+
+# Phrases from CSS pages that recommend a deductible (test case 7, rule 2: no recommendations).
+# Shared with tests/test_knowledge_base.py; a scraped page containing one is never written.
+FORBIDDEN_PHRASES = [
+    "Franchise richtig wählen",
+    "Choisir la bonne franchise",
+    "Scegliere la franchigia giusta",
+    "Wir empfehlen Ihnen eine",
+    "nous vous recommandons une franchise",
+    r"unter CHF 2['’]?000",
+    r"unter 2['’]?000 Franken",
+]
 
 
 def load_url_list(path: Path | None = None) -> list[dict[str, str]]:
@@ -244,9 +266,17 @@ def extract(
         if is_pdf
         else extract_html(response.text, source["url"])
     )
+    text = text.replace("\r\n", "\n").replace("\r", "\n")  # same hash on every OS
     if len(text) < 200:
         raise ValueError(
             f"only {len(text)} characters extracted: check the page by hand"
+        )
+
+    phrase = find_recommendation(text)
+    if phrase:
+        raise ValueError(
+            f"contains a deductible recommendation ({phrase!r}): curate the page by hand "
+            "(CURATED) instead of scraping it"
         )
 
     entry = {
@@ -260,6 +290,36 @@ def extract(
         "sha256": hashlib.sha256(text.encode()).hexdigest()[:16],
     }
     return entry, text
+
+
+def find_recommendation(text: str) -> str | None:
+    """Return the first forbidden deductible-recommendation phrase found in text, if any."""
+    for phrase in FORBIDDEN_PHRASES:
+        if re.search(phrase, text, flags=re.IGNORECASE):
+            return phrase
+    return None
+
+
+class RobotsGate:
+    """Reads /robots.txt once per host; a missing robots.txt (404) allows everything."""
+
+    def __init__(self, http: httpx.Client) -> None:
+        self.http = http
+        self.parsers: dict[str, urllib.robotparser.RobotFileParser] = {}
+
+    def allows(self, url: str) -> bool:
+        parts = urlsplit(url)
+        origin = f"{parts.scheme}://{parts.netloc}"
+        if origin not in self.parsers:
+            parser = urllib.robotparser.RobotFileParser()
+            response = self.http.get(f"{origin}/robots.txt")
+            if response.status_code in (404, 410):
+                parser.parse([])
+            else:
+                response.raise_for_status()  # robots.txt unreadable: do not scrape blind
+                parser.parse(response.text.splitlines())
+            self.parsers[origin] = parser
+        return self.parsers[origin].can_fetch(USER_AGENT, url)
 
 
 def render(entry: dict[str, str], text: str) -> str:
@@ -281,7 +341,7 @@ def client() -> httpx.Client:
 def build(source: dict[str, str], http: httpx.Client, today: str) -> dict[str, str]:
     entry, text = extract(source, http, today)
     path = OUT_DIR / f"{source['id']}.md"
-    path.write_text(render(entry, text), encoding="utf-8")
+    path.write_text(render(entry, text), encoding="utf-8", newline="\n")
     entry["file"] = path.name
     entry["chars"] = str(len(text))
     return entry
@@ -320,7 +380,7 @@ def main() -> int:
     today = date.today().isoformat()
     index_path = OUT_DIR / "index.json"
     index = (
-        {e["id"]: e for e in json.loads(index_path.read_text())}
+        {e["id"]: e for e in json.loads(index_path.read_text(encoding="utf-8"))}
         if index_path.exists()
         else {}
     )
@@ -347,8 +407,13 @@ def main() -> int:
     sources = [s for s in sources if not s.get("curated")]
 
     with client() as http:
-        for source in sources:
+        robots = RobotsGate(http)
+        for number, source in enumerate(sources):
             try:
+                if number:
+                    time.sleep(REQUEST_DELAY_SECONDS)
+                if not robots.allows(source["url"]):
+                    raise PermissionError("disallowed by robots.txt")
                 entry = build(source, http, today)
                 index[entry["id"]] = entry
                 print(f"ok    {entry['id']:<34} {entry['chars']:>7} chars")
@@ -356,8 +421,11 @@ def main() -> int:
                 failed.append(source["id"])
                 print(f"FAIL  {source['id']:<34} {error}", file=sys.stderr)
 
+    # Explicit UTF-8 and LF: on Windows the default would be cp1252 and CRLF (CSS-49).
     index_path.write_text(
-        json.dumps(list(index.values()), ensure_ascii=False, indent=2) + "\n"
+        json.dumps(list(index.values()), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     print(f"\n{len(index)} sources in {OUT_DIR}/, {len(failed)} failed")
     return 1 if failed else 0

@@ -10,9 +10,11 @@ services:
       - path: .env
         required: false
     environment:
-      # Win over .env, which may point STT at a Mac-only MLX model.
+      # Win over .env, which may point STT or TTS at a Mac-only MLX model.
       STT_BACKEND: faster-whisper
       STT_MODEL: /models/stt
+      TTS_BACKEND: transformers
+      TTS_MODEL: /models/tts
     read_only: true
     tmpfs:
       - /tmp
