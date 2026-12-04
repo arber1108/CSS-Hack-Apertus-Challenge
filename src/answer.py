@@ -389,11 +389,9 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
     return args
 
 
-# The 8B often misses "meine Tochter ist 8 … Franchise 0" (CSS-47 t028, t029). A child word plus an
-# age up to 18 or a Franchise of 0 (only possible for children, KVV Art. 93) marks a child's bill.
-_CHILD_WORD = re.compile(
-    r"\b(kind|kinder|sohn|tochter|baby|chind|bueb|meitli|enfant|fils|fille|bébé|bambin[oa]|figli[oa])\b", re.I
-)
+# The 8B often misses "meine Tochter ist 8 … Franchise 0" (CSS-47 t028, t029). A child (is_about_child,
+# same rule as the Kids Line) plus an age up to 18 or a Franchise of 0 (children only, KVV Art. 93)
+# marks a child's bill. A child word alone is not enough: "mein Sohn" can be an adult.
 _CHILD_AGE = re.compile(
     r"\b(?:ist|isch|hat|a|de|di|ha)\s+(\d{1,2})\b(?!\s*(?:franken|franke|francs?|franchi|chf|fr\.|%))"
     r"|\b(\d{1,2})[- ]?(?:jährig|järig|ans|anni|jahre|jahr|jöhrig)\b",
@@ -402,7 +400,7 @@ _CHILD_AGE = re.compile(
 
 
 def _bill_for_child(text: str, args: dict) -> bool:
-    if not _CHILD_WORD.search(text):
+    if not is_about_child(text):
         return False
     if args.get("deductible") is not None and Decimal(str(args["deductible"])) == 0:
         return True
