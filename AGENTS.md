@@ -72,7 +72,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/router.md` | Router module: Python and HTTP interface, config (8B / 70B switch), how to run the demo page; evaluation in `docs/router-evaluation.md` |
 | `docs/guardrails.md` | Rules every answer must follow (G1 to G14), checks and test cases |
-| `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72) |
+| `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72). Order for UI work: standards, then Figma frames, then code (see below) |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
@@ -137,10 +137,23 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   or move template files.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
 
-## UI changes follow the design standards
+## UI changes: standards first, Figma second, code third (mandatory)
 
-Before you change anything in `frontend/`, read `docs/design-standards.md` and use only its tokens,
-font and components. If something is missing, add it there (and to the Figma board) first.
+Every new frontend/UI/UX feature, and every change to what the user sees, goes through these
+three steps strictly in this order. Do not start a step before the one before is done.
+
+1. **Follow the design standards.** Read `docs/design-standards.md` and the Figma standards board
+   (<https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd/Apertus-CSS?node-id=18-7>). Use only its
+   tokens (`--vb-*`), font, components, icons, accessibility and UX rules. If something is missing,
+   add it to the standards board and to `docs/design-standards.md` first.
+2. **Create the Figma frames.** Design the feature as frames in the board file "myCSS Voicebot –
+   Mobile Board" (<https://www.figma.com/design/UENbv5HfrsezBQmFrNfgmh>), built from the standards'
+   variables, text styles and components. Add to the file; do not delete or copy existing frames.
+3. **Only then implement** the change in `frontend/`, matching those frames.
+
+No Figma access (the tool or the login is missing): stop and tell the user. Do not skip step 2 and
+do not write frontend code first. A pure bug fix that changes no layout, component or visual value
+needs no new frame, but it still follows step 1.
 
 ## Manual test by hand for UI/frontend features (mandatory)
 
