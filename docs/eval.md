@@ -292,6 +292,11 @@ Top 5 pieces (BM25 + bge-m3) instead of the full context: T1–T10 10/10; text s
 (forbidden "1970"), t027 (8B rejects the amounts, unrelated), t059 (handover text lacks "Franchise"). Gate met, so
 `RETRIEVAL` is on by default; `RETRIEVAL=off` returns to the full context.
 
+**A/B on one commit (2026-12-04 ~21:00 and 21:10, main with PR 92 and PR 90, Arber's laptop, `src.answer_eval`).**
+`RETRIEVAL` on: T1–T10 10/10, text set 63/80, 11 cases "no expected source cited" (expected source `bag-kostenbeteiligung`
+or `bag-wahlfranchisen`, which came last in the prompt). `RETRIEVAL=off`: 10/10 and 72/80 (open t001, t007, t010, t012, t013,
+t020, t027, t059). Retrieval was worse on this commit; fix tried: same source order as the full context (next run).
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 

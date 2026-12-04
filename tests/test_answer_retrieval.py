@@ -69,3 +69,14 @@ def test_core_page_and_short_pages_go_in_whole(monkeypatch, index):
     for lang, sid in answer._CORE.items():
         ids_l, _ = answer.select_context("Franchise", lang)
         assert sid in ids_l
+
+
+def test_sources_in_the_prompt_keep_the_full_context_order(monkeypatch, index):
+    import re
+
+    monkeypatch.setenv("RETRIEVAL", "on")
+    ids, pieces = answer.select_context("Gibt es eine Obergrenze beim Selbstbehalt im Jahr?", "de")
+    prompt = answer._system_prompt(tuple(ids), pieces)
+    order = re.findall(r'<source id="([^"]+)"', prompt)
+    assert order == sorted(order) and len(order) == len(set(order))
+    assert order.index(answer._CORE["de"]) < order.index("law-kvg-art-64")
