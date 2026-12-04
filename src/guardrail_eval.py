@@ -13,7 +13,7 @@ Answers come either from a JSON file `{case_id: record}` or from a pipeline func
 stage-2 §6, or `{"answer": {...}, "calculator_output": {...}, "retrieved_sources": [...]}`.
 
     uv run python -m src.guardrail_eval --answers run.json
-    uv run python -m src.guardrail_eval --pipeline src.answer:respond --out results.json
+    uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval --out results.json
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -117,7 +118,20 @@ def main() -> None:
         result = run(cases, lambda c: answers.get(c["id"]))
     else:
         respond = _pipeline(args.pipeline)
-        result = run(cases, lambda c: respond(c["input"], c.get("language")))
+        records: dict[str, dict | None] = {}
+
+        def get(case: dict) -> dict | None:
+            started = time.perf_counter()
+            try:
+                records[case["id"]] = respond(case["input"], case.get("language"))
+            except Exception as error:  # noqa: BLE001 - one broken case must not stop the run
+                print(f"- {case['id']}: pipeline error: {error}")
+                records[case["id"]] = None
+            print(f"  {case['id']} {time.perf_counter() - started:.1f}s", flush=True)
+            return records[case["id"]]
+
+        result = run(cases, get)
+        result["records"] = records
     if args.out:
         args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(to_markdown(result["summary"]))

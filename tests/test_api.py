@@ -98,3 +98,30 @@ def test_cors_rejects_unknown_origin(client):
     c = client(FakeBackend())
     r = c.options("/api/stt", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
     assert "access-control-allow-origin" not in r.headers
+
+
+def test_answer_endpoint(monkeypatch, settings):
+    from src import answer as pipeline
+    from src.router import RouterError
+
+    seen = {}
+
+    def fake(text, lang=None, history=None):
+        seen.update(text=text, lang=lang)
+        return {"answer": {"route": "explain", "answer_text": "ok", "sources": [], "checks": []}}
+
+    monkeypatch.setattr(pipeline, "respond", fake)
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        c = TestClient(app)
+        r = c.post("/api/answer", json={"text": "Was ist die Franchise?", "lang": "de"})
+        assert r.status_code == 200 and r.json()["answer_text"] == "ok" and seen["lang"] == "de"
+
+        def down(*a, **k):
+            raise RouterError("no key")
+
+        monkeypatch.setattr(pipeline, "respond", down)
+        assert c.post("/api/answer", json={"text": "x"}).status_code == 502
+        assert c.post("/api/answer", json={"text": ""}).status_code == 422
+    finally:
+        app.state.stt = None
