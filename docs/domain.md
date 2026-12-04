@@ -15,7 +15,7 @@ its source file. **[verify]** = not yet backed by a source in the knowledge base
 | Insurer-specific models | Some models differ, e.g. CSS Multimed: co-payment cap CHF 400 instead of 700. The bot explains the legal standard and says that the own policy may differ | `css-kostenbeteiligung`, `css-krankenkasse-erklaert` |
 | Co-payment (Selbstbehalt) | 10 % of the costs **above** the deductible | `bag-kostenbeteiligung` |
 | Annual cap on co-payment | CHF 700 adults, CHF 350 children/youth up to 18 | `bag-kostenbeteiligung` |
-| Higher co-payment | 40 % on certain medicines (counts only partly towards the cap) | `bag-kostenbeteiligung`, `bag-selbstbehalt-arzneimittel` |
+| Higher co-payment | 40 % on certain medicines that are too expensive compared with generics/biosimilars of the same active substance (KLV Art. 38a); not if the original is prescribed for medical reasons. Only 25 % (10 % + half of the extra 30 %) counts towards the CHF 700/350 cap. Rate since 1 Jan 2024, before that 20 % (verified on bag.admin.ch on 4 Dec 2026, CSS-29) | `bag-kostenbeteiligung`, `bag-selbstbehalt-arzneimittel`, `css-kostenbeteiligung` |
 | Hospital contribution | CHF 15 per day; not for children/youth up to 18, young adults up to 25 in education, maternity | `bag-kostenbeteiligung` |
 | Exempt from cost sharing | specific maternity services; certain prevention measures | `bag-kostenbeteiligung` |
 | Changing the deductible | only at the start of a calendar year | `bag-wahlfranchisen` |
