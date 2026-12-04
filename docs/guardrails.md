@@ -368,6 +368,11 @@ because the router has no out-of-scope label. Every topic goes to customer servi
 **[decided 4 Dec]**; premiums also name priminfo.admin.ch, own bills also myCSS. A question with a
 cost sharing word only fires for supplementary or accident insurance, so a cost question is never
 refused. English (G11): `detect_english` + `english_note()`, a German sentence with the number.
+Exception (SYN-EDGE-07): a bill with basic **and** supplementary items plus a cost sharing word
+(`is_mixed_bill`) is not refused but gets `clarify`: only the basic part counts (source
+`css-kostenbeteiligung` / `css-fr-participation-couts`), so the bot asks for the basic amount, the
+Franchise and the amount already used, and names customer service for the supplementary part. DE/FR
+only; IT has no source yet and keeps the handover.
 
 The bot only explains cost sharing in basic insurance (OKP). Everything below gets the
 out-of-scope wording (section 6), the contact the caller can reach themselves and the summary

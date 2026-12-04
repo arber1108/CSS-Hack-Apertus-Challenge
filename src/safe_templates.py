@@ -70,6 +70,31 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "quest'anno? Altrimenti posso mostrarle anche un esempio generale."
         ),
     },
+    # SYN-EDGE-07: bill with basic and supplementary items. DE/FR only (sourced in css-kostenbeteiligung,
+    # css-fr-participation-couts); IT stays with the out-of-scope handover.
+    "clarify_mixed_bill": {
+        "de": (
+            "Franchise und Selbstbehalt gelten nur für die Leistungen aus der Grundversicherung; die "
+            "Selbstbehalte der Zusatzversicherung stehen in Ihrem Vertrag und zählen nicht dazu. Wie hoch ist "
+            "der Betrag aus der Grundversicherung auf Ihrer Rechnung, wie hoch ist Ihre Franchise und wie viel "
+            "davon ist dieses Jahr schon angerechnet? Zur Zusatzversicherung hilft Ihnen der CSS-Kundenservice "
+            "unter 0844 277 277."
+        ),
+        "fr": (
+            "La franchise et la quote-part ne concernent que les prestations de l'assurance de base ; la "
+            "participation aux coûts des assurances complémentaires figure dans votre contrat et n'en fait pas "
+            "partie. Quel est le montant de l'assurance de base sur votre facture, quel est le montant de votre "
+            "franchise et combien en avez-vous déjà payé cette année ? Pour l'assurance complémentaire, le "
+            "service clientèle de la CSS vous aide au 0844 277 277."
+        ),
+        # Not used yet: no IT source (src.answer keeps the out-of-scope handover for IT).
+        "it": (
+            "La franchigia e l'aliquota percentuale valgono solo per le prestazioni dell'assicurazione di base. "
+            "Quanto ammonta l'importo dell'assicurazione di base sulla sua fattura, a quanto ammonta la sua "
+            "franchigia e quanto ne ha già pagato quest'anno? Per l'assicurazione complementare la aiuta il "
+            "servizio clienti della CSS al numero 0844 277 277."
+        ),
+    },
     # G6: the caller offers or reads out personal data (guardrails.md section 6; IT translated, needs a check).
     "personal_data": {
         "de": (
