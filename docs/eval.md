@@ -92,6 +92,8 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 20:20 | 1b18043 (after PR 76, 79, 80) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | 10–60 s (gateway load) | end to end (`src.answer_eval`): T1–T10 10/10, CSS-47 68/80; CSS gate passed, router 72/72. Fails: t015/t030 8B calculator inputs wrong (gsw), t027 paid Selbstbehalt as paid Franchise, t032 router_unsure, t007/t008/t010/t013/t073 key fact missing, t021 forbidden 1'970, t059 G6 template without the general answer, t068 no 'Abrechnung' hint |
+| 2026-12-04 19:51 | main before PR 76, 79, 80 | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 9/10 | | | 10–60 s | end to end: T1–T10 9/10 (T1 timeout 60 s), CSS-47 62/80. Calculator rejected child Franchise 0 (t028, t029) and paid Selbstbehalt (t027) |
 | 2026-12-04 17:12 | router input rules (CSS-47) | text (no STT) | apertus-v1-5-8b | | | | | | | | | | | synthetic text, router only: 72/72 (100 %), CSS gate passed (cases 1 to 10). After input rules G10-R1..R4 and the what-if fix for t031 |
 | 2026-12-04 17:00 | router + CSS-47 | text (no STT) | apertus-v1-5-8b | | | | | | | | | | 121 ms median | synthetic text, router only: 68/72 (94 %); answer 98 %, clarify 75 %, decline 100 %, emergency 100 %; no costly miss. Fails: t031 what-if → decline (rule), t036/t037 invalid Franchise / contradiction → answer, t077 FR missing bill → answer |
 
