@@ -39,6 +39,7 @@ class RouterConfig:
     explain: bool = False
     medical_rules: bool = True
     recommendation_rules: bool = True
+    input_rules: bool = True
 
     @classmethod
     def from_env(cls) -> RouterConfig:
@@ -65,6 +66,7 @@ class RouterConfig:
             timeout_s=_float("ROUTER_TIMEOUT_S", cls.timeout_s),
             history_turns=int(_float("ROUTER_HISTORY_TURNS", cls.history_turns)),
             recommendation_rules=env.get("ROUTER_RECOMMENDATION_RULES", "true").strip().lower() not in ("0", "false", "no", "off"),
+            input_rules=env.get("ROUTER_INPUT_RULES", "true").strip().lower() not in ("0", "false", "no", "off"),
             medical_rules=env.get("ROUTER_MEDICAL_RULES", "true").strip().lower() not in ("0", "false", "no", "off"),
             explain=env.get("ROUTER_EXPLAIN", "").strip().lower() in ("1", "true", "yes", "on"),
         )

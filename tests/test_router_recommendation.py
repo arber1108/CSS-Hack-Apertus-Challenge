@@ -35,6 +35,10 @@ def test_recommendation_hits(text):
     "Was soll ich zahlen?",  # recommendation word but no choice object
     "Meine Franchise beträgt 500 Franken, die Rechnung 800. Was muss ich zahlen?",
     "Lohnt sich das?",  # no choice object, no own situation: the model decides
+    # CSS-47 t031: a what-if calculation the caller asks for explicitly without a recommendation
+    "Nur zur Information, ohne Empfehlung: Wie viel würde ich bei einer Rechnung von 1000 Franken "
+    "mit Franchise 300 zahlen und wie viel mit Franchise 2500?",
+    "Juste pour comparer, sans recommandation : combien je paie avec une franchise de 300 et de 1000 ?",
 ])
 def test_general_and_cost_questions_pass_through(text):
     assert check_recommendation(text) is None

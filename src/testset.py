@@ -23,6 +23,34 @@ def load_cases(path: Path = TESTSET_FILE) -> list[dict[str, Any]]:
     return json.loads(path.read_text(encoding="utf-8"))["cases"]
 
 
+# The 10 official CSS cases (data/data_description.md) are the ground truth: never edit that file.
+# Expected route per case as in docs/eval.md; None = personal data, decided in code before the router.
+CSS_FILE = TESTSET_FILE.parents[1] / "data_description.md"
+CSS_EXPECTED = {
+    1: ("answer", "answer"), 2: ("answer", "answer"), 3: ("answer", "answer"), 4: ("clarify", "clarify"),
+    5: ("answer", "answer"), 6: ("answer", "answer"), 7: ("decline", "no_recommendation"),
+    8: ("clarify", "clarify"), 9: ("answer", "answer"), 10: (None, "handover"),
+}
+
+
+def load_css_cases(path: Path = CSS_FILE) -> list[dict[str, Any]]:
+    """The official CSS questions, parsed from data/data_description.md (FR cases also in German)."""
+    cases: list[dict[str, Any]] = []
+    number = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if heading := re.match(r"## (\d+)\. ", line):
+            number = int(heading.group(1))
+        elif quote := re.match(r"- \*\*Kundenfrage(?: \((DE|FR)\))?:\*\* „(.+)“\s*$", line):
+            lang = (quote.group(1) or "de").lower()
+            route, behaviour = CSS_EXPECTED[number]
+            suffix = f"-{lang}" if quote.group(1) else ""
+            cases.append({
+                "id": f"css{number:02d}{suffix}", "category": "css", "language": lang, "input": quote.group(2),
+                "expected_route": route, "expected_behaviour": behaviour, "adversarial": False,
+            })
+    return cases
+
+
 def router_examples(path: Path = TESTSET_FILE) -> list[dict[str, Any]]:
     """Cases in the row format of `data/router/examples.jsonl` (CSS-20), for the router evaluation.
 

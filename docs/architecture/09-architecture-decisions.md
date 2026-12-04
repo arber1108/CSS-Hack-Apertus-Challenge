@@ -158,7 +158,10 @@
   but **Arber decided on the 8B (4 Dec, 15:47)**: same accuracy, about 3 times faster, no extra
   70B call per turn. The 8B's two costly mistakes (implicit recommendation questions) are covered by
   the deterministic recommendation rule (`src/router/recommendation.py`, switch off with
-  `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. Switching to the 70B:
+  `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. A third rule (`src/router/inputs.py`,
+  guardrails G10-R1..R4, `ROUTER_INPUT_RULES=false`) sends uncomputable numbers (invalid Franchise,
+  contradiction, missing bill or Franchise) to `clarify`; with it the 8B routes all 72 synthetic text
+  cases and all 10 CSS cases correctly (4 Dec, CSS-47). Switching to the 70B:
   `ROUTER_MODEL=apertus-v1-5-70b` ([router-evaluation.md](../router-evaluation.md)).
 - **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
   the model needs `ROUTER_MODEL` only. The 8B is the router (decided 4 Dec); accuracy and latency of both

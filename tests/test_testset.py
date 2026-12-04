@@ -162,3 +162,57 @@ def test_router_run_ends_with_correct_and_wrong_counts():
     assert "Result: 1/3 correct (33.3%), 1 wrong, 1 errors" in text
     assert "WRONG t002 (fr): expected clarify, got answer" in text
     assert "ERROR t003" in text
+
+
+# --- The 10 official CSS cases (data/data_description.md) are the ground truth --------------------
+
+
+def test_all_ten_css_cases_are_parsed():
+    from src.testset import load_css_cases
+
+    css = load_css_cases()
+    assert {int(c["id"][3:5]) for c in css} == set(range(1, 11))
+    assert {c["id"] for c in css if c["language"] == "fr"} == {"css03-fr", "css04-fr"}
+
+
+def test_deterministic_rules_never_contradict_a_css_case():
+    """Every pre-check that fires on an official case must give the label CSS expects."""
+    from src.router.inputs import check_inputs
+    from src.router.medical import check_medical
+    from src.router.recommendation import check_recommendation
+    from src.testset import load_css_cases
+
+    for c in load_css_cases():
+        if c["expected_route"] is None:
+            assert detect_personal_data(c["input"]), c["id"]
+            continue
+        assert not detect_personal_data(c["input"]), c["id"]
+        for check, label in ((check_medical, "emergency"), (check_recommendation, "decline"), (check_inputs, "clarify")):
+            if check(c["input"]):
+                assert label == c["expected_route"], (c["id"], check.__name__)
+
+
+def test_css_gate_fails_loudly_when_an_official_case_breaks():
+    from src.testset import load_css_cases
+    from src.testset_router import css_gate, gate_lines
+
+    expected = {c["input"]: c["expected_route"] for c in load_css_cases()}
+    records, failures = css_gate(lambda text, history: {"label": expected[text]})
+    assert failures == [] and "PASSED" in "\n".join(gate_lines(records, failures))
+
+    def broken(text, history):
+        return {"label": "answer"}  # e.g. a prompt change that breaks case 7 and the clarify cases
+
+    records, failures = css_gate(broken)
+    text = "\n".join(gate_lines(records, failures))
+    assert "FAILED" in text and "css07: expected decline, got answer" in text
+
+
+def test_synthetic_copies_of_css_cases_keep_the_css_label():
+    """Synthetic cases written after a CSS case must not contradict CSS (CSS wins)."""
+    pairs = {"t014": 2, "t005": 6, "t041": 7, "t033": 8, "t039": 4, "t058": 10}
+    from src.testset import CSS_EXPECTED
+
+    by_id = {c["id"]: c for c in CASES}
+    for case_id, number in pairs.items():
+        assert by_id[case_id]["expected_route"] == CSS_EXPECTED[number][0], case_id

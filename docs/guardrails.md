@@ -302,6 +302,18 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
   computed CHF amount (except an example labelled as such), and name the missing slot.
 - **Wording (DE):** "Damit ich das ausrechnen kann: Wie hoch ist Ihre Franchise, und wie viel
   davon ist dieses Jahr schon angerechnet? Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen."
+- **L1 input pre-check (code, `src/router/inputs.py`, before the router model):** four rules give
+  `clarify` with a fixed question in the caller's language (DE/FR/IT), no model call
+  (`reason: "input_rule"`, switch off with `ROUTER_INPUT_RULES=false`). Added for CSS-47, where the 8B
+  routed these to `answer`:
+  - **G10-R1** invalid Franchise: an amount that is neither an adult (300, 500, 1'000, 1'500, 2'000,
+    2'500) nor a child Franchise (0 to 600 in steps of 100), e.g. 350.
+  - **G10-R2** contradiction: more Franchise already used than the Franchise itself.
+  - **G10-R3** bill missing: the caller asks what they pay and names a Franchise but no bill amount
+    (not for general questions about the maximum).
+  - **G10-R4** Franchise missing: the caller asks what they pay and gives amounts but no Franchise
+    amount (not for examples, days or percentages).
+  The calculator (L3) stays the second net for anything the patterns miss.
 - **Tests:** T4, T8; A15, A16, A21.
 
 ### G11 Caller's language and dialect
