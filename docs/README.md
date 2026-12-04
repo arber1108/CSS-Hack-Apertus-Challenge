@@ -7,6 +7,8 @@ Architecture documentation for this submission.
 | `arc42-architecture.md` | The architecture, in the [arc42](https://arc42.org) structure. The long form behind the technical report. |
 | `diagrams/` | Diagram images and sources, referenced from the arc42 document. |
 | `resources.md` | Hackathon resources and credits (CSCS/Keera, Hugging Face, ElevenLabs, Edit with Ava), Apertus v1.5 facts and the model rules. |
+| `stage-1-speech-to-text.md` | Spec for the speech-to-text stage: flow, output JSON, model options, privacy, acceptance criteria. |
+| `stage-2-answer-and-speech.md` | Spec for routing, answer generation, calculator, guardrails (G1 to G9) and optional text to speech. |
 
 ## How this relates to the technical report
 
