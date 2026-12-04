@@ -83,13 +83,12 @@ two are the costly kind (it answers where it must decline).
 equally accurate overall. One run each, no repetition. Which examples the 70B missed (one French,
 one German `answer`) is not in the pasted output; `--save` keeps them.
 
-**Proposed decision (open, Arber decides; default stays the 8B until then):** the 70B is the safer
-router: same accuracy, none of the costly mistakes, and its errors only cost an extra question.
-The price is about 275 ms more median latency (405 against 131 ms) and 1.4 s worst case, which fits
-within the 8 s answer budget of the flow, but it is one more 70B call per turn on a shared
-gateway. Alternative: keep the 8B and let the deterministic recommendation rule catch the two
-mistakes (see below). Because the rule fires only on clear wordings, the 70B stays the choice if
-the router should be right without relying on keyword lists.
+**Decision (Arber, 4 Dec 15:47): the router is the 8B.** Reasons: same accuracy as the 70B
+(96.9 %), about 3 times faster (median 131 against 405.5 ms, slowest 569 against 1413 ms), and no
+extra 70B call per turn on the shared gateway. The 70B was safer on this data (0 costly mistakes
+against 2), so the 8B's costly pattern is covered by the deterministic recommendation rule below
+instead. Keep in mind: the 8B is accurate on this set, the rule is not yet measured on the
+gateway, and the 70B stays one `ROUTER_MODEL` away if the rule turns out to be too narrow.
 
 ### Run 1 (4 Dec, 8B)
 
@@ -134,5 +133,7 @@ check for the few-shots.
 
 ## Decision (CSS-26)
 
-Proposed: 70B as router (see above). **Open: waiting for Arber's decision.** The default stays
-`LLM_NAME_FAST` (8B) until then; switching needs only `ROUTER_MODEL`.
+**8B, decided by Arber on 4 Dec.** Reason and numbers: see "8B against 70B" above. The default is
+`LLM_NAME_FAST` (`apertus-v1-5-8b`); switching to the 70B needs only `ROUTER_MODEL=apertus-v1-5-70b`.
+To confirm the rule on the gateway: `uv run python -m src.router.evaluation --split heldout --models apertus-v1-5-8b --rules --save`
+(expected: no `decline` routed to `answer`).

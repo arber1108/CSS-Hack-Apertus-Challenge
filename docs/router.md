@@ -136,7 +136,7 @@ or run it as its own small service (starts instantly, no STT model):
 |---|---|---|
 | `LLM_BASE_URL` | none, required | Gateway endpoint, shared with the app |
 | `LLM_API_KEY` | none | Team key |
-| `ROUTER_MODEL` | `LLM_NAME_FAST` | **Switch between 8B and 70B here**, e.g. `ROUTER_MODEL=apertus-v1-5-70b`; no code change |
+| `ROUTER_MODEL` | `LLM_NAME_FAST` (the 8B, decided 4 Dec) | **Switch between 8B and 70B here**, e.g. `ROUTER_MODEL=apertus-v1-5-70b`; no code change |
 | `ROUTER_MIN_CONFIDENCE` | `0.6` | Top label below this probability: ask back |
 | `ROUTER_MIN_MARGIN` | `0.3` | Top two labels closer than this: ask back |
 | `ROUTER_TIMEOUT_S` | `20` | Timeout of one call |

@@ -11,7 +11,7 @@
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
 | AD4 | Input flow: one deterministic guardrail (medical emergency), Apertus 8B once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | accepted | 2026-12-04 | Fast and testable, only Apertus at runtime; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor) |
 | AD5 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
-| AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch (8B or 70B) | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; the 8B / 70B choice is made by measurement (CSS-26, open); thresholds are first guesses until tuned (CSS-21) |
+| AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch; **router model: Apertus 8B** (decided 4 Dec, 70B one switch away), deterministic medical and recommendation pre-checks before the model | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; thresholds are first guesses until tuned (CSS-21); the rule lists need extending with real wordings |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -134,8 +134,12 @@
   (labels split into tokens); below `ROUTER_MIN_CONFIDENCE` or `ROUTER_MIN_MARGIN` the label becomes
   `clarify`, except `emergency`, which is never downgraded. The demo page only consumes the endpoint.
 - **Router model, run 2 (4 Dec):** 8B and 70B both 96.9 % on 64 held-out examples; 8B 2 costly
-  mistakes (decline routed to answer), 70B none, median latency 131 against 405 ms. Proposed: 70B as
-  router; **decision open**, default stays the 8B ([router-evaluation.md](../router-evaluation.md)).
+  mistakes (decline routed to answer), 70B none, median latency 131 against 405 ms. The 70B was the safer one on this data,
+  but **Arber decided on the 8B (4 Dec, 15:47)**: same accuracy, about 3 times faster, no extra
+  70B call per turn. The 8B's two costly mistakes (implicit recommendation questions) are covered by
+  the deterministic recommendation rule (`src/router/recommendation.py`, switch off with
+  `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. Switching to the 70B:
+  `ROUTER_MODEL=apertus-v1-5-70b` ([router-evaluation.md](../router-evaluation.md)).
 - **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
   the model needs `ROUTER_MODEL` only. Router accuracy and latency of 8B and 70B are to be measured
   ([router-evaluation.md](../router-evaluation.md)); until then the 8B stays the router as in AD4.
