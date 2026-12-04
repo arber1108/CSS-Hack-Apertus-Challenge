@@ -26,6 +26,9 @@
             "outputPath": {
               "base": "dist/voicebot-widget",
               "browser": ""
+            },
+            "loader": {
+              ".woff2": "dataurl"
             }
           },
           "configurations": {
@@ -38,7 +41,7 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "20kB",
+                  "maximumWarning": "24kB",
                   "maximumError": "26kB"
                 }
               ],

@@ -1,53 +1,54 @@
-/* Demo page only: the widget brings its own styles in its Shadow DOM. */
-html, body { margin: 0; height: 100%; background: #dfe3ea; }
-.phone { position: relative; width: min(100%, 400px); height: min(100dvh, 844px); margin: 0 auto; background: #f3f5f9; }
+/* Demo page only: the widget brings its own styles in its Shadow DOM. Values follow docs/design-standards.md. */
+html, body { margin: 0; height: 100%; background: #f2f2ed; }
+.phone { position: relative; width: min(100%, 400px); height: min(100dvh, 844px); margin: 0 auto; background: #f7f7f4; }
 @media (min-width: 500px) {
   body { display: grid; place-items: center; }
-  .phone { border-radius: 28px; overflow: hidden; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
+  .phone { border-radius: 32px; overflow: hidden; box-shadow: 0 8px 24px rgb(0 50 125 / .16); }
 }
 
-/* Entry view (Figma screen 1, CSS-59): mock of the myCSS bill page. Tokens as in the widget. */
+/* Entry view (Figma screen 1, CSS-59): mock of the myCSS bill page. Tokens as in the widget (voicebot.css). */
 .entry {
-  --primary: #0a4da2; --tint: #e8f0fb; --surface: #fff; --text: #111827; --muted: #4b5563; --line: #d5dbe5;
+  --primary: #00327d; --primary-hover: #002660; --tint: #e6ecf4; --surface: #fff; --surface-alt: #f2f2ed; --text: #00327d; --muted: #4d70a4; --line: #e0e0d8; --focus: #006ba8;
+  --shadow-card: 0 1px 4px rgb(0 50 125 / .08); --shadow-floating: 0 8px 24px rgb(0 50 125 / .16);
   display: flex; flex-direction: column; height: 100%;
-  font: 14px/20px Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font: 15px/22px 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
 }
 .entry[hidden] { display: none; }
 .entry h1, .entry h2, .entry p { margin: 0; }
-.entry svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.entry svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .entry button { font: inherit; cursor: pointer; }
-.entry :focus-visible { outline: 3px solid #6aa1ff; outline-offset: 2px; }
+.entry :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .app-bar { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); flex: none; }
-.wordmark { font-size: 20px; line-height: 28px; font-weight: 600; color: var(--primary); }
+.wordmark { font-size: 22px; line-height: 28px; font-weight: 300; color: var(--primary); }
 .app-bar .avatar { width: 36px; height: 36px; border-radius: 18px; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 600; }
 .body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.greeting h1 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.greeting h1 { font-size: 22px; line-height: 28px; font-weight: 300; }
 .greeting p { color: var(--muted); margin-top: 2px; }
-.bill { background: var(--surface); border-radius: 16px; box-shadow: 0 1px 4px rgb(18 23 38 / .08); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.bill { background: var(--surface); border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shadow-card); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .bill-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.bill-head h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+.bill-head h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
 .bill-head p { font-size: 12px; line-height: 16px; color: var(--muted); margin-top: 2px; }
-.badge { background: var(--tint); color: var(--primary); font-size: 12px; line-height: 16px; font-weight: 500; padding: 2px 8px; border-radius: 10px; }
+.badge { background: var(--tint); color: var(--primary); font-size: 12px; line-height: 16px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
 .row { display: flex; gap: 12px; align-items: center; padding: 6px 8px; }
 .row span:first-child { flex: 1; }
 .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.row.total { background: var(--tint); border-radius: 8px; font-weight: 600; }
+.row.total { background: var(--tint); border-radius: 8px; font-weight: 700; }
 .row.total .num { color: var(--primary); }
 .row.muted { color: var(--muted); }
 .progress { display: flex; flex-direction: column; gap: 6px; }
-.progress-label { font-size: 12px; line-height: 16px; font-weight: 500; }
+.progress-label { font-size: 12px; line-height: 16px; font-weight: 600; }
 .track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .used { width: 48%; height: 100%; border-radius: 4px; background: var(--primary); } /* 1'200 of 2'500 */
 .progress-note { font-size: 12px; line-height: 16px; color: var(--muted); }
 .assistant-card { background: var(--primary); color: #fff; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .assistant-row { display: flex; gap: 12px; align-items: flex-start; }
-.assistant-row h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+.assistant-row h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
 .assistant-row p { font-size: 13px; line-height: 18px; margin-top: 2px; }
 .icon-badge { flex: none; width: 40px; height: 40px; border-radius: 20px; background: rgb(255 255 255 / .18); display: grid; place-items: center; }
-.entry .start { min-height: 48px; border: 0; border-radius: 24px; background: var(--surface); color: var(--primary); font-size: 16px; line-height: 24px; font-weight: 600; }
-.fab { position: absolute; right: 16px; bottom: 80px; width: 56px; height: 56px; border: 0; border-radius: 28px; background: var(--primary); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 18px rgb(18 23 38 / .2); }
+.entry .start { min-height: 48px; border: 0; border-radius: 999px; background: var(--surface); color: var(--primary); font-size: 15px; line-height: 20px; font-weight: 600; }
+.fab { position: absolute; right: 16px; bottom: 80px; width: 56px; height: 56px; border: 0; border-radius: 28px; background: var(--primary); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-floating); }
 .fab svg { width: 26px; height: 26px; }
 .tabs { flex: none; display: flex; justify-content: space-between; height: 64px; padding: 0 12px; background: var(--surface); border-top: 1px solid var(--line); }
-.tabs span { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted); }
+.tabs span { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); }
 .tabs .active { color: var(--primary); }

@@ -350,9 +350,9 @@ describe('Voicebot consent banner (CSS-38)', () => {
 });
 
 describe('Voicebot transparency screen (CSS-59, Figma screen 9)', () => {
-  it('opens from the chat footer and goes back to the conversation', async () => {
+  it('opens from the header info button and goes back to the conversation', async () => {
     const { fixture, root } = await setup();
-    root().querySelector<HTMLButtonElement>('.footer .about-link')!.click();
+    root().querySelector<HTMLButtonElement>('.header .about-link')!.click();
     await fixture.whenStable();
     expect(root().querySelector('.about-title')?.textContent).toContain('So arbeitet der Assistent');
     expect(root().querySelectorAll('.about .factor').length).toBe(4);

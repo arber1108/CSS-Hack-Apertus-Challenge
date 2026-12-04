@@ -4,6 +4,7 @@ import { createApplication } from '@angular/platform-browser';
 
 import { AnswerChatBackend } from './app/answer-backend';
 import { CHAT_BACKEND } from './app/chat-backend';
+import { registerFont } from './app/font';
 import { SttChatBackend } from './app/stt-backend';
 import { Voicebot } from './app/voicebot';
 
@@ -15,6 +16,8 @@ import { Voicebot } from './app/voicebot';
  * Default (MVP): questions go to POST /api/answer (voice: /api/stt first). Flag `?stt-only` in the
  * host page URL: the bot only shows the transcription (stage 1 test).
  */
+registerFont();
+
 const useAnswerApi = !new URLSearchParams(location.search).has('stt-only');
 
 createApplication({
