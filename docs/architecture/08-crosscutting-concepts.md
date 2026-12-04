@@ -93,11 +93,13 @@ conversation**.
 
 | Asset | Version | Role (dev / runtime) | Licence | Where it runs |
 | --- | --- | --- | --- | --- |
-| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option; eval only: fact-check judge, 70B or 8B (`src/fact_check.py`, AD9) | **TODO** | CSCS, through the Keera Gateway |
+| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option; eval only: fact-check judge, 70B or 8B (`src/fact_check.py`, AD9) | Apache-2.0 plus the Apertus Acceptable Use Policy (gated on Hugging Face) | CSCS, through the Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` (dense embeddings, 1024 dim) | runtime, embeddings for the hybrid search (CSS-50, `src/retrieval/`); open weights, no external API | MIT | local, `sentence-transformers` on CPU/GPU in our own process |
-| **TODO** | | | | |
+| ElevenLabs text to speech | **TODO** model/version | development only: synthetic test audio (`data/synthetic_audio/`, CSS-46); never at runtime (AD2) | proprietary | ElevenLabs cloud, invented text only |
+| Claude (Anthropic), via Claude Code | **TODO** exact model versions per team member | development only: coding assistant for code, docs and tests; never at runtime | proprietary | Anthropic cloud, public repo content only |
+| **TODO** other development assistants used by team members | | development only | | |
 
 ## 8.7 Configuration
 

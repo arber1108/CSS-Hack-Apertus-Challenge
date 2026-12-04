@@ -48,7 +48,7 @@ describe('SttChatBackend', () => {
     const fetchFn = async () => { throw new TypeError('network'); };
     const reply = await new SttChatBackend(fetchFn as typeof fetch).send(audio, ctx);
     expect(reply.error).toBe(true);
-    expect(reply.text).toContain('nicht erreichbar');
+    expect(reply.text).toContain('Server');
   });
 
   it('does not call the server for text yet', async () => {
@@ -61,7 +61,7 @@ describe('SttChatBackend', () => {
 
 describe('toReply', () => {
   it('asks to repeat when the model is unsure', () => {
-    expect(toReply(result({ needs_repeat: true }), ctx).text).toContain('wiederholen');
+    expect(toReply(result({ needs_repeat: true }), ctx).text).toContain('noch einmal');
   });
 
   it('warns about personal data', () => {

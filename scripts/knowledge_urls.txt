@@ -15,3 +15,12 @@ bag-selbstbehalt-arzneimittel   de  https://www.bag.admin.ch/de/differenzierter-
 bag-faq-praemien-kosten         de  https://www.bag.admin.ch/de/praemien-und-kosten-antworten-auf-haeufige-fragen  Häufige Fragen, Versicherungsmodelle, Links zu priminfo.ch
 bag-wichtigste-in-kuerze        de  https://www.bag.admin.ch/de/krankenversicherung-das-wichtigste-in-kuerze  Grundlagen der Grundversicherung
 css-berechnung-kostenbeteiligung  de  https://consent-rm1.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf  Rechenbeispiele; Behandlungsdatum massgebend, Art. 103 Abs. 3 KVV (Frage 6)
+
+# CSS-23/CSS-49 (4 Dec 2026): maternity exemption, the change from 1 Jan 2027, medicines, IT/FR originals.
+# Catalogue with reasons for every page: docs/knowledge-sources.md. 2027 changes are named in the topic.
+bag-mutterschaft                de  https://www.bag.admin.ch/de/krankenversicherung-leistungen-bei-mutterschaft  Mutterschaft: befreit ab 13. SSW bis 31.12.2026, ab 1.1.2027 ab erstem Tag der Schwangerschaft (Frage 3, 5, 6)
+bag-fr-maternite                fr  https://www.bag.admin.ch/fr/assurance-maladie-prestations-en-cas-de-maternite  Maternité: exemption de la participation aux coûts, changement au 1.1.2027 (Frage 3)
+bag-kostendaempfung-paket-2     de  https://www.bag.admin.ch/de/kvg-anderung-massnahmen-zur-kostendaempfung-paket-2  Änderungen ab 1.1.2027 (Bundesrat 25.11.2026): Kostenbeteiligung bei Mutterschaft (Frage 6)
+bag-it-partecipazione-costi     it  https://www.bag.admin.ch/it/assicurazione-malattie-partecipazione-ai-costi-per-assicurati-domiciliati-in-svizzera  Franchigia, aliquota percentuale, importo massimo, contributo ospedaliero (IT, Fragen 1-5)
+bag-fr-quote-part-medicaments   fr  https://www.bag.admin.ch/fr/quote-part-differenciee-pour-les-medicaments  Quote-part 10 % / 40 % pour les médicaments (FR, Frage 5)
+bag-it-aliquota-medicamenti     it  https://www.bag.admin.ch/it/aliquota-percentuale-differenziata-sui-medicamenti  Aliquota percentuale 10 % / 40 % sui medicamenti (IT, Frage 5)

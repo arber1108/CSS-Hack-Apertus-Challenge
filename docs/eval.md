@@ -107,6 +107,10 @@ when the behaviour is right, `must_include` / `must_not_include` hold on the tex
 expected source is cited and the calculator amounts match. Needs `.env`. Add a row to the results
 table above after each run.
 
+Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 0.2 | 70b 9.8 (24k)]`
+(`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
+run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,
@@ -291,6 +295,12 @@ Top 5 pieces (BM25 + bge-m3) instead of the full context: T1–T10 10/10; text s
 20:20). Open: t008, t073 (answer lacks "Kalenderjahr"/"pro Jahr"), t010 (misses 40 % on generics), t013 (10 %), t021
 (forbidden "1970"), t027 (8B rejects the amounts, unrelated), t059 (handover text lacks "Franchise"). Gate met, so
 `RETRIEVAL` is on by default; `RETRIEVAL=off` returns to the full context.
+
+**A/B on one commit (2026-12-04 ~21:00 and 21:10, main with PR 92 and PR 90, Arber's laptop, `src.answer_eval`).**
+`RETRIEVAL` on: T1–T10 10/10, text set 63/80, 11 cases "no expected source cited" (expected source `bag-kostenbeteiligung`
+or `bag-wahlfranchisen`, which came last in the prompt). `RETRIEVAL=off`: 10/10 and 72/80 (open t001, t007, t010, t012, t013,
+t020, t027, t059). Retrieval was worse on this commit, so it is off by default again; fix tried: same source order as the full context (run 3 below).
+Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the full context): T1–T10 10/10, text set 69/80 (open t008, t009, t019, t020 no expected source cited; t010, t011, t013, t021, t027, t059, t072). Better than 63, still below 72 without retrieval, and not faster (answers 7–14 s). Retrieval stays off by default.
 
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.

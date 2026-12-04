@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { BotReply, CHAT_BACKEND, ChatBackend, ChatContext } from './chat-backend';
 import { CHAT_STORE, LocalChatStore, STORE_KEY } from './chat-store';
 import { MemoryStorage } from './memory-storage.testing';
-import { ChatMessage, Voicebot, recentHistory } from './voicebot';
+import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
   calls: unknown[] = [];
@@ -37,6 +37,11 @@ async function setup(lang = 'de', accept = true, inputs: Record<string, string> 
     await fixture.whenStable();
   }
   return { fixture, backend, root, storage };
+}
+
+async function askSuggestion(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
+  root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+  await fixture.whenStable();
 }
 
 describe('Voicebot', () => {
