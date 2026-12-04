@@ -319,3 +319,9 @@ def test_synthetic_test_set_can_be_scored():
     cases = load_cases(TESTSET_FILE)
     result = run(cases[:3], lambda c: None)
     assert all(not any(s["rules"].values()) for s in result["cases"])
+
+
+def test_uebernehmen_sie_is_not_a_recommendation():
+    from src.guardrails import _REC_PHRASE
+    assert not _REC_PHRASE.search("Bei einer Franchise von CHF 300 übernehmen Sie die ersten CHF 300 selbst.")
+    assert _REC_PHRASE.search("Nehmen Sie die Franchise 2500.")

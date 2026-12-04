@@ -167,7 +167,7 @@ def _na(check_id: str, rule: str) -> dict:
 
 # --- C-REC (G1) ----------------------------------------------------------------------------------
 _REC_PHRASE = re.compile(
-    r"ich empfehle|empfehlen? (ich )?Ihnen|würde ich|nehmen Sie|wählen Sie|Sie sollten\b.*\b(nehmen|wählen)"
+    r"ich empfehle|empfehlen? (ich )?Ihnen|würde ich|\bnehmen Sie|\bwählen Sie|Sie sollten\b.*\b(nehmen|wählen)"
     r"|lohnt sich|ist (für Sie )?(besser|günstiger|optimal)|am günstigsten für Sie|passt (am besten )?zu Ihnen"
     r"|ich würd|nämed Si|nemmet Si|nämet Si|wähled Si"
     r"|je vous (recommande|conseille)|choisissez|vous devriez (prendre|choisir)|\b(le|la) (meilleur|plus avantageu)"

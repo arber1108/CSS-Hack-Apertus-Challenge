@@ -68,11 +68,21 @@ _STEP_LABELS = {
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
 }
+# G5: fixed assumptions and "your statement can differ" note for every calculation (C-ASM).
+_CALC_NOTES = {
+    "de": (["Erwachsene Person, Kalenderjahr 2026, die Leistung ist von der Grundversicherung gedeckt."],
+           "Ihre Abrechnung kann abweichen."),
+    "fr": (["Personne adulte, année civile 2026, la prestation est couverte par l'assurance de base."],
+           "Votre décompte peut différer."),
+    "it": (["Persona adulta, anno civile 2026, la prestazione è coperta dall'assicurazione di base."],
+           "Il suo conteggio può differire."),
+}
 _DECLINE_BRIEF = (
     "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. First "
     "sentence: say that you cannot recommend which one fits. Then at most 4 neutral factors from the "
     "sources, one short sentence each, as lines starting with '- '. Then name the official "
-    "Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277 for personal advice."
+    "Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277 for personal advice. "
+    "At most 100 words in total."
 )
 
 ANSWER_SCHEMA = {
@@ -235,7 +245,9 @@ def calculator_inputs(text: str, llm: JsonCall) -> dict | None:
     """
     data = llm([{"role": "system", "content": _CALC_PROMPT},
                 {"role": "user", "content": f"<caller>\n{text}\n</caller>"}], CALC_SCHEMA, True)
-    if not data.get("needs_calculation"):
+    # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
+    # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
+    if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
         return None
     said = all_numbers(text) | {Decimal(str(a)).normalize() for a in extract_amounts(text)}
     args: dict[str, Any] = {}
@@ -295,9 +307,9 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
         "language": language,
         "answer_text": answer_text,
         "calculation": calculation_table(calc, lang) if calc else [],
-        "assumptions": list(data.get("assumptions") or []),
+        "assumptions": list(data.get("assumptions") or (_CALC_NOTES.get(lang, _CALC_NOTES["de"])[0] if calc else [])),
         "sources": cite(cited),
-        "uncertainty": data.get("uncertainty"),
+        "uncertainty": data.get("uncertainty") or (_CALC_NOTES.get(lang, _CALC_NOTES["de"])[1] if calc else None),
         "handover": None,
         "guardrails_triggered": ["G1"] if behaviour == "no_recommendation" else [],
         "not_sure_reasons": [],

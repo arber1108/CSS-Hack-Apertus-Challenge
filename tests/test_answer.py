@@ -141,3 +141,9 @@ def test_parse_json_and_table():
 
 def test_calculator_inputs_none_when_no_calculation():
     assert calculator_inputs("Was ist eine Franchise?", llm()) is None
+
+
+def test_bill_and_franchise_said_calculates_even_if_8b_says_no():
+    text = "Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise dreihundert Franken ist, was zahle ich zuerst?"
+    fake = lambda messages, schema, fast: {"needs_calculation": False, "bill": 1000, "deductible": 300}
+    assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}
