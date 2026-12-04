@@ -49,6 +49,16 @@ question, the microphone, "new chat" or the "Stopp" button under the answer stop
 request; the server then stops generating. Nothing is stored or logged. If TTS is off, still loading
 or fails, `/api/tts` answers 503 and the widget stays silent: the text answer is unaffected.
 
+**Barge-in while the bot speaks (CSS-64).** The user presses the microphone while an answer is read
+aloud. In the same click, before the browser asks for the microphone, the widget silences all
+scheduled audio and aborts the `/api/tts` request, also when it is still waiting for the first
+chunk. On the server, Starlette sees the disconnect and cancels the stream; the wait for the next
+chunk is abandoned instead of awaited, so the synthesis is cancelled at once and the TTS worker
+stops after the chunk it is making. The next question does not queue behind the old answer. The
+conversation is untouched: the answer text stays on screen and goes out as history with the next
+turn (last 5 exchanges, CSS-27), so the bot still knows what it said. While a text answer is still
+being made, the input is locked; interrupting that step is not built yet.
+
 ## 6.1 Sourced answer to a spoken question about the sample bill
 
 > Happy path, end to end: audio in → transcript → retrieval → answer with

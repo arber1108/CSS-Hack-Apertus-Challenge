@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend } from './chat-backend';
+import { Recorder } from './recorder';
 import { TtsPlayer } from './tts-player';
 import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
 
@@ -90,6 +91,34 @@ describe('Voicebot', () => {
     await fixture.whenStable();
     expect(play).toHaveBeenCalledWith('Die Franchise ist 300 Franken.', 'de', expect.any(String));
     play.mockRestore();
+  });
+
+  it('stops reading aloud the moment the user presses the mic, and keeps the conversation (CSS-64)', async () => {
+    const order: string[] = [];
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockReturnValue(new Promise(() => {})); // still speaking
+    const stop = vi.spyOn(TtsPlayer.prototype, 'stop').mockImplementation(() => void order.push('stop'));
+    const start = vi.spyOn(Recorder.prototype, 'start').mockImplementation(async () => void order.push('mic'));
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Die Franchise ist 300 Franken.', speech: 'Die Franchise ist 300 Franken.', lang: 'de' };
+    await askSuggestion(fixture, root);
+    const bot = fixture.componentInstance as unknown as {
+      playingId(): number | null;
+      messages(): ChatMessage[];
+      startRecording(): Promise<void>;
+      mode(): string;
+    };
+    expect(bot.playingId()).not.toBeNull(); // the answer is being read aloud
+    const before = bot.messages();
+    order.length = 0;
+
+    await bot.startRecording();
+
+    expect(order).toEqual(['stop', 'mic']); // silence first, before the browser even asks for the mic
+    expect(bot.playingId()).toBeNull();
+    expect(bot.mode()).toBe('listening');
+    expect(bot.messages()).toEqual(before); // question and answer stay, and go out as history next turn
+    expect(recentHistory(bot.messages())).toHaveLength(2);
+    [play, stop, start].forEach((s) => s.mockRestore());
   });
 
   it('does not read errors aloud', async () => {

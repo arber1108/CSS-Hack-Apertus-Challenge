@@ -23,6 +23,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import anyio.to_thread
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -240,9 +241,11 @@ def text_to_speech(body: TtsRequest, request: Request) -> StreamingResponse:
         yield wav_header(tts.sample_rate)
         synthesis = tts.start(sentences, language)
         try:
-            # On client disconnect (stop button) Starlette cancels this generator: the finally block
-            # stops synthesis at once, so the next request does not queue behind the old answer.
-            while (chunk := await run_in_threadpool(synthesis.next_chunk)) is not None:
+            # On client disconnect (stop button, barge-in CSS-64) Starlette cancels this generator.
+            # abandon_on_cancel: do not wait for the chunk the model is making right now, run the
+            # finally block at once, so synthesis stops and the next request does not queue behind
+            # the old answer. cancel() also wakes the abandoned reader thread.
+            while (chunk := await anyio.to_thread.run_sync(synthesis.next_chunk, abandon_on_cancel=True)) is not None:
                 yield chunk
         except Exception:
             log.exception("TTS failed")  # no text in logs; the stream just ends
