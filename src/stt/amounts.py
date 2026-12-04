@@ -101,17 +101,22 @@ def extract_amounts(text: str) -> list[float | int]:
     amounts: list[float | int] = []
     i = 0
     while i < len(tokens):
-        start, values = i, []
+        start, values, digits = i, [], False
         while i < len(tokens):
             tok = tokens[i]
             d = _digit_value(tok)
             w = None if d is not None else _word_values(tok)
             if d is not None:
+                if values:  # a written number stands alone: "300 2500" or "300 und 2'500" are two amounts
+                    break
                 values.append(d)
+                digits = True
             elif w is not None:
+                if digits:
+                    break
                 values.extend(v for v in w if v is not None)
-            elif tok in ("und", "et", "e") and values and i + 1 < len(tokens) and (
-                _word_values(tokens[i + 1]) or _digit_value(tokens[i + 1]) is not None
+            elif tok in ("und", "et", "e") and values and not digits and i + 1 < len(tokens) and (
+                _word_values(tokens[i + 1])
             ):
                 pass
             else:
