@@ -7,16 +7,19 @@ its source file. **[verify]** = not yet backed by a source in the knowledge base
 
 | Rule | Value | Source |
 |---|---|---|
-| Ordinary deductible (Franchise), adults | CHF 300 per year | `bag-kostenbeteiligung` |
+| Legal basis | KVG Art. 64; KVV Art. 93, 103, 104 | `law-kvg-art-64`, `law-kvv-art-93-103-104` |
+| Ordinary deductible (Franchise), adults | CHF 300 per calendar year | `bag-kostenbeteiligung`, `law-kvv-art-93-103-104` |
 | Selectable deductibles, adults | between CHF 300 and CHF 2500; higher deductible, lower premium | `bag-faq-praemien-kosten`, `bag-wahlfranchisen` |
 | Deductible, children and youth up to 18 | CHF 0 (ordinary), selectable up to CHF 600 | `bag-faq-praemien-kosten` |
+| Maximum cost sharing, adult with CHF 300 deductible | CHF 1'000 per calendar year (300 + 700), plus hospital contribution | `bag-faq-kostenbeteiligung-2022` |
+| Insurer-specific models | Some models differ, e.g. CSS Multimed: co-payment cap CHF 400 instead of 700. The bot explains the legal standard and says that the own policy may differ | `css-kostenbeteiligung`, `css-krankenkasse-erklaert` |
 | Co-payment (Selbstbehalt) | 10 % of the costs **above** the deductible | `bag-kostenbeteiligung` |
 | Annual cap on co-payment | CHF 700 adults, CHF 350 children/youth up to 18 | `bag-kostenbeteiligung` |
 | Higher co-payment | 40 % on certain medicines (counts only partly towards the cap) | `bag-kostenbeteiligung`, `bag-selbstbehalt-arzneimittel` |
 | Hospital contribution | CHF 15 per day; not for children/youth up to 18, young adults up to 25 in education, maternity | `bag-kostenbeteiligung` |
 | Exempt from cost sharing | specific maternity services; certain prevention measures | `bag-kostenbeteiligung` |
 | Changing the deductible | only at the start of a calendar year | `bag-wahlfranchisen` |
-| Which year a cost counts to (test case 6) | **[verify]** treatment date vs. bill date | none yet |
+| Which year a cost counts to (test case 6) | The **treatment date** decides, not the bill date: a December treatment counts to that year's deductible even if billed in January (Art. 103 Abs. 3 KVV) | `law-kvv-art-93-103-104`, `bag-faq-kostenbeteiligung-2022` |
 
 ### Calculator (deterministic, never in the LLM)
 
@@ -31,8 +34,13 @@ insurer_pays      = bill - insured_pays
 
 Unit test cases:
 - Test cases 2/9: bill 1000, deductible 300, nothing used → insured pays **370** (300 + 70), insurer 630.
-- Sample bill (`data/synthetic_leistungsabrechnung*.pdf`): 1'200.00 entirely within the deductible.
+- Sample bill 1 (`data/synthetic_leistungsabrechnung.pdf`, Anna): bill 1'200, deductible 500, nothing used → insured pays **570** (500 + 70), insurer 630.
+- Sample bill 2 (`data/synthetic_leistungsabrechnung_v2.pdf`, Lea): bill 1'200, deductible 2'500 → insured pays **1'200**, insurer 0, deductible still open 1'300.
+- Both bills as text: `src/knowledge/challenge-sample-bills.md`.
 - Cap: bill 20'000, deductible 300 → copay 700 (not 1'970).
+- CSS example (`css-kostenbeteiligung`): bill 450, deductible 300 → 300 + 15 = **315**.
+
+> **Do not recommend:** CSS pages advise e.g. "under CHF 2'000 costs take the CHF 2'500 deductible". Those passages were left out of the knowledge base on purpose (test case 7).
 
 ## Behaviours
 
@@ -46,10 +54,15 @@ Unit test cases:
 
 ## Handover channels
 
-From the CSS presentation. **[verify on css.ch before building them in]**
+Verified on css.ch (4 Dec 2026). Sources: `css-kontakt-medizinischer-rat`.
 
-- Customer service centre: Mon–Fri 8:00–18:00, 0844 277 277
-- 24/7 medical advice: +41 58 277 77 77
+| Channel | When | Contact |
+|---|---|---|
+| Customer service centre | Questions about own bills, contract, personal data (`handover`) | 0844 277 277, Mon–Fri 8:00–18:00 |
+| Telemedicine centre, 24/7 | Medical questions (`medical_referral`); first consultation free | +41 58 277 77 77 |
+| Kids Line, 24/7 | Medical questions about children up to 18 | 0800 444 333 |
+| myCSS app / portal | See own statements and annual overview | my.css.ch |
+| Official premium comparison | Choosing a deductible or model (`no_recommendation`) | priminfo.admin.ch [add source] |
 
 ## Terms DE / FR / IT
 

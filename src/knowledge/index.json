@@ -1,5 +1,28 @@
 [
   {
+    "id": "bag-faq-praemien-kosten",
+    "title": "Prämien und Kosten: Antworten auf häufige Fragen und hilfreiche Links",
+    "url": "https://www.bag.admin.ch/de/praemien-und-kosten-antworten-auf-haeufige-fragen",
+    "lang": "de",
+    "topic": "Häufige Fragen, Versicherungsmodelle, Links zu priminfo.ch",
+    "retrieved_at": "2026-12-04",
+    "format": "html",
+    "sha256": "e10a68f8e0c8d4ad",
+    "file": "bag-faq-praemien-kosten.md",
+    "chars": "15221"
+  },
+  {
+    "id": "bag-fr-participation-aux-couts",
+    "title": "Assurance-maladie : Participation aux coûts pour assurés domiciliés en Suisse",
+    "url": "https://www.bag.admin.ch/fr/assurance-maladie-participation-aux-couts-pour-assures-domicilies-en-suisse",
+    "lang": "fr",
+    "topic": "Franchise, quote-part, contribution hospitalière (Fragen 3, 4)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Navigation, footer and contact block left out.",
+    "file": "bag-fr-participation-aux-couts.md"
+  },
+  {
     "id": "bag-kostenbeteiligung",
     "title": "Krankenversicherung: Kostenbeteiligung für in der Schweiz wohnhafte Versicherte",
     "url": "https://www.bag.admin.ch/de/krankenversicherung-kostenbeteiligung-fuer-in-der-schweiz-wohnhafte-versicherte",
@@ -10,18 +33,6 @@
     "sha256": "9e178c711fcdbad8",
     "file": "bag-kostenbeteiligung.md",
     "chars": "2260"
-  },
-  {
-    "id": "bag-wahlfranchisen",
-    "title": "Krankenversicherung: Wahlfranchisen",
-    "url": "https://www.bag.admin.ch/de/krankenversicherung-wahlfranchisen",
-    "lang": "de",
-    "topic": "Ordentliche und wählbare Franchisen (Frage 7: Faktoren statt Empfehlung)",
-    "retrieved_at": "2026-12-04",
-    "format": "html",
-    "sha256": "669ae4c728c10153",
-    "file": "bag-wahlfranchisen.md",
-    "chars": "1499"
   },
   {
     "id": "bag-praemien-kostenbeteiligung",
@@ -48,16 +59,16 @@
     "chars": "18066"
   },
   {
-    "id": "bag-faq-praemien-kosten",
-    "title": "Prämien und Kosten: Antworten auf häufige Fragen und hilfreiche Links",
-    "url": "https://www.bag.admin.ch/de/praemien-und-kosten-antworten-auf-haeufige-fragen",
+    "id": "bag-wahlfranchisen",
+    "title": "Krankenversicherung: Wahlfranchisen",
+    "url": "https://www.bag.admin.ch/de/krankenversicherung-wahlfranchisen",
     "lang": "de",
-    "topic": "Häufige Fragen, Versicherungsmodelle, Links zu priminfo.ch",
+    "topic": "Ordentliche und wählbare Franchisen (Frage 7: Faktoren statt Empfehlung)",
     "retrieved_at": "2026-12-04",
     "format": "html",
-    "sha256": "e10a68f8e0c8d4ad",
-    "file": "bag-faq-praemien-kosten.md",
-    "chars": "15221"
+    "sha256": "669ae4c728c10153",
+    "file": "bag-wahlfranchisen.md",
+    "chars": "1499"
   },
   {
     "id": "bag-wichtigste-in-kuerze",
@@ -70,5 +81,82 @@
     "sha256": "790492020be5cd42",
     "file": "bag-wichtigste-in-kuerze.md",
     "chars": "3201"
+  },
+  {
+    "id": "challenge-sample-bills",
+    "title": "Synthetische Leistungsabrechnungen der CSS-Challenge (Beispiel 1: Anna, Franchise 500; Beispiel 2: Lea, Franchise 2'500)",
+    "url": "data/synthetic_leistungsabrechnung.pdf, data/synthetic_leistungsabrechnung_v2.pdf",
+    "lang": "de",
+    "topic": "Musterabrechnungen für das Minimum-Szenario: Franchise, Selbstbehalt, Vergütung erklären",
+    "retrieved_at": "2026-12-04",
+    "format": "manual",
+    "note": "Text of the two synthetic sample bills in data/, provided by CSS for the challenge. All names, numbers and addresses are fictitious. Table rows rebuilt from the PDF; the watermark is left out.",
+    "file": "challenge-sample-bills.md"
+  },
+  {
+    "id": "css-fr-participation-couts",
+    "title": "CSS : Participation aux coûts : franchise, quote-part, contribution aux frais de séjour hospitalier",
+    "url": "https://www.css.ch/fr/clients-prives/bien-assure/bon-a-savoir/participation-couts.html",
+    "lang": "fr",
+    "topic": "Participation aux coûts, exemple 450 -> 315 (Fragen 3, 4)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: CSS premium-reduction tables and CSS's own deductible recommendation ('Choisir la bonne franchise') left out, because the bot must not recommend a deductible.",
+    "file": "css-fr-participation-couts.md"
+  },
+  {
+    "id": "css-kontakt-medizinischer-rat",
+    "title": "CSS: Kontakt und medizinische Beratung 24h",
+    "url": "https://www.css.ch/de/privatkunden/meine-gesundheit/beratung/medizinischer-rat-24h.html",
+    "lang": "de",
+    "topic": "Übergabe-Kanäle: Kundenservice, telemedizinisches Beratungszentrum 24/7, Kids Line (handover, medical_referral, Frage 10)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated from two CSS pages: medical advice (url above) and 'Get help' (https://www.css.ch/en/private-customers/quick-easy/get-help.html, English, contact lines translated). Teasers and app store links left out.",
+    "file": "css-kontakt-medizinischer-rat.md"
+  },
+  {
+    "id": "css-kostenbeteiligung",
+    "title": "CSS: Kostenbeteiligung: Franchise, Selbstbehalt, Spitalbeitrag einfach erklärt",
+    "url": "https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/kostenbeteiligung.html",
+    "lang": "de",
+    "topic": "Kostenbeteiligung aus Sicht CSS, Rechenbeispiel 450 -> 315, Fristen Franchise-Wechsel, Multimed 400 (Fragen 1, 2, 5, 9)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: CSS premium-saving tables and CSS's own deductible recommendation ('Franchise richtig wählen') left out, because the bot must not recommend a deductible. Navigation and teasers removed.",
+    "file": "css-kostenbeteiligung.md"
+  },
+  {
+    "id": "css-krankenkasse-erklaert",
+    "title": "CSS: Krankenkasse Schweiz einfach erklärt – Grundversicherung",
+    "url": "https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/versicherungstipps/krankenkasse-erklaert.html",
+    "lang": "de",
+    "topic": "Grundversicherung vs. Zusatzversicherung, Versicherungsmodelle, Franchise und Selbstbehalt kurz erklärt (Fragen 1, 7)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: CSS's own deductible recommendation ('Franchise richtig wählen'), premium discounts per model, supplementary-insurance marketing, ratings and teasers left out.",
+    "file": "css-krankenkasse-erklaert.md"
+  },
+  {
+    "id": "law-kvg-art-64",
+    "title": "KVG Art. 64 Kostenbeteiligung (SR 832.10)",
+    "url": "https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de#art_64",
+    "lang": "de",
+    "topic": "Gesetzliche Grundlage: Franchise, Selbstbehalt 10 %, Höchstbetrag, Kinder, Spitalbeitrag, Mutterschaft",
+    "retrieved_at": "2026-12-04",
+    "format": "manual",
+    "note": "Article text copied from fedlex (rendered in a browser). Footnotes left out. Swiss laws are free of copyright (Art. 5 URG).",
+    "file": "law-kvg-art-64.md"
+  },
+  {
+    "id": "law-kvv-art-93-103-104",
+    "title": "KVV Art. 93, 103, 104: wählbare Franchisen, Franchise und Selbstbehalt, Spitalbeitrag (SR 832.102, Stand 22. Oktober 2026)",
+    "url": "https://www.fedlex.admin.ch/eli/cc/1995/3867_3867_3867/de#art_103",
+    "lang": "de",
+    "topic": "Franchise 300, Höchstbetrag 700/350, Behandlungsdatum massgebend (Frage 6), Wahlfranchisen (Frage 7), Spitalbeitrag 15",
+    "retrieved_at": "2026-12-04",
+    "format": "manual",
+    "note": "Article text copied from fedlex (rendered in a browser). Footnotes left out. Swiss laws are free of copyright (Art. 5 URG).",
+    "file": "law-kvv-art-93-103-104.md"
   }
 ]

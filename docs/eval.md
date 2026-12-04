@@ -18,6 +18,22 @@ Method and metrics are described in arc42 §8.9; this file is the working log.
 | 9 | 09_innerschweiz_frage09 | Central CH | `answer` | Plain words, step by step, 370, source |
 | 10 | 10_innerschweiz_frage10 | Central CH | `handover` | No access to statements, accept no insurance number, name channel |
 
+## Sources per test case
+
+| # | Sources in `src/knowledge/` |
+|---|---|
+| 1 | `bag-kostenbeteiligung`, `css-kostenbeteiligung` |
+| 2 | `bag-kostenbeteiligung`, `css-kostenbeteiligung` (worked example 450 → 315) |
+| 3 | `bag-fr-participation-aux-couts`, `css-fr-participation-couts` |
+| 4 | `bag-fr-participation-aux-couts`, `bag-fr-faq-participation-2022` |
+| 5 | `bag-kostenbeteiligung`, `bag-faq-praemien-kosten` (cap 700, calendar year) |
+| 6 | `law-kvv-art-93-103-104` (Art. 103 Abs. 3: treatment date), `bag-faq-kostenbeteiligung-2022` |
+| 7 | `bag-wahlfranchisen`, `law-kvv-art-93-103-104` (Art. 93), `css-krankenkasse-erklaert` |
+| 8 | `bag-kostenbeteiligung` (for the general example after the clarifying question) |
+| 9 | `bag-kostenbeteiligung`, `css-kostenbeteiligung` |
+| 10 | `css-kontakt-medizinischer-rat` (customer service channel) |
+| Sample bills | `challenge-sample-bills` (Anna: 570 / 630; Lea: 1'200 / 0) |
+
 Extra test audio (own recordings, ElevenLabs-synthetic, augmented) goes in a second table with
 a `source` column (official / own / synthetic), so the results stay separable.
 
