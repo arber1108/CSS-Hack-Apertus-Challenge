@@ -58,7 +58,7 @@ Diese zusätzlichen, realistisch formulierten Fälle prüfen ungewöhnliche Eing
 
 ### SYN-EDGE-01 · Zahl selbst korrigiert · `answer`
 
-**Sprechtext:** Meine Franchise ist dreihundert Franken – nein, Entschuldigung, fünfhundert. Die anerkannte Rechnung beträgt achthundert Franken. Was zahle ich selbst?
+**Sprechtext:** Meine Franchise ist dreihundert Franken, nein, Entschuldigung, fünfhundert. Die anerkannte Rechnung beträgt achthundert Franken. Was zahle ich selbst?
 
 ### SYN-EDGE-02 · Franchise teilweise verbraucht · `answer`
 
