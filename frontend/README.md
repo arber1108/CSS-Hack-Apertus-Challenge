@@ -4,8 +4,12 @@ The voicebot UI as a Web Component (Angular Elements, Angular 22, zoneless, Shad
 CSS can drop it into the myCSS Angular / Ionic app, or any other page, with one tag.
 Look: Figma mockup from CSS-12. Decision: arc42 AD5.
 
-Today the bot replies with the **transcription** from `POST /api/stt` (amounts as chips,
-a note when personal data is detected). The answer stage will replace this.
+The bot answers with Apertus via `POST /api/answer` (voice goes through `POST /api/stt` first).
+Answer cards follow the Figma mockup: calculator table (screen 5), factors with priminfo / CSS buttons
+(screen 6), handover summary with contact rows (screen 7, no live transfer), "not sure" card with
+quick replies (screen 8), medical line + 144 on a medical referral, sources as chips.
+`?stt-only` in the page URL shows only the transcription (stage-1 test).
+Manual test of all cards without the gateway: `uv run python -m manual_tests.mvp_cards`.
 
 ## Run
 
@@ -57,7 +61,7 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 | `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, upload, text input |
 | `src/app/chat-backend.ts` | `ChatBackend` interface: the one seam to the server |
 | `src/app/stt-backend.ts` | Current implementation: `POST /api/stt`, transcription as reply |
-| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript), answer JSON -> reply with sources (CSS-37); behind the `?answer-api` flag, manual test `uv run python -m manual_tests.sources` |
+| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript), answer JSON -> reply with sources (CSS-37); default backend (`?stt-only` switches it off); cards: `uv run python -m manual_tests.mvp_cards` |
 | `src/app/recorder.ts` | MediaRecorder wrapper; audio stays in memory |
 | `src/app/offline-info.ts` | Contacts and static facts shown after "Decline" in the consent banner (CSS-38) |
 | `src/app/i18n.ts` | DE / FR / IT texts, CHF formatting |

@@ -74,10 +74,19 @@ def test_health(client):
 
 
 def test_record_page(client):
-    r = client(FakeBackend()).get("/")
+    r = client(FakeBackend()).get("/record")
     assert r.status_code == 200
     assert "/api/stt" in r.text and "/health" in r.text
     assert "http://" not in r.text and "https://" not in r.text  # no CDNs or external assets
+
+
+def test_home_opens_the_widget_when_built(client, monkeypatch, tmp_path):
+    from src.api import main
+    monkeypatch.setattr(main, "WIDGET", tmp_path)
+    r = client(FakeBackend()).get("/", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/widget/"
+    monkeypatch.setattr(main, "WIDGET", tmp_path / "missing")
+    assert "/api/stt" in client(FakeBackend()).get("/").text
 
 
 def test_subtitle_hallucination_is_dropped(client):
