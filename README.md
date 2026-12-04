@@ -1,5 +1,7 @@
 # Hack Apertus Basel — Challenge Partner: CSS
 
+[![CI](https://github.com/arber1108/CSS-Hack-Apertus-Challenge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arber1108/CSS-Hack-Apertus-Challenge/actions/workflows/ci.yml)
+
 `team name`
 
 Template repository for [Hack Apertus](https://hackapertus.ch/) submissions.

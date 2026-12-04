@@ -56,6 +56,16 @@ yet, and the GPU requirements for 70B are still **TODO**.
 | Source corpus / index | | | | **TODO** |
 | **TODO** | | | | |
 
+## 7.4 Continuous integration
+
+One GitHub Actions job, `test` (`.github/workflows/ci.yml`), runs `uv sync --frozen` and
+`uv run pytest` on `ubuntu-latest` with Python 3.12, on every push to `main` and on every pull
+request. It installs ffmpeg from apt, as the `Dockerfile` does. It needs no secrets and calls no network service: tests that run the real STT model
+(marker `model`) are skipped, and no test calls Apertus. There is no deploy job and only one
+environment. Hardening: read-only `contents` permission, actions pinned to commit SHAs,
+no persisted checkout credentials, `pull_request` (never `pull_request_target`), 10-minute
+timeout. A new push to a pull request cancels its older run; runs on `main` are never cancelled.
+
 ---
 
 [← 6. Runtime View](06-runtime-view.md) · [Overview](README.md) · [8. Cross-cutting Concepts →](08-crosscutting-concepts.md)
