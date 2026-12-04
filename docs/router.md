@@ -61,7 +61,27 @@ do" as `emergency`.
 
 A cost question that only mentions an illness ("Ich bin krank, was kostet der Arzt?", "Medikament,
 40 %") is **not** a hit: symptom words together with a cost word and no "what should I do" phrase go
-on to the model. The keyword lists are first guesses; extend them in `medical.py`, every new
+on to the model. "What should I do" does not include a modal followed by a pay verb with only "the
+bill / for X / myself" in between ("was muss ich zahlen", "quanto devo pagare", "que dois-je
+payer"): that is a cost question; "darf ich ihm Dafalgan geben und wer bezahlt das" stays advice.
+Coverage verbs are cost words only next to the insurer ("übernimmt die Kasse", "rembours\*",
+"rimbors\*"), so "quel médecin peut le prendre en charge" stays a medical turn.
+
+Parents describing a child in the third person are caught too: breathing stopped ("Mein Sohn atmet
+nicht mehr", "Mis Chind schnuufet nüme", "Mon fils ne respire plus", "Mio figlio non respira più")
+is always an emergency, unless a word for nose, device, night or "not well" follows ("atmet nicht
+mehr ohne Sauerstoffgerät", "ne respire plus par le nez": no hit; "atmet nicht so gut": a symptom),
+or the text names sleep apnoea / CPAP.
+Not waking up ("nicht ansprechbar", "lässt sich nicht wecken", "ne se réveille plus", "non si
+sveglia") is always an emergency too. Events (fainted, swallowed pills) and seizures ("krampft",
+"chrampft", "convulse"; not when a body part is named: "Mein Bein krampft" is a symptom) offer 144
+first, also in a cost question ("Mein Sohn hat Tabletten geschluckt, was kostet der Notfall?").
+They and the severe words pass on to the router only when the text is a cost question about an
+event that is over: a past time ("letzte Woche", "l'an passé", "l'anno scorso"), "hatte einen ...",
+a hospital stay, a bill, rehab, a chronic condition ("manchmal", "souvent") or the caller fainted
+and is speaking now. A word for "now" ("jetzt", "wieder", "maintenant", "adesso") keeps 144 first.
+Third-person symptom verbs ("erbricht", "hustet", "tousse",
+"tossisce") and pain compounds ("Ohrenschmerzen", "Zahnweh") are symptom words. The keyword lists are first guesses; extend them in `medical.py`, every new
 word needs a positive and a negative test in `tests/test_router_medical.py`. Switch off with
 `ROUTER_MEDICAL_RULES=false` (the evaluation does that by default to measure the model).
 
