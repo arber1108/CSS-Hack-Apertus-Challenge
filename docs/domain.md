@@ -11,7 +11,7 @@ its source file. **[verify]** = not yet backed by a source in the knowledge base
 | Ordinary deductible (Franchise), adults | CHF 300 per calendar year | `bag-kostenbeteiligung`, `law-kvv-art-93-103-104` |
 | Selectable deductibles, adults | between CHF 300 and CHF 2500; higher deductible, lower premium | `bag-faq-praemien-kosten`, `bag-wahlfranchisen` |
 | Deductible, children and youth up to 18 | CHF 0 (ordinary), selectable up to CHF 600 | `bag-faq-praemien-kosten` |
-| Maximum cost sharing, adult with CHF 300 deductible | CHF 1'000 per calendar year (300 + 700), plus hospital contribution | `bag-faq-kostenbeteiligung-2022` |
+| Maximum cost sharing, adult with CHF 300 deductible | CHF 1'000 per calendar year (300 + 700), plus hospital contribution | `priminfo-faq-kostenbeteiligung` (DE), `priminfo-fr-faq-participation-couts` (FR) |
 | Insurer-specific models | Some models differ, e.g. CSS Multimed: co-payment cap CHF 400 instead of 700. The bot explains the legal standard and says that the own policy may differ | `css-kostenbeteiligung`, `css-krankenkasse-erklaert` |
 | Co-payment (Selbstbehalt) | 10 % of the costs **above** the deductible | `bag-kostenbeteiligung` |
 | Annual cap on co-payment | CHF 700 adults, CHF 350 children/youth up to 18 | `bag-kostenbeteiligung` |
@@ -19,7 +19,8 @@ its source file. **[verify]** = not yet backed by a source in the knowledge base
 | Hospital contribution | CHF 15 per day; not for children/youth up to 18, young adults up to 25 in education, maternity | `bag-kostenbeteiligung` |
 | Exempt from cost sharing | specific maternity services; certain prevention measures | `bag-kostenbeteiligung` |
 | Changing the deductible | only at the start of a calendar year | `bag-wahlfranchisen` |
-| Which year a cost counts to (test case 6) | The **treatment date** decides, not the bill date: a December treatment counts to that year's deductible even if billed in January (Art. 103 Abs. 3 KVV) | `law-kvv-art-93-103-104`, `bag-faq-kostenbeteiligung-2022` |
+| Which year a cost counts to (test case 6) | The **treatment date** decides, not the bill date: a December treatment counts to that year's deductible even if billed in January (Art. 103 Abs. 3 KVV) | `priminfo-faq-kostenbeteiligung` (DE), `priminfo-fr-faq-participation-couts` (FR), `priminfo-it-faq-partecipazione-costi` (IT), `law-kvv-art-93-103-104` |
+| Treatment spanning the new year (test case 6) | The deductible applies per calendar year, also for one continuous treatment; in the worst case the cost sharing is paid twice in a row | `priminfo-faq-kostenbeteiligung`, `priminfo-fr-faq-participation-couts` |
 
 ### Calculator (deterministic, never in the LLM)
 
@@ -42,7 +43,7 @@ Unit test cases:
 - Cap: bill 20'000, deductible 300 → copay 700 (not 1'970).
 - CSS example (`css-kostenbeteiligung`): bill 450, deductible 300 → 300 + 15 = **315**.
 
-> **Do not recommend:** CSS pages advise e.g. "under CHF 2'000 costs take the CHF 2'500 deductible". Those passages were left out of the knowledge base on purpose (test case 7).
+> **Do not recommend:** CSS pages advise e.g. "under CHF 2'000 costs take the CHF 2'500 deductible". Those passages were left out of the knowledge base on purpose (test case 7). `tests/test_knowledge_base.py` fails if such a passage comes back. For test case 7 the bot uses only the neutral factors of the BAG (`priminfo-franchise-faktoren` DE, `priminfo-fr-franchise-facteurs` FR, `priminfo-it-franchigia-fattori` IT) and names the BAG Franchisenrechner as next step.
 
 ## Behaviours
 
@@ -56,7 +57,7 @@ Unit test cases:
 
 ## Handover channels
 
-Verified on css.ch (4 Dec 2026). Sources: `css-kontakt-medizinischer-rat`.
+Verified against the official German, French and Italian CSS pages (4 Dec 2026). Sources: `css-kontakt-medizinischer-rat` (DE), `css-fr-contact` (FR), `css-it-contatto` (IT).
 
 | Channel | When | Contact |
 |---|---|---|
@@ -64,7 +65,7 @@ Verified on css.ch (4 Dec 2026). Sources: `css-kontakt-medizinischer-rat`.
 | Telemedicine centre, 24/7 | Medical questions (`medical_referral`); first consultation free | +41 58 277 77 77 |
 | Kids Line, 24/7 | Medical questions about children up to 18 | 0800 444 333 |
 | myCSS app / portal | See own statements and annual overview | my.css.ch |
-| Official premium comparison | Choosing a deductible or model (`no_recommendation`) | priminfo.admin.ch [add source] |
+| Official premium comparison and Franchisenrechner | Choosing a deductible or model (`no_recommendation`) | priminfo.admin.ch, `priminfo-franchise-faktoren` |
 
 ## Terms DE / FR / IT
 

@@ -11,6 +11,8 @@
 | --- | --- | --- | --- | --- |
 | R1 | The Keera Gateway is slow or down during the live demo or judging. It is shared by about 150 participants and is our only path to the model | High: without Apertus the bot cannot answer, and no other LLM may step in (TC1) | Medium | One client with timeout, retry and on-disk cache, so the demo questions are answered from disk ([§8.8](08-crosscutting-concepts.md#88-error-handling-and-degradation)). Switch to 8B through `LLM_NAME` if 70B is the slow one. The recorded demo video as the last resort. The cache is not built yet |
 | R2 | The shared team key leaks through the public repo | Medium: the whole team loses access until the organisers replace the key | Low | `.env` is git-ignored, `.env.example` holds a placeholder, and the setup guide checks `git status` before the first commit ([setup-inference.md](../setup-inference.md)) |
+| R3 | The knowledge base contains a passage that recommends a deductible (CSS "Franchise richtig wählen"); the bot could quote it and break rule R5 | High: breaks test case 7 and the "no recommendation" rule | Low | Passages left out when the pages were curated; `tests/test_knowledge_base.py` fails if known recommendation phrases reappear in `src/knowledge/` |
+| R4 | A source page changes or moves (e.g. the BAG PDFs returned 404 on 4 Dec 2026) and the stored text no longer matches the live page | Medium: a cited source may no longer say what the answer says | Medium | Every file carries URL and retrieval date; answers name the source; dead URLs were replaced by the official Priminfo FAQ (`priminfo.admin.ch`) |
 | **TODO** | | | | |
 
 > Candidates worth considering: dialect recognition degrading for speakers
@@ -23,6 +25,7 @@
 
 | # | Debt | Why it was accepted | What it would take to fix |
 | --- | --- | --- | --- |
+| D1 | Italian coverage is partial: Priminfo FAQ, franchise factors and CSS contact exist in IT, but the BAG and CSS cost-sharing pages do not | Italian is optional for the minimum; the three sources cover cases 6, 7 and 10 | Add `bag-it-...` and `css-it-...` cost-sharing pages |
 | **TODO** | | | |
 
 ---

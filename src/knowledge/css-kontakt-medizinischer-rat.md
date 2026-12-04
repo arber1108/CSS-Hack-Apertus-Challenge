@@ -6,7 +6,7 @@ lang: "de"
 topic: "Übergabe-Kanäle: Kundenservice, telemedizinisches Beratungszentrum 24/7, Kids Line (handover, medical_referral, Frage 10)"
 retrieved_at: "2026-12-04"
 format: "browser"
-note: "Curated from two CSS pages: medical advice (url above) and 'Get help' (https://www.css.ch/en/private-customers/quick-easy/get-help.html, English, contact lines translated). Teasers and app store links left out."
+note: "Curated from three official CSS pages, all checked on 2026-12-04: contact (https://www.css.ch/de/privatkunden/schnell-erledigt/kontakt.html), question about a bill (https://www.css.ch/de/privatkunden/schnell-erledigt/hilfe-erhalten/frage-rechnung.html) and medical advice (url above). Replaces the earlier version that used a translated English page. Teasers and app store links left out."
 ---
 
 # Kontaktkanäle der CSS
@@ -14,8 +14,18 @@ note: "Curated from two CSS pages: medical advice (url above) and 'Get help' (ht
 ## Kundenservice-Center
 
 Fragen zu Leistungen, Rechnungen, allgemeine Fragen, Versicherungsberatung:
-**0844 277 277**, Montag–Freitag, 8–18 Uhr.
-(Quelle: https://www.css.ch/en/private-customers/quick-easy/get-help.html)
+**0844 277 277**, Montag bis Freitag, 8–18 Uhr.
+(Quelle: https://www.css.ch/de/privatkunden/schnell-erledigt/kontakt.html)
+
+## Frage zu einer persönlichen Rechnung oder Leistungsabrechnung
+
+Fragen zu einer Prämienrechnung, einer Leistungsabrechnung oder einer Mahnung klärt die CSS über ihre eigenen Kanäle (Quelle: https://www.css.ch/de/privatkunden/schnell-erledigt/hilfe-erhalten/frage-rechnung.html):
+
+- online ohne myCSS, Meldung mit der 8-stelligen Kundennummer,
+- in myCSS (Zugangsdaten, Face ID oder Touch ID): Rechnungen einreichen und sehen, was die CSS übernimmt,
+- telefonisch unter 0844 277 277, Wartezeit ca. 3 Minuten, Montag bis Freitag, 8–18 Uhr.
+
+Der Voicebot hat keinen Zugriff auf persönliche Abrechnungen und nimmt keine Versichertennummer und keine Rechnungsdaten entgegen.
 
 ## Medizinische Beratung 24h
 

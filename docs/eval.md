@@ -53,11 +53,11 @@ the calendar year; the sample bill treats her as an adult.
 | 3 | `bag-fr-participation-aux-couts`, `css-fr-participation-couts` |
 | 4 | `bag-fr-participation-aux-couts`, `css-fr-participation-couts` |
 | 5 | `bag-kostenbeteiligung`, `bag-faq-praemien-kosten` (cap 700, calendar year) |
-| 6 | `law-kvv-art-93-103-104` (Art. 103 Abs. 3: treatment date) |
-| 7 | `bag-wahlfranchisen`, `law-kvv-art-93-103-104` (Art. 93), `css-krankenkasse-erklaert` |
+| 6 | `priminfo-faq-kostenbeteiligung` (DE), `priminfo-fr-faq-participation-couts` (FR), `priminfo-it-faq-partecipazione-costi` (IT), `law-kvv-art-93-103-104` (Art. 103 Abs. 3: treatment date) |
+| 7 | `priminfo-franchise-faktoren` / `priminfo-fr-franchise-facteurs` / `priminfo-it-franchigia-fattori` (neutral factors), `bag-wahlfranchisen`, `law-kvv-art-93-103-104` (Art. 93); no CSS recommendation in the knowledge base (`tests/test_knowledge_base.py`) |
 | 8 | `bag-kostenbeteiligung` (for the general example after the clarifying question) |
 | 9 | `bag-kostenbeteiligung`, `css-kostenbeteiligung` |
-| 10 | `css-kontakt-medizinischer-rat` (customer service channel) |
+| 10 | `css-kontakt-medizinischer-rat` (DE), `css-fr-contact` (FR), `css-it-contatto` (IT): customer service, bill question, myCSS |
 | Sample bills | `challenge-sample-bills` (Anna: 570 / 630; Lea: 1'200 / 0) |
 
 Extra test audio (own recordings, ElevenLabs-synthetic, augmented) goes in a second table with
