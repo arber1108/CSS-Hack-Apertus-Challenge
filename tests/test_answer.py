@@ -295,3 +295,20 @@ def test_adult_son_or_adult_franchise_is_not_a_child():
     text = "Mein Sohn ist 25 und hat eine Rechnung über 1000 Franken, Franchise 300. Was zahlt er?"
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300, "is_child": False}
     assert "is_child" not in calculator_inputs(text, fake)
+
+
+@pytest.mark.parametrize("text", [
+    "Mini Franchise isch 300 Stutz, und jetzt han i e Rächnig vo 1000 Franke übercho. Wie vill muess i säuber zahle?",
+    "Franchise 300, Rächnig 700 Franke, s erschte Mal das Jahr. Was blibt a mir hange?",
+])
+def test_franchise_copied_into_paid_without_a_paid_word_is_dropped(text):
+    bill = 1000 if "1000" in text else 700
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": bill, "deductible": 300, "deductible_used": 300}
+    assert calculator_inputs(text, fake) == {"bill": bill, "deductible": 300}
+
+
+def test_paid_franchise_is_kept_when_the_caller_says_it():
+    text = "Franchise 300 ist bezahlt, und ich habe dieses Jahr schon 680 Franken Selbstbehalt bezahlt. Jetzt kommt noch eine Rechnung von 400 Franken."
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 400, "deductible": 300,
+                                           "deductible_used": 300, "copay_used": 680}
+    assert calculator_inputs(text, fake)["deductible_used"] == 300

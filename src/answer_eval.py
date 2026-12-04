@@ -137,11 +137,18 @@ def to_markdown_report(scored: Sequence[dict]) -> str:
     return "\n".join(lines)
 
 
+def _history(case: dict) -> list[dict[str, str]] | None:
+    """Earlier turns of a case (CSS-47 writes "text", the pipeline reads "content")."""
+    turns = case.get("history") or []
+    return [{"role": t["role"], "content": t.get("content", t.get("text", ""))} for t in turns] or None
+
+
 def http_respond(url: str) -> Respond:
     import httpx
 
-    def call(text: str, language: str | None) -> dict:
-        response = httpx.post(f"{url.rstrip('/')}/api/answer", json={"text": text, "lang": language}, timeout=180)
+    def call(text: str, language: str | None, history: list[dict[str, str]] | None = None) -> dict:
+        body = {"text": text, "lang": language, "history": history}
+        response = httpx.post(f"{url.rstrip('/')}/api/answer", json=body, timeout=180)
         response.raise_for_status()
         return response.json()
 
@@ -200,7 +207,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             respond = getattr(importlib.import_module(module), name)
         else:
             from src.answer import respond_for_eval as respond
-        scored = run(cases, lambda case: respond(case["input"], case.get("language")))
+        scored = run(cases, lambda case: respond(case["input"], case.get("language"), *([h] if (h := _history(case)) else [])))
 
     print()
     print(to_markdown_report(scored))

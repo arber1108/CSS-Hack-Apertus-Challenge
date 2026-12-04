@@ -116,12 +116,12 @@ def _use_fast() -> bool:
     return os.environ.get("FACT_CHECK_MODEL", "70b").strip().lower() in ("8b", "fast")
 
 
-def respond_for_eval(text: str, language: str | None = None) -> dict:
+def respond_for_eval(text: str, language: str | None = None, history: list | None = None) -> dict:
     """Pipeline hook: live pipeline, then the fact-check gate (`--pipeline src.fact_check:respond_for_eval`)."""
     from src.answer import Llm, respond
 
     llm = Llm.from_env().json_call
-    return gate(respond(text, language, llm=llm), text, language, llm, fast=_use_fast())
+    return gate(respond(text, language, history, llm=llm), text, language, llm, fast=_use_fast())
 
 
 # --- summary of a run -------------------------------------------------------------------------
