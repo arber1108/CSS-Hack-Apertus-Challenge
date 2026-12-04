@@ -71,6 +71,28 @@
     "chars": "1499"
   },
   {
+    "id": "css-berechnung-kostenbeteiligung",
+    "title": "CSS: Berechnung der Kostenbeteiligung (Kundeninformation, gültig ab 01.01.2024)",
+    "url": "https://www.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf",
+    "lang": "de",
+    "topic": "Behandlungsdatum und ambulantes Rechenbeispiel in der Grundversicherung",
+    "retrieved_at": "2026-12-04",
+    "format": "manual",
+    "note": "Curated from pages 1–2 of the official CSS PDF. The detailed example table on page 2 has not been adopted: its extracted column order and one apparent arithmetic inconsistency require clarification.",
+    "file": "css-berechnung-kostenbeteiligung.md"
+  },
+  {
+    "id": "css-multimed-kostenbeteiligung",
+    "title": "CSS: Berechnung der Kostenbeteiligung bei Multimed (gültig ab 01.01.2023)",
+    "url": "https://www.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/571_d_multimed_berechnung_kostenbeteiligung.pdf",
+    "lang": "de",
+    "topic": "Modellspezifische Selbstbehalt-Limiten für Multimed",
+    "retrieved_at": "2026-12-04",
+    "format": "manual",
+    "note": "Curated from the official CSS Multimed PDF. Family aggregation and medicine rules are not implemented; refer such cases for individual review.",
+    "file": "css-multimed-kostenbeteiligung.md"
+  },
+  {
     "id": "bag-wichtigste-in-kuerze",
     "title": "Krankenversicherung: Das Wichtigste in Kürze",
     "url": "https://www.bag.admin.ch/de/krankenversicherung-das-wichtigste-in-kuerze",
