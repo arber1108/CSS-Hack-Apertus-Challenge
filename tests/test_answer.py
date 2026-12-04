@@ -389,3 +389,33 @@ def test_asked_topic_is_kept():
     answer = respond(text, "de", llm=fake, router=router("answer"))["answer"]
     assert "Beispiel:" not in answer["answer_text"]
     assert "Spitalbeitrag" in answer["answer_text"] or "G12" in answer["guardrails_triggered"]
+
+
+# Live test 4 Dec (voice, 4 turns): Franchise 300 in turn 1, 2'500 in turn 2; the 8B kept 300.
+_LIVE = [
+    "Hallo, Franchise ist dreihundert, Rechnung ist eintausend, wie viel muss ich noch bezahlen?",
+    "Also, wenn ich jetzt so nachdenke, sehe ich, dass meine Froschiesa bei zweitausendfünfhundert Franken liegt "
+    "und meine Rechnung ist gerade fünfhundert Franken. Also ich habe schon fünfhundert Franken Rechnung bekommen "
+    "dieses Jahr und das ist jetzt meine zweite Rechnung, eintausend Franken.",
+]
+
+
+def test_latest_franchise_wins_over_an_older_one():
+    from src.answer import latest_franchise
+    assert latest_franchise(_LIVE[:1]) == 300
+    assert latest_franchise([*_LIVE, "Also genau, mein Betrag ist zweitausendfünfhundert Franken."]) == 2500
+    assert latest_franchise(["Meine Franchise ist 2500, davon sind 500 Franchise schon bezahlt."]) == 2500
+    assert latest_franchise(["Was ist eine Franchise?"]) is None
+
+
+def test_calculator_inputs_use_the_latest_franchise_from_history():
+    history = [{"role": "user", "content": t} for t in _LIVE]
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
+                                           "deductible_used": 500}
+    args = calculator_inputs("Wie viel muss ich von dieser 1.000 Franken Rechnung noch zahlen?", fake, history)
+    assert args["deductible"] == 2500 and args["bill"] == 1000 and args["deductible_used"] == 500
+
+
+def test_spoken_amounts_without_franken_count_as_said():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300}
+    assert calculator_inputs(_LIVE[0], fake) == {"bill": 1000, "deductible": 300}

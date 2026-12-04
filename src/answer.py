@@ -160,6 +160,11 @@ _CALC_PROMPT = (
     "deductible_used = Franchise already paid this year (\'Franchise 300 ist bezahlt\' → deductible 300, "
     "deductible_used 300), copay_used = Selbstbehalt already paid; never put a Selbstbehalt amount in "
     "deductible_used. "
+    "If the caller corrects or changes an amount in a later turn, the latest one counts (earlier "
+    "'Franchise 300', later 'meine Franchise ist 2500' → deductible 2500). Earlier bills this year "
+    "('ich habe schon 500 Franken Rechnung bekommen') count as deductible_used. A follow-up that only "
+    "adds the missing amount ('mein Betrag ist 2500') still needs_calculation true when the earlier "
+    "turns asked what they pay. "
     "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
     "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
     "Output only the JSON object."
@@ -251,6 +256,11 @@ def stated_rate(text: str) -> int | None:
     return rate if rate and rate != 10 else None
 
 
+# Retrieval (CSS-51/53): the main page per language always goes in whole. The eval showed the pieces of
+# bag-kostenbeteiligung are missed for most basic questions (11 of 14 misses) and its 40 % rule for medicines
+# sits in a 222-character piece. Short pages with a hit also go in whole (`_WHOLE_PAGE_CHARS`).
+_CORE = {"de": "bag-kostenbeteiligung", "fr": "bag-fr-participation-aux-couts", "it": "priminfo-it-faq-partecipazione-costi"}
+_WHOLE_PAGE_CHARS = 3000
 # Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
 _ON_TOPIC = {
     "bag-selbstbehalt-arzneimittel": re.compile(
@@ -284,7 +294,8 @@ def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
     if retrieval.enabled():
         pieces = retrieval.retrieve(text, lang)
         if pieces:
-            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS]))
+            core = _CORE.get(lang, _CORE["de"])
+            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core]))
             return ids, pieces
     return select_sources(text, lang), ()
 
@@ -296,10 +307,13 @@ def _sources() -> tuple:
 
 @lru_cache(maxsize=16)
 def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) -> str:
-    if pieces:  # retrieval: only the found sections, the always-sources whole
-        wanted = [s for s in _sources() if s.id in _ALWAYS]
+    if pieces:  # retrieval: the found sections; always-sources, core pages and short pages with a hit whole
+        whole = [s for s in _sources() if s.id in source_ids
+                 and (s.id in _ALWAYS or s.id in _CORE.values() or len(s.text) <= _WHOLE_PAGE_CHARS)]
+        whole_ids = {s.id for s in whole}
+        rest = tuple(p for p in pieces if p.split("#")[0] not in whole_ids)
         context = "\n\n".join(
-            b for b in (retrieval.build_piece_context(pieces, {s.id: s for s in _sources()}), build_context(wanted)) if b
+            b for b in (retrieval.build_piece_context(rest, {s.id: s for s in _sources()}), build_context(whole)) if b
         )
     else:
         context = build_context([s for s in _sources() if s.id in source_ids])
@@ -400,6 +414,22 @@ def _signals_for(reason: Reason, behaviour: str) -> Signals:
 
 
 # --- calculator --------------------------------------------------------------------------------
+# A Franchise word, also as the STT writes it ("Froschiesa", "Franschise"), then up to 60 characters.
+_FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*)", re.IGNORECASE)
+_FRANCHISE_VALUES = {0, 100, 200, 300, 400, 500, 600, 1000, 1500, 2000, 2500}  # KVV Art. 93, 103
+
+
+def latest_franchise(turns: Sequence[str]) -> int | None:
+    """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
+    in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
+    for turn in reversed(turns):
+        for m in _FRANCHISE_WORD.finditer(turn):
+            amounts = extract_amounts("franchise" + turn[m.end():m.end() + 60])
+            if amounts and amounts[0] in _FRANCHISE_VALUES:
+                return int(amounts[0])
+    return None
+
+
 def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ()) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
 
@@ -412,6 +442,11 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
         prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
+    # The 8B keeps an older Franchise although the caller named a new one later (live test 4 Dec:
+    # 300 in turn 1, 2'500 in turn 2, the 8B still used 300 in turn 3). The latest one said wins.
+    latest = latest_franchise([*earlier, text])
+    if latest is not None and data.get("deductible") is not None and data["deductible"] != latest:
+        data = {**data, "deductible": latest}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
