@@ -14,7 +14,7 @@
 | AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch; **router model: Apertus 8B** (decided 4 Dec, 70B one switch away), deterministic medical and recommendation pre-checks before the model | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; thresholds are first guesses until tuned (CSS-21); the rule lists need extending with real wordings |
 | AD7 | CI/CD: GitHub Actions, one environment (`main`), one Docker image in GHCR, no Kubernetes, no deploy target | accepted | 2026-12-04 | Every push is tested and every commit on `main` gives a pullable image; nothing is hosted, the demo runs on a Mac |
 | AD8 | Conversation context (CSS-27): the widget keeps the chat in the browser and sends the **last 5 exchanges** with each question; the answer pipeline puts them into the answer prompt and the calculator-input prompt as context; the server stores nothing (CSS-30) | accepted | 2026-12-04 | Follow-up questions work ("und mindestens?"). Measured: the history adds ~3.4k characters to a ~43k-character answer prompt (~8 %, at most 6k with turns cut at 600 characters). Earlier bot answers are not sources; amounts count only if the caller said them; caller turns with personal data are replaced before the model call. A summary instead of raw turns is left for later |
-| AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged; the eval shows what a runtime check would catch and cost (70B vs 8B) before anyone moves it into the live path |
+| AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged. Measured: 70B judge +1.6 s mean, 0 flagged; 8B judge +0.4 s, 2 false positives; recommendation: keep it eval only (70B if ever live) |
 | AD10 | Data storage (CSS-30): the server stores **no personal data and no conversation**. The chat lives only in the browser; logs keep route, check results and latency per turn, nothing the caller said | accepted | 2026-12-04 | Nothing to secure, retain or delete on the server; no transcripts for debugging or quality review of real calls; eval runs use the test sets instead |
 | AD11 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
@@ -209,9 +209,12 @@
   the eval scores the gated pipeline; the draft stays in the record. Model by `FACT_CHECK_MODEL`
   (`70b` default, `8b`).
 - **Consequences:** no live latency cost. The run reports flagged cases and the extra latency per
-  call (`uv run python -m src.fact_check <run.json>`). Measured: **TODO** after the first run
-  (cases flagged, mean latency 70B / 8B). Moving it live is one call in `src/answer.py` if the
-  numbers justify it before the Sat 11:30 freeze.
+  call (`uv run python -m src.fact_check <run.json>`). Measured (eval.md runs 5 and 6, 19 generated
+  answers of 35 cases): 70B judge 0 flagged, +1.6 s mean (max 4.6 s) per answer; 8B judge +0.4 s but
+  2 false positives (it judged the caller's wrong claim that the answer corrected). Neither found an
+  unsupported statement. **Recommendation:** stay eval only; the post-checks and the correctness
+  prompt already hold G3 at 100 % on these cases, and a live check would add latency to answers that
+  are already 10–20 s. If it ever goes live, use the 70B judge, not the 8B.
 
 ## AD10 — No personal data and no conversation stored on the server
 

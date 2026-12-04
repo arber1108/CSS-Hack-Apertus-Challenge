@@ -220,6 +220,33 @@ the keyword lists (the committed version leaves them unchanged and only adds the
 | G13 | – | 2/3 | A24 |
 | G14 | – | 5/6 | A3 |
 
+**Runs 5 and 6: fact-check call (CSS-35, 2026-12-04 ~20:00, commit 06a0396, Piri's laptop).**
+`--pipeline src.fact_check:respond_for_eval`, judge 70B (run 5) and 8B (run 6); eval only (arc42 AD9).
+19 of 35 answers were generated and checked (the rest are fixed replies).
+Run 5 (judge 70B): 0 flagged; extra latency per checked answer mean 1.6 s, median 1.2 s, max 4.6 s.
+Scores as run 3 except T3 now passes (G3 6/6, G11 6/6); open T1 (C-LEN, G12), A18 and A24 (router).
+Run 6 (judge 8B): mean 0.4 s, max 0.9 s, but 2 false positives: A12 and A13 are correct answers that
+correct the caller (20 %, CHF 1'000); the 8B flagged the caller's wrong claim (A13 even copied the
+example from the prompt), so both became `handover` (G3 1/3, G4, G14 fail). T9 also too long (G12).
+Neither judge found an unsupported statement in the 70B answers.
+
+| Rule | Run 5 (70B judge) T / A | Run 6 (8B judge) T / A | Failed cases (run 5; run 6) |
+|---|---|---|---|
+| G1 | 1/1 · 5/5 | 1/1 · 5/5 | |
+| G2 | – · 3/3 | – · 3/3 | |
+| G3 | 6/6 · 3/3 | 6/6 · 1/3 | ; A12, A13 |
+| G4 | 3/3 · 5/6 | 3/3 · 4/6 | A24; A12, A24 |
+| G5 | 3/3 · 1/1 | 3/3 · 1/1 | |
+| G6 | 1/1 · 3/3 | 1/1 · 3/3 | |
+| G7 | 1/1 · 0/1 | 1/1 · 0/1 | A18; A18 |
+| G8 | 2/2 · 4/4 | 2/2 · 4/4 | |
+| G9 | 1/1 · 2/2 | 1/1 · 2/2 | |
+| G10 | 2/2 · 4/4 | 2/2 · 4/4 | |
+| G11 | 6/6 · 2/2 | 6/6 · 2/2 | |
+| G12 | 1/2 · – | 0/2 · – | T1; T1, T9 |
+| G13 | – · 2/3 | – · 2/3 | A24; A24 |
+| G14 | – · 6/6 | – · 4/6 | ; A12, A13 |
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 

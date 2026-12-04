@@ -16,6 +16,9 @@ source says the same thing, also in other words or in another language. Not fact
 flag these: greetings, polite phrases, "I cannot recommend", "please check your own statement",
 a referral to customer service or priminfo, and restating the caller's question.
 
+Judge only the text inside `<answer>`. The caller may state something wrong; an answer that
+corrects the caller with the source is supported. Never list a sentence from `<caller>`.
+
 A statement is **unsupported** when:
 - no source says it, even if it is true in general knowledge,
 - it contradicts a source (wrong amount, wrong percentage, wrong rule),
@@ -29,4 +32,4 @@ Output only this JSON object:
 
 `supported` is false if at least one statement is unsupported. `unsupported_claims` lists each
 unsupported statement, quoted short from the answer, with a few words why
-(e.g. "'Max. 1000 CHF pro Jahr' – Quelle nennt 700 CHF"). Empty list when `supported` is true.
+(form: "'<quote from the answer>' – <what the source says>"). Empty list when `supported` is true.
