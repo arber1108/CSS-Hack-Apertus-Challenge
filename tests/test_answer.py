@@ -229,3 +229,9 @@ def test_telemedicine_number_without_country_code_is_not_personal_data():
 
     a = {"route": "explain", "answer_text": "Die Telemedizin erreichen Sie unter 058 277 77 77."}
     assert c_pii(Turn(a))["passed"]
+
+
+def test_bill_and_franchise_said_calculates_even_if_8b_says_no():
+    text = "Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise dreihundert Franken ist, was zahle ich zuerst?"
+    fake = lambda messages, schema, fast: {"needs_calculation": False, "bill": 1000, "deductible": 300}
+    assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}

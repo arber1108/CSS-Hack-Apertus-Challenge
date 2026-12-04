@@ -345,7 +345,9 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
         prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
-    if not data.get("needs_calculation"):
+    # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
+    # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
+    if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
         return None
     said: set[Decimal] = set()
     for words in [*earlier, text]:  # only the caller's own words, never the bot's

@@ -1,0 +1,35 @@
+"""End-to-end eval runner (src/answer_eval.py) with a fake pipeline."""
+
+from src.answer_eval import official_cases, run, score, synthetic_cases, to_markdown_report, visible_text
+
+
+def test_sets_are_loaded():
+    assert len(official_cases()) == 10
+    assert len(synthetic_cases()) == 80
+
+
+def test_missing_answer_fails_case():
+    case = synthetic_cases()[0]
+    assert score(case, None)["passed"] is False
+
+
+def test_correct_fixed_reply_passes_and_wrong_behaviour_fails():
+    case = next(c for c in synthetic_cases() if c["expected_behaviour"] == "medical_referral")
+    ok = {"route": "medical_referral", "answer_text": " ".join(case["must_include"]), "calculation": [], "sources": []}
+    wrong = {**ok, "route": "explain"}
+    assert score(case, wrong)["behaviour_ok"] is False
+    assert score(case, ok)["behaviour_ok"] is True
+
+
+def test_visible_text_includes_table_and_sources():
+    record = {"answer_text": "A", "calculation": [{"step": "Ihr Anteil", "chf": 370}],
+              "sources": [{"title": "BAG", "url": "https://x"}]}
+    assert "Ihr Anteil 370" in visible_text(record) and "BAG" in visible_text(record)
+
+
+def test_run_and_report_with_fake_pipeline():
+    cases = official_cases()[:2]
+    scored = run(cases, lambda case: {"route": "explain", "answer_text": "x", "calculation": [], "sources": []},
+                 log=lambda _: None)
+    report = to_markdown_report(scored)
+    assert "T1-T10" in report and "Per guardrail rule" in report

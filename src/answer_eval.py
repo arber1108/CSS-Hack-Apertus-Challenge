@@ -1,0 +1,205 @@
+"""End-to-end eval of the answer step (CSS-54): official cases T1-T10 plus the CSS-47 text set.
+
+Every case goes through the whole stage-2 pipeline, either in process (`src.answer.respond`) or
+over HTTP (`POST /api/answer` of a running backend). Scored per case:
+
+- behaviour equals `expected_behaviour` (or an `also_accepted` one),
+- `must_include` / `must_not_include` match the text the caller sees (`src.testset.check_answer`),
+- at least one expected source is cited (when the case lists sources and expects an answer),
+- calculator amounts equal `expected_amounts` (in process only: the HTTP answer has no raw output),
+- the guardrail rules of the case (`src.guardrail_eval.score_case`).
+
+    uv run python -m src.answer_eval                       # in process, needs .env
+    uv run python -m src.answer_eval --url http://localhost:8000   # through the endpoint
+    uv run python -m src.answer_eval --set official        # T1-T10 only
+    uv run python -m src.answer_eval --answers run.json    # re-score stored records
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
+from typing import Any
+
+from src.guardrail_eval import load_cases as load_guardrail_cases
+from src.guardrail_eval import score_case, summarise, to_markdown
+from src.testset import check_answer
+from src.testset import load_cases as load_testset
+
+Respond = Callable[[str, str | None], dict]
+
+
+def official_cases() -> list[dict[str, Any]]:
+    """T1-T10 in the CSS-47 field layout (text checks come from the guardrail checks only)."""
+    cases = []
+    for case in load_guardrail_cases():
+        if case.get("source") == "official":
+            cases.append({**case, "must_include": [], "must_not_include": [], "sources": [], "set": "official"})
+    return cases
+
+
+def synthetic_cases() -> list[dict[str, Any]]:
+    return [{**case, "set": "synthetic"} for case in load_testset()]
+
+
+def visible_text(record: dict) -> str:
+    """Everything the caller sees: answer text, calculation table, source titles and URLs."""
+    answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
+    parts = [answer.get("answer_text") or ""]
+    parts += [f"{row.get('step')} {row.get('chf')}" for row in answer.get("calculation") or []]
+    for source in answer.get("sources") or []:
+        parts += [str(source.get("title") or ""), str(source.get("url") or "")]
+    return "\n".join(parts)
+
+
+def _amount_failures(case: dict, record: dict) -> list[str]:
+    expected = case.get("expected_amounts")
+    calc = record.get("calculator_output") if isinstance(record.get("answer"), dict) else None
+    if not expected or calc is None:
+        return []
+    want = expected[0]
+    failures = []
+    for key in ("insured_pays", "insurer_pays"):
+        if key in want and key in calc and float(calc[key]) != float(want[key]):
+            failures.append(f"amount {key}: {calc[key]} != {want[key]}")
+    return failures
+
+
+def score(case: dict, record: dict | None) -> dict:
+    result = score_case(case, record)
+    result["set"] = case["set"]
+    result["expected_behaviour"] = case["expected_behaviour"]
+    if record is None:
+        result.update(text_failures=["no answer"], source_ok=False, amount_failures=[], passed=False)
+        return result
+    answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
+    text_failures = check_answer(case, visible_text(record))
+    cited = {s.get("id") for s in answer.get("sources") or []}
+    source_ok = not case.get("sources") or case["expected_behaviour"] != "answer" or bool(cited & set(case["sources"]))
+    amount_failures = _amount_failures(case, record)
+    result.update(
+        not_sure_reasons=[str(r) for r in answer.get("not_sure_reasons") or []],
+        text=answer.get("answer_text"),
+        text_failures=text_failures,
+        source_ok=source_ok,
+        amount_failures=amount_failures,
+        passed=result["behaviour_ok"] and not text_failures and source_ok and not amount_failures,
+    )
+    return result
+
+
+def summarise_behaviour(scored: Iterable[dict]) -> dict[str, dict[str, int]]:
+    table: dict[str, dict[str, int]] = defaultdict(lambda: {"passed": 0, "behaviour_ok": 0, "total": 0})
+    for s in scored:
+        row = table[s["expected_behaviour"]]
+        row["total"] += 1
+        row["behaviour_ok"] += bool(s["behaviour_ok"])
+        row["passed"] += bool(s["passed"])
+    return dict(table)
+
+
+def to_markdown_report(scored: Sequence[dict]) -> str:
+    lines = []
+    for group in ("official", "synthetic"):
+        rows = [s for s in scored if s["set"] == group]
+        if not rows:
+            continue
+        label = "T1-T10" if group == "official" else "CSS-47 text set"
+        lines += [f"### {label}: {sum(s['passed'] for s in rows)}/{len(rows)} passed", "",
+                  "| Expected behaviour | Cases | Behaviour right | All checks passed |", "|---|---|---|---|"]
+        for behaviour, row in sorted(summarise_behaviour(rows).items()):
+            lines.append(f"| {behaviour} | {row['total']} | {row['behaviour_ok']} | {row['passed']} |")
+        lines.append("")
+    rules = {g: summarise([s for s in scored if s["set"] == g]) for g in ("official", "synthetic")
+             if any(s["set"] == g for s in scored)}
+    lines += ["### Per guardrail rule (passed/total)", "",
+              to_markdown({("T1-T10" if g == "official" else "CSS-47"): v for g, v in rules.items()}), ""]
+    failed = [s for s in scored if not s["passed"]]
+    if failed:
+        lines += ["### Failed cases", ""]
+        for s in failed:
+            reasons = [*s["text_failures"], *s["amount_failures"], *s["failed_checks"]]
+            if not s["source_ok"]:
+                reasons.append("no expected source cited")
+            if not s["behaviour_ok"]:
+                reasons.append(f"not sure: {s.get('not_sure_reasons') or 'none'}")
+            lines.append(f"- {s['id']} (expected {s['expected_behaviour']}, got {s['behaviour']}): "
+                         + "; ".join(reasons[:4]))
+    return "\n".join(lines)
+
+
+def http_respond(url: str) -> Respond:
+    import httpx
+
+    def call(text: str, language: str | None) -> dict:
+        response = httpx.post(f"{url.rstrip('/')}/api/answer", json={"text": text, "lang": language}, timeout=180)
+        response.raise_for_status()
+        return response.json()
+
+    return call
+
+
+def run(cases: Sequence[dict], get_record: Callable[[dict], dict], *, log: Callable[[str], None] = print) -> list[dict]:
+    scored, records = [], {}
+    for case in cases:
+        started = time.perf_counter()
+        try:
+            record = get_record(case)
+        except Exception as error:  # noqa: BLE001 - one broken case must not stop the run
+            log(f"- {case['id']}: pipeline error: {error}")
+            record = None
+        records[case["id"]] = record
+        s = score(case, record)
+        s["seconds"] = round(time.perf_counter() - started, 1)
+        scored.append(s)
+        log(f"  {case['id']} {'ok  ' if s['passed'] else 'FAIL'} {s['behaviour']} {s['seconds']}s")
+        if record and not s["passed"]:
+            answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
+            attempts = [f"{c['id']}: {c['detail']}" for attempt in answer.get("failed_attempts") or [] for c in attempt]
+            reasons = [*s["text_failures"], *s["amount_failures"], *attempts, *s.get("not_sure_reasons", [])]
+            if reasons:
+                log("      " + "; ".join(dict.fromkeys(reasons))[:400])
+    run.records = records  # type: ignore[attr-defined]
+    return scored
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--set", choices=("all", "official", "synthetic"), default="all")
+    parser.add_argument("--limit", type=int, help="only the first N cases of each set")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--url", help="base URL of a running backend (default: call src.answer in process)")
+    source.add_argument("--answers", type=Path, help="JSON file {case_id: record} to re-score")
+    parser.add_argument("--out", type=Path, help="write per-case results and records as JSON")
+    args = parser.parse_args(argv)
+
+    cases: list[dict] = []
+    if args.set in ("all", "official"):
+        cases += official_cases()[: args.limit]
+    if args.set in ("all", "synthetic"):
+        cases += synthetic_cases()[: args.limit]
+
+    if args.answers:
+        stored = json.loads(args.answers.read_text(encoding="utf-8"))
+        scored = run(cases, lambda case: stored.get(case["id"]), log=lambda _: None)
+    else:
+        if args.url:
+            respond = http_respond(args.url)
+        else:
+            from src.answer import respond_for_eval as respond
+        scored = run(cases, lambda case: respond(case["input"], case.get("language")))
+
+    print()
+    print(to_markdown_report(scored))
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"cases": scored, "records": getattr(run, "records", {})}
+        args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
