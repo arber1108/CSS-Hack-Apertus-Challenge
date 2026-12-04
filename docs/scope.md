@@ -95,3 +95,19 @@ nothing here is verified yet:
   Apertus 8B ([AD4](architecture/09-architecture-decisions.md)). In the pitch we can recommend it
   to CSS as a fast, small, self-hostable router for a production system, as an option to evaluate
   against the Apertus 8B router. Nothing here is measured yet.
+
+**Measured on 4 Dec (for the pitch):** router model decision, 64 held-out turns in German, French,
+Italian and Swiss German, router model alone ([router-evaluation.md](router-evaluation.md),
+[AD6](architecture/09-architecture-decisions.md)):
+
+| | Apertus 8B (chosen) | Apertus 70B |
+|---|---|---|
+| Accuracy | 96.9 % | 96.9 % |
+| Recommendation or emergency routed to `answer` | 2 of 27 | 0 of 27 |
+| Median / slowest latency | 131 / 569 ms | 405.5 / 1413 ms |
+
+We chose the 8B: same accuracy, about three times faster, one cheap call per turn, and the 8B's two
+costly mistakes (indirect "does a higher deductible pay off for me?" questions) are caught by a
+deterministic rule before the model. Medical cases are caught by a rule before any model. Caveats to
+say out loud: 64 examples, one run each, mostly our own wordings; the rule is not yet measured on the
+gateway; the abstain threshold never fired.
