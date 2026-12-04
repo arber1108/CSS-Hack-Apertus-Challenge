@@ -13,7 +13,8 @@ Order (docs/flow.md, guardrails.md section 2, highest priority first):
 5. Router (Apertus 8B, CSS-20): abstain or `clarify` → fixed clarifying question (G10);
    `emergency` → medical reply; `decline` → answer call with the no-recommendation brief;
    `answer` → calculator inputs (Apertus 8B, JSON) → `src/calculator.py` → answer call.
-6. Answer call (Apertus 70B, `LLM_NAME`): whole knowledge base + src/prompts/answer_correctness.md +
+6. Answer call (Apertus 70B, `LLM_NAME`): the top search pieces plus the always-sources (CSS-51, arc42 AD11;
+   `RETRIEVAL=off` or no index: the full context of `select_sources`) + src/prompts/answer_correctness.md +
    src/prompts/answer.md, JSON out. The app adds the calculation table and the source titles.
 7. Certainty gate (src/certainty.py, CSS-33) and post-checks (src/guardrails.py, CSS-44): one
    regeneration with the failed checks named, then the fixed template.
@@ -26,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -272,8 +274,8 @@ _ON_TOPIC = {
 def select_sources(text: str, lang: str) -> list[str]:
     """Source IDs for the answer prompt: the caller's language, the laws, topic sources on demand.
 
-    There is no retrieval (arc42 AD): this only drops what cannot help, to keep the 70B prompt short
-    (latency, flow.md). Cited IDs outside this list fail C-SRC.
+    The full-context fallback of `select_context` (retrieval off or no hit): this only drops what
+    cannot help, to keep the 70B prompt short (latency, flow.md). Cited IDs outside the list fail C-SRC.
     """
     chosen = []
     for s in _sources():
@@ -287,9 +289,9 @@ def select_sources(text: str, lang: str) -> list[str]:
 def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
     """(source IDs, retrieved piece IDs) for the answer prompt.
 
-    By default (CSS-51; `RETRIEVAL=off` turns it off): the top pieces of the hybrid search plus the always-sources whole.
+    With `RETRIEVAL=on` (CSS-51, default off since the 4 Dec A/B): the top pieces of the hybrid search plus the always-sources whole.
     Otherwise, or when the search is unavailable or finds nothing: the full context of `select_sources`
-    and no pieces. Retrieval is the default since CSS-53 passed.
+    and no pieces. Retrieval stays off by default until an eval shows it is not worse than the full context.
     """
     if retrieval.enabled():
         pieces = retrieval.retrieve(text, lang)
@@ -311,10 +313,19 @@ def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) ->
         whole = [s for s in _sources() if s.id in source_ids
                  and (s.id in _ALWAYS or s.id in _CORE.values() or len(s.text) <= _WHOLE_PAGE_CHARS)]
         whole_ids = {s.id for s in whole}
-        rest = tuple(p for p in pieces if p.split("#")[0] not in whole_ids)
-        context = "\n\n".join(
-            b for b in (retrieval.build_piece_context(rest, {s.id: s for s in _sources()}), build_context(whole)) if b
-        )
+        # Same order as the full context (alphabetical by id: bag-… first), pieces in page order. In the eval
+        # (21:00) bag-kostenbeteiligung, then listed last, was not cited in 11 cases (63/80 with retrieval against
+        # 72/80 without). Probably the model prefers earlier sources; the order is the thing to rule out.
+        by_id = {s.id: s for s in _sources()}
+        blocks = []
+        for s in _sources():
+            if s.id in whole_ids:
+                blocks.append(build_context([s]))
+            else:
+                mine = sorted((p for p in pieces if p.startswith(s.id + "#")), key=lambda p: int(p.rsplit("#", 1)[1]))
+                if mine and (block := retrieval.build_piece_context(tuple(mine), by_id)):
+                    blocks.append(block)
+        context = "\n\n".join(blocks)
     else:
         context = build_context([s for s in _sources() if s.id in source_ids])
     return "\n\n".join([
@@ -585,6 +596,22 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
 
 
 # --- one turn ----------------------------------------------------------------------------------
+def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Wrap a model or search call so its duration lands in record["timings"] (latency only, AD10)."""
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        step: dict[str, Any] = {"step": name}
+        if name == "llm":  # (messages, schema, fast)
+            step["step"] = "8b" if (args[2] if len(args) > 2 else kwargs.get("fast")) else "70b"
+            step["prompt_chars"] = sum(len(m.get("content") or "") for m in args[0])
+        started = time.perf_counter()
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            step["s"] = round(time.perf_counter() - started, 2)
+            steps.append(step)
+    return wrapper
+
+
 def respond(
     text: str,
     language: str | None = None,
@@ -609,7 +636,9 @@ def respond(
         language = detected
     language = language or "de"
     lang = base_language(language)
-    record: dict[str, Any] = {"calculator_output": None, "retrieved_sources": None, "router": None}
+    steps: list[dict] = []
+    record: dict[str, Any] = {"calculator_output": None, "retrieved_sources": None, "router": None,
+                              "timings": steps}
 
     def done(answer: dict) -> dict:
         record["answer"] = check_answer(answer, None, record["calculator_output"], text, language)
@@ -638,7 +667,8 @@ def respond(
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language))
 
-    call = llm or Llm.from_env().json_call
+    call = _timed(steps, "llm", llm or Llm.from_env().json_call)
+    router = _timed(steps, "router", router)
     history = recent_history(history)
     if behaviour is None:
         result = router(text, history)
@@ -666,7 +696,7 @@ def respond(
             if "error" in calc:
                 return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language), "amounts"))
 
-    source_ids, pieces = select_context(text, lang)
+    source_ids, pieces = _timed(steps, "search", select_context)(text, lang)
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)

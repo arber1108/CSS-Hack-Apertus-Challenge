@@ -39,7 +39,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 ## Stack and commands
 
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
-- `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router` · `uv run python -m src.eval` (eval over all audio files, TBD)
+- `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router`
 - Run the backend: `uv run uvicorn src.api.main:app --port 8000`, the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
   text answers: `POST /api/answer {"text", "lang", "history"}` (`src/answer.py`, history = last 5 exchanges, CSS-27)
 - End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`

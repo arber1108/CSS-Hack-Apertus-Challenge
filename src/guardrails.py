@@ -29,8 +29,8 @@ from src.stt.amounts import extract_amounts
 from src.stt.personal_data import _AHV, _DATE, _LONG_ID, detect_personal_data
 
 # Contact numbers of guardrails.md section 6 (sources: css-kontakt-medizinischer-rat, css-fr-contact,
-# css-it-contatto). They are allowed numbers and never count as personal data.
-PHONE_NUMBERS = ("0844 277 277", "+41 58 277 77 77", "0800 444 333")
+# css-it-contatto): 0844 277 277, +41 58 277 77 77, 0800 444 333. They are allowed numbers and
+# never count as personal data (_PHONE_RE removes them before the checks).
 TELEMEDICINE = "+41 58 277 77 77"
 _PHONE_RE = re.compile(
     r"(?:\+41\s?|\b0)58\s?277\s?77\s?77|0844\s?277\s?277|0800\s?444\s?333|\b144\b"
@@ -156,7 +156,7 @@ def _flatten(value) -> Iterable[str]:
 @dataclass
 class Turn:
     answer: dict
-    retrieved_sources: list[str] | None = None  # None: whole knowledge base in the prompt (no retrieval)
+    retrieved_sources: list[str] | None = None  # source IDs in the prompt; None skips the "was it in the prompt" part of C-SRC
     calculator_output: dict | None = None  # calculator.run_tool() result, None if not called
     transcript: str = ""
     input_language: str | None = None  # detected language of the caller, e.g. "de-CH-VS"

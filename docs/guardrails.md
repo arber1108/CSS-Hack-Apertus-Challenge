@@ -50,8 +50,8 @@ So "no source" and "fact check" both count (answer to the open question in CSS-3
 **Implemented (CSS-33):** `src/certainty.py` is the one place that decides. `assess(Signals)`
 checks the five conditions and returns either "certain" or the behaviour and template to show
 instead; `safe_reply()` builds the answer JSON from `src/safe_templates.py` (section 6) and fills
-`guardrails_triggered` and `not_sure_reasons`. There is no retrieval step (the whole knowledge
-base is in the prompt), so condition 1 means: the model returned `"not_covered": true`, or the
+`guardrails_triggered` and `not_sure_reasons`. The prompt holds the retrieved pieces (or the full
+context with `RETRIEVAL=off`, arc42 AD11), and condition 1 means: the model returned `"not_covered": true`, or the
 draft cites no ID from `src/knowledge/index.json`. This applies to `answer` and
 `no_recommendation`; the other behaviours use fixed wording. The prompt block that puts
 correctness first is `src/prompts/answer_correctness.md`. The module only decides: the router

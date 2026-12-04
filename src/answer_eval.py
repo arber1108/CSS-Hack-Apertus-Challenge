@@ -155,6 +155,47 @@ def http_respond(url: str) -> Respond:
     return call
 
 
+def timing_line(steps: Sequence[dict]) -> str:
+    """'  [router 0.4 | 8b 1.1 | search 0.2 | 70b 9.8 (24k) | 70b 8.7 (25k)]' from record["timings"]."""
+    if not steps:
+        return ""
+    parts = [f"{t['step']} {t['s']}" + (f" ({t['prompt_chars'] // 1000}k)" if t.get("prompt_chars") and t["step"] == "70b" else "")
+             for t in steps]
+    return "  [" + " | ".join(parts) + "]"
+
+
+def timing_report(scored: Sequence[dict]) -> str:
+    """Where the time goes: per step count, median and max; 70B calls per case; prompt size of 70B calls."""
+    from statistics import median
+
+    steps: dict[str, list[float]] = {}
+    chars, calls_per_case, totals_by_calls = [], [], {}
+    for s in scored:
+        timings = s.get("timings") or []
+        n70 = 0
+        for t in timings:
+            steps.setdefault(t["step"], []).append(t["s"])
+            if t["step"] == "70b":
+                n70 += 1
+                chars.append(t.get("prompt_chars") or 0)
+        if n70:
+            calls_per_case.append(n70)
+            totals_by_calls.setdefault(n70, []).append(s.get("seconds") or 0)
+    if not steps:
+        return ""
+    lines = ["### Time per step", "", "| Step | Calls | Median s | Max s |", "|---|---|---|---|"]
+    for name in ("router", "8b", "search", "70b"):
+        if name in steps:
+            v = steps[name]
+            lines.append(f"| {name} | {len(v)} | {median(v):.1f} | {max(v):.1f} |")
+    if chars:
+        lines += ["", f"70B prompt: median {median(chars) / 1000:.0f}k characters, max {max(chars) / 1000:.0f}k."]
+    for n in sorted(totals_by_calls):
+        v = totals_by_calls[n]
+        lines.append(f"Cases with {n} answer call(s): {len(v)}, median total {median(v):.1f} s.")
+    return "\n".join(lines)
+
+
 def run(cases: Sequence[dict], get_record: Callable[[dict], dict], *, log: Callable[[str], None] = print) -> list[dict]:
     scored, records = [], {}
     for case in cases:
@@ -168,7 +209,8 @@ def run(cases: Sequence[dict], get_record: Callable[[dict], dict], *, log: Calla
         s = score(case, record)
         s["seconds"] = round(time.perf_counter() - started, 1)
         scored.append(s)
-        log(f"  {case['id']} {'ok  ' if s['passed'] else 'FAIL'} {s['behaviour']} {s['seconds']}s")
+        s["timings"] = (record or {}).get("timings") or []
+        log(f"  {case['id']} {'ok  ' if s['passed'] else 'FAIL'} {s['behaviour']} {s['seconds']}s{timing_line(s['timings'])}")
         if record and not s["passed"]:
             answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
             attempts = [f"{c['id']}: {c['detail']}" for attempt in answer.get("failed_attempts") or [] for c in attempt]
@@ -211,6 +253,9 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     print()
     print(to_markdown_report(scored))
+    if report := timing_report(scored):
+        print()
+        print(report)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         payload = {"cases": scored, "records": getattr(run, "records", {})}

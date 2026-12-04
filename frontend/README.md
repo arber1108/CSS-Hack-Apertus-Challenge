@@ -44,6 +44,16 @@ nothing can be sent before "Accept". "Decline" keeps the chat locked and shows c
 and three static facts with sources instead (`src/app/offline-info.ts`, nothing is sent). Acceptance is kept in memory only (no cookie, no localStorage),
 so it is asked again every time the widget opens.
 
+"So arbeitet der Assistent" (in the consent banner and under the input) opens the transparency screen
+(Figma screen 9, CSS-59): how speech recognition, Apertus answers with sources, the calculator and the
+limits work, and that nothing is stored. It needs no consent because nothing is sent. The header's back
+arrow returns to the chat from there instead of firing `dismiss`.
+
+**Demo page** (`src/index.html`, Figma screen 1, CSS-59): `/widget/` first shows a mock of the myCSS bill
+view (public sample bill "Lea", franchise 2'500) with an assistant card. "Assistent starten" or the mic
+button opens a fresh widget; its back arrow closes it, so each open starts a new conversation with the
+consent banner. `/widget/#assistant` opens the widget directly (e.g. for the live demo).
+
 Theme colours via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`
 (see `src/app/voicebot.css`). No CDN, no external fonts: the bundle is self-contained (~160 kB, ~48 kB gzip).
 

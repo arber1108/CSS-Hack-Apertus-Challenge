@@ -27,6 +27,8 @@ export interface ChatMessage {
   via?: 'voice' | 'file' | 'text';
   pending?: boolean;
   reply?: BotReply;
+  /** Thumbs up/down under an answer (CSS-69). Kept in this window only, never sent or stored. */
+  feedback?: 'up' | 'down';
 }
 
 type Mode = 'idle' | 'listening' | 'busy';
@@ -76,8 +78,23 @@ export class Voicebot implements OnDestroy {
   protected readonly contacts = computed(() => contacts(this.activeLang()));
   /** Which placeholder text is open in the banner when no URL is configured. */
   protected readonly legalOpen = signal<'terms' | 'privacy' | null>(null);
+  /** Transparency screen (Figma screen 9, CSS-59): replaces the chat until "Back to the conversation". */
+  protected readonly view = signal<'chat' | 'about'>('chat');
+  protected readonly aboutSteps = computed(() =>
+    this.t().aboutStepTitles.map((title, i) => ({ title, text: this.t().aboutStepTexts[i] })),
+  );
+  /** "Good morning / day / evening" by the local time when the widget opens (CSS-69). */
+  protected readonly hello = computed(() => this.t().hello[dayPart(new Date().getHours())]);
   protected readonly chf = chf;
   protected readonly link = safeLink;
+
+  /** Seconds the current answer has been loading; drives the changing status line (CSS-69). */
+  protected readonly waited = signal(0);
+  /** Level bars and timer while recording (CSS-69). */
+  protected readonly levels = signal<number[]>(BAR_SHAPE.map(() => 0.15));
+  protected readonly recordTime = signal('0:00');
+  private waitTimer?: ReturnType<typeof setInterval>;
+  private meterTimer?: ReturnType<typeof setInterval>;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly textInput = viewChild<ElementRef<HTMLInputElement>>('textInput');
@@ -93,10 +110,56 @@ export class Voicebot implements OnDestroy {
 
   ngOnDestroy(): void {
     this.recorder.cancel();
+    this.stopMeter();
+    clearInterval(this.waitTimer);
+  }
+
+  /**
+   * Status line in the loading bubble. Voice turns start with "writing down what you said",
+   * then the steps move on every few seconds. Time-based, not real backend progress.
+   */
+  protected pendingText(m: ChatMessage): string {
+    const t = this.t();
+    const steps = m.via === 'voice' || m.via === 'file' ? [t.transcribing, ...t.thinking] : t.thinking;
+    return steps[Math.min(Math.floor(this.waited() / STEP_SECONDS), steps.length - 1)];
+  }
+
+  private startMeter(): void {
+    this.stopMeter();
+    let phase = 0;
+    this.meterTimer = setInterval(() => {
+      const level = this.recorder.level();
+      phase += 0.35;
+      // Each bar follows the level with its own shape and a small wobble, so it looks like a voice.
+      this.levels.set(BAR_SHAPE.map((k, i) => Math.max(0.12, Math.min(1, level * k * (0.8 + 0.2 * Math.sin(phase + i))))));
+      this.recordTime.set(formatSeconds(this.recorder.elapsed(), 0));
+    }, 80);
+  }
+
+  private stopMeter(): void {
+    clearInterval(this.meterTimer);
+    this.meterTimer = undefined;
+    this.levels.set(BAR_SHAPE.map(() => 0.15));
+    this.recordTime.set('0:00');
   }
 
   protected setLang(lang: Lang): void {
     this.activeLang.set(lang);
+  }
+
+  protected showAbout(): void {
+    if (this.mode() === 'listening') return;
+    this.view.set('about');
+  }
+
+  protected closeAbout(): void {
+    this.view.set('chat');
+  }
+
+  /** Header back arrow: leaves the transparency screen first, otherwise tells the host app. */
+  protected back(): void {
+    if (this.view() === 'about') this.closeAbout();
+    else this.dismiss.emit();
   }
 
   protected acceptConsent(): void {
@@ -119,6 +182,7 @@ export class Voicebot implements OnDestroy {
     try {
       await this.recorder.start();
       this.mode.set('listening');
+      this.startMeter();
     } catch {
       this.push({ from: 'bot', text: this.t().micDenied, reply: { text: this.t().micDenied, error: true } });
     }
@@ -126,6 +190,7 @@ export class Voicebot implements OnDestroy {
 
   protected async stopRecording(): Promise<void> {
     if (this.mode() !== 'listening') return;
+    this.stopMeter();
     const rec = await this.recorder.stop();
     this.mode.set('idle');
     if (!rec) return;
@@ -135,6 +200,7 @@ export class Voicebot implements OnDestroy {
 
   protected cancelRecording(): void {
     this.recorder.cancel();
+    this.stopMeter();
     this.mode.set('idle');
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
@@ -192,6 +258,16 @@ export class Voicebot implements OnDestroy {
     });
   }
 
+  /** Thumbs under an answer: only changes what this window shows (no logging, CSS-30). */
+  protected rate(m: ChatMessage, value: 'up' | 'down'): void {
+    this.messages.update((list) => list.map((x) => (x.id === m.id ? { ...x, feedback: value } : x)));
+  }
+
+  /** Thumbs only under real answers, not under errors or while loading. */
+  protected canRate(m: ChatMessage): boolean {
+    return m.from === 'bot' && !m.pending && !!m.reply && !m.reply.error;
+  }
+
   protected rephrase(): void {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
@@ -205,12 +281,17 @@ export class Voicebot implements OnDestroy {
     this.mode.set('busy');
     const history = recentHistory(this.messages());
     const user = this.push({ from: 'user', text: userText, via });
-    const bot = this.push({ from: 'bot', text: this.t().transcribing, pending: true });
+    const bot = this.push({ from: 'bot', text: this.t().transcribing, via, pending: true });
+    this.waited.set(0);
+    clearInterval(this.waitTimer);
+    this.waitTimer = setInterval(() => this.waited.update((s) => s + 1), 1000);
     let reply: BotReply;
     try {
       reply = await this.backend.send(input, { lang: this.activeLang(), apiBase: this.apiBase(), history });
     } catch {
       reply = { text: this.t().offline, error: true };
+    } finally {
+      clearInterval(this.waitTimer);
     }
     this.messages.update((list) =>
       list.map((m) => {
@@ -246,7 +327,17 @@ export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHA
   return exchanges > 0 ? turns.slice(-2 * exchanges) : [];
 }
 
-function formatSeconds(s: number): string {
-  const total = Math.max(1, Math.round(s));
+/** 0 morning (before 11), 1 day, 2 evening (from 18). */
+export function dayPart(hour: number): 0 | 1 | 2 {
+  return hour < 11 ? 0 : hour < 18 ? 1 : 2;
+}
+
+/** Seconds per status line while an answer loads. */
+const STEP_SECONDS = 3;
+/** Relative height of each level bar while recording: high in the middle, low at the edges. */
+const BAR_SHAPE = [0.45, 0.7, 0.95, 1.15, 0.95, 0.7, 0.45];
+
+function formatSeconds(s: number, min = 1): string {
+  const total = Math.max(min, Math.round(s));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }

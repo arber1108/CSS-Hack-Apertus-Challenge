@@ -13,8 +13,8 @@ fixed template from src/safe_templates.py instead of the generated text:
 | `post_check_failed` | the post-checks (CSS-44) failed on two attempts | `handover` |
 | `fact_check_disagrees` | a fact-check call (CSS-35, optional) disagrees | `handover` |
 
-There is no retrieval step: the whole knowledge base is in the prompt (src/knowledge_base.py).
-So "no source" is detected from the answer itself: `not_covered` from the model (prompt block
+The prompt holds the retrieved pieces, or the full context when retrieval is off (src/answer.py,
+arc42 AD11). "No source" is detected from the answer itself: `not_covered` from the model (prompt block
 src/prompts/answer_correctness.md) or no cited ID that exists in src/knowledge/index.json.
 
 This module only decides. It calls no model and does not run the checks itself: the router

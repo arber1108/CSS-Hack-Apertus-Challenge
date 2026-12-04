@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend } from './chat-backend';
-import { ChatMessage, Voicebot, recentHistory } from './voicebot';
+import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
   calls: unknown[] = [];
@@ -29,6 +29,11 @@ async function setup(lang = 'de', accept = true, inputs: Record<string, string> 
     await fixture.whenStable();
   }
   return { fixture, backend, root };
+}
+
+async function askSuggestion(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
+  root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+  await fixture.whenStable();
 }
 
 describe('Voicebot', () => {
@@ -292,6 +297,38 @@ describe('Voicebot consent banner (CSS-38)', () => {
   });
 });
 
+describe('Voicebot transparency screen (CSS-59, Figma screen 9)', () => {
+  it('opens from the chat footer and goes back to the conversation', async () => {
+    const { fixture, root } = await setup();
+    root().querySelector<HTMLButtonElement>('.footer .about-link')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about-title')?.textContent).toContain('So arbeitet der Assistent');
+    expect(root().querySelectorAll('.about .factor').length).toBe(4);
+    expect(root().textContent).toContain('Apertus');
+    expect(root().textContent).toContain('nicht gespeichert');
+    expect(root().querySelector('.footer')).toBeNull();
+    root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about')).toBeNull();
+    expect(root().querySelectorAll('.suggestion').length).toBe(3);
+  });
+
+  it('can be opened from the consent banner, and the back arrow returns instead of dismissing', async () => {
+    const { fixture, root } = await setup('fr', false);
+    let dismissed = 0;
+    fixture.componentInstance.dismiss.subscribe(() => dismissed++);
+    root().querySelector<HTMLButtonElement>('.consent .about-link')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about-title')?.textContent).toContain('Comment fonctionne');
+    root().querySelector<HTMLButtonElement>('.header .icon-btn')!.click();
+    await fixture.whenStable();
+    expect(dismissed).toBe(0);
+    expect(root().querySelector('.consent')).not.toBeNull();
+    root().querySelector<HTMLButtonElement>('.header .icon-btn')!.click();
+    expect(dismissed).toBe(1);
+  });
+});
+
 describe('recentHistory (CSS-27)', () => {
   const pair = (i: number): ChatMessage[] => [
     { id: 2 * i, from: 'user', text: `Frage ${i}` },
@@ -341,5 +378,53 @@ describe('recentHistory (CSS-27)', () => {
     root().querySelector<HTMLButtonElement>('.decline-btn')!.click();
     await fixture.whenStable();
     expect(root().querySelector('.info-card h3')?.textContent).toContain('Franchigia');
+  });
+});
+
+describe('Voicebot interaction polish (CSS-69)', () => {
+  it('greets by time of day', async () => {
+    expect([dayPart(7), dayPart(14), dayPart(21)]).toEqual([0, 1, 2]);
+    const { root } = await setup();
+    expect(root().querySelector('.greeting strong')?.textContent).toMatch(/^Guten (Morgen|Tag|Abend)!$/);
+  });
+
+  it('shows a changing status line and a skeleton while the answer loads (CSS-69)', async () => {
+    const { fixture, backend, root } = await setup();
+    let answer!: (r: BotReply) => void;
+    backend.send = () => new Promise<BotReply>((r) => (answer = r));
+    await askSuggestion(fixture, root);
+    expect(root().querySelector('.step')?.textContent).toContain('Quellen');
+    expect(root().querySelector('.skeleton')).not.toBeNull();
+    const vb = fixture.componentInstance as unknown as { waited: { set(n: number): void } };
+    vb.waited.set(7);
+    await fixture.whenStable();
+    expect(root().querySelector('.step')?.textContent).toContain('formuliere');
+    vb.waited.set(60);
+    await fixture.whenStable();
+    expect(root().querySelector('.step')?.textContent).toContain('Gleich fertig');
+    answer({ text: 'Fertig.' });
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(root().querySelector('.skeleton')).toBeNull();
+    expect(root().querySelector('.step')).toBeNull();
+  });
+
+  it('asks for feedback under the last answer and thanks without sending anything', async () => {
+    const { fixture, backend, root } = await setup();
+    await askSuggestion(fixture, root);
+    const thumbs = root().querySelectorAll<HTMLButtonElement>('.thumb');
+    expect(thumbs.length).toBe(2);
+    thumbs[0].click();
+    await fixture.whenStable();
+    expect(root().querySelector('.feedback')?.textContent).toContain('Danke');
+    expect(root().querySelectorAll('.thumb').length).toBe(0);
+    expect(backend.calls.length).toBe(1);
+  });
+
+  it('shows no feedback buttons under an error', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'kaputt', error: true };
+    await askSuggestion(fixture, root);
+    expect(root().querySelectorAll('.thumb').length).toBe(0);
   });
 });
