@@ -15,6 +15,7 @@ import {
 
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
+import { contacts, infoCards } from './offline-info';
 import { Recorder } from './recorder';
 
 export interface ChatMessage {
@@ -65,9 +66,13 @@ export class Voicebot implements OnDestroy {
   protected readonly canRecord = Recorder.supported();
   /**
    * Consent banner (CSS-38): shown every time the widget opens, nothing can be sent before
-   * "Accept". Kept in memory only (no cookie, no localStorage), so nothing is stored (G6).
+   * "Accept". "Decline" keeps the chat locked and shows contacts and static facts instead
+   * (nothing is sent). Kept in memory only (no cookie, no localStorage), so nothing is stored (G6).
    */
-  protected readonly consented = signal(false);
+  protected readonly consent = signal<'open' | 'accepted' | 'declined'>('open');
+  protected readonly consented = computed(() => this.consent() === 'accepted');
+  protected readonly cards = computed(() => infoCards(this.activeLang()));
+  protected readonly contacts = computed(() => contacts(this.activeLang()));
   /** Which placeholder text is open in the banner when no URL is configured. */
   protected readonly legalOpen = signal<'terms' | 'privacy' | null>(null);
   protected readonly chf = chf;
@@ -94,9 +99,14 @@ export class Voicebot implements OnDestroy {
   }
 
   protected acceptConsent(): void {
-    this.consented.set(true);
+    this.consent.set('accepted');
     this.legalOpen.set(null);
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
+  }
+
+  protected declineConsent(): void {
+    this.consent.set('declined');
+    this.legalOpen.set(null);
   }
 
   protected toggleLegal(which: 'terms' | 'privacy'): void {

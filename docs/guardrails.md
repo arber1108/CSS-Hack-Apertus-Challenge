@@ -243,7 +243,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   take along (G9) is shown on screen only, never saved.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
   when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
-  DE/FR/IT; acceptance kept in memory only) **[done 4 Dec]**. Uploading a bill is **not allowed**: a bill contains personal data
+  DE/FR/IT; acceptance kept in memory only; "Decline" keeps the chat locked and shows contacts
+  and static facts with sources, nothing is sent) **[done 4 Dec]**. Uploading a bill is **not allowed**: a bill contains personal data
   and nothing personal is stored (CSS-30). If allowed later, only the synthetic sample bills for the
   demo **[decided 4 Dec]**.
 - **Enforcement:** L0 `detect_personal_data` on the transcript → route `handover` (or a G6

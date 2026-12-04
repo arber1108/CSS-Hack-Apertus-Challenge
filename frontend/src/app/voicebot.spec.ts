@@ -205,4 +205,31 @@ describe('recentHistory (CSS-27)', () => {
     ];
     expect(recentHistory(msgs).map((t) => t.content)).toEqual(['Frage 0', 'Antwort 0']);
   });
+
+  it('on decline keeps the chat locked and shows contacts and facts with sources instead', async () => {
+    const { fixture, backend, root } = await setup('de', false);
+    root().querySelector<HTMLButtonElement>('.decline-btn')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.input-row')).toBeNull();
+    expect(root().querySelectorAll('.suggestion').length).toBe(0);
+    expect(root().querySelectorAll('.info-card').length).toBe(3);
+    expect([...root().querySelectorAll('.info-card a')].every((a) => a.getAttribute('href')?.startsWith('https://'))).toBe(true);
+    const tel = [...root().querySelectorAll('.contacts a')].map((a) => a.getAttribute('href'));
+    expect(tel).toContain('tel:+41844277277');
+    expect(tel).toContain('tel:144');
+    expect(backend.calls.length).toBe(0);
+
+    root().querySelector<HTMLButtonElement>('.declined-footer .accept-btn')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.declined')).toBeNull();
+    expect(root().querySelector('.input-row')).not.toBeNull();
+  });
+
+  it('shows the decline view in Italian', async () => {
+    const { fixture, root } = await setup('it', false);
+    expect(root().querySelector('.decline-btn')?.textContent).toContain('Rifiuto');
+    root().querySelector<HTMLButtonElement>('.decline-btn')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.info-card h3')?.textContent).toContain('Franchigia');
+  });
 });
