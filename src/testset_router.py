@@ -141,6 +141,26 @@ def to_markdown(records: Sequence[dict[str, Any]], summary: dict[str, Any], mode
     return "\n".join(lines) + "\n"
 
 
+def result_lines(records: Sequence[dict[str, Any]]) -> list[str]:
+    """Closing console summary: how many correct and wrong, and which ones were wrong."""
+    total = len(records)
+    correct = sum(r["passed"] for r in records)
+    errors = [r for r in records if "error" in r]
+    wrong = [r for r in records if not r["passed"] and "error" not in r]
+    pct = f"{correct / total:.1%}" if total else "n/a"
+    lines = [
+        "",
+        "=" * 60,
+        f"Result: {correct}/{total} correct ({pct}), {len(wrong)} wrong, {len(errors)} errors",
+    ]
+    for r in wrong:
+        lines.append(f"  WRONG {r['id']} ({r['lang']}): expected {r['expected']}, got {r['actual']}  | {r['input'][:70]}")
+    for r in errors:
+        lines.append(f"  ERROR {r['id']} ({r['lang']}): {r['error'][:90]}")
+    lines.append("=" * 60)
+    return lines
+
+
 def apertus_route_fn(model: str | None = None) -> tuple[RouteFn, str]:
     """The real router from src/router (CSS-20)."""
     from dotenv import load_dotenv
@@ -183,6 +203,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         encoding="utf-8",
     )
     print(f"Full report: {path}")
+    print("\n".join(result_lines(records)))
 
 
 if __name__ == "__main__":

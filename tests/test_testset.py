@@ -148,3 +148,17 @@ def test_router_run_compares_expected_and_actual_with_a_fake_router():
     assert summary["per_label"]["decline"]["accuracy"] == 1
     report = to_markdown(records, summary, "fake")
     assert "**FAIL**" in report and "ERROR RuntimeError" in report
+
+
+def test_router_run_ends_with_correct_and_wrong_counts():
+    from src.testset_router import result_lines
+
+    records = [
+        {"id": "t001", "lang": "de", "input": "a", "expected": "answer", "actual": "answer", "passed": True},
+        {"id": "t002", "lang": "fr", "input": "b", "expected": "clarify", "actual": "answer", "passed": False},
+        {"id": "t003", "lang": "de", "input": "c", "expected": "decline", "actual": None, "passed": False, "error": "X"},
+    ]
+    text = "\n".join(result_lines(records))
+    assert "Result: 1/3 correct (33.3%), 1 wrong, 1 errors" in text
+    assert "WRONG t002 (fr): expected clarify, got answer" in text
+    assert "ERROR t003" in text
