@@ -59,7 +59,7 @@ yet, and the GPU requirements for 70B are still **TODO**.
 
 ## 7.4 Build and delivery (CI)
 
-There is **one environment**: `main`, one image, no deploy target (AD6). No dev, staging or
+There is **one environment**: `main`, one image, no deploy target (AD7). No dev, staging or
 prod, no GitHub Environments, no Kubernetes. "CD" ends at a published image; nothing is
 deployed. The live demo runs natively on a Mac with MLX (AD3), not from the image.
 

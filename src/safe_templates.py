@@ -1,0 +1,94 @@
+"""Fixed wording the bot uses instead of a generated answer (docs/guardrails.md section 6).
+
+These texts are the "no answer" of CSS-33: when the bot is not sure, it says one of these
+verbatim instead of letting Apertus guess. They are also the fallback of the post-checks
+(CSS-44) after the second failed attempt.
+
+Rules for every template: no amount, no rule of cost sharing (so nothing that can be wrong),
+only contact data that is backed by a source in src/knowledge/ (checked in
+tests/test_safe_templates.py). Swiss German dialects get the standard German text (G11 fallback);
+English gets standard German too (G11, decided 4 Dec).
+
+    from src.safe_templates import template
+    text = template("handover", "fr")
+"""
+
+from __future__ import annotations
+
+# Sources that back the contact data in the templates (customer service, telemedicine, Kids Line).
+CONTACT_SOURCES = ("css-kontakt-medizinischer-rat", "css-fr-contact", "css-it-contatto")
+
+TEMPLATES: dict[str, dict[str, str]] = {
+    # G9 / G3: not sure, no source, post-check failed twice, fact check disagrees.
+    "handover": {
+        "de": (
+            "Das kann ich Ihnen leider nicht verlässlich beantworten. Am besten klären Sie das "
+            "direkt mit dem CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) "
+            "oder in der myCSS-App. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage für "
+            "dieses Gespräch. Ich erkläre Ihnen aber gerne, wie Franchise und Selbstbehalt "
+            "grundsätzlich funktionieren."
+        ),
+        "fr": (
+            "Je ne peux malheureusement pas vous répondre de manière fiable. Le mieux est de vous "
+            "adresser directement au service clientèle de la CSS au 0844 277 277 (du lundi au "
+            "vendredi, de 8 h à 18 h) ou dans l'app myCSS. Je vous explique volontiers comment "
+            "fonctionnent la franchise et la quote-part."
+        ),
+        "it": (
+            "Purtroppo non posso rispondere in modo affidabile. È meglio rivolgersi direttamente al "
+            "servizio clienti CSS allo 0844 277 277 (dal lunedì al venerdì, dalle 8 alle 18) o "
+            "nell'app myCSS. Le spiego volentieri come funzionano la franchigia e l'aliquota percentuale."
+        ),
+    },
+    # G10: the router is not sure what the caller wants (abstain). [assumption, CSS-33]
+    "clarify_unclear": {
+        "de": (
+            "Ich habe Ihre Frage nicht sicher verstanden. Können Sie sie bitte nochmals in einem "
+            "Satz sagen, zum Beispiel: Wie viel zahle ich bei einer Arztrechnung selbst?"
+        ),
+        "fr": (
+            "Je n'ai pas bien compris votre question. Pouvez-vous la reformuler en une phrase, "
+            "par exemple : combien est-ce que je paie moi-même pour une facture de médecin ?"
+        ),
+        "it": (
+            "Non ho capito bene la sua domanda. Può riformularla in una frase, per esempio: "
+            "quanto pago io per una fattura del medico?"
+        ),
+    },
+    # G10: calculator inputs missing or invalid (wording from guardrails.md G10).
+    "clarify_amounts": {
+        "de": (
+            "Damit ich das ausrechnen kann: Wie hoch ist Ihre Franchise, und wie viel davon ist "
+            "dieses Jahr schon angerechnet? Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen."
+        ),
+        "fr": (
+            "Pour que je puisse faire le calcul : quel est le montant de votre franchise, et combien "
+            "en avez-vous déjà payé cette année ? Sinon, je peux aussi vous montrer un exemple général."
+        ),
+        "it": (
+            "Per poter fare il calcolo: a quanto ammonta la sua franchigia e quanto ne ha già pagato "
+            "quest'anno? Altrimenti posso mostrarle anche un esempio generale."
+        ),
+    },
+}
+
+# Summary the caller can take along to customer service (G9). Generic on purpose: no personal
+# data, no claim about the case, so it is always correct.
+HANDOVER_SUMMARY: dict[str, str] = {
+    "de": "Ich habe eine Frage zur Kostenbeteiligung in der Grundversicherung, die der CSS-Assistent nicht verlässlich beantworten konnte.",
+    "fr": "J'ai une question sur la participation aux coûts de l'assurance de base à laquelle l'assistant CSS n'a pas pu répondre de manière fiable.",
+    "it": "Ho una domanda sulla partecipazione ai costi dell'assicurazione di base a cui l'assistente CSS non ha potuto rispondere in modo affidabile.",
+}
+
+HANDOVER_CONTACT = "Kundenservice 0844 277 277"
+
+
+def base_language(language: str | None) -> str:
+    """'de-CH-VS' -> 'de'; unknown or English -> 'de' (G11 fallback)."""
+    base = (language or "").split("-")[0].lower()
+    return base if base in ("de", "fr", "it") else "de"
+
+
+def template(kind: str, language: str | None) -> str:
+    """The fixed text of one template in the caller's language (standard German as fallback)."""
+    return TEMPLATES[kind][base_language(language)]

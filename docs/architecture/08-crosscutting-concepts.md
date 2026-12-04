@@ -27,6 +27,13 @@ or says it has no reliable answer. Every calculation states its assumptions. Out
 get a fixed pointer to the right contact. Rules G5, G10, G13 and "When the bot counts as not
 sure" in [guardrails.md](../guardrails.md).
 
+Enforced in code by `src/certainty.py` (CSS-33): one pure function takes the router's `abstain`
+flag, the calculator result, the cited source IDs and the model's `not_covered` flag, the number
+of failed post-checks and an optional fact-check verdict, and returns either the draft or a fixed
+template from `src/safe_templates.py`. The answer prompt (`src/prompts/answer_correctness.md`)
+ranks correctness over completeness over friendliness and lets the model return
+`not_covered` instead of guessing. The eval reports correctness per test case (`docs/eval.md`).
+
 ## 8.3 Safety measures
 
 > Refusal and redirection behaviour, what stops the prototype from presenting
@@ -88,6 +95,12 @@ read from a `.env` file in the repo root.
 | `LLM_NAME` | `apertus-v1-5-70b` | template | Default model |
 | `LLM_NAME_FAST` | `apertus-v1-5-8b` | added by us | Fast model, for the 8B / 70B comparison in the evaluation |
 | `CORS_ORIGINS` | comma-separated origins, default `http://localhost:4200,http://127.0.0.1:4200` | added by us | Pages on other origins that may embed the chat widget and call the API (AD5) |
+| `ROUTER_MODEL` | falls back to `LLM_NAME_FAST` (the 8B, decided 4 Dec) | added by us | Router model; set `apertus-v1-5-70b` to switch (AD6) |
+| `ROUTER_MIN_CONFIDENCE`, `ROUTER_MIN_MARGIN` | `0.6`, `0.3` | added by us | Below these the router asks back; first guesses until tuned ([router-evaluation.md](../router-evaluation.md)) |
+| `ROUTER_TIMEOUT_S`, `ROUTER_HISTORY_TURNS` | `20`, `6` | added by us | Timeout of one router call; turns of history shown to it |
+| `ROUTER_RECOMMENDATION_RULES` | `true` | added by us | Deterministic recommendation pre-check before the router model (G1) |
+| `ROUTER_MEDICAL_RULES` | `true` | added by us | Deterministic medical pre-check before the router model (G2) |
+| `ROUTER_EXPLAIN` | `false` | added by us | One-sentence reason for the label, second model call (demo, debugging) |
 
 - **Loading.** A Python process calls `load_dotenv()` (python-dotenv) once at
   startup. A container gets the same file through `env_file: .env`. A variable
