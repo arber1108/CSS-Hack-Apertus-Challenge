@@ -107,6 +107,10 @@ when the behaviour is right, `must_include` / `must_not_include` hold on the tex
 expected source is cited and the calculator amounts match. Needs `.env`. Add a row to the results
 table above after each run.
 
+Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 0.2 | 70b 9.8 (24k)]`
+(`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
+run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,
