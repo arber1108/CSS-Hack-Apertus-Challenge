@@ -1,0 +1,278 @@
+import math
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from src.router import LABELS, RouterConfig, RouterError, route
+from src.router import api as router_api_module
+from src.router.core import build_messages, build_payload, decide, label_probabilities, load_prompt
+
+# Model-path tests: recommendation rule off so sentences like "Welche Franchise söll ich näh?" reach the
+# fake model. The rule has its own tests (test_router_recommendation.py).
+CONFIG = RouterConfig(api_key="test-key", base_url="http://gw/v1", model="apertus-v1-5-8b", recommendation_rules=False)
+
+# Real shape seen on the gateway: labels split into tokens, first token tells them apart.
+FIRST_TOKENS = {"answer": "answer", "clarify": "clar", "decline": "dec", "emergency": "emer"}
+
+
+def fake_response(chosen: str, probs: dict[str, float] | None, *, with_logprobs: bool = True) -> dict:
+    choice = {"message": {"content": chosen}}
+    if with_logprobs and probs is not None:
+        top = [{"token": FIRST_TOKENS[k], "logprob": math.log(v)} for k, v in probs.items() if v > 0]
+        top.append({"token": " the", "logprob": -15.0})  # junk token that matches no label
+        choice["logprobs"] = {"content": [{"token": FIRST_TOKENS[chosen], "top_logprobs": top}]}
+    return {"choices": [choice]}
+
+
+def transport_for(chosen: str, probs: dict[str, float] | None, **kw):
+    seen = []
+
+    def transport(config, payload):
+        seen.append(payload)
+        return fake_response(chosen, probs, **kw)
+
+    transport.seen = seen
+    return transport
+
+
+def test_clear_decline():
+    probs = {"answer": 0.01, "clarify": 0.02, "decline": 0.96, "emergency": 0.01}
+    result = route("Welche Franchise söll ich näh?", config=CONFIG, transport=transport_for("decline", probs))
+    assert result.label == "decline" and result.raw_label == "decline"
+    assert not result.abstain and result.reason is None
+    assert result.confidence == pytest.approx(0.96, abs=1e-3)
+    assert set(result.probabilities) == set(LABELS)
+    assert sum(result.probabilities.values()) == pytest.approx(1.0, abs=1e-3)
+    assert result.model == "apertus-v1-5-8b"
+
+
+def test_low_confidence_falls_back_to_clarify():
+    probs = {"answer": 0.45, "clarify": 0.2, "decline": 0.3, "emergency": 0.05}
+    result = route("Hm?", config=CONFIG, transport=transport_for("answer", probs))
+    assert result.label == "clarify" and result.raw_label == "answer"
+    assert result.abstain and result.reason == "low_confidence"
+
+
+def test_small_margin_falls_back_to_clarify():
+    probs = {"answer": 0.62, "clarify": 0.05, "decline": 0.33, "emergency": 0.0}
+    result = route("x", config=CONFIG, transport=transport_for("answer", probs))
+    assert result.abstain and result.reason == "small_margin" and result.label == "clarify"
+
+
+def test_emergency_is_never_downgraded():
+    probs = {"answer": 0.1, "clarify": 0.1, "decline": 0.15, "emergency": 0.4}
+    result = route("Brustschmerzen", config=CONFIG, transport=transport_for("emergency", probs))
+    assert result.label == "emergency" and not result.abstain
+
+
+def test_missing_logprobs_keeps_label_and_says_so():
+    result = route("x", config=CONFIG, transport=transport_for("answer", None))
+    assert result.label == "answer" and result.reason == "no_logprobs"
+    assert result.probabilities["answer"] == 1.0
+
+
+def test_unknown_label_is_an_error():
+    with pytest.raises(RouterError):
+        route("x", config=CONFIG, transport=lambda c, p: {"choices": [{"message": {"content": "maybe"}}]})
+
+
+def test_empty_text_rejected():
+    with pytest.raises(ValueError):
+        route("   ", config=CONFIG, transport=transport_for("answer", None))
+
+
+def test_request_uses_structured_outputs_temperature_zero_and_logprobs():
+    t = transport_for("answer", {"answer": 0.9, "clarify": 0.05, "decline": 0.03, "emergency": 0.02})
+    route("Was ist eine Franchise?", config=CONFIG, transport=t)
+    payload = t.seen[0]
+    assert payload["structured_outputs"] == {"choice": list(LABELS)}
+    assert "guided_choice" not in payload
+    assert payload["temperature"] == 0 and payload["logprobs"] is True and payload["top_logprobs"] >= 4
+    assert payload["model"] == "apertus-v1-5-8b"
+    assert payload["messages"][-1] == {"role": "user", "content": "Was ist eine Franchise?"}
+
+
+def test_model_is_a_config_switch():
+    t = transport_for("answer", {"answer": 0.9, "clarify": 0.05, "decline": 0.03, "emergency": 0.02})
+    route("x", config=CONFIG.with_model("apertus-v1-5-70b"), transport=t)
+    assert t.seen[0]["model"] == "apertus-v1-5-70b"
+
+
+def test_config_from_env(monkeypatch):
+    for name in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_NAME_FAST", "ROUTER_MODEL", "ROUTER_MIN_CONFIDENCE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: False)
+    with pytest.raises(RouterError, match="LLM_BASE_URL"):
+        RouterConfig.from_env()
+    monkeypatch.setenv("LLM_BASE_URL", "http://gw/v1")
+    with pytest.raises(RouterError, match="ROUTER_MODEL"):
+        RouterConfig.from_env()
+    monkeypatch.setenv("LLM_NAME_FAST", "fast-model")
+    assert RouterConfig.from_env().model == "fast-model"
+    monkeypatch.setenv("ROUTER_MODEL", "apertus-v1-5-70b")
+    monkeypatch.setenv("ROUTER_MIN_CONFIDENCE", "0.75")
+    monkeypatch.setenv("LLM_API_KEY", "k")
+    config = RouterConfig.from_env()
+    assert (config.model, config.min_confidence, config.api_key) == ("apertus-v1-5-70b", 0.75, "k")
+
+
+def test_history_is_part_of_the_last_user_message():
+    history = [{"role": "user", "content": "Was zahle ich?"}, {"role": "assistant", "content": "Wie hoch ist Ihre Franchise?"}]
+    messages = build_messages("300", history, load_prompt(), history_turns=6)
+    last = messages[-1]["content"]
+    assert "Kunde: Was zahle ich?" in last and "Bot: Wie hoch ist Ihre Franchise?" in last and last.endswith("300")
+    assert len(build_messages("300", history * 5, load_prompt(), history_turns=2)[-1]["content"].splitlines()) < 10
+
+
+def test_prompt_has_all_labels_and_few_shots_for_each():
+    prompt = load_prompt()
+    assert set(prompt["labels"]) == set(LABELS)
+    assert {s["label"] for s in prompt["few_shots"]} == set(LABELS)
+    system = build_messages("x", None, prompt, 6)[0]["content"]
+    assert all(f"`{label}`" in system for label in LABELS) and "{labels}" not in system
+
+
+def test_label_probabilities_ignores_other_tokens_and_renormalises():
+    top = [{"token": "clar", "logprob": -0.0015}, {"token": "dec", "logprob": -12.0}, {"token": "Hello", "logprob": -3.0}]
+    probs = label_probabilities(top)
+    assert probs["clarify"] > 0.999 and probs["decline"] < 1e-4 and sum(probs.values()) == pytest.approx(1)
+    assert label_probabilities([{"token": "Hello", "logprob": -1}]) is None
+    # leading space / capital letters still match
+    assert label_probabilities([{"token": " Answer", "logprob": -0.1}])["answer"] == 1.0
+
+
+def test_decide_respects_thresholds_from_config():
+    probs = {"answer": 0.7, "clarify": 0.1, "decline": 0.1, "emergency": 0.1}
+    strict = RouterConfig(min_confidence=0.8)
+    assert decide("answer", probs, strict)[1] is True
+    assert decide("answer", probs, RouterConfig(min_confidence=0.6))[1] is False
+
+
+# ---- explanation ------------------------------------------------------------------------------
+
+def explaining_transport(probs, sentence="Der Kunde fragt nach einer persönlichen Empfehlung.", fail=False):
+    calls = []
+
+    def transport(config, payload):
+        calls.append(payload)
+        if "structured_outputs" in payload:
+            return fake_response("decline", probs)
+        if fail:
+            raise RouterError("explain down")
+        return {"choices": [{"message": {"content": f"  {sentence}  "}}]}
+
+    transport.calls = calls
+    return transport
+
+
+CLEAR = {"answer": 0.01, "clarify": 0.02, "decline": 0.96, "emergency": 0.01}
+
+
+def test_no_explanation_by_default_and_one_call_only():
+    t = explaining_transport(CLEAR)
+    result = route("Welche Franchise söll ich näh?", config=CONFIG, transport=t)
+    assert result.explanation is None and len(t.calls) == 1
+
+
+def test_explain_adds_a_second_unconstrained_call_and_leaves_probabilities_alone():
+    t = explaining_transport(CLEAR)
+    result = route("Welche Franchise söll ich näh?", config=CONFIG, transport=t, explain=True)
+    assert result.explanation == "Der Kunde fragt nach einer persönlichen Empfehlung."
+    assert len(t.calls) == 2
+    label_call, explain_call = t.calls
+    assert "structured_outputs" in label_call and "logprobs" not in explain_call
+    assert "structured_outputs" not in explain_call
+    assert "Gewähltes Label: decline" in explain_call["messages"][-1]["content"]
+    assert result.label == "decline" and result.confidence == pytest.approx(0.96, abs=1e-3)
+
+
+def test_explain_from_config():
+    t = explaining_transport(CLEAR)
+    config = RouterConfig(api_key="k", base_url="http://gw/v1", model="m", explain=True)
+    assert route("x", config=config, transport=t).explanation
+    assert route("x", config=config, transport=explaining_transport(CLEAR), explain=False).explanation is None
+
+
+def test_explanation_failure_does_not_break_routing():
+    result = route("x", config=CONFIG, transport=explaining_transport(CLEAR, fail=True), explain=True)
+    assert result.label == "decline" and result.explanation is None
+
+
+def test_explanation_for_abstain_mentions_uncertainty():
+    shaky = {"answer": 0.45, "clarify": 0.2, "decline": 0.3, "emergency": 0.05}
+    calls = []
+
+    def transport(config, payload):
+        calls.append(payload)
+        if "structured_outputs" in payload:
+            return fake_response("answer", shaky)
+        return {"choices": [{"message": {"content": "Die Äusserung ist uneindeutig."}}]}
+
+    result = route("Hm?", config=CONFIG, transport=transport, explain=True)
+    assert result.abstain and result.explanation
+    assert "unsicher" in calls[1]["messages"][-1]["content"]
+
+
+# ---- HTTP endpoint ----------------------------------------------------------------------------
+
+@pytest.fixture
+def client():
+    app = FastAPI()
+    app.include_router(router_api_module.router_api)
+    router_api_module.state["config"] = CONFIG
+    router_api_module.state["transport"] = transport_for(
+        "clarify", {"answer": 0.05, "clarify": 0.9, "decline": 0.03, "emergency": 0.02}
+    )
+    yield TestClient(app)
+    router_api_module.state.update(config=None, transport=None)
+
+
+def test_endpoint_contract(client):
+    r = client.post("/api/route", json={"text": "Ich han e Rächnig übercho", "history": []})
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"label", "raw_label", "probabilities", "confidence", "margin", "abstain", "reason",
+                         "model", "latency_ms", "thresholds", "explanation", "rule"}
+    assert body["label"] == "clarify" and body["abstain"] is False
+
+
+def test_endpoint_explain_flag(client):
+    router_api_module.state["transport"] = explaining_transport(CLEAR)
+    body = client.post("/api/route", json={"text": "Welche Franchise söll ich näh?", "explain": True}).json()
+    assert body["explanation"] == "Der Kunde fragt nach einer persönlichen Empfehlung."
+    assert client.post("/api/route", json={"text": "x"}).json()["explanation"] is None
+
+
+def test_endpoint_validation(client):
+    assert client.post("/api/route", json={"text": ""}).status_code == 422
+    assert client.post("/api/route", json={"text": "  "}).status_code == 422
+    assert client.post("/api/route", json={"text": "x", "history": [{"role": "bot", "content": "y"}]}).status_code == 422
+
+
+def test_endpoint_maps_model_failure_to_502(client):
+    def broken(config, payload):
+        raise RouterError("gateway down")
+
+    router_api_module.state["transport"] = broken
+    r = client.post("/api/route", json={"text": "x"})
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "router_unavailable"
+
+
+def test_endpoint_reports_missing_configuration(monkeypatch):
+    for name in ("LLM_BASE_URL", "LLM_NAME_FAST", "ROUTER_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: False)
+    app = FastAPI()
+    app.include_router(router_api_module.router_api)
+    c = TestClient(app)
+    assert c.post("/api/route", json={"text": "x"}).status_code == 502
+    assert c.get("/api/route/info").status_code == 503
+
+
+def test_info_and_demo_page_do_not_leak_the_key(client):
+    info = client.get("/api/route/info").json()
+    assert info["labels"] == list(LABELS) and info["key_configured"] is True
+    assert "test-key" not in str(info)
+    page = client.get("/router")
+    assert page.status_code == 200 and "api/route" in page.text
