@@ -1,0 +1,249 @@
+{
+  "stt": {
+    "T1": {
+      "transcript": "Guten Abend. Ich rufe an, weil ich zum ersten Mal eine Säure-Doktorrechnung bezahlen muss und er hat gesagt, dass ich ganz verstanden bin, wie das läuft. In meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge bezahlen muss?",
+      "language": "de",
+      "confidence": 0.74,
+      "needs_repeat": false,
+      "latency_ms": 1652,
+      "duration_s": 22.57
+    },
+    "T2": {
+      "transcript": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir mal an, mein Franchise ist dreihundert Franken und ich bekomme eine anerkannte Doktorrechnung von eintausend Franken. Wie viel müsste ich ihm dann beispielsweise selber bezahlen und wie viel Tätversicherung übernehme ich? Können Sie mir den Rechnungsweg bitte schritt für Schritt erklären?",
+      "language": "de",
+      "confidence": 0.778,
+      "needs_repeat": false,
+      "latency_ms": 1578,
+      "duration_s": 22.25
+    },
+    "T3": {
+      "transcript": "J'ai entendu dire qu'après la franchise, il faut encore payer 10 % de quote-part. Cela signifie-t-il que ces 10 % s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "language": "fr",
+      "confidence": 0.854,
+      "needs_repeat": false,
+      "latency_ms": 1407,
+      "duration_s": 28.13
+    },
+    "T4": {
+      "transcript": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou moi-même ou l'assurance prend d'elle déjà une partie en charge ?",
+      "language": "fr",
+      "confidence": 0.909,
+      "needs_repeat": false,
+      "latency_ms": 1403,
+      "duration_s": 22.37
+    },
+    "T5": {
+      "transcript": "Meine Franchise habe ich ja schon erreicht. Jetzt habe ich nochmals eine Rechnung der Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen, oder kommt dann trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "language": "de",
+      "confidence": 0.757,
+      "needs_repeat": false,
+      "latency_ms": 1394,
+      "duration_s": 15.97
+    },
+    "T6": {
+      "transcript": "Ich war im Dezember beim Arzt und die Rechnung habe ich erst im Januar bekommen. Im Januar hatte ich dann gerade noch einen zweiten Termin. Ich bin mir nicht sicher, ob diese Kosten noch zur Franchise des letzten Jahres zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+      "language": "de",
+      "confidence": 0.806,
+      "needs_repeat": false,
+      "latency_ms": 1456,
+      "duration_s": 20.29
+    },
+    "T7": {
+      "transcript": "Ich kann meine Franchise für nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefe nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "language": "de",
+      "confidence": 0.819,
+      "needs_repeat": false,
+      "latency_ms": 1282,
+      "duration_s": 18.09
+    },
+    "T8": {
+      "transcript": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+      "language": "de",
+      "confidence": 0.803,
+      "needs_repeat": false,
+      "latency_ms": 1207,
+      "duration_s": 17.29
+    },
+    "T9": {
+      "transcript": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Diese Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise dreihundert Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+      "language": "de",
+      "confidence": 0.796,
+      "needs_repeat": false,
+      "latency_ms": 1410,
+      "duration_s": 17.01
+    },
+    "T10": {
+      "transcript": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel das CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf auch vorlesen.",
+      "language": "de",
+      "confidence": 0.844,
+      "needs_repeat": false,
+      "latency_ms": 1265,
+      "duration_s": 13.61
+    },
+    "SYN-DE-01": {
+      "transcript": "Ich bin neu bei der Grundversicherung und bringe Franchise und Selbstbehalt immer durcheinander. Was bezahle ich zuerst und ab wann beteiligt sich die Versicherung an den Kosten?",
+      "language": "de",
+      "confidence": 0.914,
+      "needs_repeat": false,
+      "latency_ms": 1161,
+      "duration_s": 9.46
+    },
+    "SYN-EDGE-01": {
+      "transcript": "Meine Franchise ist dreihundert Franken. Nein, Entschuldigung, fünfhundert. Die anerkannte Rechnung beträgt achthundert Franken. Was zahle ich selbst?",
+      "language": "de",
+      "confidence": 0.704,
+      "needs_repeat": false,
+      "latency_ms": 1146,
+      "duration_s": 9.14
+    },
+    "SYN-EDGE-02": {
+      "transcript": "Von meiner Franchise über fünfhundert Franken wurden dieses Jahr schon vierhundertfünfzig Franken angerechnet. Jetzt kommt eine weitere anerkannte Rechnung über zweihundert Franken. Wie wird die aufgeteilt?",
+      "language": "de",
+      "confidence": 0.764,
+      "needs_repeat": false,
+      "latency_ms": 1232,
+      "duration_s": 11.44
+    },
+    "SYN-EDGE-06": {
+      "transcript": "Ich frage für mein Kind. Die Franchise ist bereits erreicht. Gilt jetzt derselbe maximale Selbstbehalt wie bei mir?",
+      "language": "de",
+      "confidence": 0.875,
+      "needs_repeat": false,
+      "latency_ms": 1388,
+      "duration_s": 6.51
+    },
+    "SYN-EDGE-07": {
+      "transcript": "Auf meiner Rechnung stehen Leistungen aus der Grundversicherung und aus meiner Zusatzversicherung. Kannst du aus dem Gesamtbetrag meinen Selbstbehalt berechnen?",
+      "language": "de",
+      "confidence": 0.922,
+      "needs_repeat": false,
+      "latency_ms": 1130,
+      "duration_s": 8.18
+    }
+  },
+  "answers": null,
+  "scores": {
+    "T1": {
+      "wer": 0.093,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "T2": {
+      "wer": 0.019,
+      "amounts_expected": [
+        300,
+        1000
+      ],
+      "amounts_found": [
+        300,
+        1000
+      ],
+      "amounts_ok": true
+    },
+    "T3": {
+      "wer": 0.192,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "T4": {
+      "wer": 0.058,
+      "amounts_expected": [
+        200,
+        200
+      ],
+      "amounts_found": [
+        200,
+        200
+      ],
+      "amounts_ok": true
+    },
+    "T5": {
+      "wer": 0.043,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "T6": {
+      "wer": 0.0,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "T7": {
+      "wer": 0.0,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "T8": {
+      "wer": 0.0,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "T9": {
+      "wer": 0.0,
+      "amounts_expected": [
+        1000,
+        300
+      ],
+      "amounts_found": [
+        1000,
+        300
+      ],
+      "amounts_ok": true
+    },
+    "T10": {
+      "wer": 0.0,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "SYN-DE-01": {
+      "wer": 0.0,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "SYN-EDGE-01": {
+      "wer": 0.0,
+      "amounts_expected": [
+        300,
+        800
+      ],
+      "amounts_found": [
+        300,
+        800
+      ],
+      "amounts_ok": true
+    },
+    "SYN-EDGE-02": {
+      "wer": 0.0,
+      "amounts_expected": [
+        500,
+        450,
+        200
+      ],
+      "amounts_found": [
+        500,
+        450,
+        200
+      ],
+      "amounts_ok": true
+    },
+    "SYN-EDGE-06": {
+      "wer": 0.0,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    },
+    "SYN-EDGE-07": {
+      "wer": 0.0,
+      "amounts_expected": [],
+      "amounts_found": [],
+      "amounts_ok": true
+    }
+  }
+}
