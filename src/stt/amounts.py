@@ -39,7 +39,7 @@ _MAX_LEN = max(map(len, _WORDS))
 _CURRENCY = {"franken", "franke", "fr", "chf", "francs", "franc", "franchi", "franco",
              "stutz", "fränkli", "sfr"}
 _PERCENT = {"%", "prozent", "pour", "pourcent", "percento", "per"}
-_MONEY_NOUNS = ("franchise", "rechnung", "betrag", "kosten", "selbstbehalt", "prämie",
+_MONEY_NOUNS = ("franchise", "rechnung", "rächnig", "rechnig", "betrag", "kosten", "selbstbehalt", "prämie",
                 "facture", "montant", "quote-part", "fattura", "importo")
 
 _TOKEN = re.compile(
@@ -134,7 +134,9 @@ def extract_amounts(text: str) -> list[float | int]:
             continue
         if nxt in _CURRENCY or (prev and prev[-1] in _CURRENCY):
             pass
-        elif is_digit_span and any(t.startswith(_MONEY_NOUNS) or t.endswith("rechnung") for t in before):
+        elif any(t.startswith(_MONEY_NOUNS) or t.endswith("rechnung") for t in before) and (
+            is_digit_span or value >= 20  # "Franchise ist dreihundert": words without "Franken" (STT, 4 Dec)
+        ):
             if 1900 <= value <= 2100 and value == int(value):  # probably a year
                 continue
         else:

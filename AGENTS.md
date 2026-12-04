@@ -40,7 +40,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router` · `uv run python -m src.eval` (eval over all audio files, TBD)
-- Run the backend: `uv run uvicorn src.api.main:app --port 8000`, record page at http://localhost:8000;
+- Run the backend: `uv run uvicorn src.api.main:app --port 8000`, the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
   text answers: `POST /api/answer {"text", "lang", "history"}` (`src/answer.py`, history = last 5 exchanges, CSS-27)
 - End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`
 - Guardrail eval (T1–T10, A1–A25, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
@@ -52,6 +52,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   (preview first: `uv run --with httpx --with trafilatura --with pypdf python -m manual_tests.knowledge_sources`)
 - Rebuild the knowledge base: `uv run scripts/build_knowledge.py`
 - Inspect it: `python src/knowledge_base.py`
+- Hybrid search index (BM25 + bge-m3, CSS-50): `uv run --group search python -m src.retrieval build`, then `... search "<question>"`; index goes to `.search_index/` (not committed); `--bm25-only` skips the model download; `... check` shows which text-set cases miss their expected source (CSS-53)
 
 ## Where things are
 

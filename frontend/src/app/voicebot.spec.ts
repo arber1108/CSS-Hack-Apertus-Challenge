@@ -118,6 +118,69 @@ describe('Voicebot', () => {
     expect(box.querySelectorAll('li').length).toBe(3);
   });
 
+  async function ask(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+  }
+
+  it('shows the calculator table with "Ihr Anteil" highlighted (Figma screen 5)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'Sie zahlen CHF 370.',
+      route: 'calculate',
+      calculation: [
+        { step: 'Franchise', chf: 300 }, { step: '10 % Selbstbehalt', chf: 70 },
+        { step: 'Ihr Anteil', chf: 370 }, { step: 'Versicherung', chf: 630 },
+      ],
+      uncertainty: 'Vereinfachtes Beispiel.',
+    };
+    await ask(fixture, root);
+    const rows = [...root().querySelectorAll('.calc-row')];
+    expect(rows.length).toBe(4);
+    expect(rows[2].classList).toContain('total');
+    expect(rows[2].textContent).toContain('370');
+    expect(root().textContent).toContain('Gerechnet vom Rechner');
+  });
+
+  it('shows summary and contact rows on a handover, no live transfer (Figma screen 7)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'Das kann ich nicht.', route: 'handover',
+      handover: { summary: 'Frage zu einer persönlichen Rechnung.', contact: 'Kundenservice 0844 277 277', reason: 'personal_data' },
+    };
+    await ask(fixture, root);
+    expect(root().querySelector('.summary')?.textContent).toContain('Frage zu einer persönlichen Rechnung.');
+    const options = [...root().querySelectorAll<HTMLAnchorElement>('.option')];
+    expect(options.map((o) => o.getAttribute('href'))).toEqual(['tel:+41844277277', 'https://my.css.ch']);
+  });
+
+  it('offers the medical line and 144 on a medical referral', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Rufen Sie an.', route: 'medical_referral' };
+    await ask(fixture, root);
+    const hrefs = [...root().querySelectorAll('.option')].map((o) => o.getAttribute('href'));
+    expect(hrefs).toEqual(['tel:+41582777777', 'tel:144']);
+  });
+
+  it('shows the not-sure card and quick replies when there is no source (Figma screen 8)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Dazu habe ich keine Quelle.', route: 'handover', notSure: ['no_source'] };
+    await ask(fixture, root);
+    expect(root().querySelector('.uncertain')?.textContent).toContain('Sicherheit: tief');
+    expect(root().querySelectorAll('.quick').length).toBe(2);
+  });
+
+  it('shows factors as numbered rows and the two buttons on a recommendation question (Figma screen 6)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'Ich empfehle nichts.', route: 'recommendation_redirect',
+      factors: [{ title: 'Prämie', text: 'tiefer' }, { title: '', text: 'Gesundheit' }],
+    };
+    await ask(fixture, root);
+    expect(root().querySelectorAll('.factor').length).toBe(2);
+    expect(root().querySelector('.btn.secondary')?.getAttribute('href')).toContain('priminfo.admin.ch');
+  });
+
   it('shows no source box when the reply has no sources', async () => {
     const { fixture, root } = await setup();
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();

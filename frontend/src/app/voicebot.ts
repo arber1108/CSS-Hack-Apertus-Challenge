@@ -15,7 +15,7 @@ import {
 
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
-import { contacts, infoCards } from './offline-info';
+import { Contact, contacts, infoCards } from './offline-info';
 import { Recorder } from './recorder';
 
 export interface ChatMessage {
@@ -151,6 +151,23 @@ export class Voicebot implements OnDestroy {
     if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
     await this.send({ kind: 'text', text: q }, q, 'text');
+  }
+
+  /** Option rows under a handover or medical answer (Figma screen 7): contacts only, no live handover. */
+  protected nextOptions(reply: BotReply): Contact[] {
+    const all = this.contacts();
+    if (reply.route === 'medical_referral') return [all[1], all[2]];
+    if (reply.route === 'handover') return reply.handover?.reason === 'personal_data' ? [all[0], all[3]] : [all[0]];
+    return [];
+  }
+
+  /** No source or failed checks: the dashed "not sure" card with quick replies (Figma screen 8). */
+  protected uncertain(reply: BotReply): boolean {
+    return (reply.notSure ?? []).some((r) => r === 'no_source' || r === 'post_check_failed' || r === 'fact_check_disagrees');
+  }
+
+  protected rephrase(): void {
+    queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
   protected reset(): void {

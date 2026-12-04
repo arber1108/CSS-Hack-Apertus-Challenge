@@ -2,7 +2,8 @@
 
     uv run uvicorn src.api.main:app --port 8000
 
-GET  /          record page for testing speech to text in the browser
+GET  /          the MVP: redirects to the chat widget (/widget/) once it is built, else the record page
+GET  /record    record page for testing speech to text in the browser
 POST /api/stt   multipart field "audio" (any format ffmpeg reads) -> stage-1 JSON
 GET  /health    status plus the active STT model, runtime and device
 GET  /widget/   chat widget <css-voicebot> (Angular Element), built from frontend/ with `npm run build`
@@ -22,7 +23,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, Field
@@ -88,7 +89,15 @@ if WIDGET.is_dir():  # only after `npm run build` in frontend/
     app.mount("/widget", StaticFiles(directory=WIDGET, html=True), name="widget")
 
 
-@app.get("/", include_in_schema=False)
+@app.get("/", include_in_schema=False, response_model=None)
+def home() -> FileResponse | RedirectResponse:
+    # One URL for the demo: the chat widget with Apertus answers. Without a build, the STT test page.
+    if WIDGET.is_dir():
+        return RedirectResponse("/widget/")
+    return record_page()
+
+
+@app.get("/record", include_in_schema=False)
 def record_page() -> FileResponse:
     return FileResponse(STATIC / "record.html")
 

@@ -42,6 +42,7 @@ from src.knowledge_base import build_context, load_sources
 from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
 from src.router import RouterError, route
 from src.router.medical import check_medical, is_about_child, medical_reply
+from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.safe_templates import HANDOVER_CONTACT, base_language, template
 from src.sources import cite
@@ -107,10 +108,20 @@ _STEP_LABELS = {
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
 }
+_RATE_BRIEF = (
+    "The caller states a percentage for the Selbstbehalt. Say in at most 3 sentences: normally 10 % of "
+    "the costs above the Franchise (max CHF 700 adults / CHF 350 children); for certain medicines 40 % "
+    "(cite bag-selbstbehalt-arzneimittel or bag-kostenbeteiligung). Do not say that another rate is "
+    "'nicht vorgesehen' or does not exist."
+)
+_PLAIN_BRIEF = (
+    "Plain explanation without calculator result: at most 4 sentences and 80 words. No example with "
+    "amounts, no Spitalbeitrag or choice of Franchise unless the caller asked."
+)
 _DECLINE_BRIEF = (
     "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. Exactly this "
-    "shape: one first sentence that you cannot recommend which one fits; then 3 or 4 neutral factors "
-    "from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
+    "shape: one first sentence that you cannot recommend which one fits; then exactly 3 neutral factors "
+    "(never more than 4) from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
     "naming the Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277. "
     "Nothing else. Never say that a Franchise or model is cheaper, better or worth it for a kind of "
     "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill)."
@@ -149,6 +160,11 @@ _CALC_PROMPT = (
     "deductible_used = Franchise already paid this year (\'Franchise 300 ist bezahlt\' → deductible 300, "
     "deductible_used 300), copay_used = Selbstbehalt already paid; never put a Selbstbehalt amount in "
     "deductible_used. "
+    "If the caller corrects or changes an amount in a later turn, the latest one counts (earlier "
+    "'Franchise 300', later 'meine Franchise ist 2500' → deductible 2500). Earlier bills this year "
+    "('ich habe schon 500 Franken Rechnung bekommen') count as deductible_used. A follow-up that only "
+    "adds the missing amount ('mein Betrag ist 2500') still needs_calculation true when the earlier "
+    "turns asked what they pay. "
     "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
     "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
     "Output only the JSON object."
@@ -226,9 +242,29 @@ def parse_json(content: str) -> dict:
 
 # Sources every answer call gets, whatever the language: the law texts and the sample bills.
 _ALWAYS = ("law-kvg-art-64", "law-kvv-art-93-103-104", "challenge-sample-bills")
+# The caller states a Selbstbehalt rate (A12, "20 Prozent, oder?"): the answer must name the rule and
+# its exception (40 % on certain medicines) instead of saying another rate does not exist.
+_RATE_TERM = r"selbstbehalt|quote-part|aliquota"
+_RATE_NUM = r"(\d+)\s*(?:%|prozent|pour\s?cent|per\s?cento)"
+_PERCENT_CLAIM = re.compile(rf"(?:{_RATE_TERM})\w*.{{0,40}}?{_RATE_NUM}|{_RATE_NUM}.{{0,40}}?(?:{_RATE_TERM})", re.I | re.S)
+
+
+def stated_rate(text: str) -> int | None:
+    """The Selbstbehalt percentage the caller states, if it is not the normal 10 %."""
+    m = _PERCENT_CLAIM.search(text or "")
+    rate = m and int(m.group(1) or m.group(2))
+    return rate if rate and rate != 10 else None
+
+
+# Retrieval (CSS-51/53): the main page per language always goes in whole. The eval showed the pieces of
+# bag-kostenbeteiligung are missed for most basic questions (11 of 14 misses) and its 40 % rule for medicines
+# sits in a 222-character piece. Short pages with a hit also go in whole (`_WHOLE_PAGE_CHARS`).
+_CORE = {"de": "bag-kostenbeteiligung", "fr": "bag-fr-participation-aux-couts", "it": "priminfo-it-faq-partecipazione-costi"}
+_WHOLE_PAGE_CHARS = 3000
 # Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
 _ON_TOPIC = {
-    "bag-selbstbehalt-arzneimittel": re.compile(r"medikament|arznei|generik|médicament|medicament|farmac", re.I),
+    "bag-selbstbehalt-arzneimittel": re.compile(
+        r"medikament|arznei|generik|médicament|medicament|farmac|" + _PERCENT_CLAIM.pattern, re.I | re.S),
     "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel", re.I),
 }
 
@@ -248,18 +284,43 @@ def select_sources(text: str, lang: str) -> list[str]:
     return chosen
 
 
+def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
+    """(source IDs, retrieved piece IDs) for the answer prompt.
+
+    By default (CSS-51; `RETRIEVAL=off` turns it off): the top pieces of the hybrid search plus the always-sources whole.
+    Otherwise, or when the search is unavailable or finds nothing: the full context of `select_sources`
+    and no pieces. Retrieval is the default since CSS-53 passed.
+    """
+    if retrieval.enabled():
+        pieces = retrieval.retrieve(text, lang)
+        if pieces:
+            core = _CORE.get(lang, _CORE["de"])
+            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core]))
+            return ids, pieces
+    return select_sources(text, lang), ()
+
+
 @lru_cache(maxsize=1)
 def _sources() -> tuple:
     return tuple(load_sources())
 
 
 @lru_cache(maxsize=16)
-def _system_prompt(source_ids: tuple[str, ...]) -> str:
-    wanted = [s for s in _sources() if s.id in source_ids]
+def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) -> str:
+    if pieces:  # retrieval: the found sections; always-sources, core pages and short pages with a hit whole
+        whole = [s for s in _sources() if s.id in source_ids
+                 and (s.id in _ALWAYS or s.id in _CORE.values() or len(s.text) <= _WHOLE_PAGE_CHARS)]
+        whole_ids = {s.id for s in whole}
+        rest = tuple(p for p in pieces if p.split("#")[0] not in whole_ids)
+        context = "\n\n".join(
+            b for b in (retrieval.build_piece_context(rest, {s.id: s for s in _sources()}), build_context(whole)) if b
+        )
+    else:
+        context = build_context([s for s in _sources() if s.id in source_ids])
     return "\n\n".join([
         correctness_prompt(),
         PROMPT_FILE.read_text(encoding="utf-8"),
-        "# Sources\n\n" + build_context(wanted),
+        "# Sources\n\n" + context,
     ])
 
 
@@ -353,6 +414,22 @@ def _signals_for(reason: Reason, behaviour: str) -> Signals:
 
 
 # --- calculator --------------------------------------------------------------------------------
+# A Franchise word, also as the STT writes it ("Froschiesa", "Franschise"), then up to 60 characters.
+_FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*)", re.IGNORECASE)
+_FRANCHISE_VALUES = {0, 100, 200, 300, 400, 500, 600, 1000, 1500, 2000, 2500}  # KVV Art. 93, 103
+
+
+def latest_franchise(turns: Sequence[str]) -> int | None:
+    """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
+    in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
+    for turn in reversed(turns):
+        for m in _FRANCHISE_WORD.finditer(turn):
+            amounts = extract_amounts("franchise" + turn[m.end():m.end() + 60])
+            if amounts and amounts[0] in _FRANCHISE_VALUES:
+                return int(amounts[0])
+    return None
+
+
 def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ()) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
 
@@ -365,6 +442,11 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
         prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
+    # The 8B keeps an older Franchise although the caller named a new one later (live test 4 Dec:
+    # 300 in turn 1, 2'500 in turn 2, the 8B still used 300 in turn 3). The latest one said wins.
+    latest = latest_franchise([*earlier, text])
+    if latest is not None and data.get("deductible") is not None and data["deductible"] != latest:
+        data = {**data, "deductible": latest}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
@@ -431,7 +513,8 @@ def _num(value: str) -> int | float:
 
 # --- the answer call ---------------------------------------------------------------------------
 def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None,
-                     source_ids: Sequence[str], history: Sequence[Message] = ()) -> list[Message]:
+                     source_ids: Sequence[str], history: Sequence[Message] = (),
+                     pieces: tuple[str, ...] = ()) -> list[Message]:
     parts = [p for p in (_history_block(history), f"<caller language=\"{language}\">\n{text}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
@@ -439,13 +522,34 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
         parts.append(brief)
     if hint:
         parts.append(hint)
-    return [{"role": "system", "content": _system_prompt(tuple(source_ids))}, {"role": "user", "content": "\n\n".join(parts)}]
+    return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
+
+
+def _brief(text: str, behaviour: str, calc: dict | None) -> str | None:
+    if behaviour == "no_recommendation":
+        return _DECLINE_BRIEF
+    if behaviour != "answer" or calc:
+        return None
+    return _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF
+
+
+def _cap_factor_lines(text: str, limit: int = 4) -> str:
+    """G12: a decline lists at most `limit` factor lines ('- '); other lines stay in order."""
+    kept, factors = [], 0
+    for line in text.splitlines():
+        if line.lstrip().startswith("- "):
+            factors += 1
+            if factors > limit:
+                continue
+        kept.append(line)
+    return "\n".join(kept)
 
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
-           hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = ()) -> dict:
-    brief = _DECLINE_BRIEF if behaviour == "no_recommendation" else None
-    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history), ANSWER_SCHEMA, False)
+           hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = (),
+           pieces: tuple[str, ...] = ()) -> dict:
+    brief = _brief(text, behaviour, calc)
+    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
@@ -453,6 +557,8 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
     if not verdict.certain:
         return safe_reply(verdict, language)
     answer_text = data["answer_text"].strip()
+    if behaviour == "no_recommendation":
+        answer_text = _cap_factor_lines(answer_text)
     if english:
         answer_text += " " + english_note()
     route_ = {"no_recommendation": "recommendation_redirect"}.get(behaviour, "calculate" if calc else "explain")
@@ -552,10 +658,12 @@ def respond(
             if "error" in calc:
                 return done(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language))
 
-    source_ids = select_sources(text, lang)
+    source_ids, pieces = select_context(text, lang)
     record["retrieved_sources"] = source_ids
+    if pieces:
+        record["retrieved_pieces"] = list(pieces)
     record["answer"] = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history),
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history, pieces),
         retrieved_sources=source_ids,
         calculator_output=calc,
         transcript=text,

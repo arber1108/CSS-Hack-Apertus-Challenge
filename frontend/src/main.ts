@@ -12,10 +12,10 @@ import { Voicebot } from './app/voicebot';
  *   <script type="module" src="/widget/main.js"></script>
  *   <css-voicebot lang="de" api-base="https://voicebot.example"></css-voicebot>
  * To switch from speech-to-text replies to Apertus answers, provide another CHAT_BACKEND here.
- * Flag `?answer-api` in the host page URL: text questions go to POST /api/answer (CSS-37 manual test,
- * until Stage 2 has its endpoint).
+ * Default (MVP): questions go to POST /api/answer (voice: /api/stt first). Flag `?stt-only` in the
+ * host page URL: the bot only shows the transcription (stage 1 test).
  */
-const useAnswerApi = new URLSearchParams(location.search).has('answer-api');
+const useAnswerApi = !new URLSearchParams(location.search).has('stt-only');
 
 createApplication({
   providers: [

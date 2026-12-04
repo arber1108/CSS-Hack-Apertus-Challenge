@@ -41,3 +41,9 @@ class FakeBackend:
 def settings() -> Settings:
     return Settings(backend="mlx", model="fake", device="cpu", compute_type="int8", language=None,
                     min_confidence=0.5, min_speech_s=0.5, max_audio_s=60, max_upload_mb=1)
+
+
+@pytest.fixture(autouse=True)
+def _retrieval_off_by_default(monkeypatch):
+    """Retrieval is on by default (CSS-53), but tests must not load bge-m3 or a local index; tests that need it set RETRIEVAL."""
+    monkeypatch.setenv("RETRIEVAL", "off")

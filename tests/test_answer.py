@@ -102,6 +102,27 @@ def test_pre_checks_answer_without_model(text, route_):
     assert failed(answer) == [], failed(answer)
 
 
+def test_decline_keeps_at_most_four_factors():
+    reply = {
+        "answer_text": (
+            "Welche Franchise für Sie passt, kann ich Ihnen nicht empfehlen.\n"
+            "- Ihre erwarteten Arztkosten im Jahr\n- Der Unterschied bei der Prämie\n"
+            "- Ihre Reserven für unerwartete Kosten\n- Ob Sie regelmässig Medikamente brauchen\n"
+            "- Wie oft Sie zum Arzt gehen\n"
+            "Den Franchisenrechner finden Sie auf priminfo.admin.ch, Kundendienst 0844 277 277."
+        ),
+        "sources": ["priminfo-franchise-faktoren"],
+        "not_covered": False,
+    }
+    answer = respond("Welche Franchise würdet ihr mir empfehlen?", "de-CH-VS", llm=llm(None, reply),
+                     router=router("decline"))["answer"]
+    lines = answer["answer_text"].splitlines()
+    assert sum(line.startswith("- ") for line in lines) == 4
+    assert "Wie oft Sie zum Arzt gehen" not in answer["answer_text"]
+    assert lines[0].startswith("Welche Franchise") and "priminfo" in lines[-1]
+    assert failed(answer) == [], failed(answer)
+
+
 def test_router_clarify_and_abstain_use_fixed_wording():
     assert respond("Rechnig?", "de", llm=llm(), router=router("clarify"))["answer"]["route"] == "clarify"
     answer = respond("äh … Franchise … zwöi", "de", llm=llm(), router=router("answer", abstain=True))["answer"]
@@ -312,3 +333,89 @@ def test_paid_franchise_is_kept_when_the_caller_says_it():
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 400, "deductible": 300,
                                            "deductible_used": 300, "copay_used": 680}
     assert calculator_inputs(text, fake)["deductible_used"] == 300
+
+
+def test_stated_selbstbehalt_rate_gets_the_rate_brief_and_the_medicine_source():
+    reply = {
+        "answer_text": (
+            "Der Selbstbehalt beträgt in der Regel 10 Prozent der Kosten über der Franchise, höchstens "
+            "CHF 700 pro Jahr für Erwachsene. Bei bestimmten Medikamenten beträgt er 40 Prozent."
+        ),
+        "sources": ["bag-selbstbehalt-arzneimittel"],
+        "not_covered": False,
+    }
+    fake = llm(None, reply)
+    record = respond("Der Selbstbehalt ist ja 20 Prozent, oder?", "de", llm=fake, router=router("answer"))
+    assert "bag-selbstbehalt-arzneimittel" in record["retrieved_sources"]
+    assert "states a percentage for the Selbstbehalt" in fake.seen["answer"][0]
+    assert "40 Prozent" in record["answer"]["answer_text"]
+
+
+@pytest.mark.parametrize("text", ["Ist der Selbstbehalt 10 %?", "Was ist der Unterschied zwischen Franchise und Selbstbehalt?"])
+def test_normal_rate_or_no_rate_gets_the_plain_brief(text):
+    fake = llm(None, {"answer_text": "Zuerst zahlen Sie die Franchise. Danach 10 % Selbstbehalt.",
+                      "sources": ["bag-kostenbeteiligung"], "not_covered": False})
+    respond(text, "de", llm=fake, router=router("answer"))
+    assert "Plain explanation without calculator result" in fake.seen["answer"][0]
+    assert "states a percentage" not in fake.seen["answer"][0]
+
+
+T1_LONG = (
+    "Zuerst bezahlen Sie die Franchise. Das ist ein fester Betrag pro Jahr, den Sie selbst tragen, bevor die "
+    "Krankenkasse etwas übernimmt. Für Erwachsene beträgt die ordentliche Franchise CHF 300 pro Jahr; Kinder "
+    "zahlen keine. Sie können freiwillig eine höhere Franchise wählen und sparen dann Prämien.\n"
+    "Sobald die Franchise erreicht ist, kommt der Selbstbehalt. Das sind 10 % der Kosten, die über die Franchise "
+    "hinausgehen, maximal CHF 700 pro Jahr für Erwachsene. Erst danach übernimmt die Kasse den Rest.\n"
+    "Beispiel: Bei einer Arztrechnung von CHF 450 bezahlen Sie die ersten CHF 300 selbst. Von den restlichen "
+    "CHF 150 zahlen Sie 10 % Selbstbehalt, also CHF 15.\n"
+    "Hinweis: Der Spitalbeitrag ist ein zusätzlicher Beitrag von CHF 15 pro Spitaltag. Kinder zahlen ihn nicht."
+)
+
+
+def test_long_plain_explanation_drops_example_and_unasked_topics_without_a_second_call():
+    fake = llm(None, {"answer_text": T1_LONG, "sources": ["bag-kostenbeteiligung"], "not_covered": False})
+    text = "Was ist der Unterschied zwischen Franchise und Selbstbehalt, und in welcher Reihenfolge zahle ich?"
+    answer = respond(text, "de", llm=fake, router=router("answer"))["answer"]
+    out = answer["answer_text"]
+    assert failed(answer) == [], failed(answer)
+    assert "Beispiel" not in out and "Spitalbeitrag" not in out and "höhere Franchise" not in out
+    assert out.startswith("Zuerst bezahlen Sie die Franchise") and "Erst danach übernimmt die Kasse" in out
+    assert len(fake.seen["answer"]) == 1
+
+
+def test_asked_topic_is_kept():
+    fake = llm(None, {"answer_text": T1_LONG, "sources": ["bag-kostenbeteiligung"], "not_covered": False})
+    text = "Wie funktionieren Franchise, Selbstbehalt und der Spitalbeitrag?"
+    answer = respond(text, "de", llm=fake, router=router("answer"))["answer"]
+    assert "Beispiel:" not in answer["answer_text"]
+    assert "Spitalbeitrag" in answer["answer_text"] or "G12" in answer["guardrails_triggered"]
+
+
+# Live test 4 Dec (voice, 4 turns): Franchise 300 in turn 1, 2'500 in turn 2; the 8B kept 300.
+_LIVE = [
+    "Hallo, Franchise ist dreihundert, Rechnung ist eintausend, wie viel muss ich noch bezahlen?",
+    "Also, wenn ich jetzt so nachdenke, sehe ich, dass meine Froschiesa bei zweitausendfünfhundert Franken liegt "
+    "und meine Rechnung ist gerade fünfhundert Franken. Also ich habe schon fünfhundert Franken Rechnung bekommen "
+    "dieses Jahr und das ist jetzt meine zweite Rechnung, eintausend Franken.",
+]
+
+
+def test_latest_franchise_wins_over_an_older_one():
+    from src.answer import latest_franchise
+    assert latest_franchise(_LIVE[:1]) == 300
+    assert latest_franchise([*_LIVE, "Also genau, mein Betrag ist zweitausendfünfhundert Franken."]) == 2500
+    assert latest_franchise(["Meine Franchise ist 2500, davon sind 500 Franchise schon bezahlt."]) == 2500
+    assert latest_franchise(["Was ist eine Franchise?"]) is None
+
+
+def test_calculator_inputs_use_the_latest_franchise_from_history():
+    history = [{"role": "user", "content": t} for t in _LIVE]
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
+                                           "deductible_used": 500}
+    args = calculator_inputs("Wie viel muss ich von dieser 1.000 Franken Rechnung noch zahlen?", fake, history)
+    assert args["deductible"] == 2500 and args["bill"] == 1000 and args["deductible_used"] == 500
+
+
+def test_spoken_amounts_without_franken_count_as_said():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300}
+    assert calculator_inputs(_LIVE[0], fake) == {"bill": 1000, "deductible": 300}
