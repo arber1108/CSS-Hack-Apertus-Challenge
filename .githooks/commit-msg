@@ -1,0 +1,47 @@
+#!/bin/sh
+# Checks that the first line of a commit message follows Conventional Commits and
+# that no AI tool is named as (co-)author, as described in AGENTS.md ("Git workflow").
+# Enable once per clone with:
+#   git config core.hooksPath .githooks
+
+subject=$(sed -n '1p' "$1")
+
+# Messages git writes itself are let through.
+case "$subject" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+pattern='^(feat|fix|docs|test|refactor|perf|build|ci|chore)(\([a-z0-9._/-]+\))?!?: [^ ].*'
+
+# No AI attribution (AGENTS.md): look at the message only, without comment lines
+# and without the diff that "git commit -v" appends below the scissors line.
+ai='claude|anthropic|copilot|chatgpt|openai|codex|gemini|cursor|devin|aider|windsurf'
+body=$(sed '/^# -\{1,\} >8 -\{1,\}/,$d' "$1" | grep -v '^#')
+bad=$(printf '%s\n' "$body" | grep -Ei "^co-authored-by:.*($ai)|generated (with|by).*($ai)")
+if [ -n "$bad" ]; then
+  cat >&2 <<EOF
+Commit rejected: the message names an AI tool as author or co-author.
+
+  Offending line:  $bad
+
+Remove it. Models used are listed in arc42 section 8.6 instead (see AGENTS.md).
+EOF
+  exit 1
+fi
+
+if printf '%s\n' "$subject" | grep -Eq "$pattern"; then
+  exit 0
+fi
+
+cat >&2 <<EOF
+Commit rejected: the message does not follow Conventional Commits.
+
+  Your first line:  $subject
+  Expected format:  <type>(<optional scope>): <description>
+  Examples:         docs: add inference setup guide
+                    feat(stt): add whisper fallback
+  Types:            feat fix docs test refactor perf build ci chore
+
+See "Git workflow" in AGENTS.md.
+EOF
+exit 1

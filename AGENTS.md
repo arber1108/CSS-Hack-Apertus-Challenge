@@ -86,7 +86,8 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   `<type>(<optional scope>): <description>`, description in the imperative and lower case, no
   full stop, e.g. `docs: add inference setup guide` or `feat(stt): add whisper fallback`.
   Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`. A breaking
-  change gets `!` after the type or scope.
+  change gets `!` after the type or scope. A `commit-msg` hook checks this and the
+  AI-attribution rule below; enable it once per clone with `git config core.hooksPath .githooks`.
 - `git pull --rebase` before every push; push small changes often instead of large ones late.
   Never force-push `main`.
 - Claude (and any other AI agent) must not name itself as author or co-author: no
