@@ -484,10 +484,7 @@ def failed(checked: dict) -> list[dict]:
 def feedback(failures: list[dict]) -> str:
     """Instruction for the second attempt: names each failed check and why."""
     lines = [f"- {c['id']} ({c['rule']}): {c['detail']}" for c in failures]
-    text = "Your previous answer broke these rules. Write it again and fix exactly these points:\n" + "\n".join(lines)
-    if any(c["id"] == "C-NUM" for c in failures):
-        text += "\nRemove every amount that is not written literally in a source or the calculator result; do not add amounts together."
-    return text
+    return "Your previous answer broke these rules. Write it again and fix exactly these points:\n" + "\n".join(lines)
 
 
 def answer_with_fallback(
