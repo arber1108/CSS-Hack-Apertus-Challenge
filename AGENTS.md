@@ -85,6 +85,11 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 ## Working rules for agents
 
 - Read arc42 §9 before larger changes; record new decisions there.
+- **Keep arc42 up to date** (`docs/architecture/`): it is a living document, not a one-off. With every
+  change that affects architecture, update the matching section in the same commit or PR: new
+  components in §5, flows in §6, models and licences in §8.6, risks in §11, requirement status in
+  §1.1, quality results in §10. Fill the open TODOs as the facts become known. The technical report
+  summarises arc42, so arc42 comes first.
 - After every eval run, add a row to the results table in `docs/eval.md`.
 - Small commits with descriptive messages. Do not rename or move template files.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
