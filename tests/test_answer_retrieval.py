@@ -1,0 +1,53 @@
+"""CSS-51: the answer prompt gets the top pieces instead of the whole knowledge base (flag RETRIEVAL)."""
+
+from __future__ import annotations
+
+import pytest
+
+from src import answer
+from src.retrieval import context
+from src.retrieval.index import build_index
+
+
+@pytest.fixture()
+def index(tmp_path, monkeypatch):
+    idx = build_index(tmp_path, with_embeddings=False)
+    monkeypatch.setattr(context, "_index", lambda: idx)
+    monkeypatch.setattr(context, "_pieces", lambda: {c.chunk_id: c for c in idx.chunks})
+    return idx
+
+
+def test_off_by_default_keeps_full_context(monkeypatch, index):
+    monkeypatch.delenv("RETRIEVAL", raising=False)
+    ids, pieces = answer.select_context("Was ist die Franchise?", "de")
+    assert pieces == () and ids == answer.select_sources("Was ist die Franchise?", "de")
+
+
+def test_on_gives_pieces_and_a_much_smaller_prompt(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    q = "Was ist die Franchise?"
+    ids, pieces = answer.select_context(q, "de")
+    assert 1 <= len(pieces) <= 5 and set(answer._ALWAYS) <= set(ids)
+    full = answer._system_prompt(tuple(answer.select_sources(q, "de")))
+    small = answer._system_prompt(tuple(ids), pieces)
+    assert len(small) < len(full)
+    assert '<source id="' in small and all(f'id="{i}"' in small for i in answer._ALWAYS)
+
+
+def test_language_of_the_caller_decides(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    _, pieces = answer.select_context("Quel est le montant de la franchise ?", "fr")
+    assert pieces and all(p.split("#")[0] in {c.source_id for c in index.chunks if c.lang == "fr"} for p in pieces)
+
+
+def test_unknown_language_falls_back_to_german(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    _, pieces = answer.select_context("Franchise Selbstbehalt", "en")
+    assert pieces and all(p.split("#")[0] in {c.source_id for c in index.chunks if c.lang == "de"} for p in pieces)
+
+
+def test_missing_index_falls_back_to_full_context(monkeypatch):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    monkeypatch.setattr(context, "_index", lambda: None)
+    ids, pieces = answer.select_context("Was ist die Franchise?", "de")
+    assert pieces == () and ids == answer.select_sources("Was ist die Franchise?", "de")

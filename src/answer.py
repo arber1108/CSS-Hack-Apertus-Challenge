@@ -42,6 +42,7 @@ from src.knowledge_base import build_context, load_sources
 from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
 from src.router import RouterError, route
 from src.router.medical import check_medical, is_about_child, medical_reply
+from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.safe_templates import HANDOVER_CONTACT, base_language, template
 from src.sources import cite
@@ -248,18 +249,39 @@ def select_sources(text: str, lang: str) -> list[str]:
     return chosen
 
 
+def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
+    """(source IDs, retrieved piece IDs) for the answer prompt.
+
+    With `RETRIEVAL=on` (CSS-51): the top pieces of the hybrid search plus the always-sources whole.
+    Otherwise, or when the search is unavailable or finds nothing: the full context of `select_sources`
+    and no pieces. Retrieval stays off until the CSS-53 check passes.
+    """
+    if retrieval.enabled():
+        pieces = retrieval.retrieve(text, lang)
+        if pieces:
+            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS]))
+            return ids, pieces
+    return select_sources(text, lang), ()
+
+
 @lru_cache(maxsize=1)
 def _sources() -> tuple:
     return tuple(load_sources())
 
 
 @lru_cache(maxsize=16)
-def _system_prompt(source_ids: tuple[str, ...]) -> str:
-    wanted = [s for s in _sources() if s.id in source_ids]
+def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) -> str:
+    if pieces:  # retrieval: only the found sections, the always-sources whole
+        wanted = [s for s in _sources() if s.id in _ALWAYS]
+        context = "\n\n".join(
+            b for b in (retrieval.build_piece_context(pieces, {s.id: s for s in _sources()}), build_context(wanted)) if b
+        )
+    else:
+        context = build_context([s for s in _sources() if s.id in source_ids])
     return "\n\n".join([
         correctness_prompt(),
         PROMPT_FILE.read_text(encoding="utf-8"),
-        "# Sources\n\n" + build_context(wanted),
+        "# Sources\n\n" + context,
     ])
 
 
@@ -431,7 +453,8 @@ def _num(value: str) -> int | float:
 
 # --- the answer call ---------------------------------------------------------------------------
 def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None,
-                     source_ids: Sequence[str], history: Sequence[Message] = ()) -> list[Message]:
+                     source_ids: Sequence[str], history: Sequence[Message] = (),
+                     pieces: tuple[str, ...] = ()) -> list[Message]:
     parts = [p for p in (_history_block(history), f"<caller language=\"{language}\">\n{text}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
@@ -439,13 +462,14 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
         parts.append(brief)
     if hint:
         parts.append(hint)
-    return [{"role": "system", "content": _system_prompt(tuple(source_ids))}, {"role": "user", "content": "\n\n".join(parts)}]
+    return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
-           hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = ()) -> dict:
+           hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = (),
+           pieces: tuple[str, ...] = ()) -> dict:
     brief = _DECLINE_BRIEF if behaviour == "no_recommendation" else None
-    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history), ANSWER_SCHEMA, False)
+    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
@@ -552,10 +576,12 @@ def respond(
             if "error" in calc:
                 return done(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language))
 
-    source_ids = select_sources(text, lang)
+    source_ids, pieces = select_context(text, lang)
     record["retrieved_sources"] = source_ids
+    if pieces:
+        record["retrieved_pieces"] = list(pieces)
     record["answer"] = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history),
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history, pieces),
         retrieved_sources=source_ids,
         calculator_output=calc,
         transcript=text,
