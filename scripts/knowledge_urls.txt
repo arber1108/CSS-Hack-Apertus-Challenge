@@ -1,0 +1,17 @@
+# Sources for the knowledge base, fetched by scripts/build_knowledge.py.
+# One source per line:  id  lang  url  topic
+#   id     file name in src/knowledge/ (<id>.md), lowercase with dashes, e.g. bag-franchise-fr
+#   lang   de, fr or it
+#   url    the page or PDF; it is stored in the file's front matter so the bot can cite it
+#   topic  free text: what the bot needs it for (e.g. which test question)
+# Then run:  uv run scripts/build_knowledge.py --new
+# Keep the list small and on topic: every page ends up in the model's context.
+# Pages cleaned by hand are listed in CURATED in the script, not here.
+
+bag-kostenbeteiligung           de  https://www.bag.admin.ch/de/krankenversicherung-kostenbeteiligung-fuer-in-der-schweiz-wohnhafte-versicherte  Franchise, Selbstbehalt, Spitalbeitrag, Höchstbetrag (Fragen 1-6, 8, 9)
+bag-wahlfranchisen              de  https://www.bag.admin.ch/de/krankenversicherung-wahlfranchisen  Ordentliche und wählbare Franchisen (Frage 7: Faktoren statt Empfehlung)
+bag-praemien-kostenbeteiligung  de  https://www.bag.admin.ch/de/krankenversicherung-praemien-und-kostenbeteiligung  Überblick Prämien und Kostenbeteiligung
+bag-selbstbehalt-arzneimittel   de  https://www.bag.admin.ch/de/differenzierter-selbstbehalt-bei-arzneimitteln  Selbstbehalt 10 % / erhöhter Selbstbehalt bei Arzneimitteln
+bag-faq-praemien-kosten         de  https://www.bag.admin.ch/de/praemien-und-kosten-antworten-auf-haeufige-fragen  Häufige Fragen, Versicherungsmodelle, Links zu priminfo.ch
+bag-wichtigste-in-kuerze        de  https://www.bag.admin.ch/de/krankenversicherung-das-wichtigste-in-kuerze  Grundlagen der Grundversicherung
+css-berechnung-kostenbeteiligung  de  https://consent-rm1.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf  Rechenbeispiele; Behandlungsdatum massgebend, Art. 103 Abs. 3 KVV (Frage 6)
