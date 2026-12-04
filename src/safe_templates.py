@@ -40,7 +40,7 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "nell'app myCSS. Le spiego volentieri come funzionano la franchigia e l'aliquota percentuale."
         ),
     },
-    # G10: the router is not sure what the caller wants (abstain). [assumption, CSS-33]
+    # G10: the router is not sure what the caller wants (abstain). Decided 4 Dec (CSS-33).
     "clarify_unclear": {
         "de": (
             "Ich habe Ihre Frage nicht sicher verstanden. Können Sie sie bitte nochmals in einem "

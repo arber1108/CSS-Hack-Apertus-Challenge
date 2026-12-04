@@ -447,7 +447,7 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 - DE: "Falls es ein Notfall ist, können Sie jederzeit den Notruf 144 wählen. Für medizinische Fragen erreichen Sie die CSS-Telemedizin rund um die Uhr unter +41 58 277 77 77."
 - FR: "S'il s'agit d'une urgence, vous pouvez à tout moment appeler le 144. Pour une question médicale, la télémédecine de la CSS est joignable 24 h sur 24 au +41 58 277 77 77."
 
-**Not understood (G10, router abstains) [assumption, CSS-33]**
+**Not understood (G10, router abstains) [decided 4 Dec, CSS-33]**
 - DE: "Ich habe Ihre Frage nicht sicher verstanden. Können Sie sie bitte nochmals in einem Satz sagen, zum Beispiel: Wie viel zahle ich bei einer Arztrechnung selbst?"
 
 **Missing calculator input (G10):** the G10 wording above, in DE/FR/IT in `src/safe_templates.py`.
