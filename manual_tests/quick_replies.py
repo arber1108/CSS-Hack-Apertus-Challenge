@@ -14,6 +14,8 @@ Try:
   - "Franchise 300, was zahle ich?"   -> bill missing: "Rechnungsbetrag eingeben" fills the field
   - "äh"                              -> not understood: the two generic quick replies as before
 Language buttons FR/IT switch the chips too (the fake answer text stays German).
+Voice and audio files do not work on this page (no STT here: "Server nicht erreichbar"); type instead.
+Any other longer question gets a plain demo answer without chips.
 
 Env: PORT (default 8768), REBUILD=1 to force a widget build, NO_BROWSER=1.
 """
@@ -39,15 +41,22 @@ def fake_answer(text: str) -> dict:
         return card_answer("rechnung")
     if hit := check_inputs(text):
         return base("clarify", hit.reply, [], guardrails_triggered=["G10"], clarify_kind=hit.name)
-    if re.search(r"zahl|kost|pay|pai|pag", q):
+    if re.search(r"\bzahle|\bkost|\bpay|\bpaie|\bpag", q):
         return base("clarify", template("clarify_amounts", "de"), [], guardrails_triggered=["G10"],
                     clarify_kind="amounts")
-    return base("clarify", template("clarify_unclear", "de"), [], not_sure_reasons=["router_unsure"],
-                guardrails_triggered=["G10"], clarify_kind="unclear")
+    if len(q.split()) <= 3:
+        return base("clarify", template("clarify_unclear", "de"), [], not_sure_reasons=["router_unsure"],
+                    guardrails_triggered=["G10"], clarify_kind="unclear")
+    # Any other question (e.g. the suggestion about December): a plain answer, no chips.
+    return card_answer(text)
 
 
 class Handler(CardsHandler):
     def do_POST(self) -> None:  # noqa: N802
+        if self.path == "/api/stt":
+            body = {"detail": "No speech to text on this test page: please type."}
+            self._send(503, json.dumps(body).encode(), "application/json")
+            return
         if self.path != "/api/answer":
             self._send(404, b"{}", "application/json")
             return
