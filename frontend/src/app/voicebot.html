@@ -7,6 +7,11 @@
       <h1>{{ t().title }}</h1>
       <p>{{ t().subtitle }}</p>
     </div>
+    @if (view() === 'chat') {
+      <button class="icon-btn about-link" type="button" (click)="showAbout()" [attr.aria-label]="t().about" [title]="t().about">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+      </button>
+    }
     <div class="langs" role="group" aria-label="Sprache / Langue / Lingua">
       @for (l of LANGS; track l) {
         <button type="button" [class.active]="l === activeLang()" [attr.aria-pressed]="l === activeLang()"
@@ -266,6 +271,23 @@
                 <p class="note">{{ t().summaryPrivacy }}</p>
               </div>
             }
+            @if (m.reply?.sources?.length) {
+              <div class="sources" role="note" [attr.aria-label]="t().sources">
+                <span class="sources-label">{{ t().sources }}</span>
+                <ol>
+                  @for (s of m.reply!.sources!; track $index) {
+                    <li>
+                      @if (link(s.url); as href) {
+                        <a class="chip-source" [href]="href" target="_blank" rel="noopener noreferrer">{{ s.title }}
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a>
+                      } @else {
+                        <span class="chip-source">{{ s.title }}</span>
+                      }
+                    </li>
+                  }
+                </ol>
+              </div>
+            }
             @if (m.reply && nextOptions(m.reply).length) {
               @for (o of nextOptions(m.reply); track o.label) {
                 <a class="option" [href]="o.href" [attr.target]="o.href.startsWith('http') ? '_blank' : null" rel="noopener noreferrer">
@@ -284,23 +306,6 @@
             @if (m.reply?.route === 'recommendation_redirect') {
               <a class="btn secondary" [href]="contacts()[4].href" target="_blank" rel="noopener noreferrer">{{ t().comparePremiums }}</a>
               <a class="btn primary" [href]="contacts()[0].href">{{ t().callCss }}</a>
-            }
-            @if (m.reply?.sources?.length) {
-              <div class="sources" role="note" [attr.aria-label]="t().sources">
-                <span class="sources-label">{{ t().sources }}</span>
-                <ol>
-                  @for (s of m.reply!.sources!; track $index) {
-                    <li>
-                      @if (link(s.url); as href) {
-                        <a class="chip-source" [href]="href" target="_blank" rel="noopener noreferrer">{{ s.title }}
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a>
-                      } @else {
-                        <span class="chip-source">{{ s.title }}</span>
-                      }
-                    </li>
-                  }
-                </ol>
-              </div>
             }
             @if (m.reply && clarifyReplies(m.reply).length && $last) {
               <p class="note quick-caption">{{ clarifyCaption() }}</p>
@@ -399,8 +404,8 @@
       <button type="button" class="link-btn" (click)="cancelRecording()">{{ t().cancel }}</button>
     </div>
   } @else {
-    <footer class="footer">
-      @if (canRecord) {
+    <footer class="footer" [class.compact]="messages().length > 0">
+      @if (canRecord && !messages().length) {
         <button type="button" class="mic big" (click)="startRecording()" [disabled]="mode() !== 'idle'"
                 [attr.aria-label]="t().mic">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
@@ -415,16 +420,22 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
           <input type="file" accept="audio/*" (change)="onFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
         </label>
-        <button type="submit" class="icon-btn send" [attr.aria-label]="t().send" [title]="t().send"
-                [disabled]="!draft().trim() || mode() !== 'idle'">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" /></svg>
-        </button>
+        @if (canRecord && messages().length && !draft().trim()) {
+          <button type="button" class="mic small" (click)="startRecording()" [disabled]="mode() !== 'idle'"
+                  [attr.aria-label]="t().mic" [title]="t().mic">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
+          </button>
+        } @else {
+          <button type="submit" class="icon-btn send" [attr.aria-label]="t().send" [title]="t().send"
+                  [disabled]="!draft().trim() || mode() !== 'idle'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" /></svg>
+          </button>
+        }
       </form>
       <p class="disclaimer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
         {{ t().disclaimer }}
       </p>
-      <button type="button" class="link-btn inline about-link" (click)="showAbout()">{{ t().about }}</button>
       @if (messages().length) {
         <button type="button" class="link-btn inline" (click)="reset()" [disabled]="mode() !== 'idle'">{{ t().newChat }}</button>
       }

@@ -19,7 +19,7 @@ const TEXTS = {
     comparePremiums: 'Prämien vergleichen auf priminfo.ch',
     callCss: 'Mit CSS-Beratung sprechen',
     title: 'Assistent',
-    subtitle: 'myCSS · Fragen zur Kostenbeteiligung',
+    subtitle: 'Fragen zur Kostenbeteiligung',
     hello: ['Guten Morgen', 'Guten Tag', 'Guten Abend'],
     greeting:
       'Ich bin Ihr CSS-Assistent und erkläre Ihnen gerne, wie Franchise und Selbstbehalt funktionieren. Fragen Sie einfach, gerne auch auf Mundart.',
@@ -127,7 +127,7 @@ const TEXTS = {
     comparePremiums: 'Comparer les primes sur priminfo.ch',
     callCss: 'Parler à un conseiller CSS',
     title: 'Assistant',
-    subtitle: 'myCSS · Questions sur la participation aux coûts',
+    subtitle: 'Questions sur la participation aux coûts',
     hello: ['Bonjour', 'Bonjour', 'Bonsoir'],
     greeting:
       'Je suis votre assistant CSS et je vous explique volontiers comment fonctionnent la franchise et la quote-part. Posez simplement votre question.',
@@ -235,7 +235,7 @@ const TEXTS = {
     comparePremiums: 'Confrontare i premi su priminfo.ch',
     callCss: 'Parlare con la consulenza CSS',
     title: 'Assistente',
-    subtitle: 'myCSS · Domande sulla partecipazione ai costi',
+    subtitle: 'Domande sulla partecipazione ai costi',
     hello: ['Buongiorno', 'Buongiorno', 'Buonasera'],
     greeting:
       'Sono il suo assistente CSS e le spiego volentieri come funzionano la franchigia e l’aliquota percentuale. Chieda pure.',
