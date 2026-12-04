@@ -16,9 +16,10 @@ import psutil
 
 
 class ResourceGuard(threading.Thread):
-    def __init__(self, every: float = 1.0, max_ram_pct: float = 90.0) -> None:
+    def __init__(self, every: float = 1.0, max_ram_pct: float = 90.0, stop_pressure: int = 2) -> None:
         super().__init__(daemon=True)
-        self.every, self.max_ram_pct = every, max_ram_pct
+        # stop_pressure: macOS memory pressure level that stops the run (2 warn, 4 critical)
+        self.every, self.max_ram_pct, self.stop_pressure = every, max_ram_pct, stop_pressure
         self.samples: list[dict] = []
         self.stop_reason: str | None = None
         self._halt = threading.Event()
@@ -45,7 +46,7 @@ class ResourceGuard(threading.Thread):
                                  "speed_limit": limit, "thermal_warning": warning, "pressure": pressure})
             if limit < 100 or warning:
                 self.stop_reason = f"thermal: CPU speed limit {limit} %, warning={warning}"
-            elif pressure >= 2 or ram >= self.max_ram_pct:
+            elif pressure >= self.stop_pressure or ram >= self.max_ram_pct:
                 self.stop_reason = f"memory: pressure level {pressure}, {ram} % RAM used"
             if self.stop_reason:
                 return
