@@ -50,7 +50,7 @@
 
 | Asset | Version | Role (dev / runtime) | Licence | Where it runs |
 | --- | --- | --- | --- | --- |
-| Apertus | v1.5 `8B` / `70B` | runtime, answer generation | **TODO** | CSCS / Keera endpoint |
+| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime, answer generation | **TODO** | CSCS, through the Keera Gateway |
 | **TODO** | | | | |
 
 ## 8.7 Configuration
@@ -59,7 +59,29 @@
 > is missing. `LLM_NAME`, `LLM_BASE_URL` and `LLM_API_KEY` are mandated by the
 > template; list anything you add.
 
-**TODO**
+All configuration comes from environment variables. In development they are
+read from a `.env` file in the repo root.
+
+| Variable | Value | Origin | Purpose |
+| --- | --- | --- | --- |
+| `LLM_BASE_URL` | `https://gateway.keera.ch/api/v1` | template | Endpoint of the OpenAI-compatible API |
+| `LLM_API_KEY` | secret, never in the repo | template | Team key for the gateway |
+| `LLM_NAME` | `apertus-v1-5-70b` | template | Default model |
+| `LLM_NAME_FAST` | `apertus-v1-5-8b` | added by us | Fast model, for the 8B / 70B comparison in the evaluation |
+
+- **Loading.** A Python process calls `load_dotenv()` (python-dotenv) once at
+  startup. A container gets the same file through `env_file: .env`. A variable
+  already set in the environment wins over the file, so a single run can be
+  switched to another model without editing `.env`.
+- **Missing value.** Variables are read with `os.environ["..."]`, so the process
+  stops at startup with a `KeyError` naming the variable. There are no defaults
+  in code: a default endpoint or model would hide a broken setup (TC3).
+- **Secrets.** There is one key for the whole team, passed on privately. It
+  lives only in `.env`, which is git-ignored. `.env.example` is committed and
+  holds a placeholder. The key must not appear in code, docs, logs, commit
+  messages or the cache described in §8.8. The repo is public, so a committed
+  key counts as leaked and has to be replaced.
+- **Setup and checks:** [setup-inference.md](../setup-inference.md).
 
 ## 8.8 Error handling and degradation
 
@@ -67,7 +89,26 @@
 > unreachable. Degrading into a confident wrong answer is the failure mode to
 > design against.
 
-**TODO**
+**Apertus endpoint.** The gateway is shared by about 150 participants, so slow
+answers and occasional failures are expected (risk R1 in
+[§11](11-risks-and-technical-debt.md)). The rule: every call to Apertus goes
+through one client module, and no other code talks to the endpoint. That
+module is the enforcement point for:
+
+- **Timeout and retry.** Each request has a timeout. Timeouts, connection
+  errors, HTTP 429 and 5xx are retried with backoff. HTTP 401 and 404 are
+  configuration errors and are not retried.
+- **On-disk cache.** Responses are stored on disk under a key built from model,
+  messages and parameters. A repeated request is answered from disk, which
+  keeps evaluation reruns fast and lets the demo questions work while the
+  gateway is down. The cache directory is git-ignored and never holds the key.
+- **Giving up.** When retries are used up, the user gets a handover, not a
+  guess. No other LLM is used as a fallback (TC1).
+
+Status: the client module is not written yet. Timeout, retry count and cache
+location are fixed when it is, and recorded here.
+
+**TODO** — ASR failure, empty retrieval.
 
 ## 8.9 Testing and evaluation
 

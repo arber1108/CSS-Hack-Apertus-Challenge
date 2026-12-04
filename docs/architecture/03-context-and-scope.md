@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | Customer | Spoken question; optionally the synthetic bill | Text answer with sources, a clarifying question, or a handover |
 | Public source corpus (CSS public pages, BAG excerpts, authorities) | Reference content on Franchise, Selbstbehalt, models, premium reductions | — |
-| Apertus inference endpoint (CSCS / Keera) | — | Understanding and generated answer text |
+| Apertus inference endpoint (hosted by CSCS, reached through the Keera Gateway) | — | Understanding and generated answer text |
 | Customer advisor | — | Handover with the question and what was already established |
 | **TODO** | | |
 
@@ -22,9 +22,15 @@
 | --- | --- | --- | --- |
 | Customer → system | **TODO** (e.g. browser microphone over HTTPS) | Audio | Format, sample rate, max length |
 | System → ASR | **TODO** | Audio → transcript | Local process or service |
-| System → Apertus | HTTPS, OpenAI-compatible API at `LLM_BASE_URL` | Prompt → completion | Auth via `LLM_API_KEY` |
+| System → Apertus | HTTPS, OpenAI-compatible API at `LLM_BASE_URL` (now `https://gateway.keera.ch/api/v1`) | Prompt → completion (chat completions, tool calls) | Auth via `LLM_API_KEY`, one key for the team. Models: see [AD1](09-architecture-decisions.md) |
 | System → source index | **TODO** | Query → passages | Retrieval store |
 | System → TTS *(optional stretch goal)* | **TODO** | Text → audio | Open-weights model |
+
+The Keera Gateway is the system's only external interface at runtime. Every
+other row in this table is meant to stay on the machine that runs the system.
+What crosses the boundary is the prompt: the transcribed question and the
+retrieved source passages. No personal data is accepted, so none is sent
+(OC1, OC2). Access setup: [setup-inference.md](../setup-inference.md).
 
 ## 3.3 Out of scope
 
