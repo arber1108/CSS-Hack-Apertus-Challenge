@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from functools import lru_cache
 
 from src.knowledge_base import Source
@@ -21,18 +22,44 @@ LANGS = ("de", "fr", "it")
 
 
 def enabled() -> bool:
-    """`RETRIEVAL=on` switches the answer step to retrieval. Default off: on 4 Dec it scored 63/80 against 72/80
-    with the full context (docs/eval.md); switch it on again when an eval shows it is not worse."""
-    return os.environ.get("RETRIEVAL", "off").lower() in ("on", "1", "true", "yes")
+    """Retrieval is the default (A/B of 4 Dec after the new BAG pages: 71/80 against 63/80 with the full
+    context, 70B median 5.4 s against 7.2 s, docs/eval.md). `RETRIEVAL=off` returns to the full context."""
+    return os.environ.get("RETRIEVAL", "on").lower() not in ("off", "0", "false", "no")
 
 
-@lru_cache(maxsize=1)
+def warm_up() -> bool:
+    """Load the index and bge-m3 and embed one query, so the first caller does not wait (~75 s on a laptop).
+
+    Called at server start; returns False if the search is off or unavailable (the answer step then
+    uses the full context)."""
+    if not enabled():
+        return False
+    if _index() is None:
+        return False
+    _pieces()
+    return True
+
+
+_LOAD_LOCK = threading.Lock()  # warm-up thread and a first question must not load bge-m3 twice
+_UNSET = object()
+_loaded: object = _UNSET
+
+
 def _index() -> SearchIndex | None:
-    try:
-        return SearchIndex.load()
-    except Exception as error:  # no index built, or the model cannot be loaded: caller falls back
-        log.warning("hybrid search unavailable, using the full context: %s", error)
-        return None
+    """The index with bge-m3 loaded (once per process; the model loads on its first query embedding)."""
+    global _loaded
+    if _loaded is _UNSET:
+        with _LOAD_LOCK:
+            if _loaded is _UNSET:
+                try:
+                    idx = SearchIndex.load()
+                    if idx.embedder is not None and idx.embeddings is not None:
+                        idx.embedder.encode(["Franchise"])  # loads the model now, under the lock
+                    _loaded = idx
+                except Exception as error:  # no index, or the model cannot be loaded: caller falls back
+                    log.warning("hybrid search unavailable, using the full context: %s", error)
+                    _loaded = None
+    return _loaded  # type: ignore[return-value]
 
 
 @lru_cache(maxsize=1)

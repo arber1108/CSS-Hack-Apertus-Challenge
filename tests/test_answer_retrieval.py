@@ -53,10 +53,17 @@ def test_missing_index_falls_back_to_full_context(monkeypatch):
     assert pieces == () and ids == answer.select_sources("Was ist die Franchise?", "de")
 
 
-def test_off_by_default_until_an_eval_shows_it_is_not_worse(monkeypatch, index):
+def test_on_by_default(monkeypatch, index):
     monkeypatch.delenv("RETRIEVAL", raising=False)
     _, pieces = answer.select_context("Was ist die Franchise?", "de")
-    assert pieces == ()
+    assert pieces
+
+
+def test_warm_up_loads_the_index_once(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    assert context.warm_up() is True
+    monkeypatch.setenv("RETRIEVAL", "off")
+    assert context.warm_up() is False
 
 
 def test_core_page_and_short_pages_go_in_whole(monkeypatch, index):

@@ -36,6 +36,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src import answer as answer_pipeline
+from src.retrieval import context as retrieval_context
 from src.profile import from_request
 from src.router import RouterError
 from src.sample_bill import SampleBillError, read_sample_bill
@@ -119,7 +120,19 @@ async def lifespan(app: FastAPI):
         app.state.tts = None
         # In the background: the chat works (text only) while the voice loads, and /health is "ok" early.
         threading.Thread(target=load_tts, args=(app,), name="tts-load", daemon=True).start()
+    # Hybrid search (AD11): load the index and bge-m3 now, not on the first question. In the background,
+    # so /health answers early; a question before it is ready waits for the same load.
+    threading.Thread(target=load_search, name="search-load", daemon=True).start()
     yield
+
+
+def load_search() -> None:
+    try:
+        ready = retrieval_context.warm_up()
+    except Exception:
+        log.exception("hybrid search not available, answers use the full context")
+        return
+    log.info("hybrid search %s", "ready" if ready else "off or no index: full context")
 
 
 def load_tts(app: FastAPI) -> None:
