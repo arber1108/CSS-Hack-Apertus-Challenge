@@ -256,6 +256,11 @@ def stated_rate(text: str) -> int | None:
     return rate if rate and rate != 10 else None
 
 
+# Retrieval (CSS-51/53): the main page per language always goes in whole. The eval showed the pieces of
+# bag-kostenbeteiligung are missed for most basic questions (11 of 14 misses) and its 40 % rule for medicines
+# sits in a 222-character piece. Short pages with a hit also go in whole (`_WHOLE_PAGE_CHARS`).
+_CORE = {"de": "bag-kostenbeteiligung", "fr": "bag-fr-participation-aux-couts", "it": "priminfo-it-faq-partecipazione-costi"}
+_WHOLE_PAGE_CHARS = 3000
 # Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
 _ON_TOPIC = {
     "bag-selbstbehalt-arzneimittel": re.compile(
@@ -289,7 +294,8 @@ def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
     if retrieval.enabled():
         pieces = retrieval.retrieve(text, lang)
         if pieces:
-            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS]))
+            core = _CORE.get(lang, _CORE["de"])
+            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core]))
             return ids, pieces
     return select_sources(text, lang), ()
 
@@ -301,10 +307,13 @@ def _sources() -> tuple:
 
 @lru_cache(maxsize=16)
 def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) -> str:
-    if pieces:  # retrieval: only the found sections, the always-sources whole
-        wanted = [s for s in _sources() if s.id in _ALWAYS]
+    if pieces:  # retrieval: the found sections; always-sources, core pages and short pages with a hit whole
+        whole = [s for s in _sources() if s.id in source_ids
+                 and (s.id in _ALWAYS or s.id in _CORE.values() or len(s.text) <= _WHOLE_PAGE_CHARS)]
+        whole_ids = {s.id for s in whole}
+        rest = tuple(p for p in pieces if p.split("#")[0] not in whole_ids)
         context = "\n\n".join(
-            b for b in (retrieval.build_piece_context(pieces, {s.id: s for s in _sources()}), build_context(wanted)) if b
+            b for b in (retrieval.build_piece_context(rest, {s.id: s for s in _sources()}), build_context(whole)) if b
         )
     else:
         context = build_context([s for s in _sources() if s.id in source_ids])
