@@ -12,6 +12,8 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="chunk src/knowledge/ and build BM25 + bge-m3 index")
     b.add_argument("--bm25-only", action="store_true", help="skip embeddings (no model download)")
+    c = sub.add_parser("check", help="does the search find the expected source for the text-set cases (CSS-53)?")
+    c.add_argument("-k", type=int, default=5)
     s = sub.add_parser("search", help="print the top pieces for a question")
     s.add_argument("query")
     s.add_argument("-k", type=int, default=5)
@@ -25,6 +27,14 @@ def main() -> None:
         print(f"{len(idx.chunks)} pieces from {len({c.source_id for c in idx.chunks})} sources, {kind}, saved to {INDEX_DIR}")
         return
     idx = SearchIndex.load()
+    if a.cmd == "check":
+        from .check import check
+
+        found, total, misses = check(idx, a.k)
+        print(f"{found}/{total} cases: an expected source is in the top {a.k}")
+        for m in misses:
+            print(f"  MISS {m['id']}: {m['input']}\n       expected {m['expected']}\n       got      {m['got']}")
+        return
     if idx.embeddings is None:
         print("(no embeddings in this index: BM25 only)")
     for n, h in enumerate(idx.search(a.query, a.k, a.lang, frozenset() if a.include_samples else EXCLUDED_BY_DEFAULT), start=1):

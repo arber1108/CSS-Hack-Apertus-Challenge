@@ -102,3 +102,11 @@ def test_sample_bills_are_not_ranked_by_default(tmp_path):
     q = "Franchise Selbstbehalt Konsultation Beispiel Anna Rechnung"
     assert all(h.chunk.source_id != "challenge-sample-bills" for h in idx.search(q, k=10))
     assert any(h.chunk.source_id == "challenge-sample-bills" for h in idx.search(q, k=10, exclude=frozenset()))
+
+
+def test_check_runs_over_the_text_set(tmp_path):
+    from src.retrieval.check import check
+
+    found, total, misses = check(build_index(tmp_path, with_embeddings=False), k=5)
+    assert total > 30 and found + len(misses) == total
+    assert all(m["expected"] and "id" in m for m in misses)
