@@ -23,6 +23,8 @@ its source file. **[verify]** = not yet backed by a source in the knowledge base
 
 ### Calculator (deterministic, never in the LLM)
 
+Implemented in `src/calculator.py` (`calculate`, `CostSplit`, tool definition `CALCULATOR_TOOL`, `run_tool`); tests in `tests/test_calculator.py`.
+
 ```
 open_deductible   = max(0, deductible - deductible_already_used)
 part_deductible   = min(bill, open_deductible)

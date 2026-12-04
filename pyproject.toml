@@ -1,0 +1,15 @@
+[project]
+name = "css-voicebot"
+version = "0.1.0"
+description = "Voicebot for Swiss health insurance customers on Apertus (Hack Apertus Basel, CSS challenge)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
