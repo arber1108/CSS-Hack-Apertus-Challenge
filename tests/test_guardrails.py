@@ -334,3 +334,12 @@ def test_run1_false_positives_are_fixed():
     five = answer(answer_text="Intro.\n" + "\n".join(f"- Punkt {i}." for i in range(5)))
     assert not g.c_len(turn(five))["passed"]
     assert 1000 in {int(n) for n in g.all_numbers("CHF 1 000")}
+
+
+def test_fallback_keeps_shorter_draft_when_only_length_fails():
+    long_ = answer(answer_text=GOOD["answer_text"] + " Das ist so." * 8)
+    longer = answer(answer_text=long_["answer_text"] + " Noch etwas." * 3)
+    generate, calls = _generator(longer, long_)
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert len(calls) == 2
+    assert out["answer_text"] == long_["answer_text"] and "G12" in out["guardrails_triggered"]

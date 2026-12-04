@@ -341,6 +341,9 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
 - **C-LEN (L4):** ≤ 6 sentences and ≤ 120 words in `answer_text` **[decided 4 Dec]**; L5 judges tone.
   The G1 factor list does not count as sentences: at most 4 factor points of ≤ 25 words each;
   a point with a phone number or priminfo is the next step and does not count (CSS-44, after eval run 1).
+  If C-LEN is the only failed check after the regeneration, the shorter draft is shown (flagged
+  G12 in `guardrails_triggered`) instead of the handover template: length is style, not safety
+  **[decided 4 Dec, Piri]**.
 - **Tests:** T9 (simpler); all.
 
 ### G13 Out of scope
