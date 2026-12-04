@@ -1,4 +1,7 @@
 Frage 08 | Dialekt: Wallis | Speaker-Einwilligung liegt vor
 
+Modell-Transkript (gcoli/whisper-large-v3-swiss-german-mit-mlx-q8, Hochdeutsch, ungeprueft, keine Referenz):
+Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?
+
 Transkript (genauer Wortlaut auf Schweizerdeutsch, bitte ausfuellen):
 

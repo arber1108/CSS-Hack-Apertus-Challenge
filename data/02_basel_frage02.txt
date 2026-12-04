@@ -1,4 +1,7 @@
 Frage 02 | Dialekt: Basel | Speaker-Einwilligung liegt vor
 
+Modell-Transkript (gcoli/whisper-large-v3-swiss-german-mit-mlx-q8, Hochdeutsch, ungeprueft, keine Referenz):
+Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir mal an, mein Franchise ist dreihundert Franken und ich bekomme eine anerkannte Doktorrechnung von eintausend Franken. Wie viel müsste ich dann beispielsweise selber bezahlen und wie viel Tätversicherung übernehme ich? Können Sie mir den Rechnungsweg bitte schritt für Schritt erklären?
+
 Transkript (genauer Wortlaut auf Schweizerdeutsch, bitte ausfuellen):
 

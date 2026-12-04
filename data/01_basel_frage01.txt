@@ -1,4 +1,7 @@
 Frage 01 | Dialekt: Basel | Speaker-Einwilligung liegt vor
 
+Modell-Transkript (gcoli/whisper-large-v3-swiss-german-mit-mlx-q8, Hochdeutsch, ungeprueft, keine Referenz):
+Guten Abend. Ich rufe an, weil ich zum ersten Mal selber eine Doktorrechnung bezahlen muss und er hat gesagt, ich habe ganz verstanden, wie das läuft. In meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge bezahlen muss?
+
 Transkript (genauer Wortlaut auf Schweizerdeutsch, bitte ausfuellen):
 

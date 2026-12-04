@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Voicebot – Spracherkennung testen</title>
+<style>
+  :root { --fg: #1a1a1a; --muted: #666; --line: #ddd; --accent: #0067b1; --warn: #b54708; --ok: #027a48; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg);
+         max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+  .model { font-size: .85rem; color: var(--muted); border: 1px solid var(--line); border-radius: 8px;
+           padding: .5rem .75rem; margin: 1rem 0; }
+  .model b { color: var(--fg); }
+  .controls { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; }
+  button { font: inherit; border: 0; border-radius: 999px; padding: .8rem 1.6rem; cursor: pointer;
+           background: var(--accent); color: #fff; user-select: none; touch-action: none; }
+  button.recording { background: #c4320a; }
+  button:disabled { opacity: .5; cursor: default; }
+  .status { color: var(--muted); }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  .transcript { font-size: 1.1rem; margin: 0 0 .75rem; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; font-size: .9rem; }
+  dt { color: var(--muted); }
+  .flag { color: var(--warn); font-weight: 600; }
+  .okv { color: var(--ok); }
+  .error { color: #b42318; }
+  details { font-size: .85rem; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #f6f6f6; padding: .75rem; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>Spracherkennung testen</h1>
+<div class="status">Auf "Aufnahme starten" klicken, sprechen, nochmals klicken. Oder Leertaste gedrückt halten. Das Ergebnis erscheint unten. Oder eine Audiodatei hochladen.</div>
+
+<div class="model" id="model">Modell wird geladen …</div>
+
+<div class="controls">
+  <button id="rec" disabled>Aufnahme starten</button>
+  <label>oder Datei: <input type="file" id="file" accept="audio/*"></label>
+  <span class="status" id="status"></span>
+</div>
+
+<div id="results"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let recorder = null, chunks = [], stream = null, starting = false, timer = null, t0 = 0;
+
+async function loadModel() {
+  try {
+    const h = await (await fetch("/health")).json();
+    if (!h.stt) { $("model").textContent = "Modell startet noch …"; setTimeout(loadModel, 2000); return; }
+    $("model").innerHTML = `Aktives Modell: <b>${esc(h.stt.model)}</b><br>Laufzeit: <b>${esc(h.stt.backend)}</b> · Gerät: <b>${esc(h.stt.device)}</b>`;
+    $("rec").disabled = false;
+  } catch (e) {
+    $("model").innerHTML = `<span class="error">Backend nicht erreichbar. Läuft der Server?</span>`;
+    setTimeout(loadModel, 3000);
+  }
+}
+
+function setButton(recording) {
+  $("rec").classList.toggle("recording", recording);
+  $("rec").textContent = recording ? "Stopp und senden" : "Aufnahme starten";
+}
+
+async function start() {
+  if (recorder || starting) return;
+  starting = true;
+  $("status").textContent = "Mikrofon wird geöffnet …";
+  try {
+    stream = stream || await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = [];
+    const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]
+      .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      const type = rec.mimeType || "audio/webm";
+      const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+      send(new Blob(chunks, { type }), "aufnahme." + ext);
+    };
+    rec.start(250);
+    recorder = rec;
+    t0 = Date.now();
+    setButton(true);
+    timer = setInterval(() => { $("status").textContent = `Aufnahme läuft … ${((Date.now() - t0) / 1000).toFixed(0)} s`; }, 250);
+  } catch (e) {
+    recorder = null;
+    $("status").innerHTML = `<span class="error">Kein Mikrofonzugriff: ${esc(e.message)}. Bitte im Browser erlauben.</span>`;
+  } finally {
+    starting = false;
+  }
+}
+
+function stop() {
+  if (!recorder) return;
+  const r = recorder;
+  recorder = null;
+  clearInterval(timer);
+  setButton(false);
+  r.stop();
+}
+
+async function send(blob, name) {
+  $("status").textContent = `Wird transkribiert … (${(blob.size / 1024).toFixed(0)} KB)`;
+  const form = new FormData();
+  form.append("audio", blob, name);
+  const t0 = performance.now();
+  try {
+    const res = await fetch("/api/stt", { method: "POST", body: form });
+    const body = await res.json().catch(() => ({ detail: { code: "http_" + res.status, message: { de: "Serverfehler " + res.status } } }));
+    const roundtrip = Math.round(performance.now() - t0);
+    $("status").textContent = "";
+    show(res.ok ? body : null, res.ok ? null : body.detail, roundtrip, name);
+  } catch (e) {
+    $("status").innerHTML = `<span class="error">Fehler: ${esc(e.message)}</span>`;
+  }
+}
+
+function show(r, err, roundtrip, name) {
+  const card = document.createElement("div");
+  card.className = "card";
+  if (err) {
+    const msg = err.message ? err.message.de : JSON.stringify(err);
+    card.innerHTML = `<p class="error">${esc(msg)}</p><dl><dt>Code</dt><dd>${esc(err.code || "")}</dd><dt>Datei</dt><dd>${esc(name)}</dd></dl>`;
+  } else {
+    const amounts = r.amounts_chf.length ? r.amounts_chf.map((a) => "CHF " + a).join(", ") : "keine";
+    card.innerHTML = `
+      <p class="transcript">${esc(r.transcript_de || "(leer)")}</p>
+      <dl>
+        <dt>Sprache</dt><dd>${esc(r.language)}</dd>
+        <dt>Beträge</dt><dd>${esc(amounts)}</dd>
+        <dt>Personendaten</dt><dd class="${r.personal_data_detected ? "flag" : "okv"}">${r.personal_data_detected ? "erkannt, nicht entgegennehmen" : "keine"}</dd>
+        <dt>Konfidenz</dt><dd>${r.confidence}${r.needs_repeat ? ' <span class="flag">(nachfragen)</span>' : ""}</dd>
+        <dt>Latenz</dt><dd>${r.latency_ms} ms Modell · ${roundtrip} ms gesamt · ${r.duration_s} s Audio</dd>
+        <dt>Modell</dt><dd>${esc(r.model)}</dd>
+      </dl>
+      <details><summary>JSON</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details>`;
+  }
+  $("results").prepend(card);
+}
+
+const btn = $("rec");
+btn.addEventListener("click", () => (recorder ? stop() : start()));
+document.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && !btn.disabled && e.target.tagName !== "INPUT") { e.preventDefault(); start(); } });
+document.addEventListener("keyup", (e) => { if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); stop(); } });
+$("file").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) send(f, f.name); e.target.value = ""; });
+loadModel();
+</script>
+</body>
+</html>
