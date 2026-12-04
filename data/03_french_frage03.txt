@@ -2,3 +2,6 @@ Frage 03 | Dialekt: Romandie (Franzoesisch) | Speaker-Einwilligung liegt vor
 
 Transkript (genauer Wortlaut auf Franzoesisch, bitte ausfuellen):
 
+Modell-Transkript (gcoli/whisper-large-v3-swiss-german-mit-mlx-q8, Hochdeutsch, ungeprueft, keine Referenz):
+J'ai entendu dire qu'après la franchise, il faut encore payer 10 % de quote-part. Cela signifie-t-il que ces 10 % s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.
+

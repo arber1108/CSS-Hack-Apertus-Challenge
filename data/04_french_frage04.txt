@@ -2,3 +2,6 @@ Frage 04 | Dialekt: Romandie (Franzoesisch) | Speaker-Einwilligung liegt vor
 
 Transkript (genauer Wortlaut auf Franzoesisch, bitte ausfuellen):
 
+Modell-Transkript (gcoli/whisper-large-v3-swiss-german-mit-mlx-q8, Hochdeutsch, ungeprueft, keine Referenz):
+J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou moi-même ou l'assurance prend d'elle déjà une partie en charge ?
+

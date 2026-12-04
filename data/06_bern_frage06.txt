@@ -1,4 +1,7 @@
 Frage 06 | Dialekt: Bern | Speaker-Einwilligung liegt vor
 
+Modell-Transkript (gcoli/whisper-large-v3-swiss-german-mit-mlx-q8, Hochdeutsch, ungeprueft, keine Referenz):
+Ich war im Dezember beim Arzt und die Rechnung habe ich erst im Januar bekommen. Im Januar hatte ich dann gerade noch einen zweiten Termin. Ich bin mir nicht sicher, ob diese Kosten noch zur Franchise des letzten Jahres zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?
+
 Transkript (genauer Wortlaut auf Schweizerdeutsch, bitte ausfuellen):
 

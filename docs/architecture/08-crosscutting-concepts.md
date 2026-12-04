@@ -51,6 +51,7 @@
 | Asset | Version | Role (dev / runtime) | Licence | Where it runs |
 | --- | --- | --- | --- | --- |
 | Apertus | v1.5 `8B` / `70B` | runtime, answer generation | **TODO** | CSCS / Keera endpoint |
+| `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of `gcoli/whisper-large-v3-swiss-german-mit`) | HF repo as of 2026-12-04, source rev `c27284d` | dev, STT candidate (CSS-9, `docs/stt/`); runtime if chosen | MIT | local, Apple Silicon via mlx-whisper |
 | **TODO** | | | | |
 
 ## 8.7 Configuration
