@@ -99,8 +99,9 @@
     recommendation) would depend on the model following them.
 - **Decision:** (1) a deterministic rule catches medical emergencies before any model and points
   to the CSS medical advice line, a doctor or 144; (2) Apertus 8B runs once up front as router
-  with guided JSON output (`answer`, `clarify`, `decline`, `emergency`), temperature 0 and a few
-  examples, and a low or close confidence (from the label logprobs) leads to a question; (3) no retrieved source
+  with constrained output (`structured_outputs` with `choice`: `answer`, `clarify`, `decline`,
+  `emergency`), temperature 0 and a few examples, and a low or close confidence (first-token
+  logprob) leads to a question; (3) no retrieved source
   means the bot says it has no reliable answer and asks a clarifying question or points to
   official information; (4) all amounts come from the Python calculator; (5) after Apertus a
   deterministic output check verifies that a source is cited, the numbers equal the calculator's
@@ -111,8 +112,9 @@
 - **Consequences:** the rules can be unit-tested and are easy to explain. One extra model call
   adds latency, to be measured; the 8B is the fast model, so the router call should be short. The
   runtime uses only Apertus (8B router, 70B answer) plus Whisper, which is within the runtime rule
-  without needing the mentor's view on supporting models. Whether the gateway supports guided
-  JSON and logprobs for the 8B is still to be checked ([flow.md](../flow.md)). The decision to
+  without needing the mentor's view on supporting models. Tested on the gateway: `apertus-v1-5-8b` supports `structured_outputs` with `choice` and
+  returns logprobs ([flow.md](../flow.md#router-call-tested-on-the-gateway-4-dec-2026)); zero-shot
+  accuracy is not enough, so few-shot examples are needed. The decision to
   allow personal data conflicts with hard rule 4 in `AGENTS.md` and with test case 10, which
   expects a handover; this is an open point in [flow.md](../flow.md) to confirm with the CSS mentor.
 
