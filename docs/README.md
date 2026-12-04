@@ -1,0 +1,30 @@
+# docs/
+
+Architecture documentation for this submission.
+
+| Path | What it is |
+| --- | --- |
+| `arc42-architecture.md` | The architecture, in the [arc42](https://arc42.org) structure. The long form behind the technical report. |
+| `diagrams/` | Diagram images and sources, referenced from the arc42 document. |
+
+## How this relates to the technical report
+
+`../technical_report.md` is the submitted write-up and is capped at six pages,
+so it stays a summary. The detail lives here, and the report links to it.
+The challenge description recommends arc42 for the architecture documentation.
+
+Write a thing once. If it is in the report, link to the section here rather than
+restating it.
+
+## Diagrams
+
+Keep the editable source next to the exported image, so a diagram can still be
+changed after the hackathon:
+
+```
+diagrams/05-building-blocks.png      <- referenced from the document
+diagrams/05-building-blocks.excalidraw   <- or .drawio, .puml, .mmd
+```
+
+Name files after the arc42 section they belong to (`05-`, `07-`, ...), and state
+in section 2.3 of the document which notation they use.

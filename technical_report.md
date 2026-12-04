@@ -18,6 +18,10 @@ The problem, your approach, and the headline result in one paragraph.
 Components, data flow, and where each one runs. Put diagrams in `docs/` and
 reference them here.
 
+> Full architecture documentation, in arc42 form:
+> [`docs/arc42-architecture.md`](docs/arc42-architecture.md). Summarise it here
+> and link rather than restating it — this report is capped at six pages.
+
 ### Target architecture (mandatory)
 
 State which of the three architectures your project is deployable in, and how
