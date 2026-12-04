@@ -1,0 +1,52 @@
+"""Manual test page for the chat widget <css-voicebot> (frontend/, Angular Element).
+
+Run: uv run python -m manual_tests.chat_widget
+Builds the widget if needed (npm), starts the real backend with the STT model and opens
+http://127.0.0.1:<PORT>/widget/. The widget is itself the test page, so this does not use
+`serve(...)` from _serve.py.
+
+Try:
+  - Mic button: speak a question, press "Fertig". The bot replies with the transcription.
+  - Paperclip: upload a file from data/ (e.g. 02_basel_frage02.wav: amounts CHF 300 and CHF 1'000;
+    10_innerschweiz_frage10.wav: personal-data note).
+  - DE / FR / IT switch, a suggested question (text answers come with the answer stage).
+
+Env: PORT (default 8000; stop any other backend on that port first), REBUILD=1 to force a build.
+For live reload while editing the UI instead: keep the backend running and use
+`cd frontend && npm start` (http://localhost:4200, proxies /api to port 8000).
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import webbrowser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FRONTEND = ROOT / "frontend"
+DIST = FRONTEND / "dist" / "voicebot-widget" / "main.js"
+
+
+def build() -> None:
+    npm = shutil.which("npm")
+    if not npm:
+        sys.exit("npm not found: install Node.js 22.22+ or 24+ to build the widget.")
+    if not (FRONTEND / "node_modules").is_dir():
+        subprocess.run([npm, "ci"], cwd=FRONTEND, check=True)
+    subprocess.run([npm, "run", "build"], cwd=FRONTEND, check=True)
+
+
+if __name__ == "__main__":
+    if os.environ.get("REBUILD") or not DIST.exists():
+        build()
+    port = os.environ.get("PORT", "8000")
+    url = f"http://127.0.0.1:{port}/widget/"
+    print(f"Chat widget: {url}  (model loads first, Ctrl+C to stop)")
+    if not os.environ.get("NO_BROWSER"):
+        webbrowser.open(url)
+    cmd = [sys.executable, "-m", "uvicorn", "src.api.main:app", "--host", "127.0.0.1", "--port", port]
+    try:
+        subprocess.run(cmd, cwd=ROOT, check=False)
+    except KeyboardInterrupt:
+        pass

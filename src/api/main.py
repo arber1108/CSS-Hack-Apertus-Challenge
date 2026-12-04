@@ -5,22 +5,31 @@
 GET  /          record page for testing speech to text in the browser
 POST /api/stt   multipart field "audio" (any format ffmpeg reads) -> stage-1 JSON
 GET  /health    status plus the active STT model, runtime and device
+GET  /widget/   chat widget <css-voicebot> (Angular Element), built from frontend/ with `npm run build`
+
+CORS: CORS_ORIGINS (comma-separated) lists the hosts that may embed the widget and call the API
+from another origin. Default: the Angular dev server.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from src.stt import AudioError, Settings, SttResult, SttService
 from src.stt.backends import load_backend
 
 log = logging.getLogger("voicebot")
 STATIC = Path(__file__).parent / "static"
+WIDGET = Path(__file__).parents[2] / "frontend" / "dist" / "voicebot-widget"  # same path in Docker (/app)
+DEFAULT_CORS_ORIGINS = "http://localhost:4200,http://127.0.0.1:4200"
 
 # What the user sees (docs/stage-1-speech-to-text.md section 8), German and French.
 USER_MESSAGES = {
@@ -63,6 +72,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="CSS Voicebot", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",") if o.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+if WIDGET.is_dir():  # only after `npm run build` in frontend/
+    app.mount("/widget", StaticFiles(directory=WIDGET, html=True), name="widget")
 
 
 @app.get("/", include_in_schema=False)

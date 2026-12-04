@@ -12,6 +12,9 @@
 
 | Building block | Responsibility | Interfaces | Source |
 | --- | --- | --- | --- |
+| Chat widget `<css-voicebot>` | Chat UI: record or upload audio, type, show replies, DE / FR / IT | HTML custom element (`lang`, `api-base`, event `dismiss`); HTTP to the API | `frontend/` |
+| HTTP API | Entry point for the widget; CORS; serves the widget at `/widget/` | `POST /api/stt`, `GET /health` | `src/api/` |
+| Speech to text | Audio to the stage-1 JSON (transcript, amounts, personal-data flag) | `SttService.transcribe(bytes)` | `src/stt/` |
 | **TODO** | | | `src/...` |
 
 ## 5.2 Level 2

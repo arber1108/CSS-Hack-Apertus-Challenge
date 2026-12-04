@@ -10,7 +10,8 @@
 | AD2 | The answer is text, in the caller's dialect; speech output only as an extra with a self-hosted open-weights TTS, never ElevenLabs | accepted | 2026-12-04 | No voice reply in the minimum scope; dialect quality must be measured per dialect |
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
 | AD4 | Input flow: one deterministic guardrail (medical emergency), Apertus 8B once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | accepted | 2026-12-04 | Fast and testable, only Apertus at runtime; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor) |
-| AD5 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD5 | Chat UI as an Angular Elements Web Component `<css-voicebot>`, talking to the backend through one swappable `ChatBackend` | accepted | 2026-12-04 | Embeds in myCSS (Angular / Ionic) and any page with one tag; Node needed to build; Angular runtime shipped inside the bundle |
+| AD6 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -118,7 +119,26 @@
   allow personal data conflicts with hard rule 4 in `AGENTS.md` and with test case 10, which
   expects a handover; this is an open point in [flow.md](../flow.md) to confirm with the CSS mentor.
 
-## AD5 — **TODO**
+## AD5 — Chat UI as an Angular Elements Web Component
+
+- **Context:** CSS runs myCSS as an Angular app, wrapped with Ionic for iOS and Android (CSS-31).
+  The assistant must drop into it, run standalone for the demo, and load nothing from a CDN.
+- **Options considered:** an Angular library fits CSS's codebase best, but ties the widget to
+  their Angular version and needs their build to try it. A plain HTML page (like the STT record
+  page) is quick, but not embeddable. A framework-free Web Component would be smallest, but CSS
+  maintains Angular code.
+- **Decision:** an Angular 22 component (standalone, zoneless, OnPush, Shadow DOM) exported as the
+  custom element `<css-voicebot>` with `@angular/elements`. Attributes `lang` and `api-base`, event
+  `dismiss`. All server calls go through one interface, `ChatBackend`; today `SttChatBackend` posts to
+  `/api/stt` and shows the transcription, later an answer-stage implementation replaces it in
+  `main.ts`. FastAPI serves the built files at `/widget/` and allows the origins in `CORS_ORIGINS`.
+  Look from the CSS-12 Figma mockup.
+- **Consequences:** one tag and one script in any host; Shadow DOM keeps Ionic and myCSS styles
+  apart. The bundle carries its own Angular runtime (~48 kB gzip), which a library would share with
+  the host. Building needs Node (a separate stage in the Dockerfile). The source is Angular, so CSS
+  can later lift `src/app/voicebot.*` into their app as a normal component.
+
+## AD6 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.

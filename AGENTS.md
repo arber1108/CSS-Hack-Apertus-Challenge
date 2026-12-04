@@ -33,9 +33,11 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 
 ## Stack and commands
 
-- Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: TBD (arc42 §9)
+- Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
 - `uv sync` · `uv run pytest` · `uv run python -m src.eval` (eval over all audio files, TBD)
 - Run the backend: `uv run uvicorn src.api.main:app --port 8000`, record page at http://localhost:8000
+- Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
+  UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
 - Add a knowledge source: one line in `scripts/knowledge_urls.txt`, then `uv run scripts/build_knowledge.py --new`
@@ -56,6 +58,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
+| `frontend/` | Chat widget `<css-voicebot>` (Angular Elements), embed guide in its README |
 | `manual_tests/` | Quick manual test pages (required for UI/frontend features, optional otherwise): `uv run python -m manual_tests.<feature>` |
 | `data/` | CSS test audio, expected behaviour, synthetic bill |
 

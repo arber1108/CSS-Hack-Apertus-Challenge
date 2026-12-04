@@ -1,0 +1,58 @@
+# Chat widget `<css-voicebot>`
+
+The voicebot UI as a Web Component (Angular Elements, Angular 22, zoneless, Shadow DOM).
+CSS can drop it into the myCSS Angular / Ionic app, or any other page, with one tag.
+Look: Figma mockup from CSS-12. Decision: arc42 AD5.
+
+Today the bot replies with the **transcription** from `POST /api/stt` (amounts as chips,
+a note when personal data is detected). The answer stage will replace this.
+
+## Run
+
+```bash
+npm ci
+npm start          # http://localhost:4200, proxies /api and /health to the backend on :8000
+npm test           # unit tests (Vitest)
+npm run build      # dist/voicebot-widget/{main.js,styles.css,index.html}
+```
+
+The backend serves the built widget at `http://localhost:8000/widget/`
+(`uv run python -m manual_tests.chat_widget` builds and starts both).
+
+## Embed
+
+```html
+<script type="module" src="https://<backend>/widget/main.js"></script>
+
+<css-voicebot lang="de" api-base="https://<backend>"></css-voicebot>
+```
+
+| Attribute / event | Meaning |
+| --- | --- |
+| `lang` | `de` (default), `fr`, `it`. The user can switch in the header too. |
+| `api-base` | URL of the FastAPI backend. Empty = same origin. Other origins must be listed in the backend's `CORS_ORIGINS`. |
+| `dismiss` (event) | The back arrow was pressed. The host decides what to do (close a modal, navigate back). |
+
+The element fills its parent's height, so give the container a height (e.g. a full-screen Ionic page).
+Theme colours via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`
+(see `src/app/voicebot.css`). No CDN, no external fonts: the bundle is self-contained (~160 kB, ~48 kB gzip).
+
+In an Angular host, add `CUSTOM_ELEMENTS_SCHEMA` to the component that uses the tag, and load
+`main.js` once (e.g. as a script in `angular.json` or with a dynamic `import()`).
+
+Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's Info.plist; Android needs
+`RECORD_AUDIO`. Safari records `audio/mp4`, Chrome `audio/webm`; the backend reads both via ffmpeg.
+
+## Code
+
+| File | What |
+| --- | --- |
+| `src/main.ts` | Registers `<css-voicebot>` and picks the backend (`CHAT_BACKEND`) |
+| `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, upload, text input |
+| `src/app/chat-backend.ts` | `ChatBackend` interface: the one seam to the server |
+| `src/app/stt-backend.ts` | Current implementation: `POST /api/stt`, transcription as reply |
+| `src/app/recorder.ts` | MediaRecorder wrapper; audio stays in memory |
+| `src/app/i18n.ts` | DE / FR / IT texts, CHF formatting |
+
+To switch to Apertus answers: write a class implementing `ChatBackend` (e.g. STT first, then the answer
+endpoint, filling `BotReply.transcript` so the user bubble shows what was understood) and provide it in `main.ts`.
