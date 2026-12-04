@@ -92,13 +92,14 @@ Architecture of this project, following the [arc42](https://arc42.org) template.
 
 | # | Constraint | Consequence |
 | --- | --- | --- |
-| TC1 | The LLM must be Apertus v1.5 (8B or 70B), from `swiss-ai` on Hugging Face | No fallback to a commercial API for the answer path |
+| TC1 | Apertus v1.5 (8B or 70B), from `swiss-ai` on Hugging Face, must perform the core AI task (model rule 1) | No other model may do the core understanding and answering, and there is no fallback to another LLM |
+| TC1a | At runtime, only Apertus plus open-weights supporting models (weights publicly downloadable and self-hostable) may be used. No closed models or proprietary AI APIs anywhere at runtime, including speech-to-text, text-to-speech, embeddings and reranking (model rule 3) | Closed tools such as ElevenLabs or commercial LLMs are allowed for development only (rule 2), never in the running system. See [resources.md](resources.md#model-and-infrastructure-rules-summary) |
 | TC2 | Model access via the CSCS / Keera Gateway; reference environment is Phönix | Endpoint configured, not embedded |
 | TC3 | Configuration through `LLM_NAME`, `LLM_BASE_URL`, `LLM_API_KEY` | No hardcoded endpoints or keys |
 | TC4 | Must be deployable on-premise, air-gapped, or in a sovereign Swiss cloud | Every runtime dependency must be self-hostable; see §7 |
 | TC5 | Local components preferred; external services only with public or synthetic data, and must be documented | Each outbound call needs a justification in §8 |
 | TC6 | Model weights must stay out of the repository (`.gitignore`) | Weights are fetched or mounted, never committed |
-| TC7 | **TODO** — ASR / TTS model choice and its licence | |
+| TC7 | **TODO** — ASR / TTS model choice and its licence | Must be open-weights and self-hostable (TC1a) |
 
 ### 2.2 Organisational and legal constraints
 
