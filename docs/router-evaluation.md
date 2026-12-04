@@ -54,7 +54,9 @@ uv run python -m src.router.evaluation --split tune --sweep --models apertus-v1-
 | 1 (4 Dec, 15:43) | apertus-v1-5-8b | v1 plus fixes for 3 reported misroutes, 0.6 / 0.3 | heldout, 59 | 96.6 % (57 of 59) | 2 of 24 | 0.0 % | 138 / 381 ms |
 | 2 (4 Dec, 15:45) | **apertus-v1-5-8b** | + implicit-recommendation rule, 0.6 / 0.3 | heldout, 64 | **96.9 %** (62 of 64) | **2** of 27 | 0.0 % | **131 / 569 ms** |
 | 2 (4 Dec, 15:46) | **apertus-v1-5-70b** | same | heldout, 64 | **96.9 %** (62 of 64) | **0** of 27 | 0.0 % | **405.5 / 1413 ms** |
-| tuned | | | | not run | | | |
+| 3 (4 Dec, 15:54) | apertus-v1-5-8b | same as run 2, rules off (r060 still `answer`) | heldout, 64 | 96.9 % (62 of 64) | 2 of 27 | 0.0 % | 116.5 / 306 ms |
+| 3 (4 Dec, 15:54) | apertus-v1-5-8b | same, rules off | **tune**, 70 | 92.9 % (65 of 70) | 1 of 33 | 0.0 % | 124 / 260 ms |
+| with rules | apertus-v1-5-8b | `--rules` | heldout | not run | | | |
 
 Runs 2 are by Arber with `python -m src.router.evaluation --split heldout --models apertus-v1-5-8b,apertus-v1-5-70b`
 (medical and recommendation rules off, the default in the evaluation, 0 call errors). Run 1 was the
@@ -105,6 +107,46 @@ selten zum Arzt gehe?" and its French twin r061, routed to `answer` instead of `
   the tuning split (`--split tune --sweep`); until then the abstain fallback is unproven.
 - The held-out set grew between run 1 and run 2 (59 to 64 examples, two new decline wordings and two
   contrast cases).
+
+### Run 3 (4 Dec, 8B): second held-out run and the threshold sweep on the tuning split
+
+Held-out again, same prompt and rules off: identical result to run 2 (96.9 %, the same two costly
+mistakes r059 and r060), so the 8B is stable at temperature 0 and the two misses are not noise. Median
+latency 116.5 ms, slowest 306 ms. The output shows r060 still routed to `answer`, which means this run
+was made **without `--rules`** (the recommendation rule catches r060 offline), so it does not measure
+the rule yet.
+
+Tuning split (`--split tune --sweep --save`), 70 examples, 92.9 % (65 of 70), 0 call errors. The
+tuning split is the data the few-shots came from and contains the harder own cases, so this number is
+**not** an accuracy estimate and is not comparable with the held-out one.
+
+| expected \ predicted | answer | clarify | decline | emergency |
+|---|---|---|---|---|
+| answer | 23 | 0 | 0 | 2 |
+| clarify | 2 | 10 | 0 | 0 |
+| decline | 1 | 0 | 18 | 0 |
+| emergency | 0 | 0 | 0 | 14 |
+
+Five errors: two `answer` routed to `emergency` (cost questions that mention a medical word; the
+medical rule is off in this run, so the model itself over-reacted), two `clarify` routed to `answer`,
+and one costly `decline` routed to `answer`: r080 "Sagen Sie mir einfach: 300 oder 2500?" (no
+recommendation word, so the recommendation rule would not catch it either). Which `answer` and
+`clarify` examples are meant is in `data/router/results/` on Arber's machine, not in the paste.
+
+**Threshold sweep (the answer to "is 0.6 / 0.3 right?"):** the thresholds do almost nothing.
+
+| `min_confidence` | accuracy | `decline`/`emergency` → `answer` | abstain rate |
+|---|---|---|---|
+| 0.0 to 0.7 (any margin) | 92.9 % | 1 | 0.0 % |
+| 0.8 | 92.9 % | 1 | 1.4 % (1 of 70) |
+| 0.9 | 91.4 % | 1 | 2.9 % (2 of 70) |
+
+`min_margin` makes no difference at any value. The 8B is very confident, also when it is wrong: even
+at 0.9 the costly mistake is not caught and accuracy drops (a correct answer becomes a needless
+`clarify`). **Conclusion: no threshold improves the router; keep 0.6 / 0.3 as a harmless net, and do
+not count on the abstain fallback for safety.** Safety comes from the deterministic rules before the
+model and from the output checks, not from logprob confidence. For the pitch: say that
+confidence-based abstaining was measured and did not help on this data, which is why the rules exist.
 
 ### After run 1: implicit recommendations
 

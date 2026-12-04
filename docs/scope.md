@@ -110,4 +110,4 @@ We chose the 8B: same accuracy, about three times faster, one cheap call per tur
 costly mistakes (indirect "does a higher deductible pay off for me?" questions) are caught by a
 deterministic rule before the model. Medical cases are caught by a rule before any model. Caveats to
 say out loud: 64 examples, one run each, mostly our own wordings; the rule is not yet measured on the
-gateway; the abstain threshold never fired.
+gateway; the abstain threshold was swept and does not help (the model is confidently wrong), so the rules carry the safety.
