@@ -129,6 +129,24 @@ Open http://localhost:8000 for the record page (click to record, or upload an au
 - Tests: `uv run pytest`; on the 10 test audios: `uv run pytest -m model -s`. CI runs
   `uv run pytest` on every push to `main` and every pull request (`.github/workflows/ci.yml`).
 
+### Answer with retrieval (RAG, default)
+
+The answer step passes only the matching pieces of `src/knowledge/` to Apertus (hybrid search
+BM25 + bge-m3, arc42 AD11). Natively this needs two things once per machine:
+
+```bash
+uv sync --group search                                  # sentence-transformers for bge-m3
+uv run --group search python -m src.retrieval build     # builds .search_index/ (downloads bge-m3, ~2.3 GB, once)
+uv run --group search uvicorn src.api.main:app --port 8000
+```
+
+- Start the server **with `--group search`**. Without it, or without a built index, the bot does not
+  fail: it logs `hybrid search unavailable, using the full context` and sends the whole knowledge base
+  (slower, 63/80 instead of 71/80 in `docs/eval.md`). The log line `hybrid search ready` confirms it is on.
+- Rebuild the index after every change in `src/knowledge/` (same `build` command).
+- `RETRIEVAL=off` in `.env` switches back to the full context on purpose.
+- The Docker image downloads bge-m3 and builds the index itself; nothing to do there.
+
 ### Run with Docker
 
 The image holds the backend and the STT weights (~3 GB, baked in, no internet needed at
