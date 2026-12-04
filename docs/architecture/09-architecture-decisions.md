@@ -10,8 +10,9 @@
 | AD2 | The answer is text, in the caller's dialect; speech output only as an extra with a self-hosted open-weights TTS, never ElevenLabs | accepted | 2026-12-04 | No voice reply in the minimum scope; dialect quality must be measured per dialect |
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
 | AD4 | Input flow: one deterministic guardrail (medical emergency), Apertus 8B once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | accepted | 2026-12-04 | Fast and testable, only Apertus at runtime; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor) |
-| AD5 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD5 | Chat UI as an Angular Elements Web Component `<css-voicebot>`, talking to the backend through one swappable `ChatBackend` | accepted | 2026-12-04 | Embeds in myCSS (Angular / Ionic) and any page with one tag; Node needed to build; Angular runtime shipped inside the bundle |
 | AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch; **router model: Apertus 8B** (decided 4 Dec, 70B one switch away), deterministic medical and recommendation pre-checks before the model | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; thresholds are first guesses until tuned (CSS-21); the rule lists need extending with real wordings |
+| AD7 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -119,6 +120,25 @@
   allow personal data conflicts with hard rule 4 in `AGENTS.md` and with test case 10, which
   expects a handover; this is an open point in [flow.md](../flow.md) to confirm with the CSS mentor.
 
+## AD5 — Chat UI as an Angular Elements Web Component
+
+- **Context:** CSS runs myCSS as an Angular app, wrapped with Ionic for iOS and Android (CSS-31).
+  The assistant must drop into it, run standalone for the demo, and load nothing from a CDN.
+- **Options considered:** an Angular library fits CSS's codebase best, but ties the widget to
+  their Angular version and needs their build to try it. A plain HTML page (like the STT record
+  page) is quick, but not embeddable. A framework-free Web Component would be smallest, but CSS
+  maintains Angular code.
+- **Decision:** an Angular 22 component (standalone, zoneless, OnPush, Shadow DOM) exported as the
+  custom element `<css-voicebot>` with `@angular/elements`. Attributes `lang` and `api-base`, event
+  `dismiss`. All server calls go through one interface, `ChatBackend`; today `SttChatBackend` posts to
+  `/api/stt` and shows the transcription, later an answer-stage implementation replaces it in
+  `main.ts`. FastAPI serves the built files at `/widget/` and allows the origins in `CORS_ORIGINS`.
+  Look from the CSS-12 Figma mockup.
+- **Consequences:** one tag and one script in any host; Shadow DOM keeps Ionic and myCSS styles
+  apart. The bundle carries its own Angular runtime (~48 kB gzip), which a library would share with
+  the host. Building needs Node (a separate stage in the Dockerfile). The source is Angular, so CSS
+  can later lift `src/app/voicebot.*` into their app as a normal component.
+
 ## AD6 — Router as a self-contained module with a config switch
 
 - **Context:** the router (AD4) must be easy to add to the main app (Angular SPA, Java backend,
@@ -126,7 +146,7 @@
   nuance but slower ([CSS-26](https://linear.app/css-hack-apertus-challange/issue/CSS-26)).
 - **Options considered:** *router logic inside the answer pipeline* (hard to test, hard to move);
   *Python function only* (the Java backend cannot call it); *separate microservice only* (extra
-  deployment for a hackathon). 
+  deployment for a hackathon).
 - **Decision:** a Python package `src/router/` with the function `route(text, history)` returning
   label, probabilities, confidence and an abstain flag, plus a thin FastAPI `APIRouter` for the Java
   backend (`POST /api/route`). Prompt and few-shots in `prompt.json`, settings from environment
@@ -141,10 +161,11 @@
   `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. Switching to the 70B:
   `ROUTER_MODEL=apertus-v1-5-70b` ([router-evaluation.md](../router-evaluation.md)).
 - **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
-  the model needs `ROUTER_MODEL` only. Router accuracy and latency of 8B and 70B are to be measured
-  ([router-evaluation.md](../router-evaluation.md)); until then the 8B stays the router as in AD4.
+  the model needs `ROUTER_MODEL` only. The 8B is the router (decided 4 Dec); accuracy and latency of both
+  models are in [router-evaluation.md](../router-evaluation.md). The keyword rules need extending with real
+  wordings, and the abstain thresholds are unproven (they never fired).
 
-## AD5 — **TODO**
+## AD7 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.

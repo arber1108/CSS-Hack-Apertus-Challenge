@@ -85,3 +85,16 @@ def test_subtitle_hallucination_is_dropped(client):
                 wav_bytes(2.0)).json()
     assert body["transcript_de"] == ""
     assert body["needs_repeat"] is True
+
+
+def test_cors_allows_widget_dev_server(client):
+    c = client(FakeBackend())
+    r = c.options("/api/stt", headers={"Origin": "http://localhost:4200", "Access-Control-Request-Method": "POST"})
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "http://localhost:4200"
+
+
+def test_cors_rejects_unknown_origin(client):
+    c = client(FakeBackend())
+    r = c.options("/api/stt", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
+    assert "access-control-allow-origin" not in r.headers

@@ -1,0 +1,131 @@
+<section class="shell" [attr.lang]="activeLang()" [attr.aria-label]="t().title">
+  <header class="header">
+    <button class="icon-btn" type="button" (click)="dismiss.emit()" aria-label="Zurück / Retour / Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <div class="titles">
+      <h1>{{ t().title }}</h1>
+      <p>{{ t().subtitle }}</p>
+    </div>
+    <div class="langs" role="group" aria-label="Sprache / Langue / Lingua">
+      @for (l of LANGS; track l) {
+        <button type="button" [class.active]="l === activeLang()" [attr.aria-pressed]="l === activeLang()"
+                (click)="setLang(l)">{{ l.toUpperCase() }}</button>
+      }
+    </div>
+  </header>
+
+  <div class="scroller" #scroller role="log" aria-live="polite">
+    <div class="row bot">
+      <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg></span>
+      <div class="bubble">{{ t().greeting }}</div>
+    </div>
+
+    @if (messages().length === 0) {
+      <p class="section-label">{{ t().examples }}</p>
+      <div class="suggestions">
+        @for (s of t().suggestions; track s) {
+          <button type="button" class="suggestion" (click)="submitText(s)" [disabled]="mode() !== 'idle'">
+            <span>{{ s }}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+          </button>
+        }
+      </div>
+    }
+
+    @for (m of messages(); track m.id) {
+      @if (m.from === 'user') {
+        <div class="row user">
+          <div class="bubble">
+            @if (m.via === 'voice' || m.via === 'file') {
+              <span class="via">
+                @if (m.via === 'voice') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
+                  {{ t().voiceMessage }}
+                } @else {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
+                  {{ t().audioFile }}
+                }
+              </span>
+            }
+            {{ m.text }}
+          </div>
+        </div>
+      } @else {
+        <div class="row bot">
+          <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg></span>
+          <div class="bot-col">
+            <div class="bubble" [class.error]="m.reply?.error" [class.pending]="m.pending">
+              @if (m.pending) {
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              }
+              <span class="text">{{ m.text }}</span>
+            </div>
+            @if (m.reply?.amountsChf?.length) {
+              <div class="chips" [attr.aria-label]="t().amounts">
+                <span class="chips-label">{{ t().amounts }}</span>
+                @for (a of m.reply!.amountsChf!; track $index) {
+                  <span class="chip">{{ chf(a) }}</span>
+                }
+              </div>
+            }
+            @if (m.reply?.personalDataDetected) {
+              <div class="flag" role="note">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17v.5" /></svg>
+                {{ t().personalData }}
+              </div>
+            }
+            @if (m.reply?.meta) {
+              <p class="meta">{{ m.reply!.meta }}</p>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  @if (mode() === 'listening') {
+    <div class="listening" role="status">
+      <button type="button" class="mic big recording" (click)="stopRecording()" [attr.aria-label]="t().done">
+        <span class="pulse" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
+      </button>
+      <p class="listening-title">{{ t().listening }}</p>
+      <p class="hint">{{ t().listeningHint }}</p>
+      <button type="button" class="done-btn" (click)="stopRecording()">
+        <span class="square" aria-hidden="true"></span>{{ t().done }}
+      </button>
+      <button type="button" class="link-btn" (click)="cancelRecording()">{{ t().cancel }}</button>
+    </div>
+  } @else {
+    <footer class="footer">
+      @if (canRecord) {
+        <button type="button" class="mic big" (click)="startRecording()" [disabled]="mode() !== 'idle'"
+                [attr.aria-label]="t().mic">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
+        </button>
+        <p class="hint">{{ t().tapToSpeak }}</p>
+      }
+      <form class="input-row" (submit)="$event.preventDefault(); submitText()">
+        <input #textInput type="text" [value]="draft()" (input)="draft.set(textInput.value)"
+               [placeholder]="t().placeholder" [attr.aria-label]="t().placeholder" [disabled]="mode() !== 'idle'"
+               autocomplete="off" />
+        <label class="icon-btn" [attr.aria-label]="t().upload" [title]="t().upload" [class.disabled]="mode() !== 'idle'">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
+          <input type="file" accept="audio/*" (change)="onFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
+        </label>
+        <button type="submit" class="icon-btn send" [attr.aria-label]="t().send" [title]="t().send"
+                [disabled]="!draft().trim() || mode() !== 'idle'">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" /></svg>
+        </button>
+      </form>
+      <p class="disclaimer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+        {{ t().disclaimer }}
+      </p>
+      @if (messages().length) {
+        <button type="button" class="link-btn inline" (click)="reset()" [disabled]="mode() !== 'idle'">{{ t().newChat }}</button>
+      }
+    </footer>
+  }
+</section>

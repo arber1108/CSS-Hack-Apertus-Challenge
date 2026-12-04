@@ -87,7 +87,8 @@ read from a `.env` file in the repo root.
 | `LLM_API_KEY` | secret, never in the repo | template | Team key for the gateway |
 | `LLM_NAME` | `apertus-v1-5-70b` | template | Default model |
 | `LLM_NAME_FAST` | `apertus-v1-5-8b` | added by us | Fast model, for the 8B / 70B comparison in the evaluation |
-| `ROUTER_MODEL` | falls back to `LLM_NAME_FAST` | added by us | Router model; set `apertus-v1-5-70b` to switch (AD6) |
+| `CORS_ORIGINS` | comma-separated origins, default `http://localhost:4200,http://127.0.0.1:4200` | added by us | Pages on other origins that may embed the chat widget and call the API (AD5) |
+| `ROUTER_MODEL` | falls back to `LLM_NAME_FAST` (the 8B, decided 4 Dec) | added by us | Router model; set `apertus-v1-5-70b` to switch (AD6) |
 | `ROUTER_MIN_CONFIDENCE`, `ROUTER_MIN_MARGIN` | `0.6`, `0.3` | added by us | Below these the router asks back; first guesses until tuned ([router-evaluation.md](../router-evaluation.md)) |
 | `ROUTER_TIMEOUT_S`, `ROUTER_HISTORY_TURNS` | `20`, `6` | added by us | Timeout of one router call; turns of history shown to it |
 | `ROUTER_RECOMMENDATION_RULES` | `true` | added by us | Deterministic recommendation pre-check before the router model (G1) |
