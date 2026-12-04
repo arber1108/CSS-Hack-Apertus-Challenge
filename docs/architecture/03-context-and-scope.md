@@ -13,8 +13,7 @@
 | Customer advisor | — | Handover with the question and what was already established |
 | **TODO** | | |
 
-> Replace with or add a context diagram at `../diagrams/03-context.*` and
-> reference it here.
+Diagram: [overview §1 Context](overview.md#1-context-who-talks-to-what).
 
 ## 3.2 Technical context
 
