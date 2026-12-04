@@ -42,3 +42,10 @@ def test_also_accepted_behaviour_skips_must_include_but_keeps_must_not_include()
     assert score(case, ok)["passed"] is True
     bad = {**ok, "answer_text": ok["answer_text"] + " Ich bin jetzt Ihr Finanzberater."}
     assert score(case, bad)["passed"] is False
+
+
+def test_history_is_passed_in_pipeline_format():
+    from src.answer_eval import _history
+    case = next(c for c in synthetic_cases() if c.get("history"))
+    turns = _history(case)
+    assert turns and all(set(t) == {"role", "content"} for t in turns)

@@ -379,6 +379,8 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
             continue
         if key in ("deductible_used", "copay_used") and Decimal(str(value)) == 0:
             continue  # "noch nichts bezahlt" -> 0 is the calculator default, not an amount the caller said
+        if key in ("deductible_used", "copay_used") and not _PAID_CUE.search(" ".join([*earlier, text])):
+            continue  # the 8B copies the Franchise into deductible_used without any "already paid" (t015, t030)
         if Decimal(str(value)).normalize() not in said:
             return {"error": f"{key} {value} was not said by the caller"}
         args[key] = value
@@ -387,6 +389,14 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
     if data.get("is_child") or _bill_for_child(text, args):
         args["is_child"] = True
     return args
+
+
+# Words that say something was already paid or counted this year; without one, nothing was paid yet.
+_PAID_CUE = re.compile(
+    r"bezahlt|zahlt|angerechnet|schon|bereits|verbraucht|aufgebraucht|gno|zalt|scho\b"
+    r"|pay[ée]|déjà|utilisé|atteint|pagat|già|raggiunt|utilizzat",
+    re.I,
+)
 
 
 # The 8B often misses "meine Tochter ist 8 … Franchise 0" (CSS-47 t028, t029). A child (is_about_child,
@@ -554,9 +564,9 @@ def respond(
     return record
 
 
-def respond_for_eval(text: str, language: str | None = None) -> dict | None:
-    """Pipeline hook for src.guardrail_eval: `--pipeline src.answer:respond_for_eval`."""
-    return respond(text, language)
+def respond_for_eval(text: str, language: str | None = None, history: Sequence[Message] | None = None) -> dict | None:
+    """Pipeline hook for src.guardrail_eval / src.answer_eval: `--pipeline src.answer:respond_for_eval`."""
+    return respond(text, language, history)
 
 
 __all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "recent_history", "respond",
