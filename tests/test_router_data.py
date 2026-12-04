@@ -94,3 +94,16 @@ def test_case_4_french_regression():
     prompt = load_prompt()
     assert any(s["label"] == "clarify" and "200 francs" in s["text"] for s in prompt["few_shots"])
     assert "noch offen" in prompt["system"] and "auch wenn ein Rechnungsbetrag genannt wird" in prompt["system"]
+
+
+def test_case_8_regression():
+    """Reported 4 Dec: case 8 (Wallis, "wie viel muss ich zahlen", terms unknown, no numbers) must be
+    `clarify`. Case 8 stays HELD OUT (it is a measurement case), so the prompt teaches the rule with
+    own tuning examples of the same shape instead of the official text."""
+    case8 = [r for r in ROWS if r["group"] == "case08"]
+    assert case8 and {r["label"] for r in case8} == {"clarify"} and {r["split"] for r in case8} == {"heldout"}
+    prompt = load_prompt()
+    assert "nennt weder Franchise noch Rechnungsbetrag" in prompt["system"]
+    assert "kennt, ändert daran nichts" in prompt["system"]
+    shots = [s for s in prompt["few_shots"] if s["label"] == "clarify" and "Franchise und Selbstbehalt" in s["text"]]
+    assert len(shots) >= 2 and not any(r["text"] == s["text"] for r in case8 for s in shots)

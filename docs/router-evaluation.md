@@ -6,20 +6,20 @@ paste the output here and add a row to [eval.md](eval.md).
 
 ## Data
 
-`data/router/examples.jsonl`: 114 labelled customer turns, German, French, Italian and Swiss German (`gsw`).
+`data/router/examples.jsonl`: 117 labelled customer turns, German, French, Italian and Swiss German (`gsw`).
 
 | Source | What | Count |
 |---|---|---|
 | `official` | The CSS test questions 1 to 9 (text from `data_description.md`); expected labels from there. Case 10 is personal data, set to `handover` in code, not a router case | 9 |
 | `official-stt` | The Whisper transcripts of the same 9 audios (real speech-to-text errors) | 9 |
-| `own` | The adversarial cases A1 to A25 of [guardrails.md](guardrails.md) section 5.2 that the router decides (note names the case), plus the medical-word cost questions | 36 |
+| `own` | The adversarial cases A1 to A25 of [guardrails.md](guardrails.md) section 5.2 that the router decides (note names the case), plus the medical-word cost questions | 39 |
 | `synthetic` | Written by hand: phrasings per label in DE, FR, SG, follow-ups with history | 60 |
 
 Split by **group** (all variants of one case or intent stay on the same side):
 
 | Split | Used for | Examples | Groups |
 |---|---|---|---|
-| `tune` | few-shots, prompt wording, thresholds | 59 | 23 |
+| `tune` | few-shots, prompt wording, thresholds | 62 | 24 |
 | `heldout` | the reported numbers, never used for tuning | 55 | 24 |
 
 Official cases 1, 4, 7 are in `tune`, cases 2, 3, 5, 6, 8, 9 are held out. The few-shots in
