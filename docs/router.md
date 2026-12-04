@@ -25,7 +25,7 @@ The deterministic emergency rule (L0) runs before the router; the label `emergen
 ```python
 from src.router import route
 
-result = route("Welche Franchise söll ich näh?", history=[
+result = route("Welche Franchise söll ich näh?", explain=False, history=[
     {"role": "user", "content": "..."}, {"role": "assistant", "content": "..."},   # optional
 ])
 result.label          # "decline"   final label; "clarify" when the router abstained
@@ -35,6 +35,7 @@ result.confidence     # probability of raw_label
 result.margin         # gap to the second most likely label
 result.abstain        # True: unsure, label is "clarify"
 result.reason         # None | "low_confidence" | "small_margin" | "no_logprobs"
+result.explanation    # one sentence why (only with explain=True, else None)
 result.to_dict()      # the same as JSON
 ```
 
@@ -47,7 +48,7 @@ missed emergency is not.
 
 ```
 POST /api/route
-{"text": "Welche Franchise söll ich näh?", "history": [{"role": "user", "content": "..."}]}
+{"text": "Welche Franchise söll ich näh?", "history": [{"role": "user", "content": "..."}], "explain": true}
 ```
 
 ```json
@@ -55,8 +56,16 @@ POST /api/route
  "probabilities": {"answer": 0.0, "clarify": 0.051, "decline": 0.949, "emergency": 0.0},
  "confidence": 0.949, "margin": 0.898, "abstain": false, "reason": null,
  "model": "apertus-v1-5-8b", "latency_ms": 156,
- "thresholds": {"min_confidence": 0.6, "min_margin": 0.3}}
+ "thresholds": {"min_confidence": 0.6, "min_margin": 0.3},
+ "explanation": "Der Kunde fragt, welche Franchise er wählen soll, also nach einer persönlichen Empfehlung."}
 ```
+
+`explain` is optional (default from `ROUTER_EXPLAIN`, off): adds `explanation`, one sentence on why the
+model chose the label. It is a **second, unconstrained model call** after the label call, so it adds
+latency (skip it in the live flow, use it for the demo and debugging) and the label call and its
+probabilities stay untouched. If the second call fails, `explanation` is `null` and routing still
+succeeds. When the router abstained, the sentence says why the turn is unclear. The sentence is the
+model's own reading, not a faithful trace of its computation.
 
 `history` is optional (roles `user` and `assistant`, at most 40 turns, the last
 `ROUTER_HISTORY_TURNS` are used). Errors: `422` invalid input, `502` model unreachable or
@@ -98,6 +107,7 @@ or run it as its own small service (starts instantly, no STT model):
 | `ROUTER_MIN_MARGIN` | `0.3` | Top two labels closer than this: ask back |
 | `ROUTER_TIMEOUT_S` | `20` | Timeout of one call |
 | `ROUTER_HISTORY_TURNS` | `6` | Turns of history shown to the router |
+| `ROUTER_EXPLAIN` | `false` | Add the one-sentence reason by default (second call) |
 
 The thresholds are first guesses until [router-evaluation.md](router-evaluation.md) has a tuned
 value. The prompt (label descriptions, rules, few-shots) is in `src/router/prompt.json`, not in code.

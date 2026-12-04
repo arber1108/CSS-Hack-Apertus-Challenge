@@ -9,6 +9,7 @@
 | `ROUTER_MIN_MARGIN` | `0.3` | Gap between the top two labels below which the router asks back |
 | `ROUTER_TIMEOUT_S` | `20` | HTTP timeout of one router call |
 | `ROUTER_HISTORY_TURNS` | `6` | How many previous turns are shown to the router |
+| `ROUTER_EXPLAIN` | `false` | Add a one-sentence reason (second model call, extra latency). Per request: `explain=` |
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ class RouterConfig:
     min_margin: float = 0.3
     timeout_s: float = 20.0
     history_turns: int = 6
+    explain: bool = False
 
     @classmethod
     def from_env(cls) -> RouterConfig:
@@ -58,6 +60,7 @@ class RouterConfig:
             min_margin=_float("ROUTER_MIN_MARGIN", cls.min_margin),
             timeout_s=_float("ROUTER_TIMEOUT_S", cls.timeout_s),
             history_turns=int(_float("ROUTER_HISTORY_TURNS", cls.history_turns)),
+            explain=env.get("ROUTER_EXPLAIN", "").strip().lower() in ("1", "true", "yes", "on"),
         )
 
     def with_model(self, model: str) -> RouterConfig:

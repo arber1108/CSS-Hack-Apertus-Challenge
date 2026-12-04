@@ -51,6 +51,8 @@ class RouterResult:
     latency_ms: int
     # What a caller needs to read the result without knowing the thresholds.
     thresholds: dict[str, float] = field(default_factory=dict)
+    # One sentence on why the model chose raw_label. None unless explain was requested (or it failed).
+    explanation: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -155,6 +157,47 @@ def decide(
     return raw_label, False, None, confidence, margin, probabilities
 
 
+def build_explain_payload(
+    text: str, history: Sequence[Message] | None, label: str, prompt: dict[str, Any], config: RouterConfig,
+    abstain_note: str | None,
+) -> dict[str, Any]:
+    labels = "\n".join(f"- `{name}`: {desc}" for name, desc in prompt["labels"].items())
+    system = (
+        "Du erklärst die Entscheidung eines Routers für einen Versicherungs-Sprachassistenten. "
+        "Der Router hat die Äusserung des Kunden einem Label zugeordnet. Erkläre in EINEM kurzen Satz "
+        "auf Hochdeutsch (höchstens 25 Wörter), woran man das erkennt. Keine Beratung, keine Wiederholung "
+        f"der Äusserung, nur der Grund.\n\nLabels:\n{labels}"
+    )
+    user = _user_turn(text, history, config.history_turns) + f"\n\nGewähltes Label: {label}"
+    if abstain_note:
+        user += f"\nHinweis: {abstain_note}"
+    return {
+        "model": config.model,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        "temperature": 0,
+        "max_tokens": 80,
+    }
+
+
+def explain_choice(
+    text: str, history: Sequence[Message] | None, result_label: str, raw_label: str, abstain: bool,
+    prompt: dict[str, Any], config: RouterConfig, transport: Transport,
+) -> str | None:
+    """Second, unconstrained call. The label call stays untouched, so its logprobs stay clean.
+    A failure here never fails the routing: the explanation is just missing."""
+    note = None
+    if abstain:
+        note = (f"Das Modell war unsicher (es neigte zu `{raw_label}`), deshalb fragt der Bot zurück "
+                f"(`{result_label}`). Erkläre, warum die Äusserung unklar oder uneindeutig ist.")
+    payload = build_explain_payload(text, history, result_label, prompt, config, note)
+    try:
+        data = transport(config, payload)
+        sentence = data["choices"][0]["message"]["content"].strip()
+    except (RouterError, KeyError, IndexError, TypeError, AttributeError):
+        return None
+    return sentence or None
+
+
 def route(
     text: str,
     history: Sequence[Message] | None = None,
@@ -162,11 +205,13 @@ def route(
     config: RouterConfig | None = None,
     transport: Transport | None = None,
     prompt: dict[str, Any] | None = None,
+    explain: bool | None = None,
 ) -> RouterResult:
     """Sort one customer turn into answer | clarify | decline | emergency.
 
     `history` is the conversation so far as `[{"role": "user"|"assistant", "content": "..."}]`.
-    Raises `RouterError` when the model cannot be reached; the caller decides how to degrade
+    `explain=True` adds a one-sentence reason (second model call, extra latency); default from
+    `ROUTER_EXPLAIN`. Raises `RouterError` when the model cannot be reached; the caller decides how to degrade
     (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
@@ -194,6 +239,11 @@ def route(
         top = []
     probabilities = label_probabilities(top)
     label, abstain, reason, confidence, margin, probs = decide(raw_label, probabilities, config)
+    explanation = None
+    if config.explain if explain is None else explain:
+        explanation = explain_choice(
+            text, history, label, raw_label, abstain, prompt, config, transport or http_transport
+        )
     return RouterResult(
         label=label,
         raw_label=raw_label,
@@ -205,4 +255,5 @@ def route(
         model=config.model,
         latency_ms=latency_ms,
         thresholds={"min_confidence": config.min_confidence, "min_margin": config.min_margin},
+        explanation=explanation,
     )

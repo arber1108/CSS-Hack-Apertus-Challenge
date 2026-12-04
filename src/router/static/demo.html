@@ -29,6 +29,7 @@
 <div class="ex" id="examples"></div>
 <textarea id="text" placeholder="Kundensatz eingeben, z. B. «Welche Franchise söll ich näh?»"></textarea>
 <div id="hist"></div>
+<label><input type="checkbox" id="explain" checked> Begründung anzeigen <small>(zweiter Modellaufruf, etwas langsamer)</small></label><br>
 <button id="go">Routen</button>
 <button id="reset" type="button">Verlauf löschen</button>
 <div id="out"></div>
@@ -62,7 +63,7 @@ async function go() {
   $("out").innerHTML = "<p>…</p>";
   try {
     const r = await fetch("api/route", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({text, history})});
+      body: JSON.stringify({text, history, explain: $("explain").checked})});
     const j = await r.json();
     if (!r.ok) { $("out").innerHTML = '<div class="err">' + esc(JSON.stringify(j.detail || j)) + "</div>"; return; }
     let h = '<p><span class="badge ' + j.label + '">' + j.label + "</span> " +
@@ -73,6 +74,8 @@ async function go() {
         " Punkte). Schwellen: mindestens " + (j.thresholds.min_confidence * 100) + " % und " +
         (j.thresholds.min_margin * 100) + " Punkte Abstand. Darunter fragt der Bot zurück.</div>";
     }
+    if (j.explanation) h += '<p><b>Warum?</b> ' + esc(j.explanation) + "</p>";
+    else if ($("explain").checked) h += "<p><small>Keine Begründung erhalten.</small></p>";
     if (j.reason === "no_logprobs") h += '<div class="note">Das Modell lieferte keine Logprobs, Wahrscheinlichkeiten sind nicht verfügbar.</div>';
     for (const l of LABELS) {
       const p = j.probabilities[l] || 0;

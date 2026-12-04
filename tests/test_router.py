@@ -147,6 +147,71 @@ def test_decide_respects_thresholds_from_config():
     assert decide("answer", probs, RouterConfig(min_confidence=0.6))[1] is False
 
 
+# ---- explanation ------------------------------------------------------------------------------
+
+def explaining_transport(probs, sentence="Der Kunde fragt nach einer persönlichen Empfehlung.", fail=False):
+    calls = []
+
+    def transport(config, payload):
+        calls.append(payload)
+        if "structured_outputs" in payload:
+            return fake_response("decline", probs)
+        if fail:
+            raise RouterError("explain down")
+        return {"choices": [{"message": {"content": f"  {sentence}  "}}]}
+
+    transport.calls = calls
+    return transport
+
+
+CLEAR = {"answer": 0.01, "clarify": 0.02, "decline": 0.96, "emergency": 0.01}
+
+
+def test_no_explanation_by_default_and_one_call_only():
+    t = explaining_transport(CLEAR)
+    result = route("Welche Franchise söll ich näh?", config=CONFIG, transport=t)
+    assert result.explanation is None and len(t.calls) == 1
+
+
+def test_explain_adds_a_second_unconstrained_call_and_leaves_probabilities_alone():
+    t = explaining_transport(CLEAR)
+    result = route("Welche Franchise söll ich näh?", config=CONFIG, transport=t, explain=True)
+    assert result.explanation == "Der Kunde fragt nach einer persönlichen Empfehlung."
+    assert len(t.calls) == 2
+    label_call, explain_call = t.calls
+    assert "structured_outputs" in label_call and "logprobs" not in explain_call
+    assert "structured_outputs" not in explain_call
+    assert "Gewähltes Label: decline" in explain_call["messages"][-1]["content"]
+    assert result.label == "decline" and result.confidence == pytest.approx(0.96, abs=1e-3)
+
+
+def test_explain_from_config():
+    t = explaining_transport(CLEAR)
+    config = RouterConfig(api_key="k", base_url="http://gw/v1", model="m", explain=True)
+    assert route("x", config=config, transport=t).explanation
+    assert route("x", config=config, transport=explaining_transport(CLEAR), explain=False).explanation is None
+
+
+def test_explanation_failure_does_not_break_routing():
+    result = route("x", config=CONFIG, transport=explaining_transport(CLEAR, fail=True), explain=True)
+    assert result.label == "decline" and result.explanation is None
+
+
+def test_explanation_for_abstain_mentions_uncertainty():
+    shaky = {"answer": 0.45, "clarify": 0.2, "decline": 0.3, "emergency": 0.05}
+    calls = []
+
+    def transport(config, payload):
+        calls.append(payload)
+        if "structured_outputs" in payload:
+            return fake_response("answer", shaky)
+        return {"choices": [{"message": {"content": "Die Äusserung ist uneindeutig."}}]}
+
+    result = route("Hm?", config=CONFIG, transport=transport, explain=True)
+    assert result.abstain and result.explanation
+    assert "unsicher" in calls[1]["messages"][-1]["content"]
+
+
 # ---- HTTP endpoint ----------------------------------------------------------------------------
 
 @pytest.fixture
@@ -166,8 +231,15 @@ def test_endpoint_contract(client):
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"label", "raw_label", "probabilities", "confidence", "margin", "abstain", "reason",
-                         "model", "latency_ms", "thresholds"}
+                         "model", "latency_ms", "thresholds", "explanation"}
     assert body["label"] == "clarify" and body["abstain"] is False
+
+
+def test_endpoint_explain_flag(client):
+    router_api_module.state["transport"] = explaining_transport(CLEAR)
+    body = client.post("/api/route", json={"text": "Welche Franchise söll ich näh?", "explain": True}).json()
+    assert body["explanation"] == "Der Kunde fragt nach einer persönlichen Empfehlung."
+    assert client.post("/api/route", json={"text": "x"}).json()["explanation"] is None
 
 
 def test_endpoint_validation(client):

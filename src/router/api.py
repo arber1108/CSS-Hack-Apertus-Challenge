@@ -7,9 +7,9 @@ Mount into the main app with two lines:
 
 or run it alone:  uv run uvicorn src.router.app:app --port 8001
 
-POST /api/route    {"text": "...", "history": [{"role": "user|assistant", "content": "..."}]}
+POST /api/route    {"text": "...", "history": [{"role": "user|assistant", "content": "..."}], "explain": false}
                    -> {label, raw_label, probabilities, confidence, margin, abstain, reason, model,
-                       latency_ms, thresholds}
+                       latency_ms, thresholds, explanation}
 GET  /api/route/info   labels, model, thresholds (no secrets)
 GET  /router           small demo page that only calls the endpoint above
 """
@@ -42,6 +42,7 @@ class Turn(BaseModel):
 class RouteRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     history: list[Turn] = Field(default_factory=list, max_length=40)
+    explain: bool | None = Field(default=None, description="One-sentence reason (extra call). Default: ROUTER_EXPLAIN")
 
 
 def _config() -> RouterConfig:
@@ -58,6 +59,7 @@ def post_route(body: RouteRequest) -> dict:
             [turn.model_dump() for turn in body.history],
             config=_config(),
             transport=state["transport"],  # type: ignore[arg-type]
+            explain=body.explain,
         )
     except RouterError as error:
         raise HTTPException(502, detail={"code": "router_unavailable", "message": str(error)}) from error
