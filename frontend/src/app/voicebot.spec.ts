@@ -1,14 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 
-import { BotReply, CHAT_BACKEND, ChatBackend } from './chat-backend';
+import { BotReply, CHAT_BACKEND, ChatBackend, ChatContext } from './chat-backend';
 import { TtsPlayer } from './tts-player';
 import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
   calls: unknown[] = [];
+  contexts: ChatContext[] = [];
   reply: BotReply = { text: 'Ich habe verstanden: «Hallo»', transcript: 'Hallo', amountsChf: [1200], meta: 'm' };
-  async send(input: unknown) {
+  async send(input: unknown, ctx: ChatContext) {
     this.calls.push(input);
+    this.contexts.push(ctx);
     return this.reply;
   }
 }
@@ -447,5 +449,62 @@ describe('Voicebot interaction polish (CSS-69)', () => {
     backend.reply = { text: 'kaputt', error: true };
     await askSuggestion(fixture, root);
     expect(root().querySelectorAll('.thumb').length).toBe(0);
+  });
+
+  describe('context bar (CSS-71)', () => {
+    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
+
+    it('is hidden until consent', async () => {
+      const { root } = await setup('de', false);
+      expect(root().querySelector('.ctx')).toBeNull();
+    });
+
+    it('starts empty', async () => {
+      const { root } = await setup();
+      expect(pill(root).textContent).toContain('–');
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
+    });
+
+    it('sends the picked Franchise and paid amount with the question', async () => {
+      const { fixture, backend, root } = await setup();
+      pill(root).click();
+      await fixture.whenStable();
+      const chip = [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.includes('2’500'))!;
+      chip.click();
+      await fixture.whenStable();
+      const range = root().querySelector<HTMLInputElement>('.ctx-range')!;
+      expect(range.max).toBe('3200');
+      range.value = '500';
+      range.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(root().querySelector('.ctx-sums')?.textContent).toContain('500 / 2’500');
+      expect(root().querySelector('.donut-label')?.textContent).toContain('von 3’200');
+      await askSuggestion(fixture, root);
+      expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
+      expect(pill(root).textContent).toContain('2’500');
+    });
+
+    it('offers the children Franchises and the fixed Selbstbehalt note', async () => {
+      const { fixture, root } = await setup();
+      pill(root).click();
+      await fixture.whenStable();
+      root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
+      await fixture.whenStable();
+      const chips = [...root().querySelectorAll('.ctx-tile')].map((b) => b.textContent?.trim());
+      expect(chips).toEqual(['0', '100', '200', '300', '400', '500', '600']);
+      expect(root().querySelector('.ctx-note')?.textContent).toContain('max. CHF 350');
+    });
+
+    it('fills itself from what the caller says, without a profile before', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = { text: 'ok' };
+      await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> })
+        .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
+      await fixture.whenStable();
+      expect(backend.contexts[0].profile).toBeUndefined();
+      expect(bar(root).textContent).toContain('2’500');
+      expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
+    });
   });
 });
