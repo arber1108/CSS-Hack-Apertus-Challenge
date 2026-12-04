@@ -1,0 +1,80 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from src.api.main import app
+from src.stt.service import SttService
+from tests.conftest import FakeBackend, wav_bytes
+
+
+@pytest.fixture
+def client(settings):
+    def make(backend):
+        app.state.stt = SttService(backend, settings)
+        return TestClient(app)
+
+    yield make
+    app.state.stt = None
+
+
+def post(client, data: bytes):
+    return client.post("/api/stt", files={"audio": ("q.wav", data, "audio/wav")})
+
+
+def test_contract(client):
+    c = client(FakeBackend("Meine Franchise ist dreihundert Franken und meine Versichertennummer ist"))
+    r = post(c, wav_bytes(2.0))
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"request_id", "language", "transcript_raw", "transcript_de", "amounts_chf",
+                         "personal_data_detected", "confidence", "needs_repeat", "model", "duration_s",
+                         "latency_ms"}
+    assert body["amounts_chf"] == [300]
+    assert body["personal_data_detected"] is True
+    assert body["needs_repeat"] is False
+    assert body["language"] == "de"
+
+
+def test_low_confidence_asks_to_repeat(client):
+    r = post(client(FakeBackend(confidence=0.1)), wav_bytes(2.0))
+    assert r.json()["needs_repeat"] is True
+
+
+def test_unsupported_language_is_other(client):
+    r = post(client(FakeBackend(language="en")), wav_bytes(2.0))
+    assert r.json()["language"] == "other"
+
+
+def test_silence_gets_user_message(client):
+    backend = FakeBackend()
+    r = post(client(backend), wav_bytes(2.0, amplitude=0.0))
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "too_short"
+    assert "wiederholen" in r.json()["detail"]["message"]["de"]
+    assert backend.calls == []
+
+
+def test_upload_limit(client):
+    r = post(client(FakeBackend()), b"0" * (2 * 2**20))
+    assert r.status_code == 413
+
+
+def test_backend_failure_is_503(client):
+    class Broken(FakeBackend):
+        def transcribe(self, audio, language):
+            raise RuntimeError("boom")
+
+    r = post(client(Broken()), wav_bytes(2.0))
+    assert r.status_code == 503
+    assert r.json()["detail"]["code"] == "stt_unavailable"
+
+
+def test_health(client):
+    assert client(FakeBackend()).get("/health").json() == {
+        "status": "ok", "stt": {"model": "fake", "backend": "fake", "device": "none"}}
+
+
+def test_record_page(client):
+    r = client(FakeBackend()).get("/")
+    assert r.status_code == 200
+    assert "/api/stt" in r.text and "/health" in r.text
+    assert "http://" not in r.text and "https://" not in r.text  # no CDNs or external assets

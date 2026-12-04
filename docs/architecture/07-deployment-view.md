@@ -23,6 +23,8 @@
 
 | Node | Runs | Requirements | Notes |
 | --- | --- | --- | --- |
+| Backend container (`Dockerfile`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper) | CPU: ~2 GB RAM for STT, ~3.5 GB disk for weights; optional NVIDIA GPU (float16) | Weights baked into the image, `HF_HUB_OFFLINE=1` |
+| Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit) | ~2 GB RAM, Metal GPU | `uv run uvicorn src.api.main:app` |
 | **TODO** | | GPU / RAM / disk | |
 
 ## 7.3 Dependencies: build time vs. runtime
@@ -34,7 +36,8 @@
 | Dependency | Build time | Runtime | Self-hostable | Licence |
 | --- | --- | --- | --- | --- |
 | Apertus v1.5 weights / endpoint | | ✅ | ✅ | **TODO** |
-| ASR model | | | | **TODO** |
+| ASR model `gcoli/whisper-large-v3-swiss-german-mit` (CTranslate2 copy in `ct2/`, MLX 8-bit build on Mac) | ✅ download from Hugging Face during `docker build` | ✅ read from local disk only | ✅ | MIT |
+| ffmpeg (audio decoding) | ✅ apt package | ✅ local binary | ✅ | LGPL/GPL |
 | Source corpus / index | | | | **TODO** |
 | **TODO** | | | | |
 

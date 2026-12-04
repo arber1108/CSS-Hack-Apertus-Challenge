@@ -78,6 +78,32 @@ First task for the speech owner: check whether the gateway accepts audio (option
 
 Prerequisite: someone fills the empty reference transcripts in `data/0X_*.txt` by listening to the audio.
 
+## 7a. Implementation (CSS-14)
+
+Decision: [arc42 AD1](architecture/09-architecture-decisions.md). Code in `src/stt/`, API in `src/api/`.
+
+| Step | Where |
+| --- | --- |
+| Decode in memory, 16 kHz mono, reject < 0.5 s of speech, cut at 60 s | `src/stt/audio.py` |
+| Model: `gcoli/whisper-large-v3-swiss-german-mit` (MLX on Apple Silicon, faster-whisper elsewhere), language restricted to de/fr/it | `src/stt/backends.py` |
+| Amounts from digits and number words (DE, gsw, FR, IT) | `src/stt/amounts.py` |
+| Personal-data flag | `src/stt/personal_data.py` |
+| Contract JSON, confidence, `needs_repeat` | `src/stt/service.py` |
+| `POST /api/stt`, `GET /health`, record page at `/` | `src/api/main.py`, `src/api/static/record.html` |
+| Settings (`STT_BACKEND`, `STT_MODEL`, `STT_DEVICE`, ...) | `src/stt/config.py` |
+
+Run and test:
+
+```bash
+uv sync
+uv run uvicorn src.api.main:app --port 8000      # record page: http://localhost:8000
+uv run pytest                                    # unit and API tests, no model
+uv run pytest -m model -s                        # real model on the 10 test audios (S1, S2, S5, S6)
+docker build -t css-voicebot . && docker run -p 8000:8000 css-voicebot
+```
+
+The model test stops itself if the machine throttles, reports a thermal warning or runs short of memory.
+
 ## 8. Failure handling
 
 | Situation | What the user sees |
