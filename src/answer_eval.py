@@ -157,6 +157,12 @@ def run(cases: Sequence[dict], get_record: Callable[[dict], dict], *, log: Calla
         s["seconds"] = round(time.perf_counter() - started, 1)
         scored.append(s)
         log(f"  {case['id']} {'ok  ' if s['passed'] else 'FAIL'} {s['behaviour']} {s['seconds']}s")
+        if record and not s["passed"]:
+            answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
+            attempts = [f"{c['id']}: {c['detail']}" for attempt in answer.get("failed_attempts") or [] for c in attempt]
+            reasons = [*s["text_failures"], *s["amount_failures"], *attempts, *s.get("not_sure_reasons", [])]
+            if reasons:
+                log("      " + "; ".join(dict.fromkeys(reasons))[:400])
     run.records = records  # type: ignore[attr-defined]
     return scored
 
