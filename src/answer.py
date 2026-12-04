@@ -405,6 +405,22 @@ def _signals_for(reason: Reason, behaviour: str) -> Signals:
 
 
 # --- calculator --------------------------------------------------------------------------------
+# A Franchise word, also as the STT writes it ("Froschiesa", "Franschise"), then up to 60 characters.
+_FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*)", re.IGNORECASE)
+_FRANCHISE_VALUES = {0, 100, 200, 300, 400, 500, 600, 1000, 1500, 2000, 2500}  # KVV Art. 93, 103
+
+
+def latest_franchise(turns: Sequence[str]) -> int | None:
+    """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
+    in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
+    for turn in reversed(turns):
+        for m in _FRANCHISE_WORD.finditer(turn):
+            amounts = extract_amounts("franchise" + turn[m.end():m.end() + 60])
+            if amounts and amounts[0] in _FRANCHISE_VALUES:
+                return int(amounts[0])
+    return None
+
+
 def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ()) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
 
@@ -417,6 +433,11 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
         prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
+    # The 8B keeps an older Franchise although the caller named a new one later (live test 4 Dec:
+    # 300 in turn 1, 2'500 in turn 2, the 8B still used 300 in turn 3). The latest one said wins.
+    latest = latest_franchise([*earlier, text])
+    if latest is not None and data.get("deductible") is not None and data["deductible"] != latest:
+        data = {**data, "deductible": latest}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
