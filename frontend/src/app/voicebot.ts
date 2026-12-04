@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 
 import { BotReply, CHAT_BACKEND, ChatInput } from './chat-backend';
-import { LANGS, Lang, chf, texts, toLang } from './i18n';
+import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { Recorder } from './recorder';
 
 export interface ChatMessage {
@@ -60,6 +60,7 @@ export class Voicebot implements OnDestroy {
   protected readonly draft = signal('');
   protected readonly canRecord = Recorder.supported();
   protected readonly chf = chf;
+  protected readonly link = safeLink;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly textInput = viewChild<ElementRef<HTMLInputElement>>('textInput');

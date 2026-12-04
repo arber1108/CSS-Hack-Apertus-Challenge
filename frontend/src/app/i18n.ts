@@ -30,6 +30,7 @@ const TEXTS = {
     answerPending:
       'Danke, ich habe Ihre Frage verstanden. Die Antwort kommt bald: Der Antwortteil (Apertus) ist noch nicht angebunden.',
     amounts: 'Beträge',
+    sources: 'Quellen',
     personalData:
       'Bitte nennen Sie keine persönlichen Daten wie Versichertennummer oder AHV-Nummer.',
     repeat: 'Ich bin nicht sicher, ob ich Sie richtig verstanden habe. Können Sie es bitte wiederholen?',
@@ -66,6 +67,7 @@ const TEXTS = {
     answerPending:
       'Merci, j’ai compris votre question. La réponse arrive bientôt : la partie réponse (Apertus) n’est pas encore connectée.',
     amounts: 'Montants',
+    sources: 'Sources',
     personalData:
       'Veuillez ne pas indiquer de données personnelles comme le numéro d’assuré ou AVS.',
     repeat: 'Je ne suis pas sûr de vous avoir bien compris. Pouvez-vous répéter ?',
@@ -102,6 +104,7 @@ const TEXTS = {
     answerPending:
       'Grazie, ho capito la sua domanda. La risposta arriverà presto: la parte di risposta (Apertus) non è ancora collegata.',
     amounts: 'Importi',
+    sources: 'Fonti',
     personalData: 'Per favore non indichi dati personali come il numero d’assicurato o AVS.',
     repeat: 'Non sono sicuro di averla capita bene. Può ripetere?',
     textNotYet:
@@ -116,6 +119,12 @@ export type Texts = (typeof TEXTS)['de'];
 
 export function texts(lang: Lang): Texts {
   return TEXTS[lang] ?? TEXTS.de;
+}
+
+/** Only http(s) links are rendered as links (no javascript: or relative URLs from the server). */
+export function safeLink(url: string | null | undefined): string | null {
+  const u = (url ?? '').trim();
+  return /^https?:\/\//i.test(u) ? u : null;
 }
 
 export function toLang(value: string | null | undefined): Lang {

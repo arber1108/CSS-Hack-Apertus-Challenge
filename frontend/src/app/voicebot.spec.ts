@@ -86,4 +86,37 @@ describe('Voicebot', () => {
     await fixture.whenStable();
     expect(root().querySelector('.flag')?.textContent).toContain('keine persönlichen Daten');
   });
+
+  it('shows the sources small under the answer, with a link only for http(s) URLs', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'Die Franchise ist der feste Betrag pro Jahr …',
+      sources: [
+        { title: 'BAG: Kostenbeteiligung', url: 'https://www.bag.admin.ch/de/kostenbeteiligung' },
+        { title: 'Musterrechnung', url: null },
+        { title: 'Böse', url: 'javascript:alert(1)' },
+      ],
+    };
+    const input = root().querySelector<HTMLInputElement>('.input-row input[type=text]')!;
+    input.value = 'Was ist die Franchise?';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    root().querySelector<HTMLFormElement>('.input-row')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    const box = root().querySelector('.sources')!;
+    expect(box.textContent).toContain('Quellen');
+    const links = [...box.querySelectorAll('a')];
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['BAG: Kostenbeteiligung']);
+    expect(links[0].getAttribute('href')).toBe('https://www.bag.admin.ch/de/kostenbeteiligung');
+    expect(links[0].getAttribute('target')).toBe('_blank');
+    expect(box.querySelectorAll('li').length).toBe(3);
+  });
+
+  it('shows no source box when the reply has no sources', async () => {
+    const { fixture, root } = await setup();
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.sources')).toBeNull();
+  });
 });
