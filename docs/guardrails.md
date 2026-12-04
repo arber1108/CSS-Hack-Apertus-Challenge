@@ -348,6 +348,8 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
   If C-LEN is the only failed check after the regeneration, the shorter draft is shown (flagged
   G12 in `guardrails_triggered`) instead of the handover template: length is style, not safety
   **[decided 4 Dec, Piri]**.
+  Before that, a draft that failed only C-NUM (and maybe C-LEN) loses the sentences with the
+  invented amounts and is checked again; it is shown only if it then passes (flagged G4).
 - **Tests:** T9 (simpler); all.
 
 ### G13 Out of scope

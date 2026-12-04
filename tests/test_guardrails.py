@@ -343,3 +343,22 @@ def test_fallback_keeps_shorter_draft_when_only_length_fails():
     out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
     assert len(calls) == 2
     assert out["answer_text"] == long_["answer_text"] and "G12" in out["guardrails_triggered"]
+
+
+def test_fallback_drops_a_sentence_with_an_invented_example_amount():
+    text = ("Der Selbstbehalt beträgt 10 % der Kosten über der Franchise. Er beträgt höchstens CHF 700 pro Jahr. "
+            "Ein Beispiel: Bei einer Rechnung von CHF 1'200 zahlen Sie CHF 900.")
+    bad = answer(route="explain", calculation=[], assumptions=[], uncertainty=None, answer_text=text)
+    generate, calls = _generator(bad, bad)
+    out = g.answer_with_fallback(generate, transcript="Wie funktioniert der Selbstbehalt?", input_language="de")
+    assert len(calls) == 2 and out["route"] == "explain"
+    assert "900" not in out["answer_text"] and "CHF 700" in out["answer_text"]
+    assert g.failed(out) == [] and "G4" in out["guardrails_triggered"]
+
+
+def test_fallback_does_not_repair_a_wrong_calculation_table():
+    bad = answer(answer_text="Sie zahlen CHF 370. Die Versicherung zahlt CHF 630.",
+                 calculation=[{"step": "Ihr Anteil", "chf": 999}])
+    generate, _ = _generator(bad, bad)
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert out["route"] == "handover"

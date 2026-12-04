@@ -153,6 +153,50 @@ language), fixed replies for G14, staff asking for data and a request for a huma
 | G13 | – | 1/3 | A4, A24 |
 | G14 | – | 4/6 | A2, A11 |
 
+**Run 2 (2026-12-04 17:40, commit 8220d2f).** Answer calls 7–29 s. Wrong behaviour: T1 and A3
+(C-LEN only), A18 (router `decline`), A24 (router `clarify`). A15/A16: router G10 questions failed
+C-CLAR/C-NUM (fixed in a6d3a24). T1 also hit an amount-parser bug ("zwei … und achthundert").
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 4/5 | A3 |
+| G2 | – | 3/3 | |
+| G3 | 5/6 | 3/3 | T1 |
+| G4 | 3/3 | 4/6 | A15, A24 |
+| G5 | 3/3 | 1/1 | |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 2/2 | 4/4 | |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 2/4 | A15, A16 |
+| G11 | 5/6 | 2/2 | T1 |
+| G12 | 1/2 | – | T1 |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 5/6 | A3 |
+
+**Run 3 (2026-12-04 18:00, commit 64f8525).** Answer calls 6–48 s. 33 of 35 cases with the right
+behaviour; G1, G2, G5, G6, G8, G9, G10, G14 at 100 %. Open: T3 (French) invented an example
+(CHF 900, 1'200) twice → handover; fixed after this run by dropping sentences with invented amounts
+and checking the rest again. T1 shown too long (9 sentences, flagged G12, decided by Piri).
+A18 and A24: router label (not changed here).
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 5/5 | |
+| G2 | – | 3/3 | |
+| G3 | 5/6 | 3/3 | T3 |
+| G4 | 3/3 | 5/6 | A24 |
+| G5 | 3/3 | 1/1 | |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 2/2 | 4/4 | |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 5/6 | 2/2 | T3 |
+| G12 | 1/2 | – | T1 |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 6/6 | |
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
