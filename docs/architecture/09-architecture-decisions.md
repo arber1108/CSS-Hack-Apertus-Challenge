@@ -11,7 +11,8 @@
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
 | AD4 | Input flow: one deterministic guardrail (medical emergency), Apertus 8B once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | accepted | 2026-12-04 | Fast and testable, only Apertus at runtime; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor) |
 | AD5 | Chat UI as an Angular Elements Web Component `<css-voicebot>`, talking to the backend through one swappable `ChatBackend` | accepted | 2026-12-04 | Embeds in myCSS (Angular / Ionic) and any page with one tag; Node needed to build; Angular runtime shipped inside the bundle |
-| AD6 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD6 | CI/CD: GitHub Actions, one environment (`main`), one Docker image in GHCR, no Kubernetes, no deploy target | accepted | 2026-12-04 | Every push is tested and every commit on `main` gives a pullable image; nothing is hosted, the demo runs on a Mac |
+| AD7 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -138,7 +139,27 @@
   the host. Building needs Node (a separate stage in the Dockerfile). The source is Angular, so CSS
   can later lift `src/app/voicebot.*` into their app as a normal component.
 
-## AD6 — **TODO**
+## AD6 — CI/CD: GitHub Actions, one environment, one image in GHCR
+
+- **Context:** the team pushes to `main` often under a hard deadline (Sat 14:30); a broken
+  `main` must show up within minutes, and judges must be able to run the backend. The live demo
+  runs natively on a Mac with MLX (AD3); Docker on macOS cannot use the Apple GPU.
+- **Options considered:** dev/staging/prod environments with deploy jobs (no host to deploy
+  to, and more config than the team can maintain in two days); Kubernetes (one container and one
+  demo do not need it); Docker Hub or another registry (needs extra secrets); no image at all
+  (judges would have to build 3 GB themselves).
+- **Decision:** GitHub Actions on every push to `main` and every pull request (§7.4). One
+  environment: `main`, one image, no GitHub Environments, no Kubernetes, no deploy step. "CD"
+  ends at an image in GHCR (`ghcr.io/arber1108/css-hack-apertus-challenge`, tags: commit SHA and
+  `latest`), pushed with the built-in `GITHUB_TOKEN` only, only from `main`. CI never runs the
+  real STT model (CPU-only runners). Optimisation order: security, then fast CI, then low
+  runtime overhead.
+- **Consequences:** the image is a portable, reproducible build, not the demo path; on a
+  CPU-only host it answers in about 15 s per question (AD3). The GHCR package must be made public
+  once by hand. A docs-only change publishes no new image, so `latest` can lag behind `main` by
+  docs commits.
+
+## AD7 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.

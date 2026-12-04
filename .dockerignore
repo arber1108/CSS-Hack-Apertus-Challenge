@@ -9,6 +9,9 @@ scripts
 !README.md
 .env
 .env.*
+.github
+compose.yaml
+.pytest_cache
 frontend/node_modules
 frontend/dist
 frontend/.angular
