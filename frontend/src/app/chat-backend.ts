@@ -1,0 +1,54 @@
+import { InjectionToken } from '@angular/core';
+
+import { Lang } from './i18n';
+
+/** What the user sent in one turn. */
+export type ChatInput =
+  | { kind: 'audio'; audio: Blob; filename: string }
+  | { kind: 'text'; text: string };
+
+/** Stage-1 contract (docs/stage-1-speech-to-text.md section 3). */
+export interface SttResult {
+  request_id: string;
+  language: 'gsw' | 'de' | 'fr' | 'it' | 'other';
+  transcript_raw: string;
+  transcript_de: string;
+  amounts_chf: number[];
+  personal_data_detected: boolean;
+  confidence: number;
+  needs_repeat: boolean;
+  model: string;
+  duration_s: number;
+  latency_ms: number;
+}
+
+/** What the bot shows for one turn. Stage 2 will add sources, calculation and behaviour. */
+export interface BotReply {
+  /** Text of the bot bubble. */
+  text: string;
+  /** What the bot understood the user said (shown in the user's bubble for voice input). */
+  transcript?: string;
+  amountsChf?: number[];
+  personalDataDetected?: boolean;
+  needsRepeat?: boolean;
+  /** Small technical line under the bubble, e.g. model and latency. */
+  meta?: string;
+  error?: boolean;
+}
+
+/**
+ * The one seam between the UI and the server. Today: speech to text only.
+ * Later: an implementation that calls the Apertus answer endpoint; swap it in `main.ts`.
+ */
+export interface ChatBackend {
+  send(input: ChatInput, ctx: ChatContext): Promise<BotReply>;
+}
+
+export interface ChatContext {
+  lang: Lang;
+  /** Base URL of the FastAPI backend, '' = same origin. Set via the `api-base` attribute. */
+  apiBase: string;
+}
+
+export const CHAT_BACKEND = new InjectionToken<ChatBackend>('CHAT_BACKEND');
+

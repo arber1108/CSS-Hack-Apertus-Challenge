@@ -1,0 +1,7 @@
+/* Demo page only: the widget brings its own styles in its Shadow DOM. */
+html, body { margin: 0; height: 100%; background: #dfe3ea; }
+.phone { width: min(100%, 400px); height: min(100dvh, 844px); margin: 0 auto; background: #fff; }
+@media (min-width: 500px) {
+  body { display: grid; place-items: center; }
+  .phone { border-radius: 28px; overflow: hidden; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
+}

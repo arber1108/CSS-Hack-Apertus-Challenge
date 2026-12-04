@@ -16,10 +16,11 @@ __pycache__/
 .venv/
 venv/
 
-# Node
+# Node / Angular (frontend/)
 node_modules/
 dist/
 build/
+.angular/
 
 # OS and editor
 .DS_Store

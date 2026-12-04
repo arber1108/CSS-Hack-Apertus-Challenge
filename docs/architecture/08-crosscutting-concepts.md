@@ -87,6 +87,7 @@ read from a `.env` file in the repo root.
 | `LLM_API_KEY` | secret, never in the repo | template | Team key for the gateway |
 | `LLM_NAME` | `apertus-v1-5-70b` | template | Default model |
 | `LLM_NAME_FAST` | `apertus-v1-5-8b` | added by us | Fast model, for the 8B / 70B comparison in the evaluation |
+| `CORS_ORIGINS` | comma-separated origins, default `http://localhost:4200,http://127.0.0.1:4200` | added by us | Pages on other origins that may embed the chat widget and call the API (AD5) |
 
 - **Loading.** A Python process calls `load_dotenv()` (python-dotenv) once at
   startup. A container gets the same file through `env_file: .env`. A variable
