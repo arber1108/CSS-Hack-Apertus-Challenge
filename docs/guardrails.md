@@ -232,7 +232,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   logs, summaries) is not decided yet; see CSS-30, CSS-18 and CSS-27. Until then the
   rules below apply: store nothing personal.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
-  when opening the chatbot. Uploading a bill is **not allowed** until CSS-30 and CSS-38 decide
+  when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
+  DE/FR/IT; acceptance kept in memory only) **[done 4 Dec]**. Uploading a bill is **not allowed** until CSS-30 and CSS-38 decide
   it; a bill contains personal data. If allowed later, only the synthetic sample bills for the
   demo **[decided 4 Dec]**.
 - **Enforcement:** L0 `detect_personal_data` on the transcript → route `handover` (or a G6

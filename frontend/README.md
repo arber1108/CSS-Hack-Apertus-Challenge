@@ -31,9 +31,14 @@ The backend serves the built widget at `http://localhost:8000/widget/`
 | --- | --- |
 | `lang` | `de` (default), `fr`, `it`. The user can switch in the header too. |
 | `api-base` | URL of the FastAPI backend. Empty = same origin. Other origins must be listed in the backend's `CORS_ORIGINS`. |
+| `terms-url`, `privacy-url` | Links in the consent banner (CSS-38). Empty = the banner shows a placeholder text instead. Only http(s). |
 | `dismiss` (event) | The back arrow was pressed. The host decides what to do (close a modal, navigate back). |
 
 The element fills its parent's height, so give the container a height (e.g. a full-screen Ionic page).
+On open, a consent banner asks the user to accept the terms of use and privacy policy (CSS-38);
+nothing can be sent before "Accept". Acceptance is kept in memory only (no cookie, no localStorage),
+so it is asked again every time the widget opens.
+
 Theme colours via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`
 (see `src/app/voicebot.css`). No CDN, no external fonts: the bundle is self-contained (~160 kB, ~48 kB gzip).
 

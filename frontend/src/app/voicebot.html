@@ -25,7 +25,7 @@
       <p class="section-label">{{ t().examples }}</p>
       <div class="suggestions">
         @for (s of t().suggestions; track s) {
-          <button type="button" class="suggestion" (click)="submitText(s)" [disabled]="mode() !== 'idle'">
+          <button type="button" class="suggestion" (click)="submitText(s)" [disabled]="mode() !== 'idle' || !consented()">
             <span>{{ s }}</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
           </button>
@@ -100,7 +100,31 @@
     }
   </div>
 
-  @if (mode() === 'listening') {
+  @if (!consented()) {
+    <div class="consent" role="dialog" aria-modal="false" aria-labelledby="consent-title" aria-describedby="consent-text">
+      <h2 id="consent-title">{{ t().consentTitle }}</h2>
+      <p id="consent-text">{{ t().consentText }}</p>
+      <p class="legal-links">
+        @if (link(termsUrl()); as href) {
+          <a [href]="href" target="_blank" rel="noopener noreferrer">{{ t().terms }}</a>
+        } @else {
+          <button type="button" class="link-btn inline" [attr.aria-expanded]="legalOpen() === 'terms'"
+                  (click)="toggleLegal('terms')">{{ t().terms }}</button>
+        }
+        <span aria-hidden="true">·</span>
+        @if (link(privacyUrl()); as href) {
+          <a [href]="href" target="_blank" rel="noopener noreferrer">{{ t().privacy }}</a>
+        } @else {
+          <button type="button" class="link-btn inline" [attr.aria-expanded]="legalOpen() === 'privacy'"
+                  (click)="toggleLegal('privacy')">{{ t().privacy }}</button>
+        }
+      </p>
+      @if (legalOpen(); as which) {
+        <p class="legal-text" role="note">{{ which === 'terms' ? t().termsPlaceholder : t().privacyPlaceholder }}</p>
+      }
+      <button type="button" class="accept-btn" (click)="acceptConsent()">{{ t().consentAccept }}</button>
+    </div>
+  } @else if (mode() === 'listening') {
     <div class="listening" role="status">
       <button type="button" class="mic big recording" (click)="stopRecording()" [attr.aria-label]="t().done">
         <span class="pulse" aria-hidden="true"></span>

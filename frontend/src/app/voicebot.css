@@ -88,6 +88,15 @@ button:disabled { cursor: default; opacity: .5; }
 .link-btn { border: 0; background: none; color: var(--vb-primary); font-weight: 600; min-height: 44px; }
 .link-btn.inline { min-height: 0; padding: 0; font-size: 12px; text-decoration: underline; }
 
+.consent { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; background: var(--vb-surface); border-top: 1px solid var(--vb-line); box-shadow: 0 -4px 14px rgb(26 31 43 / .08); }
+.consent h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.consent p { margin: 0; font-size: 13px; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--vb-muted); }
+.legal-links a { color: var(--vb-primary); font-weight: 600; font-size: 12px; }
+.legal-text { padding: 8px 10px; border-radius: 10px; background: var(--vb-bg); color: var(--vb-muted); }
+.accept-btn { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--vb-primary); color: #fff; font-weight: 600; }
+.accept-btn:hover { background: var(--vb-primary-dark); }
+
 .input-row { width: 100%; display: flex; align-items: center; gap: 2px; background: var(--vb-surface); border: 1px solid var(--vb-line); border-radius: 12px; padding: 0 2px 0 12px; }
 .input-row input[type='text'] { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: inherit; height: 44px; outline: none; }
 .input-row:focus-within { border-color: var(--vb-primary); }

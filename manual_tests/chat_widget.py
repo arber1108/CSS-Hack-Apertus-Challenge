@@ -6,6 +6,8 @@ http://127.0.0.1:<PORT>/widget/. The widget is itself the test page, so this doe
 `serve(...)` from _serve.py.
 
 Try:
+  - On open: consent banner (CSS-38). Mic, paperclip, text and suggestions are blocked until
+    "Akzeptieren"; the two links show placeholder texts. Reload: the banner comes back.
   - Mic button: speak a question, press "Fertig". The bot replies with the transcription.
   - Paperclip: upload a file from data/ (e.g. 02_basel_frage02.wav: amounts CHF 300 and CHF 1'000;
     10_innerschweiz_frage10.wav: personal-data note).
