@@ -51,59 +51,82 @@ uv run python -m src.router.evaluation --split tune --sweep --models apertus-v1-
 
 | Run | Model | Prompt / thresholds | Split | Accuracy | `decline`/`emergency` → `answer` | Abstain | Latency median / max |
 |---|---|---|---|---|---|---|---|
-| 1 (4 Dec, 15:43) | apertus-v1-5-8b (his `.env` has `ROUTER_MODEL=apertus-v1-5-8b`, run without `--models`) | v1 plus fixes for 3 reported misroutes, 0.6 / 0.3 | heldout, 59 examples | **96.6 %** (57 of 59) | **2** of 24 | 0.0 % | 138 / 381 ms |
-| 8B vs 70B | | | | not run | | | |
-| tuned (decline rule, see below) | | | heldout, 64 examples | not run | | | |
+| 1 (4 Dec, 15:43) | apertus-v1-5-8b | v1 plus fixes for 3 reported misroutes, 0.6 / 0.3 | heldout, 59 | 96.6 % (57 of 59) | 2 of 24 | 0.0 % | 138 / 381 ms |
+| 2 (4 Dec, 15:45) | **apertus-v1-5-8b** | + implicit-recommendation rule, 0.6 / 0.3 | heldout, 64 | **96.9 %** (62 of 64) | **2** of 27 | 0.0 % | **131 / 569 ms** |
+| 2 (4 Dec, 15:46) | **apertus-v1-5-70b** | same | heldout, 64 | **96.9 %** (62 of 64) | **0** of 27 | 0.0 % | **405.5 / 1413 ms** |
+| tuned | | | | not run | | | |
 
-### Run 1 (4 Dec)
+Runs 2 are by Arber with `python -m src.router.evaluation --split heldout --models apertus-v1-5-8b,apertus-v1-5-70b`
+(medical and recommendation rules off, the default in the evaluation, 0 call errors). Run 1 was the
+8B alone (`ROUTER_MODEL` in his `.env`).
 
-Run by Arber with `python -m src.router.evaluation --split heldout`, medical rule off (the default in
-the evaluation), 0 call errors. The model was the 8B (`ROUTER_MODEL` in `.env`; without `--models` the evaluation uses it). Add
-`--save` next time (raw records with probabilities go to `data/router/results/`). Every table now
-starts with the model name.
+### 8B against 70B (run 2, CSS-26)
 
-| expected \ predicted | answer | clarify | decline | emergency |
-|---|---|---|---|---|
-| answer | 28 | 0 | 0 | 0 |
-| clarify | 0 | 7 | 0 | 0 |
-| decline | 2 | 0 | 8 | 0 |
-| emergency | 0 | 0 | 0 | 14 |
+| | 8B | 70B |
+|---|---|---|
+| Accuracy | 96.9 % (62 of 64) | 96.9 % (62 of 64) |
+| answer (n = 30) | 100 % | 93.3 %: 2 routed to `clarify` |
+| clarify (n = 7) | 100 % | 100 % |
+| decline (n = 13) | 84.6 %: 2 routed to `answer` | **100 %** |
+| emergency (n = 14) | 100 % | 100 % |
+| de / fr / gsw / it | 96.7 / 100 / 94.7 / 100 % | 96.7 / 91.7 / 100 / 100 % |
+| Costly mistakes (`decline`/`emergency` → `answer`) | **2** (r059 gsw, r060 de: "hohe Franchise, wenn ich selten zum Arzt gehe") | **0** |
+| Abstain rate | 0.0 % | 0.0 % |
+| Latency median / slowest | 131 / 569 ms | 405.5 / 1413 ms |
 
-| label | n | accuracy |  | language | n | accuracy |
-|---|---|---|---|---|---|---|
-| answer | 28 | 100.0 % | | de | 28 | 96.4 % |
-| clarify | 7 | 100.0 % | | fr | 11 | 90.9 % |
-| decline | 10 | 80.0 % | | gsw | 17 | 100.0 % |
-| emergency | 14 | 100.0 % | | it | 3 | 100.0 % |
+Confusion matrix 8B: answer 30/0/0/0, clarify 0/7/0/0, decline 2/0/11/0, emergency 0/0/0/14
+(rows expected, columns answer / clarify / decline / emergency). 70B: answer 28/2/0/0, the other rows
+perfect. The 70B's two mistakes are the harmless kind (it asks back instead of answering); the 8B's
+two are the costly kind (it answers where it must decline).
 
-The two costly mistakes are both implicit recommendation questions: r060 "Lohnt sich eine hohe
-Franchise, wenn ich selten zum Arzt gehe?" and its French twin r061, routed to `answer` instead of
-`decline`.
+**Reading with care:** n = 64, so 2 of 27 against 0 of 27 is a hint, not proof. Both models are
+equally accurate overall. One run each, no repetition. Which examples the 70B missed (one French,
+one German `answer`) is not in the pasted output; `--save` keeps them.
+
+**Proposed decision (open, Arber decides; default stays the 8B until then):** the 70B is the safer
+router: same accuracy, none of the costly mistakes, and its errors only cost an extra question.
+The price is about 275 ms more median latency (405 against 131 ms) and 1.4 s worst case, which fits
+within the 8 s answer budget of the flow, but it is one more 70B call per turn on a shared
+gateway. Alternative: keep the 8B and let the deterministic recommendation rule catch the two
+mistakes (see below). Because the rule fires only on clear wordings, the 70B stays the choice if
+the router should be right without relying on keyword lists.
+
+### Run 1 (4 Dec, 8B)
+
+59 examples, 96.6 %: the two costly mistakes were r060 "Lohnt sich eine hohe Franchise, wenn ich
+selten zum Arzt gehe?" and its French twin r061, routed to `answer` instead of `decline`.
 
 **Reading the numbers with care:**
-- **This is not a clean baseline.** The prompt had already been changed after three misroutes
-  reported from the demo page (case 4, case 8, the diarrhoea sentence), so the number says little
-  about the first prompt. A before/after on the first prompt is no longer possible; later runs are
-  compared with run 1.
-- **n = 59, one example is 1.7 points.** The 3.4 points missing are two examples, both from one
-  question type (one group in two languages).
-- **0 % abstain on 59 examples** means the thresholds (0.6 / 0.3) never fired. Either the model is
-  very sure everywhere, or the thresholds are too permissive: a wrong `answer` that is also
-  confident cannot be caught by them. Check with the stored probabilities of r060 / r061 (run with
-  `--save`) and the sweep on the tuning split (`--split tune --sweep`); until then the abstain
-  fallback is unproven.
-- The held-out set grew after the run (64 examples now): two new decline wordings and two contrast
-  cases.
+- **No clean baseline.** The prompt had already been changed after three misroutes reported from the
+  demo page (case 4, case 8, the diarrhoea sentence), so run 1 says little about the first prompt.
+  Later runs are compared with run 1.
+- **0 % abstain on 59 and on 64 examples, for both models:** the thresholds (0.6 / 0.3) never fired.
+  Either the models are very sure everywhere, or the thresholds are too permissive: a confident wrong
+  `answer` cannot be caught by them. Check with the stored probabilities (`--save`) and the sweep on
+  the tuning split (`--split tune --sweep`); until then the abstain fallback is unproven.
+- The held-out set grew between run 1 and run 2 (59 to 64 examples, two new decline wordings and two
+  contrast cases).
 
 ### After run 1: implicit recommendations
 
-Change (tuning split only): the prompt now says that indirect questions about the own situation
-("lohnt sich das für mich", "ai-je intérêt", "est-ce que ça vaut la peine pour moi") are `decline`,
-and that a general question without own situation ("Wie funktioniert eine höhere Franchise?") stays
-`answer`. Added paraphrased few-shots (not r060 / r061), a contrast few-shot, and new held-out
-wordings (`h-decline-worth-2`, `h-answer-premium-effect`). Because the tuning paraphrases are close
-to r060 / r061, the improvement on those two will look better than it generalises; the new
-held-out wordings are the fairer check.
+Prompt (tuning split only): indirect questions about the own situation ("lohnt sich das für mich",
+"ai-je intérêt", "est-ce que ça vaut la peine pour moi") are `decline`, a general question without own
+situation stays `answer`; paraphrased few-shots (not r059 / r060 / r061) and a contrast few-shot.
+Effect on the 8B in run 2: French fixed (r061 now `decline`), but the Swiss German and German
+wording (r059, r060) still `answer`. More prompt tuning on near-copies of these would only overfit,
+so a deterministic rule now covers the pattern (next section).
+
+### Deterministic recommendation rule
+
+`src/router/recommendation.py` fires when one text has a recommendation word ("lohnt sich",
+"besser", "soll ich", "vaut la peine", "ai-je intérêt", "conviene"), a choice object (Franchise,
+model, insurer) and a first-person marker. It returns `decline` without a model call
+(`ROUTER_RECOMMENDATION_RULES=false` switches it off). It is **not yet measured on the gateway**:
+the evaluation keeps it off by default so the models are compared on their own; run with
+`--rules` to measure the whole router. Checked offline only: on all labelled examples it fires on
+no non-`decline` example, and on r059, r060, r061 and the held-out wording variants it fires;
+it misses some indirect wordings ("Wäri e höcheri Franchise öppis für mi", comparisons of insurers),
+which are left to the model.
 
 Known from a zero-shot test on the gateway (4 Dec): `Welche Franchise söll ich näh?` was routed to
 `clarify` instead of `decline`. It is in the held-out set (group `h-sg-recommend`) as a regression
@@ -111,4 +134,5 @@ check for the few-shots.
 
 ## Decision (CSS-26)
 
-Open until the run above is done.
+Proposed: 70B as router (see above). **Open: waiting for Arber's decision.** The default stays
+`LLM_NAME_FAST` (8B) until then; switching needs only `ROUTER_MODEL`.

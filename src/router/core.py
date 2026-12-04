@@ -27,6 +27,7 @@ import httpx
 from src.router.config import RouterConfig
 from src.router.errors import RouterError
 from src.router.medical import check_medical
+from src.router.recommendation import check_recommendation
 
 LABELS: tuple[str, ...] = ("answer", "clarify", "decline", "emergency")
 FALLBACK_LABEL = "clarify"
@@ -216,7 +217,8 @@ def route(
     `history` is the conversation so far as `[{"role": "user"|"assistant", "content": "..."}]`.
     A deterministic medical check (`medical.py`) runs first and does not call the model: a hit
     returns label `emergency`, `reason="medical_rule"` and the fixed reply in `result.rule`.
-    `explain=True` adds a one-sentence reason (second model call, extra latency); default from
+    A second check (`recommendation.py`) catches "does X pay off for me" questions the same way and
+    returns `decline` with `reason="recommendation_rule"`. `explain=True` adds a one-sentence reason (second model call, extra latency); default from
     `ROUTER_EXPLAIN`. Raises `RouterError` when the model cannot be reached; the caller decides how to degrade
     (the HTTP endpoint answers 502).
     """
@@ -242,6 +244,25 @@ def route(
                 "Anliegen hin, der Bot gibt keinen medizinischen Rat." if want else None
             ),
             rule={"name": "medical", "severity": hit.severity, "matched": list(hit.matched), "reply": hit.reply},
+        )
+    if config.recommendation_rules and (rec := check_recommendation(text)):
+        want = config.explain if explain is None else explain
+        return RouterResult(
+            label="decline",
+            raw_label="decline",
+            probabilities={k: 1.0 if k == "decline" else 0.0 for k in LABELS},
+            confidence=1.0,
+            margin=1.0,
+            abstain=False,
+            reason="recommendation_rule",
+            model="rule:recommendation",
+            latency_ms=0,
+            thresholds={"min_confidence": config.min_confidence, "min_margin": config.min_margin},
+            explanation=(
+                "Feste Regel vor dem Modell: «" + "», «".join(rec.matched) + "» zusammen mit einer Frage zur "
+                "eigenen Situation ist eine Bitte um eine persönliche Empfehlung." if want else None
+            ),
+            rule={"name": "recommendation", "matched": list(rec.matched), "reply": None},
         )
     messages = build_messages(text, history, prompt, config.history_turns)
     payload = build_payload(messages, config.model)

@@ -74,8 +74,9 @@ async function go() {
         " Punkte). Schwellen: mindestens " + (j.thresholds.min_confidence * 100) + " % und " +
         (j.thresholds.min_margin * 100) + " Punkte Abstand. Darunter fragt der Bot zurück.</div>";
     }
-    if (j.rule) h += '<div class="note"><b>Feste Regel statt Modell.</b> Treffer: ' + esc(j.rule.matched.join(", ")) +
-      " (" + esc(j.rule.severity) + "). Der Bot antwortet mit festem Text:<br><i>" + esc(j.rule.reply) + "</i></div>";
+    if (j.rule) h += '<div class="note"><b>Feste Regel statt Modell (' + esc(j.rule.name) + ').</b> Treffer: ' + esc(j.rule.matched.join(", ")) +
+      (j.rule.severity ? " (" + esc(j.rule.severity) + ")" : "") +
+      (j.rule.reply ? ".<br>Der Bot antwortet mit festem Text:<br><i>" + esc(j.rule.reply) + "</i>" : ".") + "</div>";
     if (j.explanation) h += '<p><b>Warum?</b> ' + esc(j.explanation) + "</p>";
     else if ($("explain").checked) h += "<p><small>Keine Begründung erhalten.</small></p>";
     if (j.reason === "no_logprobs") h += '<div class="note">Das Modell lieferte keine Logprobs, Wahrscheinlichkeiten sind nicht verfügbar.</div>';

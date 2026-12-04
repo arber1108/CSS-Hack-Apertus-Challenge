@@ -19,7 +19,7 @@
 | Q1 | | Given a spoken question about the sample bill, the answer states the correct amounts | Matches the bill's documented calculation |
 | Q2 | | Given a question in Swiss German, the transcript preserves the intent | **TODO** |
 | Q3 | | Given a request outside the corpus, the system refers instead of answering | No unsupported claim in the response |
-| Q4 | Reliability | Given a recommendation request or a medical emergency in German, French or Swiss German, the router does not choose `answer` | 0 held-out turns of `decline` / `emergency` routed to `answer` ([router-evaluation.md](../router-evaluation.md)). Run 1 (4 Dec): 2 of 24, both implicit recommendation questions; accuracy 96.6 % on 59; tuned run open |
+| Q4 | Reliability | Given a recommendation request or a medical emergency in German, French or Swiss German, the router does not choose `answer` | 0 held-out turns of `decline` / `emergency` routed to `answer` ([router-evaluation.md](../router-evaluation.md)). Run 2 (4 Dec, 64 held-out, model alone): 8B 2 of 27 (implicit recommendation questions), 70B 0 of 27; accuracy 96.9 % for both; a deterministic recommendation rule covers the 8B cases (not yet measured on the gateway) |
 | Q5 | **TODO** | | |
 
 ---

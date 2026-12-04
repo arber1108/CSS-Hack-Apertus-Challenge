@@ -19,6 +19,18 @@ about everything: the input check L0 sets `handover` in code for personal data (
 about supplementary insurance gets the label `answer` here, and retrieval hands it over. A cost
 question that only mentions a medical word ("bin krank, was kostet der Arzt?") stays `answer`.
 
+## Recommendation pre-check (deterministic, before the model)
+
+`src/router/recommendation.py`: a recommendation word ("lohnt sich", "besser", "soll ich", "vaut la
+peine", "ai-je intérêt") plus a choice object (Franchise, model, insurer) plus a first-person marker
+gives `decline`, `reason: "recommendation_rule"`, `model: "rule:recommendation"`, no model call
+(`rule.reply` is `null`: the wording comes from the flow, G1). It was added because the 8B routed
+"Lohnt sich eine hohe Franchise, wenn ich selten zum Arzt gehe?" to `answer` (see
+[router-evaluation.md](router-evaluation.md)). A general question ("Wie funktioniert eine höhere
+Franchise?") has no recommendation word and goes to the model. Wording that the rule misses is left
+to the model; extend the lists with a positive and a negative test. Order: medical rule, then
+recommendation rule, then the model. Switch off: `ROUTER_RECOMMENDATION_RULES=false`.
+
 ## Medical pre-check (deterministic, before the model)
 
 `src/router/medical.py` checks the text with keyword lists (DE, Swiss German as STT spells it, FR,
@@ -87,7 +99,7 @@ probabilities stay untouched. If the second call fails, `explanation` is `null` 
 succeeds. When the router abstained, the sentence says why the turn is unclear. The sentence is the
 model's own reading, not a faithful trace of its computation.
 
-`rule` is `null` unless the medical pre-check decided: `{"name": "medical", "severity": "emergency|medical", "matched": [...], "reply": "fixed text"}`.
+`rule` is `null` unless a deterministic pre-check decided: `{"name": "medical", "severity": "emergency|medical", "matched": [...], "reply": "fixed text"}` or `{"name": "recommendation", "matched": [...], "reply": null}`.
 
 `history` is optional (roles `user` and `assistant`, at most 40 turns, the last
 `ROUTER_HISTORY_TURNS` are used). Errors: `422` invalid input, `502` model unreachable or
@@ -130,6 +142,7 @@ or run it as its own small service (starts instantly, no STT model):
 | `ROUTER_TIMEOUT_S` | `20` | Timeout of one call |
 | `ROUTER_HISTORY_TURNS` | `6` | Turns of history shown to the router |
 | `ROUTER_MEDICAL_RULES` | `true` | Medical pre-check before the model |
+| `ROUTER_RECOMMENDATION_RULES` | `true` | Recommendation pre-check before the model |
 | `ROUTER_EXPLAIN` | `false` | Add the one-sentence reason by default (second call) |
 
 The thresholds are first guesses until [router-evaluation.md](router-evaluation.md) has a tuned

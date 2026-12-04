@@ -8,7 +8,9 @@ from src.router import LABELS, RouterConfig, RouterError, route
 from src.router import api as router_api_module
 from src.router.core import build_messages, build_payload, decide, label_probabilities, load_prompt
 
-CONFIG = RouterConfig(api_key="test-key", base_url="http://gw/v1", model="apertus-v1-5-8b")
+# Model-path tests: recommendation rule off so sentences like "Welche Franchise söll ich näh?" reach the
+# fake model. The rule has its own tests (test_router_recommendation.py).
+CONFIG = RouterConfig(api_key="test-key", base_url="http://gw/v1", model="apertus-v1-5-8b", recommendation_rules=False)
 
 # Real shape seen on the gateway: labels split into tokens, first token tells them apart.
 FIRST_TOKENS = {"answer": "answer", "clarify": "clar", "decline": "dec", "emergency": "emer"}

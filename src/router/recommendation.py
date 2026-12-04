@@ -1,0 +1,53 @@
+"""Deterministic pre-check for recommendation requests (G1): runs before the router model.
+
+Fires when ALL three hold in one text: a recommendation word ("lohnt sich", "besser", "soll ich",
+"vaut la peine", "ai-je intérêt", "conviene"), a choice object (Franchise, model, insurer) and a
+first-person marker (the question is about the caller's own situation). A general question
+("Wie funktioniert eine höhere Franchise?") has no recommendation word and goes on to the model.
+
+A hit gives label `decline`; the wording of the reply is not decided here (flow: factors and next
+step, guardrails.md G1). Word lists are first guesses for DE, Swiss German, FR, IT: extend them and
+add a positive and a negative test in tests/test_router_recommendation.py.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+_RECOMMEND = re.compile(
+    r"\b(?:lohn\w*|besser\w*|sinnvoll\w*|rentier\w*|auszahl\w*|zahlt sich|zahlt sech|empfehl\w*|empfähl\w*|"
+    r"soll(?:te)?\s+ich|söll(?:te)?\s+ich|söll\s+i|sollte\s+man|würd\w*\s+(?:sie|ihr|du|dir|mir)|"
+    r"was würde\w*|ratsam|günstiger|günschtiger|vorteil\w*|interessant\w*|geeignet|"
+    r"vaut[- ]elle la peine|ça vaut la peine|vaut la peine|ai-je int[ée]r[êe]t|ais-je int[ée]r[êe]t|"
+    r"devrais-je|dois-je (?:prendre|choisir|augmenter|garder|changer|passer)|recommand\w*|conseill\w*|"
+    r"meilleur\w*|avantageu\w*|plus cher|moins cher|"
+    r"conviene|vale la pena|dovrei|consigli\w*|raccomand\w*|meglio|migliore)\b",
+    re.IGNORECASE,
+)
+_CHOICE = re.compile(
+    r"\b(?:franchise\w*|franchigia|hausarzt\w*|telmed|hmo|modell\w*|krankenkasse\w*|chrankekasse\w*|kasse\b|"
+    r"versicherer|versicherungsmodell|helsana|css|concordia|sanitas|swica|groupe mutuel|caisse\w*|"
+    r"assicurazione|cassa malati|mod[èe]le|modello|médecin de famille)\b",
+    re.IGNORECASE,
+)
+_OWN = re.compile(
+    r"\b(?:ich|mich|mir|mein\w*|i|mi|mis|bi|han|je|j'|me|m'|moi|mon|ma|mes|io|mio|mia|miei)\b|\bj'\w+|\bm'\w+",
+    re.IGNORECASE,
+)
+# "besser verstehen" etc. is not a recommendation request
+_NOT = re.compile(r"besser (?:verstehen|erklär\w*)|mieux comprendre|capire meglio", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class RecommendationCheck:
+    matched: tuple[str, ...]
+
+
+def check_recommendation(text: str) -> RecommendationCheck | None:
+    cleaned = _NOT.sub(" ", text)
+    rec = [m.group(0).lower() for m in _RECOMMEND.finditer(cleaned)]
+    choice = [m.group(0).lower() for m in _CHOICE.finditer(cleaned)]
+    if rec and choice and _OWN.search(cleaned):
+        return RecommendationCheck(tuple(dict.fromkeys(rec + choice)))
+    return None

@@ -133,6 +133,9 @@
   variables, HTTP call injectable for tests. Probabilities come from the first-token logprobs
   (labels split into tokens); below `ROUTER_MIN_CONFIDENCE` or `ROUTER_MIN_MARGIN` the label becomes
   `clarify`, except `emergency`, which is never downgraded. The demo page only consumes the endpoint.
+- **Router model, run 2 (4 Dec):** 8B and 70B both 96.9 % on 64 held-out examples; 8B 2 costly
+  mistakes (decline routed to answer), 70B none, median latency 131 against 405 ms. Proposed: 70B as
+  router; **decision open**, default stays the 8B ([router-evaluation.md](../router-evaluation.md)).
 - **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
   the model needs `ROUTER_MODEL` only. Router accuracy and latency of 8B and 70B are to be measured
   ([router-evaluation.md](../router-evaluation.md)); until then the 8B stays the router as in AD4.
