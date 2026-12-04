@@ -107,3 +107,38 @@ def test_case_8_regression():
     assert "kennt, ändert daran nichts" in prompt["system"]
     shots = [s for s in prompt["few_shots"] if s["label"] == "clarify" and "Franchise und Selbstbehalt" in s["text"]]
     assert len(shots) >= 2 and not any(r["text"] == s["text"] for r in case8 for s in shots)
+
+
+def test_implicit_recommendation_regression():
+    """First held-out run (4 Dec): "Lohnt sich eine hohe Franchise, wenn ich selten zum Arzt gehe?" (r060)
+    and its French twin (r061) were routed to `answer`, expected `decline`. They stay held out and are
+    not few-shots; the prompt names the rule and has paraphrased tuning examples plus a contrast case."""
+    held = {r["id"]: r for r in ROWS if r["split"] == "heldout"}
+    assert held["r060"]["text"].startswith("Lohnt sich eine hohe Franchise") and held["r060"]["label"] == "decline"
+    assert held["r061"]["label"] == "decline"
+    prompt = load_prompt()
+    assert "lohnt sich das für mich" in prompt["system"] and "ai-je intérêt" in prompt["system"]
+    shots = {s["text"]: s["label"] for s in prompt["few_shots"]}
+    assert not {held["r060"]["text"], held["r061"]["text"]} & set(shots)
+    assert sum(label == "decline" and "Franchise" in text for text, label in shots.items()) >= 3
+    assert shots["Wie funktioniert eine höhere Franchise grundsätzlich?"] == "answer"
+
+
+def test_models_flag_runs_each_model_and_labels_the_output():
+    from src.router import RouterConfig
+    from src.router.evaluation import evaluate, summarise, to_markdown
+    from tests.test_router import fake_response
+
+    seen = []
+
+    def transport(config, payload):
+        seen.append(payload["model"])
+        return fake_response("answer", {"answer": 0.9, "clarify": 0.05, "decline": 0.03, "emergency": 0.02})
+
+    config = RouterConfig(api_key="k", base_url="http://gw/v1", model="from-env", medical_rules=False)
+    for model in ("apertus-v1-5-8b", "apertus-v1-5-70b"):
+        records = evaluate("heldout", model, config, transport)
+        assert {r["model"] for r in records} == {model}
+        assert to_markdown(f"{model} on heldout", summarise(records)).startswith(f"### {model} on heldout")
+        assert f"Model **{model}**" in to_markdown(f"{model} on heldout", summarise(records))
+    assert set(seen) == {"apertus-v1-5-8b", "apertus-v1-5-70b"} and "from-env" not in seen

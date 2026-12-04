@@ -124,7 +124,7 @@ def _apply(record: dict[str, Any], min_confidence: float, min_margin: float) -> 
 
 def to_markdown(name: str, summary: dict[str, Any]) -> str:
     lines = [f"### {name}", "",
-             f"Accuracy **{_pct(summary['accuracy'])}** on {summary['n']} examples "
+             f"Model **{name.split(' on ')[0]}**: accuracy **{_pct(summary['accuracy'])}** on {summary['n']} examples "
              f"({summary['errors']} call errors), abstain rate {_pct(summary['abstain_rate'])}, "
              f"latency median {summary['latency_ms']['median']} ms, slowest {summary['latency_ms']['max']} ms.", "",
              "| expected \\ predicted | " + " | ".join(LABELS) + " |", "|---|" + "---|" * len(LABELS)]
