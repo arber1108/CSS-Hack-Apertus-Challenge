@@ -115,7 +115,7 @@ Answers are short: at most about 6 sentences before the calculation table. Plain
 
 ## 7. Text to speech (optional stretch goal)
 
-- **Model:** open-weights only, self-hosted. Candidate: Piper (MIT runtime). Check each voice's own licence and record it in [arc42 §8.6](arc42-architecture.md#86-models-datasets-and-licences). ElevenLabs is not allowed at runtime.
+- **Model:** open-weights only, self-hosted. Candidate: Piper (MIT runtime). Check each voice's own licence and record it in [arc42 §8.6](architecture/08-crosscutting-concepts.md#86-models-datasets-and-licences). ElevenLabs is not allowed at runtime.
 - **What is spoken:** `answer_text` only, plus the handover sentence. Sources and the calculation table stay on screen.
 - **Numbers:** convert to speakable words first ("CHF 1'000" to "tausend Franken"), otherwise TTS mispronounces them.
 - **Language:** German voice for German and Swiss German input, French voice for French.

@@ -2,7 +2,7 @@
 
 What happens between "the caller stops talking" and "the system has text it can reason about". Stage 2 ([stage-2-answer-and-speech.md](stage-2-answer-and-speech.md)) takes it from there.
 
-Rules that apply here: see [resources.md](resources.md#model-and-infrastructure-rules-summary) and [arc42 §2.1](arc42-architecture.md#21-technical-constraints). In short: only open-weights, self-hostable models at runtime, no real customer data, nothing leaves the deployment.
+Rules that apply here: see [resources.md](resources.md#model-and-infrastructure-rules-summary) and [arc42 §2.1](architecture/02-architecture-constraints.md#21-technical-constraints). In short: only open-weights, self-hostable models at runtime, no real customer data, nothing leaves the deployment.
 
 ## 1. Goal
 
@@ -42,7 +42,7 @@ Turn a spoken question (Swiss German first, French and standard German as well) 
 
 ## 4. Model options
 
-All candidates must be open-weights and self-hostable. Decide by measuring on the 10 test audios (section 7), then record the decision in [arc42 §9](arc42-architecture.md#9-architecture-decisions).
+All candidates must be open-weights and self-hostable. Decide by measuring on the 10 test audios (section 7), then record the decision in [arc42 §9](architecture/09-architecture-decisions.md).
 
 | Option | How | Pros | Cons |
 | --- | --- | --- | --- |
@@ -63,7 +63,7 @@ First task for the speech owner: check whether the gateway accepts audio (option
 
 - Audio stays in memory and is deleted after transcription. Nothing is written to disk by default.
 - Logs never contain audio, and transcripts are only logged in dev mode with a visible warning.
-- No call goes to an external speech API. If a model is downloaded at build time, that is documented in [arc42 §7.3](arc42-architecture.md#73-dependencies-build-time-vs-runtime).
+- No call goes to an external speech API. If a model is downloaded at build time, that is documented in [arc42 §7.3](architecture/07-deployment-view.md#73-dependencies-build-time-vs-runtime).
 
 ## 7. Acceptance criteria
 
