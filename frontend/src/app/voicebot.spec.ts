@@ -170,6 +170,53 @@ describe('Voicebot', () => {
     expect(root().querySelectorAll('.quick').length).toBe(2);
   });
 
+  it('offers quick replies under a clarifying question and sends the picked one (Figma screen 4, CSS-58)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Wurde schon etwas angerechnet?', route: 'clarify', clarifyKind: 'amounts' };
+    await ask(fixture, root);
+    expect(root().textContent).toContain('Rückfrage · bitte auswählen');
+    const chips = [...root().querySelectorAll<HTMLButtonElement>('.quick')];
+    expect(chips.map((c) => c.textContent?.trim())).toEqual([
+      'Nein, erster Arztbesuch dieses Jahr', 'Ja, es wurde schon etwas angerechnet', 'Das weiss ich nicht',
+    ]);
+    backend.reply = { text: 'Sie zahlen CHF 1’200.', route: 'calculate' };
+    chips[0].click();
+    await fixture.whenStable();
+    expect(backend.calls.at(-1)).toEqual({ kind: 'text', text: 'Nein, dieses Jahr wurde noch nichts an meine Franchise angerechnet.' });
+    // Chips only under the last bot answer.
+    expect(root().querySelectorAll('.quick').length).toBe(0);
+  });
+
+  it('puts the start of an amount into the text field instead of sending it', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Wurde schon etwas angerechnet?', route: 'clarify', clarifyKind: 'amounts' };
+    await ask(fixture, root);
+    const calls = backend.calls.length;
+    root().querySelectorAll<HTMLButtonElement>('.quick')[1].click();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    expect(backend.calls.length).toBe(calls);
+    expect(root().querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('Schon an die Franchise angerechnet: CHF ');
+  });
+
+  it('offers the allowed Franchises when the named one does not exist (G10-R1)', async () => {
+    const { fixture, backend, root } = await setup('fr');
+    backend.reply = { text: 'Une franchise de CHF 350 n’existe pas.', route: 'clarify', clarifyKind: 'invalid_franchise' };
+    await ask(fixture, root);
+    const labels = [...root().querySelectorAll('.quick')].map((c) => c.textContent?.trim());
+    expect(labels).toContain("CHF 2'500");
+    expect(labels.at(-1)).toBe('Je ne sais pas');
+  });
+
+  it('keeps the generic quick replies when the question was not understood', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Ich habe Ihre Frage nicht sicher verstanden.', route: 'clarify', clarifyKind: 'unclear' };
+    await ask(fixture, root);
+    expect([...root().querySelectorAll('.quick')].map((c) => c.textContent?.trim())).toEqual([
+      'Frage anders stellen', 'Zurück zu Franchise und Selbstbehalt',
+    ]);
+  });
+
   it('shows factors as numbered rows and the two buttons on a recommendation question (Figma screen 6)', async () => {
     const { fixture, backend, root } = await setup();
     backend.reply = {

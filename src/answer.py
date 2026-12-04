@@ -372,6 +372,13 @@ def _fixed(route_: str, text: str, lang: str, language: str, source_ids: Sequenc
     }
 
 
+def _clarify(answer: dict, kind: str) -> dict:
+    """Tag a clarifying question with what it asks for, so the widget can offer matching quick replies
+    (CSS-58, Figma screen 4): amounts, invalid_franchise, contradiction, bill_missing, franchise_missing,
+    unclear, off_topic. The widget only sends text the caller can see; the server stores nothing."""
+    return {**answer, "clarify_kind": kind}
+
+
 # The caller describes their own complaint ("Ich habe Fieber, es ist schlimm"): not about the child.
 _FIRST_PERSON = re.compile(r"\b(ich habe|ich hab|ich bin|i ha|i han|i bi|mir isch|j'ai|j’ai|je suis|ho|sono|mi fa)\b",
                            re.IGNORECASE)
@@ -626,7 +633,7 @@ def respond(
         reply["guardrails_triggered"] = ["G9"]
         return done(reply)
     if _INJECTION.search(text):
-        return done(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]))
+        return done(_clarify(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]), "off_topic"))
     behaviour = "no_recommendation" if check_recommendation(text) else None
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language))
@@ -637,14 +644,15 @@ def respond(
         result = router(text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
         if result.abstain:
-            return done(_not_sure(Reason.ROUTER_UNSURE, "clarify", language))
+            return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language), "unclear"))
         if result.label == "clarify":
             # The router's input rules (G10-R1..R4) bring their own targeted question.
             rule = getattr(result, "rule", None) or {}
             reply = rule.get("reply") or template("clarify_amounts", lang)
             # G10-R1 names the allowed Franchises: cite where they come from (G3, C-NUM).
             sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") == "G10-R1" else ()
-            return done(_fixed("clarify", reply, lang, language, sources, ["G10"]))
+            return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
+                                 rule.get("check") or "amounts"))
         if result.label == "emergency":
             return done(_medical("medical", lang, language, child))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
@@ -656,7 +664,7 @@ def respond(
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
             if "error" in calc:
-                return done(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language))
+                return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language), "amounts"))
 
     source_ids, pieces = select_context(text, lang)
     record["retrieved_sources"] = source_ids

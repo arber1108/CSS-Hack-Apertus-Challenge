@@ -16,6 +16,7 @@ import {
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { Contact, contacts, infoCards } from './offline-info';
+import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
 
 export interface ChatMessage {
@@ -164,6 +165,31 @@ export class Voicebot implements OnDestroy {
   /** No source or failed checks: the dashed "not sure" card with quick replies (Figma screen 8). */
   protected uncertain(reply: BotReply): boolean {
     return (reply.notSure ?? []).some((r) => r === 'no_source' || r === 'post_check_failed' || r === 'fact_check_disagrees');
+  }
+
+  /** Chips under a clarifying question (CSS-58, Figma screen 4), matching what the bot asked for. */
+  protected clarifyReplies(reply: BotReply): QuickReply[] {
+    return reply.route === 'clarify' ? quickReplies(reply.clarifyKind, this.activeLang()) : [];
+  }
+
+  protected clarifyCaption(): string {
+    return quickReplyCaption(this.activeLang());
+  }
+
+  /** A chip either answers at once or puts the start of an answer into the field (amount still to type). */
+  protected pickQuickReply(q: QuickReply): void {
+    if (q.send) {
+      void this.submitText(q.send);
+      return;
+    }
+    this.draft.set(q.fill ?? q.label);
+    queueMicrotask(() => {
+      const el = this.textInput()?.nativeElement;
+      if (!el) return;
+      el.value = this.draft();
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
   }
 
   protected rephrase(): void {

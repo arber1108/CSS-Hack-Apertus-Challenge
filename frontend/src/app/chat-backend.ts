@@ -70,6 +70,8 @@ export interface BotReply {
   handover?: Handover | null;
   /** Why the bot is not sure (src/certainty.py), e.g. no_source (Figma screen 8). */
   notSure?: string[];
+  /** What a clarifying question asks for (CSS-58): picks the quick-reply chips, see quick-replies.ts. */
+  clarifyKind?: string | null;
   /** Small technical line under the bubble, e.g. model and latency. */
   meta?: string;
   error?: boolean;
