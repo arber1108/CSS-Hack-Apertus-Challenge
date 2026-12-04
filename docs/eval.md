@@ -31,6 +31,12 @@ the calendar year; the sample bill treats her as an adult.
 
 ## Test cases
 
+**Ground truth (Samuel, 4 Dec):** these 10 cases from CSS (`data/data_description.md`, never edited)
+must always pass. The router check `uv run python -m src.testset_router` runs them first (both
+languages of cases 3 and 4; case 10 through the personal-data check) and fails with exit code 1 if
+one breaks; `tests/test_testset.py` checks that no deterministic rule contradicts them. If a synthetic
+or own label disagrees with CSS, CSS wins.
+
 | # | File | Dialect | Expected | Criteria | Must contain |
 |---|---|---|---|---|---|
 | 1 | 01_basel_frage01 | Basel | `answer` | V1 V2 V3 | Difference deductible / co-payment, order, official source |
@@ -86,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 17:12 | router input rules (CSS-47) | text (no STT) | apertus-v1-5-8b | | | | | | | | | | | synthetic text, router only: 72/72 (100 %), CSS gate passed (cases 1 to 10). After input rules G10-R1..R4 and the what-if fix for t031 |
 | 2026-12-04 17:00 | router + CSS-47 | text (no STT) | apertus-v1-5-8b | | | | | | | | | | 121 ms median | synthetic text, router only: 68/72 (94 %); answer 98 %, clarify 75 %, decline 100 %, emergency 100 %; no costly miss. Fails: t031 what-if → decline (rule), t036/t037 invalid Franchise / contradiction → answer, t077 FR missing bill → answer |
 
 ## Synthetic text test set

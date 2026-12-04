@@ -25,6 +25,10 @@ and hands over to a human when it cannot answer reliably.
 9. **Answer in the caller's own dialect** ("talking the customer language", decided 4 Dec):
    Valais German in, Valais German out; not Bernese German, not standard German. Applies to the text answer.
    Text answers are enough; no ElevenLabs at runtime (only for synthetic test audio).
+10. **The 10 CSS cases in `data/data_description.md` are the ground truth** (Samuel, 4 Dec): never edit
+   that file, and every change must keep all 10 correct. `uv run python -m src.testset_router` runs them
+   first as a gate and exits with code 1 if one breaks. If a synthetic or own label disagrees with
+   CSS, CSS wins and our label is fixed.
 
 ## Bot behaviours
 
@@ -34,7 +38,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 ## Stack and commands
 
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
-- `uv sync` · `uv run pytest` · `uv run python -m src.eval` (eval over all audio files, TBD)
+- `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router` · `uv run python -m src.eval` (eval over all audio files, TBD)
 - Run the backend: `uv run uvicorn src.api.main:app --port 8000`, record page at http://localhost:8000
 - Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
