@@ -32,6 +32,12 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
 
+      # System dependency of src/stt/audio.py (as in the Dockerfile); not on ubuntu-latest.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
       - run: uv sync --frozen
 
       - run: uv run pytest
