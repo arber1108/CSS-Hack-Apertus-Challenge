@@ -43,6 +43,11 @@ flowchart TD
 
 ## Steps
 
+Implemented for text input in `src/answer.py` (`respond()`, HTTP `POST /api/answer`): steps 1 to 7
+without retrieval (the whole knowledge base is in the prompt, arc42 AD). Calculator inputs come from
+one 8B JSON call; an input the caller did not say is rejected and leads to a clarifying question.
+
+
 1. **Speech to text.** Whisper (Swiss German) returns the transcript and the detected dialect
    ([AD3](architecture/09-architecture-decisions.md)).
 2. **Input guardrail (rules, no model).** Keywords for a medical emergency or a medical question

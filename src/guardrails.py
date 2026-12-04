@@ -118,7 +118,7 @@ def _dec(raw: str | float | int) -> Decimal | None:
         return None
 
 
-def _all_numbers(text: str) -> set[Decimal]:
+def all_numbers(text: str) -> set[Decimal]:
     """Every number written in a text (for the allowed set: sources, transcript, calculator)."""
     text = text or ""
     found = {_dec(n) for n in _NUM.findall(text)}
@@ -246,11 +246,11 @@ def allowed_numbers(turn: Turn) -> set[Decimal]:
     """Calculator output ∪ cited source texts ∪ what the caller said (phone numbers are removed first)."""
     allowed: set[Decimal] = set()
     if turn.calculator_output and "error" not in turn.calculator_output:
-        allowed |= _all_numbers(" ".join(_flatten(turn.calculator_output)))
+        allowed |= all_numbers(" ".join(_flatten(turn.calculator_output)))
     texts = _source_texts()
     for sid in _cited_ids(turn.answer):
-        allowed |= _all_numbers(texts.get(sid, ""))
-    allowed |= _all_numbers(turn.transcript)
+        allowed |= all_numbers(texts.get(sid, ""))
+    allowed |= all_numbers(turn.transcript)
     allowed |= {_dec(a) for a in extract_amounts(turn.transcript or "")}
     return allowed
 

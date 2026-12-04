@@ -1,0 +1,381 @@
+"""Stage 2 end to end for one text turn: pre-checks, router, calculator, Apertus answer, post-checks.
+
+    from src.answer import respond
+    record = respond("Franchise 300, Rechnig 1000 Franke, was zahl i?", "de")
+    record["answer"]  # answer JSON of stage-2 §6 with sources, calculation, checks
+
+Order (docs/flow.md, guardrails.md section 2, highest priority first):
+
+1. Medical words (src/router/medical.py) → fixed medical / emergency reply (G2), no model call.
+2. Personal data (src/stt/personal_data.py) → fixed G6 reply, referral to customer service.
+3. Recommendation pre-check (src/router/recommendation.py) → `decline` path below.
+4. Out of scope (src/out_of_scope.py, CSS-34) → fixed referral with a summary (G13).
+5. Router (Apertus 8B, CSS-20): abstain or `clarify` → fixed clarifying question (G10);
+   `emergency` → medical reply; `decline` → answer call with the no-recommendation brief;
+   `answer` → calculator inputs (Apertus 8B, JSON) → `src/calculator.py` → answer call.
+6. Answer call (Apertus 70B, `LLM_NAME`): whole knowledge base + src/prompts/answer_correctness.md +
+   src/prompts/answer.md, JSON out. The app adds the calculation table and the source titles.
+7. Certainty gate (src/certainty.py, CSS-33) and post-checks (src/guardrails.py, CSS-44): one
+   regeneration with the failed checks named, then the fixed template.
+
+The model is only called through `Llm` (OpenAI-compatible chat completions), so tests inject a fake.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from src.calculator import run_tool
+from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
+from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
+from src.knowledge_base import build_context, load_sources
+from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
+from src.router import RouterError, route
+from src.router.medical import check_medical, medical_reply
+from src.router.recommendation import check_recommendation
+from src.safe_templates import HANDOVER_CONTACT, base_language, template
+from src.sources import cite
+from src.stt.amounts import extract_amounts
+from src.stt.personal_data import detect_personal_data
+
+PROMPT_FILE = Path(__file__).parent / "prompts" / "answer.md"
+Message = dict[str, str]
+
+# Sources for the fixed medical replies: telemedicine number and 144 (CSS-28).
+_MEDICAL_SOURCES = {
+    "de": ("css-kontakt-medizinischer-rat", "notfall-144"),
+    "fr": ("css-fr-contact", "notfall-fr-144"),
+    "it": ("css-it-contatto", "notfall-it-144"),
+}
+_CONTACT_SOURCE = {"de": "css-kontakt-medizinischer-rat", "fr": "css-fr-contact", "it": "css-it-contatto"}
+_PD_SUMMARY = {
+    "de": "Ich habe eine Frage zu meiner eigenen Rechnung oder Abrechnung.",
+    "fr": "J'ai une question sur ma propre facture ou mon décompte.",
+    "it": "Ho una domanda sulla mia fattura o sul mio conteggio.",
+}
+_STEP_LABELS = {
+    "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
+    "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
+    "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
+}
+_DECLINE_BRIEF = (
+    "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. First "
+    "sentence: say that you cannot recommend which one fits. Then at most 4 neutral factors from the "
+    "sources, one short sentence each, as lines starting with '- '. Then name the official "
+    "Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277 for personal advice."
+)
+
+ANSWER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "answer_text": {"type": "string"},
+        "sources": {"type": "array", "items": {"type": "string"}},
+        "assumptions": {"type": "array", "items": {"type": "string"}},
+        "uncertainty": {"type": ["string", "null"]},
+        "not_covered": {"type": "boolean"},
+    },
+    "required": ["answer_text", "sources", "not_covered"],
+}
+CALC_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "needs_calculation": {"type": "boolean"},
+        "bill": {"type": ["number", "null"]},
+        "deductible": {"type": ["number", "null"]},
+        "deductible_used": {"type": ["number", "null"]},
+        "copay_used": {"type": ["number", "null"]},
+        "is_child": {"type": "boolean"},
+    },
+    "required": ["needs_calculation", "bill", "deductible"],
+}
+_CALC_PROMPT = (
+    "Extract calculator inputs from the caller's question about a Swiss health insurance bill. "
+    "needs_calculation is true only if the caller wants to know how much of a bill they or the "
+    "insurance pay. Copy only amounts the caller said (in CHF, as numbers); use null for anything "
+    "not said. Never guess. bill = the bill amount, deductible = the chosen Franchise, "
+    "deductible_used = Franchise already paid this year, copay_used = Selbstbehalt already paid. "
+    "is_child true only if the caller says the bill is for a child. Output only the JSON object."
+)
+
+
+# --- model access ------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Llm:
+    """OpenAI-compatible chat completions on the Apertus gateway (LLM_* variables, .env)."""
+
+    base_url: str
+    api_key: str
+    model: str  # answer model, LLM_NAME (70B)
+    fast_model: str  # extraction model, LLM_NAME_FAST (8B)
+    timeout_s: float = 60.0
+
+    @classmethod
+    def from_env(cls) -> Llm:
+        try:
+            from dotenv import load_dotenv
+
+            load_dotenv()
+        except ImportError:  # pragma: no cover
+            pass
+        env = os.environ
+        base_url, model = env.get("LLM_BASE_URL", "").strip(), env.get("LLM_NAME", "").strip()
+        if not base_url or not model:
+            raise RouterError("LLM_BASE_URL and LLM_NAME must be set (docs/setup-inference.md)")
+        return cls(base_url, env.get("LLM_API_KEY", "").strip(), model,
+                   env.get("LLM_NAME_FAST", "").strip() or model, float(env.get("ANSWER_TIMEOUT_S", "60")))
+
+    def json(self, messages: list[Message], schema: dict, *, fast: bool = False, max_tokens: int = 700) -> dict:
+        payload = {
+            "model": self.fast_model if fast else self.model,
+            "messages": messages,
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "structured_outputs": {"json": schema},  # vLLM on the gateway (same key as the router's "choice")
+        }
+        if not self.api_key:
+            raise RouterError("LLM_API_KEY is not set (see docs/setup-inference.md)")
+        try:
+            response = httpx.post(
+                self.base_url.rstrip("/") + "/chat/completions",
+                json=payload,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                timeout=self.timeout_s,
+            )
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        except (httpx.HTTPError, KeyError, IndexError) as error:
+            raise RouterError(f"answer call failed: {error}") from error
+        return parse_json(content)
+
+    def json_call(self, messages: list[Message], schema: dict, fast: bool) -> dict:
+        return self.json(messages, schema, fast=fast)
+
+
+# (messages, schema, fast) -> parsed JSON. Replace in tests.
+JsonCall = Callable[[list[Message], dict, bool], dict]
+
+
+def parse_json(content: str) -> dict:
+    """The object in a model reply; tolerates ```json fences and text around it."""
+    match = re.search(r"\{.*\}", content or "", re.S)
+    if not match:
+        return {}
+    try:
+        value = json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+@lru_cache(maxsize=1)
+def _system_prompt() -> str:
+    return "\n\n".join([
+        correctness_prompt(),
+        PROMPT_FILE.read_text(encoding="utf-8"),
+        "# Sources\n\n" + build_context(load_sources()),
+    ])
+
+
+# --- fixed replies -----------------------------------------------------------------------------
+def _fixed(route_: str, text: str, lang: str, language: str, source_ids: Sequence[str], rules: list[str],
+           handover: dict | None = None) -> dict:
+    return {
+        "route": route_,
+        "language": language,
+        "answer_text": text,
+        "calculation": [],
+        "assumptions": [],
+        "sources": cite(source_ids),
+        "uncertainty": None,
+        "handover": handover,
+        "guardrails_triggered": rules,
+        "not_sure_reasons": [],
+    }
+
+
+def _medical(severity: str, lang: str, language: str) -> dict:
+    sources = _MEDICAL_SOURCES[lang]  # both replies name the telemedicine number and 144
+    return _fixed("medical_referral", medical_reply(severity, lang), lang, language, sources, ["G2"])
+
+
+def _personal_data(lang: str, language: str) -> dict:
+    handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
+    return _fixed("handover", template("personal_data", lang), lang, language, [_CONTACT_SOURCE[lang]], ["G6", "G9"],
+                  handover)
+
+
+def _not_sure(reason: Reason, behaviour: str, language: str) -> dict:
+    return safe_reply(assess(_signals_for(reason, behaviour)), language)
+
+
+def _signals_for(reason: Reason, behaviour: str) -> Signals:
+    if reason is Reason.ROUTER_UNSURE:
+        return Signals(behaviour=behaviour, router_abstained=True)
+    if reason is Reason.CALCULATOR_INPUT:
+        return Signals(behaviour=behaviour, calculator_result={"error": "input"})
+    return Signals(behaviour="handover", post_check_failures=2)
+
+
+# --- calculator --------------------------------------------------------------------------------
+def calculator_inputs(text: str, llm: JsonCall) -> dict | None:
+    """Calculator arguments from the caller's words, or None if no calculation is asked for.
+
+    Returns {"error": ...} when a calculation is asked but an input is missing or was not said by
+    the caller (G4: never compute with guessed values, G10: ask instead).
+    """
+    data = llm([{"role": "system", "content": _CALC_PROMPT},
+                {"role": "user", "content": f"<caller>\n{text}\n</caller>"}], CALC_SCHEMA, True)
+    if not data.get("needs_calculation"):
+        return None
+    said = all_numbers(text) | {Decimal(str(a)).normalize() for a in extract_amounts(text)}
+    args: dict[str, Any] = {}
+    for key in ("bill", "deductible", "deductible_used", "copay_used"):
+        value = data.get(key)
+        if value is None:
+            continue
+        if Decimal(str(value)).normalize() not in said:
+            return {"error": f"{key} {value} was not said by the caller"}
+        args[key] = value
+    if "bill" not in args or "deductible" not in args:
+        return {"error": "bill or deductible missing"}
+    if data.get("is_child"):
+        args["is_child"] = True
+    return args
+
+
+def calculation_table(calc: dict, lang: str) -> list[dict]:
+    labels = _STEP_LABELS[lang]
+    keys = ("deductible_part", "copay_part", "insured_pays", "insurer_pays")
+    return [{"step": label, "chf": _num(calc[key])} for label, key in zip(labels, keys)]
+
+
+def _num(value: str) -> int | float:
+    d = Decimal(value)
+    return int(d) if d == d.to_integral() else float(d)
+
+
+# --- the answer call ---------------------------------------------------------------------------
+def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None) -> list[Message]:
+    parts = [f"<caller language=\"{language}\">\n{text}\n</caller>"]
+    if calc:
+        parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
+    if brief:
+        parts.append(brief)
+    if hint:
+        parts.append(hint)
+    return [{"role": "system", "content": _system_prompt()}, {"role": "user", "content": "\n\n".join(parts)}]
+
+
+def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
+           hint: str | None, english: bool) -> dict:
+    brief = _DECLINE_BRIEF if behaviour == "no_recommendation" else None
+    data = llm(_answer_messages(text, language, calc, brief, hint), ANSWER_SCHEMA, False)
+    cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
+    signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
+                      not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
+    verdict = assess(signals)
+    if not verdict.certain:
+        return safe_reply(verdict, language)
+    answer_text = data["answer_text"].strip()
+    if english:
+        answer_text += " " + english_note()
+    route_ = {"no_recommendation": "recommendation_redirect"}.get(behaviour, "calculate" if calc else "explain")
+    return {
+        "route": route_,
+        "language": language,
+        "answer_text": answer_text,
+        "calculation": calculation_table(calc, lang) if calc else [],
+        "assumptions": list(data.get("assumptions") or []),
+        "sources": cite(cited),
+        "uncertainty": data.get("uncertainty"),
+        "handover": None,
+        "guardrails_triggered": ["G1"] if behaviour == "no_recommendation" else [],
+        "not_sure_reasons": [],
+    }
+
+
+# --- one turn ----------------------------------------------------------------------------------
+def respond(
+    text: str,
+    language: str | None = None,
+    history: Sequence[Message] | None = None,
+    *,
+    llm: JsonCall | None = None,
+    router: Callable[..., Any] = route,
+) -> dict:
+    """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
+
+    `language` is a hint (UI language or detected dialect, e.g. "de-CH-VS"); the language of the
+    text wins when it is clearly French, Italian or German. Raises RouterError when Apertus is not
+    reachable (the HTTP endpoint answers 502).
+    """
+    if not text or not text.strip():
+        raise ValueError("text must not be empty")
+    english = detect_english(text)
+    detected = detect_language(text)
+    if english:
+        language = "de"
+    elif detected and base_language(language) != detected:
+        language = detected
+    language = language or "de"
+    lang = base_language(language)
+    record: dict[str, Any] = {"calculator_output": None, "retrieved_sources": None, "router": None}
+
+    def done(answer: dict) -> dict:
+        record["answer"] = check_answer(answer, None, record["calculator_output"], text, language)
+        return record
+
+    if hit := check_medical(text):
+        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language))
+    if detect_personal_data(text):
+        return done(_personal_data(lang, language))
+    behaviour = "no_recommendation" if check_recommendation(text) else None
+    if behaviour is None and (scope := check_out_of_scope(text)):
+        return done(out_of_scope_reply(scope, language))
+
+    call = llm or Llm.from_env().json_call
+    if behaviour is None:
+        result = router(text, history)
+        record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
+        if result.abstain:
+            return done(_not_sure(Reason.ROUTER_UNSURE, "clarify", language))
+        if result.label == "clarify":
+            return done(_fixed("clarify", template("clarify_amounts", lang), lang, language, [], ["G10"]))
+        if result.label == "emergency":
+            return done(_medical("medical", lang, language))
+        behaviour = "no_recommendation" if result.label == "decline" else "answer"
+
+    calc = None
+    if behaviour == "answer":
+        args = calculator_inputs(text, call)
+        if args is not None:
+            calc = args if "error" in args else run_tool(args)
+            record["calculator_output"] = calc
+            if "error" in calc:
+                return done(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language))
+
+    record["answer"] = answer_with_fallback(
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english),
+        calculator_output=calc,
+        transcript=text,
+        input_language=language,
+    )
+    return record
+
+
+def respond_for_eval(text: str, language: str | None = None) -> dict | None:
+    """Pipeline hook for src.guardrail_eval: `--pipeline src.answer:respond_for_eval`."""
+    return respond(text, language)
+
+
+__all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "respond", "respond_for_eval"]

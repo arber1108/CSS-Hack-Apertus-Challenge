@@ -70,6 +70,24 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "quest'anno? Altrimenti posso mostrarle anche un esempio generale."
         ),
     },
+    # G6: the caller offers or reads out personal data (guardrails.md section 6; IT translated, needs a check).
+    "personal_data": {
+        "de": (
+            "Bitte lesen Sie mir Ihre Versichertennummer und Ihre Rechnungsdaten nicht vor. Ich habe "
+            "keinen Zugriff auf persönliche Abrechnungen und speichere nichts. Ihre Abrechnungen sehen "
+            "Sie in der myCSS-App; bei Fragen zu Ihrer Rechnung hilft der Kundenservice unter 0844 277 277."
+        ),
+        "fr": (
+            "Merci de ne pas me lire votre numéro d'assuré ni les données de votre facture. Je n'ai pas "
+            "accès aux décomptes personnels et je n'enregistre rien. Vos décomptes sont dans l'app myCSS ; "
+            "pour une question sur votre facture, le service clientèle répond au 0844 277 277."
+        ),
+        "it": (
+            "La prego di non leggermi il suo numero d'assicurato né i dati della fattura. Non ho accesso "
+            "ai conteggi personali e non salvo nulla. I suoi conteggi sono nell'app myCSS; per domande "
+            "sulla fattura il servizio clienti risponde allo 0844 277 277."
+        ),
+    },
 }
 
 # Summary the caller can take along to customer service (G9). Generic on purpose: no personal
