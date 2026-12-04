@@ -38,7 +38,7 @@ Neben dem Standardmodell gibt es alternative Modelle mit tieferer Prämie bei gl
 - Hausarzt-Modell: Erster Kontakt ist die gewählte Anlaufstelle (Hausarzt-Praxis, telemedizinische Hausarzt-Praxis oder regionales Gesundheitszentrum).
 - HMO-Modell: Erster Kontakt ist die Arztpraxis, die Sie aus einem Ärztenetz wählen.
 - Telmed: Erster Kontakt ist die Well-App oder das telemedizinische Beratungszentrum.
-- Multimed: Erster Kontakt ist die Multimed-Praxis, das telemedizinische Beratungszentrum oder die Well-App; CHF 300 weniger Selbstbehalt.
+- Multimed: Erster Kontakt ist die Multimed-Praxis, das telemedizinische Beratungszentrum oder die Well-App. Der ordentliche Selbstbehalt ist für Erwachsene gegenüber der gesetzlichen Grenze um CHF 300, für Kinder um CHF 150 reduziert; siehe `css-multimed-kostenbeteiligung`.
 
 Bei allen Modellen: direkt zum Augenarzt, zur Frauenärztin oder Hebamme.
 
@@ -52,13 +52,13 @@ Sie können Ihre gewählte Franchise jedes Jahr ändern, unabhängig von Ihrer K
 
 ## Wann bezahlt man Selbstbehalt?
 
-Ist der Franchisebetrag erreicht, beteiligt sich Ihre Krankenkasse an allen weiteren Kosten. Sie zahlen dann noch den Selbstbehalt und den Spitalbeitrag. Zusammen nennt man das Kostenbeteiligung. Der Selbstbehalt der Grundversicherung ist bei allen Krankenkassen gleich.
+Ist der Franchisebetrag erreicht, beteiligt sich Ihre Krankenkasse an den weiteren gedeckten Kosten. Sie zahlen dann noch den Selbstbehalt und gegebenenfalls den Spitalbeitrag. Zusammen nennt man das Kostenbeteiligung. Der gesetzliche ordentliche Selbstbehalt ist gleich geregelt; besondere Versicherungsmodelle können abweichende Bedingungen haben.
 
 Erwachsene: 10% bis zu einem Betrag von maximal CHF 700. Kinder: 10% bis zu einem Betrag von CHF 350.
 
-Mit Multimed profitieren Sie von einem reduzierten Selbstbehalt von max. CHF 400. Für Kinder ist der maximale Betrag immer CHF 350.
+Im Modell Multimed beträgt die Grenze des ordentlichen Selbstbehalts laut der spezifischen CSS-Kundeninformation CHF 400 für Erwachsene und CHF 200 für Kinder; siehe `css-multimed-kostenbeteiligung`. Für Arzneimittel und mehrere Kinder gelten zusätzliche Bedingungen.
 
-Kinder bis 18 Jahre und Erwachsene in Ausbildung bis 25 Jahre bezahlen keinen Selbstbehalt auf ihren Spitalaufenthalt.
+Kinder bis 18 Jahre und junge Erwachsene bis 25 Jahre in Ausbildung bezahlen keinen täglichen Spitalbeitrag. Franchise und ordentlicher Selbstbehalt auf gedeckte stationäre Behandlungen sind davon zu unterscheiden.
 
 ## Welche Zahlungen übernimmt die Krankenkasse?
 

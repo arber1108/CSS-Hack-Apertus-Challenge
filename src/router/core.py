@@ -26,6 +26,7 @@ import httpx
 
 from src.router.config import RouterConfig
 from src.router.errors import RouterError
+from src.router.inputs import check_inputs
 from src.router.medical import check_medical
 from src.router.recommendation import check_recommendation
 
@@ -263,6 +264,25 @@ def route(
                 "eigenen Situation ist eine Bitte um eine persönliche Empfehlung." if want else None
             ),
             rule={"name": "recommendation", "matched": list(rec.matched), "reply": None},
+        )
+    if config.input_rules and (inp := check_inputs(text)):
+        want = config.explain if explain is None else explain
+        return RouterResult(
+            label="clarify",
+            raw_label="clarify",
+            probabilities={k: 1.0 if k == "clarify" else 0.0 for k in LABELS},
+            confidence=1.0,
+            margin=1.0,
+            abstain=False,
+            reason="input_rule",
+            model="rule:inputs",
+            latency_ms=0,
+            thresholds={"min_confidence": config.min_confidence, "min_margin": config.min_margin},
+            explanation=(
+                f"Feste Regel vor dem Modell ({inp.rule_id}): «" + "», «".join(inp.matched) + "» lässt sich so "
+                "nicht berechnen, deshalb wird nachgefragt." if want else None
+            ),
+            rule={"name": "inputs", "id": inp.rule_id, "check": inp.name, "matched": list(inp.matched), "reply": inp.reply},
         )
     messages = build_messages(text, history, prompt, config.history_turns)
     payload = build_payload(messages, config.model)

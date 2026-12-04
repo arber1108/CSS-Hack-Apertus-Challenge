@@ -12,7 +12,10 @@
 | AD4 | Input flow: one deterministic guardrail (medical emergency), Apertus 8B once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | accepted | 2026-12-04 | Fast and testable, only Apertus at runtime; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor) |
 | AD5 | Chat UI as an Angular Elements Web Component `<css-voicebot>`, talking to the backend through one swappable `ChatBackend` | accepted | 2026-12-04 | Embeds in myCSS (Angular / Ionic) and any page with one tag; Node needed to build; Angular runtime shipped inside the bundle |
 | AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch; **router model: Apertus 8B** (decided 4 Dec, 70B one switch away), deterministic medical and recommendation pre-checks before the model | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; thresholds are first guesses until tuned (CSS-21); the rule lists need extending with real wordings |
-| AD7 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD7 | CI/CD: GitHub Actions, one environment (`main`), one Docker image in GHCR, no Kubernetes, no deploy target | accepted | 2026-12-04 | Every push is tested and every commit on `main` gives a pullable image; nothing is hosted, the demo runs on a Mac |
+| AD8 | Conversation context (CSS-27): the widget keeps the chat in the browser and sends the **last 5 exchanges** with each question; the answer pipeline puts them into the answer prompt and the calculator-input prompt as context; the server stores nothing (CSS-30) | accepted | 2026-12-04 | Follow-up questions work ("und mindestens?"). Measured: the history adds ~3.4k characters to a ~43k-character answer prompt (~8 %, at most 6k with turns cut at 600 characters). Earlier bot answers are not sources; amounts count only if the caller said them; caller turns with personal data are replaced before the model call. A summary instead of raw turns is left for later |
+| AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged; the eval shows what a runtime check would catch and cost (70B vs 8B) before anyone moves it into the live path |
+| AD10 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -158,14 +161,57 @@
   but **Arber decided on the 8B (4 Dec, 15:47)**: same accuracy, about 3 times faster, no extra
   70B call per turn. The 8B's two costly mistakes (implicit recommendation questions) are covered by
   the deterministic recommendation rule (`src/router/recommendation.py`, switch off with
-  `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. Switching to the 70B:
+  `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. A third rule (`src/router/inputs.py`,
+  guardrails G10-R1..R4, `ROUTER_INPUT_RULES=false`) sends uncomputable numbers (invalid Franchise,
+  contradiction, missing bill or Franchise) to `clarify`; with it the 8B routes all 72 synthetic text
+  cases and all 10 CSS cases correctly (4 Dec, CSS-47). Switching to the 70B:
   `ROUTER_MODEL=apertus-v1-5-70b` ([router-evaluation.md](../router-evaluation.md)).
 - **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
   the model needs `ROUTER_MODEL` only. The 8B is the router (decided 4 Dec); accuracy and latency of both
   models are in [router-evaluation.md](../router-evaluation.md). The keyword rules need extending with real
   wordings, and the abstain thresholds are unproven (they never fired).
+## AD7 — CI/CD: GitHub Actions, one environment, one image in GHCR
 
-## AD7 — **TODO**
+- **Context:** the team pushes to `main` often under a hard deadline (Sat 14:30); a broken
+  `main` must show up within minutes, and judges must be able to run the backend. The live demo
+  runs natively on a Mac with MLX (AD3); Docker on macOS cannot use the Apple GPU.
+- **Options considered:** dev/staging/prod environments with deploy jobs (no host to deploy
+  to, and more config than the team can maintain in two days); Kubernetes (one container and one
+  demo do not need it); Docker Hub or another registry (needs extra secrets); no image at all
+  (judges would have to build 3 GB themselves).
+- **Decision:** GitHub Actions on every push to `main` and every pull request (§7.4). One
+  environment: `main`, one image, no GitHub Environments, no Kubernetes, no deploy step. "CD"
+  ends at an image in GHCR (`ghcr.io/arber1108/css-hack-apertus-challenge`, tags: commit SHA and
+  `latest`), pushed with the built-in `GITHUB_TOKEN` only, only from `main`. CI never runs the
+  real STT model (CPU-only runners). Optimisation order: security, then fast CI, then low
+  runtime overhead.
+- **Consequences:** the image is a portable, reproducible build, not the demo path; on a
+  CPU-only host it answers in about 15 s per question (AD3). The GHCR package must be made public
+  once by hand. A docs-only change publishes no new image, so `latest` can lag behind `main` by
+  docs commits.
+
+## AD9 — Fact-check call in the eval only
+
+- **Context:** CSS-33 wants every answer 100 % correct; the post-checks (CSS-44) are regexes and
+  cannot tell whether a sentence is supported by its source. CSS-35 asked whether separate Apertus
+  calls (answer, fact checker, guardrail checks) are feasible. One answer turn already takes
+  10–15 s (router 8B, calculator input 8B, answer 70B), above the 8 s goal (A8).
+- **Options considered:** (1) fact check live on every answer: catches unsupported sentences, but
+  adds one more 70B call per answer; (2) fact check in the eval only; (3) separate guardrail calls
+  for "no recommendation" / "no medical advice": dropped, the deterministic pre-checks and C-REC /
+  C-MED already cover them without a model call.
+- **Decision:** option 2 (Piri, 4 Dec). `src/fact_check.py` runs after `src.answer.respond`, only on
+  generated texts (`explain`, `calculate`, `recommendation_redirect`), with the cited sources, the
+  calculator result and the caller's words (prompt `src/prompts/fact_check.md`). A disagreement
+  replaces the answer with the handover template (`certainty` reason `fact_check_disagrees`), so
+  the eval scores the gated pipeline; the draft stays in the record. Model by `FACT_CHECK_MODEL`
+  (`70b` default, `8b`).
+- **Consequences:** no live latency cost. The run reports flagged cases and the extra latency per
+  call (`uv run python -m src.fact_check <run.json>`). Measured: **TODO** after the first run
+  (cases flagged, mean latency 70B / 8B). Moving it live is one call in `src/answer.py` if the
+  numbers justify it before the Sat 11:30 freeze.
+
+## AD10 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.

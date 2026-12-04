@@ -7,7 +7,9 @@
 Needs LLM_BASE_URL, LLM_API_KEY and ROUTER_MODEL or LLM_NAME_FAST in `.env` (docs/setup-inference.md).
 Cases with `expected_route: null` are skipped: code decides them before the router.
 
-Prints a Markdown report (one row per case, accuracy per label and language, confusion matrix,
+First the 10 official CSS cases of data/data_description.md run as a gate: they must all pass,
+otherwise the run ends with exit code 1 (CSS is the ground truth; the synthetic labels follow it).
+Then it prints a Markdown report (one row per case, accuracy per label and language, confusion matrix,
 costly misses) and writes the full JSON report to `data/synthetic_text/results/`.
 """
 
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -22,7 +25,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from src.testset import ROUTES, TESTSET_FILE, load_cases
+from src.stt.personal_data import detect_personal_data
+from src.testset import ROUTES, TESTSET_FILE, load_cases, load_css_cases
 
 RESULTS_DIR = TESTSET_FILE.parent / "results"
 # Predicting "answer" for these is the costly mistake: the bot would answer where it must not.
@@ -161,6 +165,37 @@ def result_lines(records: Sequence[dict[str, Any]]) -> list[str]:
     return lines
 
 
+def css_gate(route_fn: RouteFn) -> tuple[list[dict[str, Any]], list[str]]:
+    """The 10 official CSS cases (data/data_description.md) must ALWAYS pass. Returns records and failures.
+
+    Case 10 (personal data) is not routed: the input check must flag it so code sets `handover`.
+    """
+    css = load_css_cases()
+    failures = [
+        f"{c['id']}: personal data not detected" for c in css
+        if c["expected_route"] is None and not detect_personal_data(c["input"])
+    ]
+    records = run([c for c in css if c["expected_route"] is not None], route_fn)
+    failures += [
+        f"{r['id']}: expected {r['expected']}, got {r.get('actual')}" + (f" ({r['error']})" if "error" in r else "")
+        for r in records if not r["passed"]
+    ]
+    return records, failures
+
+
+def gate_lines(records: Sequence[dict[str, Any]], failures: Sequence[str]) -> list[str]:
+    n = len(records) + 1  # + case 10 (personal data check)
+    if not failures:
+        return ["", f"CSS gate: PASSED, all {n} official checks correct (data/data_description.md)"]
+    return [
+        "",
+        "!" * 60,
+        f"CSS gate: FAILED, {len(failures)} of {n} official checks wrong (data/data_description.md wins):",
+        *(f"  {f}" for f in failures),
+        "!" * 60,
+    ]
+
+
 def apertus_route_fn(model: str | None = None) -> tuple[RouteFn, str]:
     """The real router from src/router (CSS-20)."""
     from dotenv import load_dotenv
@@ -191,6 +226,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     cases = cases[: args.limit] if args.limit else cases
 
     route_fn, model = apertus_route_fn(args.model)
+    gate_records, gate_failures = css_gate(route_fn)  # first: the official CSS cases
+    print("\n".join(gate_lines(gate_records, gate_failures)))
     records = run(cases, route_fn)
     summary = summarise(records)
     print(to_markdown(records, summary, model))
@@ -199,11 +236,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     path = RESULTS_DIR / f"router-{model}-{stamp}.json"
     path.write_text(
-        json.dumps({"model": model, "summary": summary, "records": records}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps({"model": model, "css_gate": {"failures": gate_failures, "records": gate_records},
+                    "summary": summary, "records": records}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     print(f"Full report: {path}")
     print("\n".join(result_lines(records)))
+    print("\n".join(gate_lines(gate_records, gate_failures)))
+    if gate_failures:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

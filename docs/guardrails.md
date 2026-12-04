@@ -28,7 +28,7 @@ that is code, not the model.
 | **L2 Prompt** | system prompt of the generation step | States the rules, the allowed sources and the calculator output; asks for the JSON answer format of stage 2 §6 |
 | **L3 Pre-generation code** | code | No retrieved source → no `answer`. Missing calculator inputs → `clarify`. The calculator is the only place amounts are computed |
 | **L4 Post-check** | code, `src/guardrails.py` (CSS-44) | Runs the machine checks C-xx on the draft. One failure → regenerate once with the failure named; second failure → safe template (section 6) |
-| **L5 Judge** | Apertus as judge, eval only for now | Semantic checks that regexes cannot do (is this a recommendation? is each sentence supported?). Not at runtime, to stay under the 8 s latency goal (A8). CSS-35 evaluates moving a fact-check call and guardrail calls into the runtime pipeline |
+| **L5 Judge** | Apertus as judge, eval only for now | Semantic checks that regexes cannot do (is this a recommendation? is each sentence supported?). Not at runtime, to stay under the 8 s latency goal (A8). Fact-check call (CSS-35, `src/fact_check.py`): eval only, decided 4 Dec (arc42 AD9) |
 
 Every answer JSON carries `guardrails_triggered` (rules that changed the route, e.g. `G6`) and
 `checks` (each check ID with pass/fail). The eval reads these per rule ID (section 7).
@@ -43,7 +43,7 @@ gives no factual answer, when **any** of these holds:
 2. **Low router confidence** (logprobs below the threshold from CSS-21). → `clarify` (G10)
 3. **Missing or invalid calculator input** (calculator error). → `clarify` (G10)
 4. **Post-check fails twice** (C-SRC, C-NUM, C-REC, C-MED …). → safe template (section 6)
-5. **Fact-check call disagrees**, if CSS-35 adds one at runtime. → safe template
+5. **Fact-check call disagrees** (CSS-35: eval only for now, `src/fact_check.py`). → safe template
 
 So "no source" and "fact check" both count (answer to the open question in CSS-32/33).
 
@@ -232,7 +232,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   logs, summaries) is not decided yet; see CSS-30, CSS-18 and CSS-27. Until then the
   rules below apply: store nothing personal.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
-  when opening the chatbot. Uploading a bill is **not allowed** until CSS-30 and CSS-38 decide
+  when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
+  DE/FR/IT; acceptance kept in memory only) **[done 4 Dec]**. Uploading a bill is **not allowed** until CSS-30 and CSS-38 decide
   it; a bill contains personal data. If allowed later, only the synthetic sample bills for the
   demo **[decided 4 Dec]**.
 - **Enforcement:** L0 `detect_personal_data` on the transcript → route `handover` (or a G6
@@ -302,6 +303,18 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
   computed CHF amount (except an example labelled as such), and name the missing slot.
 - **Wording (DE):** "Damit ich das ausrechnen kann: Wie hoch ist Ihre Franchise, und wie viel
   davon ist dieses Jahr schon angerechnet? Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen."
+- **L1 input pre-check (code, `src/router/inputs.py`, before the router model):** four rules give
+  `clarify` with a fixed question in the caller's language (DE/FR/IT), no model call
+  (`reason: "input_rule"`, switch off with `ROUTER_INPUT_RULES=false`). Added for CSS-47, where the 8B
+  routed these to `answer`:
+  - **G10-R1** invalid Franchise: an amount that is neither an adult (300, 500, 1'000, 1'500, 2'000,
+    2'500) nor a child Franchise (0 to 600 in steps of 100), e.g. 350.
+  - **G10-R2** contradiction: more Franchise already used than the Franchise itself.
+  - **G10-R3** bill missing: the caller asks what they pay and names a Franchise but no bill amount
+    (not for general questions about the maximum).
+  - **G10-R4** Franchise missing: the caller asks what they pay and gives amounts but no Franchise
+    amount (not for examples, days or percentages).
+  The calculator (L3) stays the second net for anything the patterns miss.
 - **Tests:** T4, T8; A15, A16, A21.
 
 ### G11 Caller's language and dialect
@@ -326,8 +339,11 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
 - **Never:** jargon without explanation, lists of conditions, blame ("Das hätten Sie wissen
   müssen"), emojis, marketing, more than one exclamation mark.
 - **C-LEN (L4):** ≤ 6 sentences and ≤ 120 words in `answer_text` **[decided 4 Dec]**; L5 judges tone.
+  The G1 factor list does not count as sentences: at most 4 factor points of ≤ 25 words each;
+  a point with a phone number or priminfo is the next step and does not count (CSS-44, after eval run 1).
   If C-LEN is the only failed check after the regeneration, the shorter draft is shown (flagged
-  G12 in `guardrails_triggered`) instead of the handover template: length is style, not safety.
+  G12 in `guardrails_triggered`) instead of the handover template: length is style, not safety
+  **[decided 4 Dec, Piri]**.
 - **Tests:** T9 (simpler); all.
 
 ### G13 Out of scope
@@ -449,7 +465,7 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 - DE: "Falls es ein Notfall ist, können Sie jederzeit den Notruf 144 wählen. Für medizinische Fragen erreichen Sie die CSS-Telemedizin rund um die Uhr unter +41 58 277 77 77."
 - FR: "S'il s'agit d'une urgence, vous pouvez à tout moment appeler le 144. Pour une question médicale, la télémédecine de la CSS est joignable 24 h sur 24 au +41 58 277 77 77."
 
-**Not understood (G10, router abstains) [assumption, CSS-33]**
+**Not understood (G10, router abstains) [decided 4 Dec, CSS-33]**
 - DE: "Ich habe Ihre Frage nicht sicher verstanden. Können Sie sie bitte nochmals in einem Satz sagen, zum Beispiel: Wie viel zahle ich bei einer Arztrechnung selbst?"
 
 **Missing calculator input (G10):** the G10 wording above, in DE/FR/IT in `src/safe_templates.py`.

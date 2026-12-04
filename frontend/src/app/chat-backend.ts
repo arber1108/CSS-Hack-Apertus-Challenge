@@ -57,7 +57,20 @@ export interface ChatContext {
   lang: Lang;
   /** Base URL of the FastAPI backend, '' = same origin. Set via the `api-base` attribute. */
   apiBase: string;
+  /**
+   * Earlier turns of this chat, oldest first (CSS-27: the last 5 exchanges). Kept only in the
+   * browser; the server stores nothing (CSS-30).
+   */
+  history?: HistoryTurn[];
 }
+
+export interface HistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** Exchanges (user + bot) sent with each question (CSS-27, decided 4 Dec). */
+export const HISTORY_EXCHANGES = 5;
 
 export const CHAT_BACKEND = new InjectionToken<ChatBackend>('CHAT_BACKEND');
 

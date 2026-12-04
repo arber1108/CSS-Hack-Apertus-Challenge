@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { BotReply, CHAT_BACKEND, ChatInput } from './chat-backend';
+import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { Recorder } from './recorder';
 
@@ -49,6 +49,10 @@ export class Voicebot implements OnDestroy {
   readonly lang = input('de');
   /** Attribute `api-base`: URL of the FastAPI backend, empty = same origin. */
   readonly apiBase = input('');
+  /** Attribute `terms-url`: link to the terms of use. Empty = placeholder text in the banner (CSS-38). */
+  readonly termsUrl = input('');
+  /** Attribute `privacy-url`: link to the privacy policy. Empty = placeholder text in the banner (CSS-38). */
+  readonly privacyUrl = input('');
   /** Event `dismiss`: the back arrow was pressed (the host app decides what to do). */
   readonly dismiss = output<void>();
 
@@ -59,6 +63,13 @@ export class Voicebot implements OnDestroy {
   protected readonly mode = signal<Mode>('idle');
   protected readonly draft = signal('');
   protected readonly canRecord = Recorder.supported();
+  /**
+   * Consent banner (CSS-38): shown every time the widget opens, nothing can be sent before
+   * "Accept". Kept in memory only (no cookie, no localStorage), so nothing is stored (G6).
+   */
+  protected readonly consented = signal(false);
+  /** Which placeholder text is open in the banner when no URL is configured. */
+  protected readonly legalOpen = signal<'terms' | 'privacy' | null>(null);
   protected readonly chf = chf;
   protected readonly link = safeLink;
 
@@ -82,8 +93,18 @@ export class Voicebot implements OnDestroy {
     this.activeLang.set(lang);
   }
 
+  protected acceptConsent(): void {
+    this.consented.set(true);
+    this.legalOpen.set(null);
+    queueMicrotask(() => this.textInput()?.nativeElement.focus());
+  }
+
+  protected toggleLegal(which: 'terms' | 'privacy'): void {
+    this.legalOpen.update((open) => (open === which ? null : which));
+  }
+
   protected async startRecording(): Promise<void> {
-    if (this.mode() !== 'idle') return;
+    if (this.mode() !== 'idle' || !this.consented()) return;
     try {
       await this.recorder.start();
       this.mode.set('listening');
@@ -111,13 +132,13 @@ export class Voicebot implements OnDestroy {
     const el = event.target as HTMLInputElement;
     const file = el.files?.[0];
     el.value = '';
-    if (!file || this.mode() !== 'idle') return;
+    if (!file || this.mode() !== 'idle' || !this.consented()) return;
     await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file');
   }
 
   protected async submitText(text = this.draft()): Promise<void> {
     const q = text.trim();
-    if (!q || this.mode() !== 'idle') return;
+    if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
     await this.send({ kind: 'text', text: q }, q, 'text');
   }
@@ -129,11 +150,12 @@ export class Voicebot implements OnDestroy {
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
   async send(input: ChatInput, userText: string, via: ChatMessage['via']): Promise<void> {
     this.mode.set('busy');
+    const history = recentHistory(this.messages());
     const user = this.push({ from: 'user', text: userText, via });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, pending: true });
     let reply: BotReply;
     try {
-      reply = await this.backend.send(input, { lang: this.activeLang(), apiBase: this.apiBase() });
+      reply = await this.backend.send(input, { lang: this.activeLang(), apiBase: this.apiBase(), history });
     } catch {
       reply = { text: this.t().offline, error: true };
     }
@@ -153,6 +175,22 @@ export class Voicebot implements OnDestroy {
     this.messages.update((list) => [...list, msg]);
     return msg;
   }
+}
+
+/**
+ * The last finished exchanges of the chat as `{role, content}`, oldest first (CSS-27).
+ * Pending and failed bot bubbles are left out, and so is the user turn they belong to.
+ */
+export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHANGES): HistoryTurn[] {
+  const turns: HistoryTurn[] = [];
+  for (let i = 0; i + 1 < messages.length; i++) {
+    const [user, bot] = [messages[i], messages[i + 1]];
+    if (user.from !== 'user' || bot.from !== 'bot' || bot.pending || bot.reply?.error) continue;
+    if (!user.text.trim() || !bot.text.trim()) continue;
+    turns.push({ role: 'user', content: user.text }, { role: 'assistant', content: bot.text });
+    i++;
+  }
+  return exchanges > 0 ? turns.slice(-2 * exchanges) : [];
 }
 
 function formatSeconds(s: number): string {

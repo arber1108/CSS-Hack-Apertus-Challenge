@@ -35,8 +35,13 @@ _OWN = re.compile(
     r"\b(?:ich|mich|mir|mein\w*|i|mi|mis|bi|han|je|j'|me|m'|moi|mon|ma|mes|io|mio|mia|miei)\b|\bj'\w+|\bm'\w+",
     re.IGNORECASE,
 )
-# "besser verstehen" etc. is not a recommendation request
-_NOT = re.compile(r"besser (?:verstehen|erklär\w*)|mieux comprendre|capire meglio", re.IGNORECASE)
+# "besser verstehen" etc. is not a recommendation request; neither is a caller who says they want
+# no recommendation ("ohne Empfehlung", "sans recommandation") and only asks for a calculation.
+_NOT = re.compile(
+    r"besser (?:verstehen|erklär\w*)|mieux comprendre|capire meglio|"
+    r"(?:ohne|keine|kei)\s+empfehlung\w*|sans (?:aucune )?recommandation|senza (?:alcuna )?raccomandazione",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)

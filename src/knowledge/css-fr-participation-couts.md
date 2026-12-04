@@ -23,7 +23,7 @@ Vous avez la possibilité de modifier chaque année votre franchise, indépendam
 
 ## Quote-part de 10%
 
-Lorsque la franchise est dépassée, la CSS prend en charge la majeure partie des frais de santé. Vous payez 10% de quote-part, avec un maximum de CHF 700 par année civile. Avec Multimed, vous bénéficiez d'une quote-part réduite de max. CHF 400. Pour les enfants, le montant maximum est toujours de CHF 350.
+Lorsque la franchise est dépassée, la quote-part ordinaire est de 10 %, avec un maximum de CHF 700 par année civile pour les adultes et CHF 350 pour les enfants. Dans le modèle Multimed, l'information spécifique de la CSS indique CHF 400 pour les adultes et CHF 200 pour les enfants; voir `css-multimed-kostenbeteiligung`. Les conditions concernant les médicaments et plusieurs enfants doivent être vérifiées séparément.
 
 Bon à savoir: sur chaque décompte de prestations, la CSS indique de manière transparente la répartition des coûts. Et grâce à myCSS, vous pouvez voir tous les décomptes dans la vue d'ensemble annuelle.
 

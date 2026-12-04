@@ -31,6 +31,20 @@ Franchise?") has no recommendation word and goes to the model. Wording that the 
 to the model; extend the lists with a positive and a negative test. Order: medical rule, then
 recommendation rule, then the model. Switch off: `ROUTER_RECOMMENDATION_RULES=false`.
 
+## Input pre-check (deterministic, before the model)
+
+`src/router/inputs.py` (guardrails G10-R1 to G10-R4): numbers that cannot be calculated give
+`clarify`, `reason: "input_rule"`, `model: "rule:inputs"`, no model call, and a fixed clarifying
+question in `rule.reply` (DE/FR/IT). R1 invalid Franchise (e.g. 350; children 0 to 600 are valid),
+R2 more Franchise already used than the Franchise, R3 asks what they pay with a Franchise but no
+bill amount, R4 asks what they pay with amounts but no Franchise. Added because the 8B routed these to `answer` on the synthetic text test set
+(CSS-47, t036, t037, t077; R4 for t034, t078 after the prompt change). Order: medical rule, recommendation rule, input rule, then the model.
+Switch off: `ROUTER_INPUT_RULES=false`.
+
+The recommendation rule also skips text where the caller says they want no recommendation
+("ohne Empfehlung", "sans recommandation") and only asks for a calculation; the prompt says a
+what-if calculation for named Franchises is `answer` (CSS-47 t031, guardrails G1).
+
 ## Medical pre-check (deterministic, before the model)
 
 `src/router/medical.py` checks the text with keyword lists (DE, Swiss German as STT spells it, FR,
@@ -99,7 +113,7 @@ probabilities stay untouched. If the second call fails, `explanation` is `null` 
 succeeds. When the router abstained, the sentence says why the turn is unclear. The sentence is the
 model's own reading, not a faithful trace of its computation.
 
-`rule` is `null` unless a deterministic pre-check decided: `{"name": "medical", "severity": "emergency|medical", "matched": [...], "reply": "fixed text"}` or `{"name": "recommendation", "matched": [...], "reply": null}`.
+`rule` is `null` unless a deterministic pre-check decided: `{"name": "medical", "severity": "emergency|medical", "matched": [...], "reply": "fixed text"}` or `{"name": "recommendation", "matched": [...], "reply": null}` or `{"name": "inputs", "id": "G10-R1|R2|R3", "check": "...", "matched": [...], "reply": "fixed question"}`.
 
 `history` is optional (roles `user` and `assistant`, at most 40 turns, the last
 `ROUTER_HISTORY_TURNS` are used). Errors: `422` invalid input, `502` model unreachable or
@@ -143,6 +157,7 @@ or run it as its own small service (starts instantly, no STT model):
 | `ROUTER_HISTORY_TURNS` | `6` | Turns of history shown to the router |
 | `ROUTER_MEDICAL_RULES` | `true` | Medical pre-check before the model |
 | `ROUTER_RECOMMENDATION_RULES` | `true` | Recommendation pre-check before the model |
+| `ROUTER_INPUT_RULES` | `true` | Input pre-check (G10-R1..R4) before the model |
 | `ROUTER_EXPLAIN` | `false` | Add the one-sentence reason by default (second call) |
 
 The thresholds are first guesses until [router-evaluation.md](router-evaluation.md) has a tuned
@@ -175,4 +190,5 @@ is true.
 - `emergency` also covers medical questions (what to take for fever), because the flow answers
   those with the same fixed wording and gives no medical advice (G2).
 - The label for a garbled transcript or contradicting numbers is `clarify` (G10, A16, A21). An
-  invalid Franchise such as 350 (A15) is caught by the calculator, so the router says `answer`.
+  invalid Franchise such as 350 (A15) is now `clarify` too: the input rule G10-R1 catches it before the
+  model (the calculator stays the second net); example r106 was relabelled from `answer`.

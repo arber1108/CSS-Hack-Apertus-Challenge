@@ -136,7 +136,7 @@ def test_models_flag_runs_each_model_and_labels_the_output():
         return fake_response("answer", {"answer": 0.9, "clarify": 0.05, "decline": 0.03, "emergency": 0.02})
 
     config = RouterConfig(api_key="k", base_url="http://gw/v1", model="from-env", medical_rules=False,
-                          recommendation_rules=False)
+                          recommendation_rules=False, input_rules=False)
     for model in ("apertus-v1-5-8b", "apertus-v1-5-70b"):
         records = evaluate("heldout", model, config, transport)
         assert {r["model"] for r in records} == {model}

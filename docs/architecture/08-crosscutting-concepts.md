@@ -77,7 +77,7 @@ and the mentor's answer on test case 10.
 
 | Asset | Version | Role (dev / runtime) | Licence | Where it runs |
 | --- | --- | --- | --- | --- |
-| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option | **TODO** | CSCS, through the Keera Gateway |
+| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option; eval only: fact-check judge, 70B or 8B (`src/fact_check.py`, AD9) | **TODO** | CSCS, through the Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
 | **TODO** | | | | |
@@ -101,6 +101,7 @@ read from a `.env` file in the repo root.
 | `ROUTER_MODEL` | falls back to `LLM_NAME_FAST` (the 8B, decided 4 Dec) | added by us | Router model; set `apertus-v1-5-70b` to switch (AD6) |
 | `ROUTER_MIN_CONFIDENCE`, `ROUTER_MIN_MARGIN` | `0.6`, `0.3` | added by us | Below these the router asks back; first guesses until tuned ([router-evaluation.md](../router-evaluation.md)) |
 | `ROUTER_TIMEOUT_S`, `ROUTER_HISTORY_TURNS` | `20`, `6` | added by us | Timeout of one router call; turns of history shown to it |
+| `ANSWER_HISTORY_EXCHANGES` | `5` | added by us | Earlier exchanges (user + bot) the answer pipeline shows Apertus (AD8, CSS-27); `0` turns it off |
 | `ROUTER_RECOMMENDATION_RULES` | `true` | added by us | Deterministic recommendation pre-check before the router model (G1) |
 | `ROUTER_MEDICAL_RULES` | `true` | added by us | Deterministic medical pre-check before the router model (G2) |
 | `ROUTER_EXPLAIN` | `false` | added by us | One-sentence reason for the label, second model call (demo, debugging) |

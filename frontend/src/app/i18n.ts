@@ -38,6 +38,15 @@ const TEXTS = {
       'Danke. Antworten auf getippte Fragen kommen bald. Im Moment schreibe ich nur Sprachnachrichten auf.',
     micDenied: 'Ich habe keinen Zugriff auf das Mikrofon. Sie können eine Audiodatei hochladen oder tippen.',
     offline: 'Der Server ist nicht erreichbar. Bitte versuchen Sie es später noch einmal.',
+    consentTitle: 'Bevor Sie starten',
+    consentText:
+      'Der Assistent beantwortet allgemeine Fragen zur Kostenbeteiligung. Bitte nennen Sie keine persönlichen Daten. Mit «Akzeptieren» stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu.',
+    consentAccept: 'Akzeptieren',
+    terms: 'Nutzungsbedingungen',
+    privacy: 'Datenschutzerklärung',
+    termsPlaceholder: 'Platzhalter: Hier stehen später die Nutzungsbedingungen der CSS für den Assistenten.',
+    privacyPlaceholder:
+      'Platzhalter: Hier steht später die Datenschutzerklärung der CSS. Der Assistent speichert keine Gesprächsinhalte.',
     newChat: 'Neues Gespräch',
   },
   fr: {
@@ -75,6 +84,15 @@ const TEXTS = {
       'Merci. Les réponses aux questions écrites arrivent bientôt. Pour l’instant, je transcris seulement les messages vocaux.',
     micDenied: 'Je n’ai pas accès au micro. Vous pouvez téléverser un fichier audio ou écrire.',
     offline: 'Le serveur n’est pas joignable. Veuillez réessayer plus tard.',
+    consentTitle: 'Avant de commencer',
+    consentText:
+      'L’assistant répond à des questions générales sur la participation aux coûts. Veuillez ne pas indiquer de données personnelles. En cliquant sur «Accepter», vous acceptez les conditions d’utilisation et la déclaration de protection des données.',
+    consentAccept: 'Accepter',
+    terms: 'Conditions d’utilisation',
+    privacy: 'Protection des données',
+    termsPlaceholder: 'Texte provisoire : les conditions d’utilisation de la CSS pour l’assistant figureront ici.',
+    privacyPlaceholder:
+      'Texte provisoire : la déclaration de protection des données de la CSS figurera ici. L’assistant n’enregistre pas le contenu des conversations.',
     newChat: 'Nouvelle conversation',
   },
   it: {
@@ -111,6 +129,15 @@ const TEXTS = {
       'Grazie. Le risposte alle domande scritte arriveranno presto. Per ora trascrivo solo i messaggi vocali.',
     micDenied: 'Non ho accesso al microfono. Può caricare un file audio o scrivere.',
     offline: 'Il server non è raggiungibile. Riprovi più tardi.',
+    consentTitle: 'Prima di iniziare',
+    consentText:
+      'L’assistente risponde a domande generali sulla partecipazione ai costi. Per favore non indichi dati personali. Con «Accetto» accetta le condizioni d’uso e l’informativa sulla protezione dei dati.',
+    consentAccept: 'Accetto',
+    terms: 'Condizioni d’uso',
+    privacy: 'Protezione dei dati',
+    termsPlaceholder: 'Testo provvisorio: qui figureranno le condizioni d’uso della CSS per l’assistente.',
+    privacyPlaceholder:
+      'Testo provvisorio: qui figurerà l’informativa sulla protezione dei dati della CSS. L’assistente non salva il contenuto delle conversazioni.',
     newChat: 'Nuova conversazione',
   },
 } satisfies Record<Lang, Record<string, string | string[]>>;

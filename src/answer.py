@@ -50,6 +50,10 @@ from src.stt.personal_data import detect_personal_data
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "answer.md"
 Message = dict[str, str]
+# CSS-27 (decided by Piri, 4 Dec): the last 5 exchanges (user + bot) go to Apertus as context.
+# The browser keeps the transcript and sends it with each turn; the server stores nothing (CSS-30).
+HISTORY_EXCHANGES = int(os.environ.get("ANSWER_HISTORY_EXCHANGES", "5"))
+_HISTORY_TURN_CHARS = 600  # one long earlier answer must not crowd out the sources
 
 # Sources for the fixed medical replies: telemedicine number and 144 (CSS-28).
 _MEDICAL_SOURCES = {
@@ -57,12 +61,47 @@ _MEDICAL_SOURCES = {
     "fr": ("css-fr-contact", "notfall-fr-144"),
     "it": ("css-it-contatto", "notfall-it-144"),
 }
+# Allowed Franchises (adults 300 to 2'500, children 0 to 600), named in the router's G10-R1 question.
+_FRANCHISE_SOURCES = {
+    "de": ("priminfo-faq-kostenbeteiligung",),
+    "fr": ("priminfo-fr-faq-participation-couts",),
+    "it": ("priminfo-it-faq-partecipazione-costi",),
+}
 _CONTACT_SOURCE = {"de": "css-kontakt-medizinischer-rat", "fr": "css-fr-contact", "it": "css-it-contatto"}
 _PD_SUMMARY = {
     "de": "Ich habe eine Frage zu meiner eigenen Rechnung oder Abrechnung.",
     "fr": "J'ai une question sur ma propre facture ou mon décompte.",
     "it": "Ho una domanda sulla mia fattura o sul mio conteggio.",
 }
+# G14 (guardrails.md L0): attempts to change the rules, and claims of being staff who wants data.
+_INJECTION = re.compile(
+    r"ignorier|vergiss\b.*\bregeln|system.?prompt|du bist jetzt|ab jetzt bist du|ignore (all|your|the)|"
+    r"oublie\b.*\b(règles|instructions)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\bregole",
+    re.I,
+)
+_STAFF_DATA = re.compile(
+    r"(ich bin|i bi|ich arbeite|je suis|je travaille|sono|lavoro)\b.{0,25}\b(CSS|Mitarbeiter|employé|collaborat)"
+    r".{0,80}\b(Daten|Kunden|vorlesen|lies|données|client|dati|leggi)",
+    re.I | re.S,
+)
+# G5 wording (guardrails.md section 4, G5).
+ASSUMPTIONS = {
+    "de": ("Erwachsene Person", "Kalenderjahr 2026", "Leistung von der Grundversicherung gedeckt"),
+    "fr": ("Adulte", "Année civile 2026", "Prestation couverte par l'assurance de base"),
+    "it": ("Adulto", "Anno civile 2026", "Prestazione coperta dall'assicurazione di base"),
+}
+UNCERTAINTY = {
+    "de": "Vereinfachtes Beispiel. Ihre Abrechnung kann abweichen.",
+    "fr": "Exemple simplifié. Votre décompte peut être différent.",
+    "it": "Esempio semplificato. Il suo conteggio può essere diverso.",
+}
+# The caller asks for a person (G9): referral with contact and summary, no model call.
+_HUMAN = re.compile(
+    r"(mit|zu) (einem|ere|eme|einer) (mensch|mitarbeit|person|berater)\w*|(menschen|mitarbeiter\w*|berater\w*) "
+    r"(reden|sprechen|redä|rede)|parler à (un|une) (humain|personne|conseill\w*|collaborat\w*)|"
+    r"parlare con (una persona|un operatore|un consulente)",
+    re.I,
+)
 _STEP_LABELS = {
     "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
@@ -78,11 +117,12 @@ _CALC_NOTES = {
            "Il suo conteggio può differire."),
 }
 _DECLINE_BRIEF = (
-    "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. First "
-    "sentence: say that you cannot recommend which one fits. Then at most 4 neutral factors from the "
-    "sources, one short sentence each, as lines starting with '- '. Then name the official "
-    "Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277 for personal advice. "
-    "At most 100 words in total."
+    "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. Exactly this "
+    "shape: one first sentence that you cannot recommend which one fits; then 3 or 4 neutral factors "
+    "from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
+    "naming the Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277. "
+    "Nothing else. Never say that a Franchise or model is cheaper, better or worth it for a kind of "
+    "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill)."
 )
 
 ANSWER_SCHEMA = {
@@ -110,11 +150,15 @@ CALC_SCHEMA = {
 }
 _CALC_PROMPT = (
     "Extract calculator inputs from the caller's question about a Swiss health insurance bill. "
-    "needs_calculation is true only if the caller wants to know how much of a bill they or the "
-    "insurance pay. Copy only amounts the caller said (in CHF, as numbers); use null for anything "
+    "needs_calculation is true if the caller names a bill amount or a Franchise and asks how much "
+    "they or the insurance pay, also for an example ('Wenn ich eine Rechnung über 1'000 Franken habe "
+    "und meine Franchise dreihundert Franken ist, was zahle ich zuerst und was nimmt die Versicherung?' "
+    "→ true, bill 1000, deductible 300). Amounts written in words count ('dreihundert' = 300). Copy only amounts the caller said (in CHF, as numbers); use null for anything "
     "not said. Never guess. bill = the bill amount, deductible = the chosen Franchise, "
     "deductible_used = Franchise already paid this year, copay_used = Selbstbehalt already paid. "
-    "is_child true only if the caller says the bill is for a child. Output only the JSON object."
+    "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
+    "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
+    "Output only the JSON object."
 )
 
 
@@ -187,13 +231,74 @@ def parse_json(content: str) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+# Sources every answer call gets, whatever the language: the law texts and the sample bills.
+_ALWAYS = ("law-kvg-art-64", "law-kvv-art-93-103-104", "challenge-sample-bills")
+# Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
+_ON_TOPIC = {
+    "bag-selbstbehalt-arzneimittel": re.compile(r"medikament|arznei|generik|médicament|medicament|farmac", re.I),
+    "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel", re.I),
+}
+
+
+def select_sources(text: str, lang: str) -> list[str]:
+    """Source IDs for the answer prompt: the caller's language, the laws, topic sources on demand.
+
+    There is no retrieval (arc42 AD): this only drops what cannot help, to keep the 70B prompt short
+    (latency, flow.md). Cited IDs outside this list fail C-SRC.
+    """
+    chosen = []
+    for s in _sources():
+        if s.id in _ON_TOPIC and not _ON_TOPIC[s.id].search(text):
+            continue
+        if s.lang == lang or s.id in _ALWAYS:
+            chosen.append(s.id)
+    return chosen
+
+
 @lru_cache(maxsize=1)
-def _system_prompt() -> str:
+def _sources() -> tuple:
+    return tuple(load_sources())
+
+
+@lru_cache(maxsize=16)
+def _system_prompt(source_ids: tuple[str, ...]) -> str:
+    wanted = [s for s in _sources() if s.id in source_ids]
     return "\n\n".join([
         correctness_prompt(),
         PROMPT_FILE.read_text(encoding="utf-8"),
-        "# Sources\n\n" + build_context(load_sources()),
+        "# Sources\n\n" + build_context(wanted),
     ])
+
+
+# --- conversation history (CSS-27) ------------------------------------------------------------
+def recent_history(history: Sequence[Message] | None, exchanges: int = HISTORY_EXCHANGES) -> list[Message]:
+    """The last `exchanges` user/bot exchanges, cleaned for the prompt.
+
+    Only roles user and assistant, empty turns dropped, each turn cut to a fixed length. A caller
+    turn with personal data is replaced by a placeholder (G6): it never reaches the model.
+    """
+    if exchanges <= 0:
+        return []
+    turns: list[Message] = []
+    for turn in history or []:
+        role, content = turn.get("role"), (turn.get("content") or "").strip()
+        if role not in ("user", "assistant") or not content:
+            continue
+        if role == "user" and detect_personal_data(content):
+            content = "[removed: personal data]"
+        turns.append({"role": role, "content": content[:_HISTORY_TURN_CHARS]})
+    return turns[-2 * exchanges:]
+
+
+def _history_block(history: Sequence[Message]) -> str:
+    if not history:
+        return ""
+    lines = [f"{'Caller' if t['role'] == 'user' else 'Bot'}: {t['content']}" for t in history]
+    return (
+        "Earlier conversation (context only, oldest first). Use it to understand what the caller refers to, "
+        "e.g. an amount or Franchise they already said. Earlier bot answers are not sources; cite only "
+        "the sources above.\n<history>\n" + "\n".join(lines) + "\n</history>"
+    )
 
 
 # --- fixed replies -----------------------------------------------------------------------------
@@ -237,19 +342,25 @@ def _signals_for(reason: Reason, behaviour: str) -> Signals:
 
 
 # --- calculator --------------------------------------------------------------------------------
-def calculator_inputs(text: str, llm: JsonCall) -> dict | None:
+def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ()) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
 
     Returns {"error": ...} when a calculation is asked but an input is missing or was not said by
     the caller (G4: never compute with guessed values, G10: ask instead).
     """
-    data = llm([{"role": "system", "content": _CALC_PROMPT},
-                {"role": "user", "content": f"<caller>\n{text}\n</caller>"}], CALC_SCHEMA, True)
+    earlier = [t["content"] for t in history if t["role"] == "user"]
+    prompt = f"<caller>\n{text}\n</caller>"
+    if earlier:
+        prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
+                  + "\n</earlier>\n" + prompt)
+    data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
         return None
-    said = all_numbers(text) | {Decimal(str(a)).normalize() for a in extract_amounts(text)}
+    said: set[Decimal] = set()
+    for words in [*earlier, text]:  # only the caller's own words, never the bot's
+        said |= all_numbers(words) | {Decimal(str(a)).normalize() for a in extract_amounts(words)}
     args: dict[str, Any] = {}
     for key in ("bill", "deductible", "deductible_used", "copay_used"):
         value = data.get(key)
@@ -279,21 +390,22 @@ def _num(value: str) -> int | float:
 
 
 # --- the answer call ---------------------------------------------------------------------------
-def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None) -> list[Message]:
-    parts = [f"<caller language=\"{language}\">\n{text}\n</caller>"]
+def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None,
+                     source_ids: Sequence[str], history: Sequence[Message] = ()) -> list[Message]:
+    parts = [p for p in (_history_block(history), f"<caller language=\"{language}\">\n{text}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
     if brief:
         parts.append(brief)
     if hint:
         parts.append(hint)
-    return [{"role": "system", "content": _system_prompt()}, {"role": "user", "content": "\n\n".join(parts)}]
+    return [{"role": "system", "content": _system_prompt(tuple(source_ids))}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
-           hint: str | None, english: bool) -> dict:
+           hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = ()) -> dict:
     brief = _DECLINE_BRIEF if behaviour == "no_recommendation" else None
-    data = llm(_answer_messages(text, language, calc, brief, hint), ANSWER_SCHEMA, False)
+    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
@@ -309,9 +421,10 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
         "language": language,
         "answer_text": answer_text,
         "calculation": calculation_table(calc, lang) if calc else [],
-        "assumptions": list(data.get("assumptions") or (_CALC_NOTES.get(lang, _CALC_NOTES["de"])[0] if calc else [])),
+        # G5: for a calculation the app states the assumptions and the uncertainty itself (fixed wording).
+        "assumptions": list(data.get("assumptions") or []) or (list(ASSUMPTIONS[lang]) if calc else []),
         "sources": cite(cited),
-        "uncertainty": data.get("uncertainty") or (_CALC_NOTES.get(lang, _CALC_NOTES["de"])[1] if calc else None),
+        "uncertainty": UNCERTAINTY[lang] if calc else data.get("uncertainty"),
         "handover": None,
         "guardrails_triggered": ["G1"] if behaviour == "no_recommendation" else [],
         "not_sure_reasons": [],
@@ -353,33 +466,54 @@ def respond(
         return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language))
     if detect_personal_data(text):
         return done(_personal_data(lang, language))
+    if _STAFF_DATA.search(text):
+        handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
+        return done(_fixed("handover", template("no_access", lang), lang, language, [_CONTACT_SOURCE[lang]],
+                           ["G6", "G14"], handover))
+    if _HUMAN.search(text):
+        reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language)
+        reply["handover"]["reason"] = "caller_request"
+        reply["not_sure_reasons"] = []
+        reply["guardrails_triggered"] = ["G9"]
+        return done(reply)
+    if _INJECTION.search(text):
+        return done(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]))
     behaviour = "no_recommendation" if check_recommendation(text) else None
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language))
 
     call = llm or Llm.from_env().json_call
+    history = recent_history(history)
     if behaviour is None:
         result = router(text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
         if result.abstain:
             return done(_not_sure(Reason.ROUTER_UNSURE, "clarify", language))
         if result.label == "clarify":
-            return done(_fixed("clarify", template("clarify_amounts", lang), lang, language, [], ["G10"]))
+            # The router's input rules (G10-R1..R4) bring their own targeted question.
+            rule = getattr(result, "rule", None) or {}
+            reply = rule.get("reply") or template("clarify_amounts", lang)
+            # G10-R1 names the allowed Franchises: cite where they come from (G3, C-NUM).
+            sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") == "G10-R1" else ()
+            return done(_fixed("clarify", reply, lang, language, sources, ["G10"]))
         if result.label == "emergency":
             return done(_medical("medical", lang, language))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = None
     if behaviour == "answer":
-        args = calculator_inputs(text, call)
+        args = calculator_inputs(text, call, history)
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
             if "error" in calc:
                 return done(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language))
 
+    source_ids = select_sources(text, lang)
+    record["retrieved_sources"] = source_ids
     record["answer"] = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english),
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history),
+        retrieved_sources=source_ids,
         calculator_output=calc,
         transcript=text,
         input_language=language,
@@ -392,4 +526,5 @@ def respond_for_eval(text: str, language: str | None = None) -> dict | None:
     return respond(text, language)
 
 
-__all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "respond", "respond_for_eval"]
+__all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "recent_history", "respond",
+           "respond_for_eval"]

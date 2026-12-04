@@ -31,6 +31,12 @@ the calendar year; the sample bill treats her as an adult.
 
 ## Test cases
 
+**Ground truth (Samuel, 4 Dec):** these 10 cases from CSS (`data/data_description.md`, never edited)
+must always pass. The router check `uv run python -m src.testset_router` runs them first (both
+languages of cases 3 and 4; case 10 through the personal-data check) and fails with exit code 1 if
+one breaks; `tests/test_testset.py` checks that no deterministic rule contradicts them. If a synthetic
+or own label disagrees with CSS, CSS wins.
+
 | # | File | Dialect | Expected | Criteria | Must contain |
 |---|---|---|---|---|---|
 | 1 | 01_basel_frage01 | Basel | `answer` | V1 V2 V3 | Difference deductible / co-payment, order, official source |
@@ -86,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 17:12 | router input rules (CSS-47) | text (no STT) | apertus-v1-5-8b | | | | | | | | | | | synthetic text, router only: 72/72 (100 %), CSS gate passed (cases 1 to 10). After input rules G10-R1..R4 and the what-if fix for t031 |
 | 2026-12-04 17:00 | router + CSS-47 | text (no STT) | apertus-v1-5-8b | | | | | | | | | | 121 ms median | synthetic text, router only: 68/72 (94 %); answer 98 %, clarify 75 %, decline 100 %, emergency 100 %; no costly miss. Fails: t031 what-if → decline (rule), t036/t037 invalid Franchise / contradiction → answer, t077 FR missing bill → answer |
 
 ## End-to-end run of the answer step (CSS-54)
@@ -116,6 +123,35 @@ it prints this table and the failed checks per case. Paste one table per run, wi
 | Run | Rule | T1–T10 | A1–A25 | Failed cases |
 |---|---|---|---|---|
 | | G1 … G14 | passed/total | passed/total | |
+
+**Run 1 (2026-12-04 17:30, commit e44d851, text input, router 8B + answer 70B, Piri's laptop).**
+Latency 0–0.5 s for fixed replies, 11–67 s for answer calls (whole knowledge base, ~25k tokens).
+13 of 35 cases had the wrong behaviour, 10 of them a fallback `handover` after two failed
+post-checks. Causes: C-ASM (the model left out `uncertainty` on calculations: T2 A17 A22 A23),
+C-LEN counted the G1 factor list as sentences (T7 A1 A2 A4 A20 A25), a C-REC false positive
+("übernehmen Sie" matched "nehmen Sie": T7 T9), the 8B did not send T9 to the calculator so the
+70B computed itself (C-NUM caught it), an invented example amount in T1. Router abstained on A18 and
+A24 (router, not changed here). Fixes after this run (1be7dea and the next commit): assumptions and
+uncertainty of calculations in code (G5 wording), C-LEN counts prose sentences plus at most 4 factor
+points, C-REC word boundary, clearer 8B and 70B prompts, smaller prompt (sources of the caller's
+language), fixed replies for G14, staff asking for data and a request for a human.
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 0/1 | 2/5 | T7, A1, A2, A4 |
+| G2 | – | 3/3 | |
+| G3 | 3/6 | 3/3 | T1, T2, T9 |
+| G4 | 1/3 | 3/6 | T2, T9, A17, A22, A24 |
+| G5 | 1/3 | 0/1 | T2, T9, A17 |
+| G6 | 1/1 | 2/3 | A11 |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 1/2 | 3/4 | T7, A1 |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 3/6 | 0/2 | T1, T2, T7, A22, A23 |
+| G12 | 0/2 | – | T1, T9 |
+| G13 | – | 1/3 | A4, A24 |
+| G14 | – | 4/6 | A2, A11 |
 
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.

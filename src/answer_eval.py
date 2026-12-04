@@ -13,11 +13,13 @@ over HTTP (`POST /api/answer` of a running backend). Scored per case:
     uv run python -m src.answer_eval --url http://localhost:8000   # through the endpoint
     uv run python -m src.answer_eval --set official        # T1-T10 only
     uv run python -m src.answer_eval --answers run.json    # re-score stored records
+    uv run python -m src.answer_eval --pipeline src.fact_check:respond_for_eval   # with fact check (CSS-35)
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import time
 from collections import defaultdict
@@ -174,6 +176,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--url", help="base URL of a running backend (default: call src.answer in process)")
     source.add_argument("--answers", type=Path, help="JSON file {case_id: record} to re-score")
+    source.add_argument("--pipeline", help="module:function(text, language) -> record, e.g. src.fact_check:respond_for_eval")
     parser.add_argument("--out", type=Path, help="write per-case results and records as JSON")
     args = parser.parse_args(argv)
 
@@ -189,6 +192,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     else:
         if args.url:
             respond = http_respond(args.url)
+        elif args.pipeline:
+            module, _, name = args.pipeline.partition(":")
+            respond = getattr(importlib.import_module(module), name)
         else:
             from src.answer import respond_for_eval as respond
         scored = run(cases, lambda case: respond(case["input"], case.get("language")))

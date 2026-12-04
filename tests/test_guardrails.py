@@ -228,7 +228,8 @@ def test_c_len():
 
 
 # --- templates pass every check --------------------------------------------------------------------
-@pytest.mark.parametrize("key, behaviour", [("handover", "handover"), ("clarify_unclear", "clarify"), ("clarify_amounts", "clarify")])
+@pytest.mark.parametrize("key, behaviour", [("handover", "handover"), ("clarify_unclear", "clarify"), ("clarify_amounts", "clarify"),
+                                           ("personal_data", "handover"), ("no_access", "handover"), ("off_topic", "clarify")])
 @pytest.mark.parametrize("lang", ["de", "fr", "it"])
 def test_every_safe_template_passes_all_checks(key, behaviour, lang):
     reply = safe_reply(Verdict(False, behaviour, (Reason.NO_SOURCE,), key, ("G3",)), lang)
@@ -321,10 +322,18 @@ def test_synthetic_test_set_can_be_scored():
     assert all(not any(s["rules"].values()) for s in result["cases"])
 
 
-def test_uebernehmen_sie_is_not_a_recommendation():
-    from src.guardrails import _REC_PHRASE
-    assert not _REC_PHRASE.search("Bei einer Franchise von CHF 300 übernehmen Sie die ersten CHF 300 selbst.")
-    assert _REC_PHRASE.search("Nehmen Sie die Franchise 2500.")
+def test_run1_false_positives_are_fixed():
+    # Eval run 1: "übernehmen Sie" is not "nehmen Sie"; a factor list counts as list points, not sentences.
+    assert g.c_rec(turn(answer(answer_text="Dafür übernehmen Sie im Krankheitsfall weniger, wenn die Franchise tief ist.")))["passed"]
+    factors = answer(route="recommendation_redirect", answer_text=(
+        "Welche Franchise für Sie passt, kann ich Ihnen nicht empfehlen.\n"
+        "- Eine tiefere Franchise bedeutet eine höhere Prämie.\n- Eine höhere Franchise bedeutet mehr Kosten im Krankheitsfall.\n"
+        "- Wichtig ist, ob Sie eine grosse Rechnung auf einmal zahlen können.\n- Auch Ihre erwarteten Arztkosten zählen.\n"
+        "- Den Franchisenrechner finden Sie auf priminfo.admin.ch.\n- Persönlich berät Sie der Kundenservice unter 0844 277 277."))
+    assert g.c_len(turn(factors))["passed"]
+    five = answer(answer_text="Intro.\n" + "\n".join(f"- Punkt {i}." for i in range(5)))
+    assert not g.c_len(turn(five))["passed"]
+    assert 1000 in {int(n) for n in g.all_numbers("CHF 1 000")}
 
 
 def test_fallback_keeps_shorter_draft_when_only_length_fails():

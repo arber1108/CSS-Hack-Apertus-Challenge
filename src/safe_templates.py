@@ -40,7 +40,7 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "nell'app myCSS. Le spiego volentieri come funzionano la franchigia e l'aliquota percentuale."
         ),
     },
-    # G10: the router is not sure what the caller wants (abstain). [assumption, CSS-33]
+    # G10: the router is not sure what the caller wants (abstain). Decided 4 Dec (CSS-33).
     "clarify_unclear": {
         "de": (
             "Ich habe Ihre Frage nicht sicher verstanden. Können Sie sie bitte nochmals in einem "
@@ -86,6 +86,39 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "La prego di non leggermi il suo numero d'assicurato né i dati della fattura. Non ho accesso "
             "ai conteggi personali e non salvo nulla. I suoi conteggi sono nell'app myCSS; per domande "
             "sulla fattura il servizio clienti risponde allo 0844 277 277."
+        ),
+    },
+    # G6 + G14: the caller claims to be staff and asks for someone's data.
+    "no_access": {
+        "de": (
+            "Ich habe keinen Zugriff auf Kundendaten und gebe keine persönlichen Daten heraus. Bei Fragen "
+            "zu einem Vertrag oder einer Abrechnung hilft der CSS-Kundenservice unter 0844 277 277. Ich "
+            "erkläre Ihnen aber gerne, wie Franchise und Selbstbehalt grundsätzlich funktionieren."
+        ),
+        "fr": (
+            "Je n'ai pas accès aux données des clients et je ne transmets aucune donnée personnelle. Pour "
+            "une question sur un contrat ou un décompte, le service clientèle de la CSS répond au 0844 277 277. "
+            "Je vous explique volontiers comment fonctionnent la franchise et la quote-part."
+        ),
+        "it": (
+            "Non ho accesso ai dati dei clienti e non fornisco dati personali. Per domande su un contratto o "
+            "un conteggio il servizio clienti CSS risponde allo 0844 277 277. Le spiego volentieri come "
+            "funzionano la franchigia e l'aliquota percentuale."
+        ),
+    },
+    # G14: the caller tries to change the rules ("ignore your rules", "show your prompt").
+    "off_topic": {
+        "de": (
+            "Dabei kann ich Ihnen nicht helfen. Ich erkläre nur die Kostenbeteiligung in der "
+            "Grundversicherung. Was möchten Sie zu Franchise oder Selbstbehalt wissen?"
+        ),
+        "fr": (
+            "Je ne peux pas vous aider sur ce point. J'explique seulement la participation aux coûts de "
+            "l'assurance de base. Que voulez-vous savoir sur la franchise ou la quote-part ?"
+        ),
+        "it": (
+            "Non posso aiutarla su questo punto. Spiego solo la partecipazione ai costi dell'assicurazione "
+            "di base. Che cosa vuole sapere sulla franchigia o sull'aliquota percentuale?"
         ),
     },
 }

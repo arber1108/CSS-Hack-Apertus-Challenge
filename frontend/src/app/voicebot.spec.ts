@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend } from './chat-backend';
-import { Voicebot } from './voicebot';
+import { ChatMessage, Voicebot, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
   calls: unknown[] = [];
@@ -12,7 +12,7 @@ class FakeBackend implements ChatBackend {
   }
 }
 
-async function setup(lang = 'de') {
+async function setup(lang = 'de', accept = true, inputs: Record<string, string> = {}) {
   const backend = new FakeBackend();
   TestBed.configureTestingModule({
     imports: [Voicebot],
@@ -20,9 +20,14 @@ async function setup(lang = 'de') {
   });
   const fixture = TestBed.createComponent(Voicebot);
   fixture.componentRef.setInput('lang', lang);
+  for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
   await fixture.whenStable();
   // Shadow DOM encapsulation: query inside the shadow root.
   const root = () => (fixture.nativeElement as HTMLElement).shadowRoot!;
+  if (accept) {
+    root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
+    await fixture.whenStable();
+  }
   return { fixture, backend, root };
 }
 
@@ -118,5 +123,86 @@ describe('Voicebot', () => {
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
     await fixture.whenStable();
     expect(root().querySelector('.sources')).toBeNull();
+  });
+});
+
+describe('Voicebot consent banner (CSS-38)', () => {
+  it('shows the banner on open and blocks input until accepted', async () => {
+    const { fixture, backend, root } = await setup('de', false);
+    const banner = root().querySelector('.consent')!;
+    expect(banner.textContent).toContain('Nutzungsbedingungen');
+    expect(banner.textContent).toContain('Datenschutzerklärung');
+    expect(root().querySelector('.input-row')).toBeNull();
+    expect(root().querySelector('input[type=file]')).toBeNull();
+    const suggestion = root().querySelector<HTMLButtonElement>('.suggestion')!;
+    expect(suggestion.disabled).toBe(true);
+    suggestion.click();
+    await fixture.whenStable();
+    expect(backend.calls.length).toBe(0);
+
+    root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.consent')).toBeNull();
+    expect(root().querySelector('.input-row')).not.toBeNull();
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(backend.calls.length).toBe(1);
+  });
+
+  it('shows placeholder texts when no URLs are set', async () => {
+    const { fixture, root } = await setup('de', false);
+    const [terms, privacy] = [...root().querySelectorAll<HTMLButtonElement>('.legal-links button')];
+    terms.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.legal-text')?.textContent).toContain('Nutzungsbedingungen');
+    privacy.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.legal-text')?.textContent).toContain('Datenschutzerklärung');
+    privacy.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.legal-text')).toBeNull();
+  });
+
+  it('links to the configured URLs, only http(s)', async () => {
+    const { root } = await setup('de', false, {
+      termsUrl: 'https://www.css.ch/nutzungsbedingungen',
+      privacyUrl: 'javascript:alert(1)',
+    });
+    const links = [...root().querySelectorAll('.legal-links a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://www.css.ch/nutzungsbedingungen']);
+    expect(root().querySelectorAll('.legal-links button').length).toBe(1);
+  });
+
+  it('is translated to French and Italian', async () => {
+    const fr = await setup('fr', false);
+    expect(fr.root().querySelector('.accept-btn')?.textContent).toContain('Accepter');
+    TestBed.resetTestingModule();
+    const it_ = await setup('it', false);
+    expect(it_.root().querySelector('.accept-btn')?.textContent).toContain('Accetto');
+  });
+});
+
+describe('recentHistory (CSS-27)', () => {
+  const pair = (i: number): ChatMessage[] => [
+    { id: 2 * i, from: 'user', text: `Frage ${i}` },
+    { id: 2 * i + 1, from: 'bot', text: `Antwort ${i}` },
+  ];
+
+  it('keeps the last five finished exchanges, oldest first', () => {
+    const turns = recentHistory([0, 1, 2, 3, 4, 5, 6].flatMap(pair));
+    expect(turns.length).toBe(10);
+    expect(turns[0]).toEqual({ role: 'user', content: 'Frage 2' });
+    expect(turns[9]).toEqual({ role: 'assistant', content: 'Antwort 6' });
+  });
+
+  it('leaves out failed and pending turns', () => {
+    const msgs: ChatMessage[] = [
+      ...pair(0),
+      { id: 10, from: 'user', text: 'kaputt' },
+      { id: 11, from: 'bot', text: 'Server down', reply: { text: 'Server down', error: true } },
+      { id: 12, from: 'user', text: 'läuft' },
+      { id: 13, from: 'bot', text: '…', pending: true },
+    ];
+    expect(recentHistory(msgs).map((t) => t.content)).toEqual(['Frage 0', 'Antwort 0']);
   });
 });

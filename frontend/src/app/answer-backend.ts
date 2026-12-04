@@ -11,7 +11,8 @@ export interface AnswerResult {
 }
 
 /**
- * Text questions go to `POST {apiBase}/api/answer` as `{text, lang}`; audio still goes to speech
+ * Text questions go to `POST {apiBase}/api/answer` as `{text, lang, history}` (history only when
+ * there is one, CSS-27); audio still goes to speech
  * to text only. Behind a flag in main.ts until Stage 2 has a real endpoint (CSS-37 manual test).
  */
 export class AnswerChatBackend implements ChatBackend {
@@ -28,7 +29,7 @@ export class AnswerChatBackend implements ChatBackend {
       const res = await this.fetchFn(`${ctx.apiBase}/api/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: input.text, lang: ctx.lang }),
+        body: JSON.stringify({ text: input.text, lang: ctx.lang, ...(ctx.history?.length ? { history: ctx.history } : {}) }),
       });
       if (!res.ok) return { text: t.offline, error: true };
       return toAnswerReply((await res.json()) as AnswerResult);

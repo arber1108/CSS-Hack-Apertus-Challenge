@@ -118,7 +118,9 @@ def speech_to_text(request: Request, audio: UploadFile = File(...)) -> SttResult
 class AnswerRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     lang: str | None = None  # UI language or detected dialect; the text's own language wins
-    history: list[dict[str, str]] | None = None  # earlier turns, [{"role": "user"|"assistant", "content": ...}]
+    # Earlier turns, [{"role": "user"|"assistant", "content": ...}], kept in the browser (CSS-27, CSS-30).
+    # The pipeline uses the last 5 exchanges; the cap only bounds the request.
+    history: list[dict[str, str]] | None = Field(default=None, max_length=40)
 
 
 @app.post("/api/answer")
