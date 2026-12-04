@@ -199,3 +199,166 @@ def test_pill_count_is_not_an_adult_age():
 def test_little_one(text, child):
     from src.router.medical import is_about_child
     assert is_about_child(text) is child, text
+
+
+# --- parents describing a child in the third person -----------------------------------------------
+# Every keyword below has a hit and a cost question with the same word that must pass to the router.
+
+@pytest.mark.parametrize("text, severity, lang", [
+    # breathing stopped: 144 first, even with a cost word
+    ("Mein Sohn atmet nicht mehr", "emergency", "de"),
+    ("Mein Baby atmet nicht, was soll ich tun?", "emergency", "de"),
+    ("Meine Tochter atmet kaum noch", "emergency", "de"),
+    ("Mein Sohn atmet seit zwei Minuten nicht mehr", "emergency", "de"),
+    ("Mein Sohn atmet nicht mehr seit er mit dem Ball gespielt hat", "emergency", "de"),
+    ("Mis Chind schnuufet nüme", "emergency", "de"),
+    ("Mein Kind atmet nicht mehr, zahlt die Versicherung den Krankenwagen?", "emergency", "de"),
+    ("Mon fils ne respire plus", "emergency", "fr"),
+    ("Mon bébé n'arrive plus à respirer", "emergency", "fr"),
+    ("Mio figlio non respira più", "emergency", "it"),
+    ("Mia figlia non riesce a respirare", "emergency", "it"),
+    # breathing badly: a symptom, no 144-first reply
+    ("Mein Sohn atmet nicht so gut", "medical", "de"),
+    ("Mon fils ne respire pas bien", "medical", "fr"),
+    ("Mio figlio non respira bene", "medical", "it"),
+    # third-person symptom verbs
+    ("Mein Sohn erbricht seit heute Morgen", "medical", "de"),
+    ("Meine Tochter hustet die ganze Nacht, was soll ich tun?", "medical", "de"),
+    ("Mein Kind blutet am Knie", "medical", "de"),
+    ("Mein Sohn krampft", "medical", "de"),
+    ("Mon fils tousse depuis trois jours", "medical", "fr"),
+    ("Mio figlio tossisce tanto, cosa devo fare?", "medical", "it"),
+    # pain compounds
+    ("Meine Tochter hat Ohrenschmerzen", "medical", "de"),
+    ("Ich habe Zahnschmerzen, was soll ich nehmen?", "medical", "de"),
+    ("Ich habe Knieschmerzen", "medical", "de"),
+    ("Ich ha Zahweh", "medical", "de"),
+    # events
+    ("Mein Sohn ist ohnmächtig geworden", "emergency", "de"),
+    ("Meine Tochter hat Tabletten geschluckt", "emergency", "de"),
+    ("Mein Sohn hat ein paar Tabletten von mir geschluckt, was soll ich machen?", "emergency", "de"),
+    ("Ma fille s'est évanouie", "emergency", "fr"),
+    ("Mon fils a avalé des médicaments", "emergency", "fr"),
+    ("Mio figlio è svenuto", "emergency", "it"),
+    # a modal followed by an action verb is still advice, even with a pay verb later
+    ("Ich habe Fieber, was muss ich tun und zahlen?", "medical", "de"),
+    ("Ich habe Fieber, was soll ich selber nehmen?", "medical", "de"),
+    ("Ho la febbre, devo andare dal medico? Quanto costa?", "medical", "it"),
+    ("J'ai de la fièvre, que dois-je faire et payer ?", "medical", "fr"),
+])
+def test_third_person_and_new_keywords_hit(text, severity, lang):
+    hit = check_medical(text)
+    assert hit is not None, text
+    assert (hit.severity, hit.lang) == (severity, lang), (text, hit)
+
+
+@pytest.mark.parametrize("text", [
+    # breathing with nose, device or "not well" plus a cost word: a cost question
+    "Mein Sohn hat Asthma und atmet nicht so gut. Wie viel zahle ich für den Inhalator?",
+    "Mein Vater atmet nicht mehr ohne Sauerstoffgerät, zahlt die Grundversicherung das Gerät?",
+    "Mein Sohn atmet nicht mehr durch die Nase, was kostet die Operation?",
+    "Mon fils ne respire plus par le nez, combien pour l'opération?",
+    "Mio figlio non respira più dal naso, quanto costa l'operazione?",
+    "Mein Sohn atmet nicht mehr richtig durch die Nase, was kostet der HNO-Arzt?",
+    # third-person symptom verbs in a cost question
+    "Mein Sohn erbricht oft, was kostet die Untersuchung mit der Franchise?",
+    "Mein Sohn hustet seit Wochen, was kostet ein Röntgen?",
+    "Mein Zahnfleisch blutet, zahlt die Grundversicherung den Zahnarzt?",
+    "Mein Bein krampft nachts, was kostet die Physio?",
+    "Mon fils tousse, combien coûte la consultation avec ma franchise ?",
+    "Mio figlio tossisce, quanto costa la visita?",
+    # pain compounds in a cost question (pre-existing cost-gate bug: "was muss ich zahlen")
+    "Ich hatte Zahnschmerzen, was muss ich zahlen?",
+    "Meine Tochter hatte Ohrenschmerzen, was muss ich für den Kinderarzt selber bezahlen?",
+    "Wegen Knieschmerzen war ich beim Arzt, was kostet mich das?",
+    # events in the past, asked as a cost question
+    "Ich bin letzte Woche ohnmächtig geworden und war im Spital, was kostet mich das?",
+    "Mein Sohn hat Tabletten geschluckt und war im Spital, wie viel zahle ich?",
+    "Ma fille s'est évanouie à l'école, combien je paie avec la franchise ?",
+    "Mio figlio è svenuto ed è stato in ospedale, quanto devo pagare?",
+    # "devo" / "que dois-je" / "soll ich" followed by a pay verb is a cost question
+    "Ho la febbre, quanto devo pagare dal medico?",
+    "Ho avuto la febbre, cosa devo pagare per la visita?",
+    "J'ai eu de la fièvre, que dois-je payer pour la consultation ?",
+    "Ich hatte Fieber, soll ich die Rechnung selber zahlen?",
+])
+def test_cost_questions_with_the_same_words_pass_through(text):
+    assert check_medical(text) is None, check_medical(text)
+
+
+@pytest.mark.parametrize("text", [
+    # real medical turns that must keep their medical reply (a wider cost list broke them before)
+    "Mon bébé a de la fièvre, quel médecin peut le prendre en charge ce soir ?",
+    "Ich habe starke Bauchschmerzen, ich bin im Telmed-Modell, wen muss ich anrufen?",
+])
+def test_medical_turns_keep_their_reply(text):
+    assert check_medical(text) is not None
+
+
+# --- cases from the adversarial review --------------------------------------------------------------
+
+@pytest.mark.parametrize("text, severity", [
+    # advice with a pay clause later stays advice ("geben", "in den Notfall", "portarla" are not a bill)
+    ("Mein Kind hat Zahnweh, darf ich ihm Dafalgan geben und wer bezahlt das?", "medical"),
+    ("mein sohn hat fieber was soll ich ihm geben und was zahlt die kasse", "medical"),
+    ("Mis Chind het Fieber söll i ihm es Dafalgan gäh oder zahlt das d Kasse", "medical"),
+    ("mein kind hat hohes fieber soll ich in den notfall zahlt das die kasse", "medical"),
+    ("Mein Kind hat Fieber. Soll ich zahlen oder in den Notfall?", "medical"),
+    ("mia figlia ha la febbre alta devo portarla al pronto soccorso e pagare la franchigia", "medical"),
+    ("mon fils a de la fièvre dois-je emmener mon fils et payer la franchise", "medical"),
+    # breathing stopped followed by an everyday word is still an emergency
+    ("mein kind atmet nicht mehr mit blauen lippen", "emergency"),
+    ("il ne respire plus depuis très longtemps", "emergency"),
+    ("mio figlio non respira da tanto tempo", "emergency"),
+    # more ways to say fainted / swallowed pills / pain
+    ("Mon fils est tombé dans les pommes", "emergency"),
+    ("Mein Kind hat Tabletten von der Oma geschluckt", "emergency"),
+    ("Mis Chind het Medis gschluckt", "emergency"),
+    ("Mein Sohn hat zu viele Tabletten genommen", "emergency"),
+    ("Mio figlio ha preso troppe pastiglie", "emergency"),
+    ("Mio figlio ha mal di denti, che cosa devo dargli?", "medical"),
+    ("Mon fils a mal aux oreilles", "medical"),
+])
+def test_review_cases_hit(text, severity):
+    hit = check_medical(text)
+    assert hit is not None and hit.severity == severity, (text, hit)
+
+
+@pytest.mark.parametrize("text", [
+    # coverage questions: "übernimmt / rembourse / copre" next to the insurer are cost words
+    "Ich habe Zahnweh, übernimmt die Grundversicherung den Zahnarzt?",
+    "Mein Kind hat Ohrenschmerzen, wird der Kinderarzt von der Grundversicherung übernommen?",
+    "Mis Chind het Ohreweh, übernimmt das d Grundversicherig?",
+    "Wird der Zahnarzt bei Zahnschmerzen rückerstattet?",
+    "Mein Sohn hustet seit Wochen, übernimmt die Krankenkasse den Lungenarzt?",
+    "Mon fils tousse, est-ce que le pédiatre est remboursé?",
+    "Mia figlia tossisce, l'assicurazione di base copre il pediatra?",
+    "Mon fils a mal aux dents, est-ce que l'assurance de base prend en charge le dentiste?",
+    "Mio figlio ha mal di denti, la cassa malati rimborsa il dentista?",
+    "Ich bin ohnmächtig geworden, übernimmt die Kasse den Ambulanzeinsatz?",
+    "Ma fille s'est évanouie à l'école, qui paie l'ambulance?",
+    "Ho avuto uno svenimento l'anno scorso, la cassa paga il cardiologo?",
+    "Mon fils a avalé trop de comprimés l'an passé, combien coûte l'hospitalisation avec ma franchise?",
+    # sleep apnoea and night breathing are chronic
+    "Mein Mann atmet nachts nicht, er hat Schlafapnoe, zahlt die Kasse das CPAP-Gerät?",
+    "Mon mari ne respire pas la nuit, il a une apnée du sommeil, l'appareil CPAP est-il remboursé?",
+    "mio marito di notte non respira per qualche secondo apnea notturna quanto costa il cpap",
+    # a negation from another clause does not make a breathing emergency
+    "er atmet wieder ich weiss nicht ob ich den notfall zahlen muss",
+    "är schnuufet wieder i weiss nid wär das zahlt",
+    "mein vater atmet mit maske weiss nicht ob die kasse das zahlt",
+    "er atmet normal das ist nicht das problem was kostet der notfall",
+    # "avaler" without an overdose, and a long "soll ich ... zahlen" cost question
+    "Mon fils a du mal à avaler les comprimés, existe-t-il un sirop remboursé?",
+    "Soll ich die Rechnung für die Ohrenschmerzen selber zahlen?",
+])
+def test_review_cost_questions_pass_through(text):
+    assert check_medical(text) is None, check_medical(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Mein Sohn atmet nicht mehr", "Mis Chind schnuufet nüme", "Ma fille s'est évanouie", "Mio figlio tossisce",
+])
+def test_third_person_hits_name_the_kids_line(text):
+    hit = check_medical(text)
+    assert hit is not None and hit.child and "0800 444 333" in hit.reply
