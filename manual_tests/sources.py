@@ -24,7 +24,7 @@ import os
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from manual_tests.chat_widget import DIST, build
+from manual_tests.chat_widget import DIST, build, needs_build
 from src.sources import cite
 
 WIDGET_DIR = DIST.parent
@@ -74,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if os.environ.get("REBUILD") or not DIST.exists():
+    if needs_build():
         build()
     port = int(os.environ.get("PORT", "8766"))
     url = f"http://127.0.0.1:{port}/?answer-api"
