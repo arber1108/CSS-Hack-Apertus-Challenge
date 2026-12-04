@@ -76,6 +76,9 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   guide"). Self-merge is fine; no review required.
 - `git pull --rebase` before every push; push small changes often instead of large ones late.
   Never force-push `main`.
+- Claude (and any other AI agent) must not name itself as author or co-author: no
+  `Co-Authored-By` trailer in commit messages, no "Generated with" line or similar in pull
+  request titles or descriptions. Models used are listed in arc42 §8.6 instead.
 - Run `uv run pytest` before pushing. If `main` breaks, fixing it comes first.
 - Unfinished features go in behind a flag or stay unwired; no long-running feature branches.
 
