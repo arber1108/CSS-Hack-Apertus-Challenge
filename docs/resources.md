@@ -5,8 +5,8 @@ Copied from the Hack Apertus Basel Notion page "Resources & Tools", with notes o
 Following the rule in [`README.md`](README.md) ("write a thing once"), this file only holds what is not already elsewhere:
 
 - Model links, environment variables and support contacts: see the [root README](../README.md).
-- Architecture constraints derived from the rules (TC1 to TC6): see [arc42 section 2](arc42-architecture.md#2-architecture-constraints).
-- The model and licence inventory for rule 6: see [arc42 section 8.6](arc42-architecture.md#86-models-datasets-and-licences).
+- Architecture constraints derived from the rules (TC1 to TC6): see [arc42 section 2](architecture/02-architecture-constraints.md).
+- The model and licence inventory for rule 6: see [arc42 section 8.6](architecture/08-crosscutting-concepts.md#86-models-datasets-and-licences).
 
 Our partners CSCS/Keera, Hugging Face, ElevenLabs and Edit with Ava support the teams with tools and credits.
 
@@ -84,7 +84,7 @@ Free credits for video creation. Use it for the 2-minute demo video. Access deta
 
 ## Model and infrastructure rules (summary)
 
-These are the full rules from the Notion page "Model requirements". [arc42 section 2.1](arc42-architecture.md#21-technical-constraints) turns them into constraints; rules 2, 3 (runtime open-weights only) and 6 (development models too) are only stated here.
+These are the full rules from the Notion page "Model requirements". [arc42 section 2.1](architecture/02-architecture-constraints.md#21-technical-constraints) turns them into constraints; rules 2, 3 (runtime open-weights only) and 6 (development models too) are only stated here.
 
 1. Apertus v1.5 (8B or 70B) must perform the core AI task.
 2. Any tools and models may be used during development, including closed models and coding assistants.
