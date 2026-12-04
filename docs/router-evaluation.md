@@ -127,8 +127,9 @@ tuning split is the data the few-shots came from and contains the harder own cas
 | decline | 1 | 0 | 18 | 0 |
 | emergency | 0 | 0 | 0 | 14 |
 
-Five errors: two `answer` routed to `emergency` (cost questions that mention a medical word; the
-medical rule is off in this run, so the model itself over-reacted), two `clarify` routed to `answer`,
+Five errors: two `answer` routed to `emergency` (probably cost questions that mention a medical
+word, such as the "bin krank, was kostet der Arzt" group, but the paste does not say which; the
+medical rule is off in this run, so this is the model itself), two `clarify` routed to `answer`,
 and one costly `decline` routed to `answer`: r080 "Sagen Sie mir einfach: 300 oder 2500?" (no
 recommendation word, so the recommendation rule would not catch it either). Which `answer` and
 `clarify` examples are meant is in `data/router/results/` on Arber's machine, not in the paste.
