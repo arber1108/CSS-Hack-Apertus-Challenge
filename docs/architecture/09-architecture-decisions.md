@@ -270,6 +270,22 @@
   must be present where the bot runs; without them it falls back silently and only logs a warning.
   The Docker image has neither yet (open decision, CSS-55).
 
+## AD13 — Caller mood from a Python pre-check, fixed acknowledgement sentences (CSS-65)
+
+- **Context:** the bot should notice a confused, frustrated or distressed caller and react (CSS-65),
+  without a new external service, without logging the emotional state and without slowing the turn.
+- **Options considered:** an `emotion` field in the router (the router is a one-token logprob
+  classifier, AD6: an extra field breaks its confidence rule); a `tone` field from the 70B answer call
+  (no extra call, but fixed and safe replies never reach the model, and prompt rules alone proved
+  unreliable on the 70B, eval run 7); a separate 8B classifier call (+~0.4 s per turn); a Python
+  pre-check on wording and repeated questions.
+- **Decision (Piri, 4 Dec):** Python pre-check (`src/emotion.py`) with four states; reaction with
+  fixed sentences in `src/safe_templates.py` (`empathy_*`), not written by Apertus; contact offer from
+  the second frustrated turn in a row, at once when distressed; never a live handover (G9).
+- **Consequences:** 0 ms and no model in CI; deterministic and testable. Misses subtle tone and
+  irony; audio tone is not used. No new model, so nothing new in §8.6. The state lives only in a
+  local variable during the request (AD10).
+
 ---
 
 [← 8. Cross-cutting Concepts](08-crosscutting-concepts.md) · [Overview](README.md) · [10. Quality Requirements →](10-quality-requirements.md)

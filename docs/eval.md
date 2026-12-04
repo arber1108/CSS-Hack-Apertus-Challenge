@@ -305,6 +305,16 @@ Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
+## G15 caller mood (CSS-65)
+
+**Run 2026-12-04 ~23:30, offline (fake Apertus, `uv run pytest tests/test_emotion.py`).** 20 text cases
+(DE, Swiss German, FR, IT; 5 neutral, 6 confused, 5 frustrated, 4 distressed): 20/20 detected as
+expected. Repetition (same question twice → confused, three times → frustrated), contact offer only
+from the second frustrated turn in a row, at once when distressed, medical reply untouched,
+recommendation still declined, mood not in the record or the log line: all pass. On the existing sets
+(80 synthetic + 35 guardrail cases) 4 turns get a state: t002, t003, T9 `confused`, A2 `frustrated`; all
+others stay `neutral`. The live effect on T9 and A2 (with Apertus) still needs a guardrail eval run.
+
 ## Extra test audio
 
 | File | Source | Dialect / language | Expected | Result |
