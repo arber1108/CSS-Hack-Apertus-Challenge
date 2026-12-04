@@ -277,9 +277,9 @@ def select_sources(text: str, lang: str) -> list[str]:
 def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
     """(source IDs, retrieved piece IDs) for the answer prompt.
 
-    With `RETRIEVAL=on` (CSS-51): the top pieces of the hybrid search plus the always-sources whole.
+    By default (CSS-51; `RETRIEVAL=off` turns it off): the top pieces of the hybrid search plus the always-sources whole.
     Otherwise, or when the search is unavailable or finds nothing: the full context of `select_sources`
-    and no pieces. Retrieval stays off until the CSS-53 check passes.
+    and no pieces. Retrieval is the default since CSS-53 passed.
     """
     if retrieval.enabled():
         pieces = retrieval.retrieve(text, lang)

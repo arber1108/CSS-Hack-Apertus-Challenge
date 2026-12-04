@@ -285,6 +285,12 @@ A12 now names 10 % and 40 % on certain medicines (3 sentences); T1 3 sentences, 
 34 of 35 cases with the right behaviour; G12 2/2; open only A24 (router: G4, G13). Answer calls 4–8 s
 (gateway faster than in run 7). A13 adds the Multimed cap of CHF 400 (sourced, but not asked).
 
+**Run: answer step with retrieval (CSS-53, 2026-12-04 ~21:30, main after PR 88, `RETRIEVAL=on`, Arber's laptop, `src.answer_eval`).**
+Top 5 pieces (BM25 + bge-m3) instead of the full context: T1–T10 10/10; text set 73/80 (without retrieval 68/80 at
+20:20). Open: t008, t073 (answer lacks "Kalenderjahr"/"pro Jahr"), t010 (misses 40 % on generics), t013 (10 %), t021
+(forbidden "1970"), t027 (8B rejects the amounts, unrelated), t059 (handover text lacks "Franchise"). Gate met, so
+`RETRIEVAL` is on by default; `RETRIEVAL=off` returns to the full context.
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
