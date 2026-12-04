@@ -52,8 +52,8 @@ language and URL; BM25 (keyword, German first via `analyzers.py`) and bge-m3 (em
 separately and reciprocal rank fusion merges the two lists. Build: `uv run --group search python -m src.retrieval build`;
 try: `uv run --group search python -m src.retrieval search "Fraanchise höchi"`.
 
-Implemented for text input in `src/answer.py` (`respond()`, HTTP `POST /api/answer`): steps 1 to 7
-without retrieval (the whole knowledge base is in the prompt, arc42 AD). Calculator inputs come from
+Implemented for text input in `src/answer.py` (`respond()`, HTTP `POST /api/answer`): steps 1 to 7,
+with the hybrid search above as step 4 (arc42 AD11). Calculator inputs come from
 one 8B JSON call; an input the caller did not say is rejected and leads to a clarifying question.
 
 

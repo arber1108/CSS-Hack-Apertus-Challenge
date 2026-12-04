@@ -1,8 +1,8 @@
 """Load the knowledge base into one context block for Apertus.
 
-The knowledge base is small (a few dozen pages), so it goes into the prompt whole instead of
-through a vector database: no retrieval step that can miss the right page, and every answer
-can cite the URL of the source it used.
+Every source keeps its ID, title and URL, so every answer can cite the URL of the source it used.
+By default the answer step passes only the top search pieces (src/retrieval/, arc42 AD11); this
+module builds the full context used when retrieval is off or finds nothing.
 
     from knowledge_base import load_sources, build_context
     context = build_context(load_sources())

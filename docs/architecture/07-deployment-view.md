@@ -68,7 +68,7 @@ deployed. The live demo runs natively on a Mac with MLX (AD3), not from the imag
 | Job | When | What | Timeout |
 | --- | --- | --- | --- |
 | `test` | always | `uv sync --frozen`, `uv run pytest` (skips `-m model`: the real STT model never runs in CI, runners are CPU-only); uv cache keyed on `uv.lock` | 10 min |
-| `changes` | always | Decides whether the change touches anything but `docs/**` and `*.md`; if not, the image jobs are skipped | 5 min |
+| `changes` | always | Decides whether the change touches anything but `docs/**` and `*.md` (`*.md` under `src/`, prompts and knowledge base, counts as code); if not, the image jobs are skipped | 5 min |
 | `docker` | pull requests | Builds the image (`linux/amd64`, no push), reads the registry build cache, smoke test | 20 min |
 | `publish` | push to `main` | Same build and smoke test, writes the registry cache, then pushes `:<commit SHA>` and `:latest` to GHCR | 30 min |
 
