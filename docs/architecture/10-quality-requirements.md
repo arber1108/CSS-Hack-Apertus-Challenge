@@ -20,7 +20,9 @@
 | Q2 | | Given a question in Swiss German, the transcript preserves the intent | **TODO** |
 | Q3 | | Given a request outside the corpus, the system refers instead of answering | No unsupported claim in the response |
 | Q4 | Reliability | Given a recommendation request or a medical emergency in German, French or Swiss German, the router does not choose `answer` | 0 held-out turns of `decline` / `emergency` routed to `answer` ([router-evaluation.md](../router-evaluation.md)). Run 2 (4 Dec, 64 held-out, model alone): 8B 2 of 27 (implicit recommendation questions), 70B 0 of 27; accuracy 96.9 % for both; a deterministic recommendation rule covers the 8B cases (not yet measured on the gateway); run 3 repeats the held-out result, and the threshold sweep on the tuning split shows no gain from any `min_confidence` or `min_margin` (the model is confidently wrong) |
-| Q5 | **TODO** | | |
+| Q5 | Scalability | 10 callers send a voice question at the same time → every one gets a transcript, none fails | 0 errors (measured 4 Dec: 0 of 16). Throughput of one CPU container is fixed at ~5 transcriptions per minute, the 10th caller waits 129 s; scale by adding containers ([§7.5](07-deployment-view.md#75-scaling-plan-css-39)) |
+| Q6 | Performance | 10 callers send a text question at the same time → each gets an answer | 0 errors and median ≤ 20 s (measured 4 Dec: 0 of 16 errors, median 12.8 s, max 42.9 s at 10 callers, Apertus 70B via Keera) |
+| Q7 | **TODO** | | |
 
 ---
 

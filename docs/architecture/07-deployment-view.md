@@ -105,6 +105,58 @@ after the smoke test so a broken image is never published, and the docker export
 attestations); image vulnerability scan. The GHCR package must be set to public once by the
 repository owner.
 
+
+## 7.5 Scaling plan (CSS-39)
+
+**Measured** on 4 Dec 2026 with `scripts/load_test.py` (how to run it and raw reports:
+[docs/scalability/](../scalability/README.md)). Server: the Docker image (§7.4), faster-whisper
+on CPU int8, Docker VM with 4 vCPU and 3.8 GB, on an Apple M4. Apertus 70B through the Keera
+gateway. 1, 5 and 10 users at once, one request each, no errors.
+
+| Users at once | STT p50 / max (s) | STT per min | Answer p50 / max (s) | Answers per min |
+| --- | --- | --- | --- | --- |
+| 1 | 12.2 / 12.2 | 4.9 | 33.0 / 33.0 | 1.8 |
+| 5 | 38.1 / 61.5 | 4.9 | 15.4 / 44.2 | 6.8 |
+| 10 | 71.6 / 129.1 | 4.6 | 12.8 / 42.9 | 14.0 |
+
+**What it shows.**
+
+- **STT is the bottleneck.** One instance transcribes one request at a time (a lock in
+  `src/stt/backends.py`, one model in memory), so throughput stays at about 5 requests per minute
+  whatever the load, and waiting time grows with the queue: the 10th caller waits about 2 minutes.
+  One CSS test audio (21 s on average) takes about 12 s on 4 CPU cores.
+- **The answer step scales with the number of callers** up to 10: throughput grows from 1.8 to
+  14 answers per minute, and the median stays at 13 to 15 s. Its limit is the gateway, not our
+  backend (one call blocks one thread of FastAPI's thread pool, 40 by default). The single 33 s at
+  1 user is gateway variance (the gateway is shared by about 150 teams); 10 calls is too few for a
+  stable p95.
+- **The backend is stateless.** The server stores no conversation (CSS-30, AD10): the browser
+  sends the history with each turn. So any number of identical containers can run behind a load
+  balancer with no shared state and no sticky sessions.
+
+**How to scale.** Scale STT out, not up: more containers with one uvicorn worker each (every
+worker loads its own model, about 2 GB RAM), behind a load balancer. The answer step needs no
+change on our side; its capacity is the Apertus deployment (vLLM, §7.2).
+
+**Rough sizing** (assumptions marked, not measured):
+
+| Assumption | Value |
+| --- | --- |
+| One voice turn | ~20 s of audio, ~12 s of STT on 4 CPU cores (measured) |
+| A caller asks one question per minute while talking to the bot | assumption |
+| GPU (faster-whisper float16) is about 10x faster than 4 CPU cores | assumption, not measured |
+
+- One CPU container (4 cores) serves about **5 callers at once** with a short queue.
+- 50 callers at once: about 10 CPU containers (40 cores, ~20 GB RAM), or 1 GPU with a few STT
+  workers.
+- The Apertus side is sized separately (70B on vLLM needs several datacenter GPUs; **TODO**,
+  see §7.2). All of it fits a Swiss on-premise or sovereign-cloud setup (§7.1): nothing in the
+  scaling plan needs an external service.
+
+**Not yet measured:** MLX on the Mac (the weights download stalled on 4 Dec), a GPU, more than
+10 callers, and the answer step after CSS-54 is finished. These go into the second run before
+the submission.
+
 ---
 
 [← 6. Runtime View](06-runtime-view.md) · [Overview](README.md) · [8. Cross-cutting Concepts →](08-crosscutting-concepts.md)

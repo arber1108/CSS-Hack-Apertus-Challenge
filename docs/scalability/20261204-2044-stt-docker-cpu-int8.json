@@ -1,0 +1,58 @@
+{
+  "issue": "CSS-39",
+  "target": "stt",
+  "label": "docker-cpu-int8",
+  "url": "http://localhost:8000",
+  "date": "2026-12-04T19:40:41+00:00",
+  "commit": "fd27e69",
+  "client": "Darwin arm64, 10 cores, 16 GB RAM",
+  "server_health": {
+    "status": "ok",
+    "stt": {
+      "model": "/models/stt",
+      "backend": "faster-whisper (CTranslate2)",
+      "device": "cpu, int8"
+    }
+  },
+  "rounds_per_user": 1,
+  "levels": [
+    {
+      "users": 1,
+      "requests": 1,
+      "ok": 1,
+      "errors": {},
+      "wall_s": 12.2,
+      "throughput_per_min": 4.9,
+      "p50_s": 12.2,
+      "p95_s": 12.2,
+      "max_s": 12.2,
+      "server_s_avg": 12.1
+    },
+    {
+      "users": 5,
+      "requests": 5,
+      "ok": 5,
+      "errors": {},
+      "wall_s": 61.5,
+      "throughput_per_min": 4.9,
+      "p50_s": 38.1,
+      "p95_s": 61.5,
+      "max_s": 61.5,
+      "server_s_avg": 38.0
+    },
+    {
+      "users": 10,
+      "requests": 10,
+      "ok": 10,
+      "errors": {},
+      "wall_s": 129.1,
+      "throughput_per_min": 4.6,
+      "p50_s": 71.6,
+      "p95_s": 129.1,
+      "max_s": 129.1,
+      "server_s_avg": 71.6
+    }
+  ],
+  "resources": "CPU avg 1 % max 9 %, RSS max 52 MB, RAM max 74 %, pressure max 1, speed limit min 100 %, thermal warning False",
+  "stopped": null
+}
