@@ -95,3 +95,10 @@ def test_bm25_only_index_works(tmp_path):
     idx = build_index(tmp_path, with_embeddings=False)
     hits = idx.search("Was ist die Franchise?", k=3)
     assert hits and all(h.chunk.lang == "de" for h in hits)
+
+
+def test_sample_bills_are_not_ranked_by_default(tmp_path):
+    idx = build_index(tmp_path, with_embeddings=False)
+    q = "Franchise Selbstbehalt Konsultation Beispiel Anna Rechnung"
+    assert all(h.chunk.source_id != "challenge-sample-bills" for h in idx.search(q, k=10))
+    assert any(h.chunk.source_id == "challenge-sample-bills" for h in idx.search(q, k=10, exclude=frozenset()))

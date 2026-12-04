@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from .index import INDEX_DIR, SearchIndex, build_index
+from .index import EXCLUDED_BY_DEFAULT, INDEX_DIR, SearchIndex, build_index
 
 
 def main() -> None:
@@ -16,6 +16,7 @@ def main() -> None:
     s.add_argument("query")
     s.add_argument("-k", type=int, default=5)
     s.add_argument("--lang", choices=["de", "fr", "it"])
+    s.add_argument("--include-samples", action="store_true", help="also rank the synthetic sample bills")
     a = p.parse_args()
 
     if a.cmd == "build":
@@ -26,7 +27,7 @@ def main() -> None:
     idx = SearchIndex.load()
     if idx.embeddings is None:
         print("(no embeddings in this index: BM25 only)")
-    for n, h in enumerate(idx.search(a.query, a.k, a.lang), start=1):
+    for n, h in enumerate(idx.search(a.query, a.k, a.lang, frozenset() if a.include_samples else EXCLUDED_BY_DEFAULT), start=1):
         c = h.chunk
         print(f"{n}. [{h.score:.4f}] bm25={h.bm25_rank} dense={h.dense_rank}  {c.source_id} · {c.heading or '(intro)'}")
         print(f"   {c.url}")

@@ -18,6 +18,9 @@ from .embedder import BgeM3Embedder, Embedder
 from .fusion import rrf
 
 INDEX_DIR = Path(os.environ.get("SEARCH_INDEX_DIR", Path(__file__).parents[2] / ".search_index"))
+# Not ranked by default: example documents, not answers to a question. The answer step adds them itself
+# when a bill is the topic (src/answer.py `_ALWAYS`); a general "what is a Franchise" must not cite them.
+EXCLUDED_BY_DEFAULT = frozenset({"challenge-sample-bills"})
 CANDIDATES = 20  # how deep each of the two rankings goes before they are merged
 
 
@@ -42,9 +45,12 @@ class SearchIndex:
         self._tokens = [analyzer_for(c.lang).tokenize(c.search_text()) for c in chunks]
         self._bm25 = BM25(self._tokens)
 
-    def search(self, query: str, k: int = 5, lang: str | None = None) -> list[Hit]:
-        """Top-k pieces for the question. `lang` limits the result to pages of that language."""
-        allowed = [i for i, c in enumerate(self.chunks) if lang is None or c.lang == lang]
+    def search(
+        self, query: str, k: int = 5, lang: str | None = None, exclude: frozenset[str] = EXCLUDED_BY_DEFAULT
+    ) -> list[Hit]:
+        """Top-k pieces for the question. `lang` limits the result to pages of that language;
+        `exclude` lists source ids that are never returned (pass `frozenset()` to rank everything)."""
+        allowed = [i for i, c in enumerate(self.chunks) if (lang is None or c.lang == lang) and c.source_id not in exclude]
         # The question is analysed once per language so that a German question can still hit
         # French pages by exact terms (numbers, "CHF", "144"); bge-m3 handles the cross-language part.
         # The keyword half prefers pages in the language of the question (same idea as passing only
@@ -115,9 +121,9 @@ def build_index(
 _cached: SearchIndex | None = None
 
 
-def search(query: str, k: int = 5, lang: str | None = None) -> list[Hit]:
+def search(query: str, k: int = 5, lang: str | None = None, exclude: frozenset[str] = EXCLUDED_BY_DEFAULT) -> list[Hit]:
     """Search the index in INDEX_DIR (loaded once per process)."""
     global _cached
     if _cached is None:
         _cached = SearchIndex.load()
-    return _cached.search(query, k, lang)
+    return _cached.search(query, k, lang, exclude)
