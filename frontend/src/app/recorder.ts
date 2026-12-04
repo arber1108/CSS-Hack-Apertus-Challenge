@@ -4,13 +4,24 @@ export class Recorder {
   private stream?: MediaStream;
   private chunks: Blob[] = [];
   private startedAt = 0;
+  private audioCtx?: AudioContext;
+  private analyser?: AnalyserNode;
+  private samples?: Uint8Array<ArrayBuffer>;
 
   static supported(): boolean {
     return typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   }
 
   async start(): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Create the meter's AudioContext while still inside the tap: Safari and Chrome keep it
+    // suspended if it is created after the await below.
+    this.openMeter();
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      this.release();
+      throw e;
+    }
     // Safari / iOS (Ionic) records mp4, Chrome and Firefox webm. The backend decodes both with ffmpeg.
     const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((m) =>
       MediaRecorder.isTypeSupported(m),
@@ -20,6 +31,7 @@ export class Recorder {
     this.recorder.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
     this.recorder.start();
     this.startedAt = performance.now();
+    this.connectMeter(this.stream);
   }
 
   /** Stops and returns the recording, or null if nothing was recorded. */
@@ -50,7 +62,48 @@ export class Recorder {
     this.release();
   }
 
+  /** Seconds since the recording started. */
+  elapsed(): number {
+    return this.recorder ? (performance.now() - this.startedAt) / 1000 : 0;
+  }
+
+  /** Current loudness 0..1 for the level bars (CSS-69). 0 if the browser has no Web Audio. */
+  level(): number {
+    if (!this.analyser || !this.samples) return 0;
+    this.analyser.getByteTimeDomainData(this.samples);
+    let sum = 0;
+    for (const v of this.samples) sum += ((v - 128) / 128) ** 2;
+    // RMS of normal speech is about 0.01-0.2; the square root lifts quiet voices, silence stays low.
+    return Math.min(1, Math.sqrt(Math.sqrt(sum / this.samples.length)) * 2);
+  }
+
+  private openMeter(): void {
+    try {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      this.audioCtx = new Ctx();
+      void this.audioCtx.resume().catch(() => undefined);
+    } catch {
+      this.audioCtx = undefined;
+    }
+  }
+
+  /** Taps the microphone stream for the level bars only; nothing is stored or sent. */
+  private connectMeter(stream: MediaStream): void {
+    if (!this.audioCtx) return;
+    try {
+      this.analyser = this.audioCtx.createAnalyser();
+      this.analyser.fftSize = 512;
+      this.samples = new Uint8Array(this.analyser.fftSize);
+      this.audioCtx.createMediaStreamSource(stream).connect(this.analyser);
+    } catch {
+      this.analyser = this.samples = undefined;
+    }
+  }
+
   private release(): void {
+    void this.audioCtx?.close().catch(() => undefined);
+    this.audioCtx = this.analyser = this.samples = undefined;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = undefined;
     this.recorder = undefined;
