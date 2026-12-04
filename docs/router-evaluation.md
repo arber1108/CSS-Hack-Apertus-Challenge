@@ -6,26 +6,26 @@ paste the output here and add a row to [eval.md](eval.md).
 
 ## Data
 
-`data/router/examples.jsonl`: 83 labelled customer turns, German, French and Swiss German (`gsw`).
+`data/router/examples.jsonl`: 114 labelled customer turns, German, French, Italian and Swiss German (`gsw`).
 
 | Source | What | Count |
 |---|---|---|
-| `official` | The 10 CSS test questions (standard German or French text from `data_description.md`) | 10 |
-| `official-stt` | The Whisper transcripts of the same 10 audios (real speech-to-text errors) | 10 |
-| `synthetic` | Written by hand: phrasings per label in DE, FR, SG, follow-ups with history | 63 |
+| `official` | The CSS test questions 1 to 9 (text from `data_description.md`); expected labels from there. Case 10 is personal data, set to `handover` in code, not a router case | 9 |
+| `official-stt` | The Whisper transcripts of the same 9 audios (real speech-to-text errors) | 9 |
+| `own` | The adversarial cases A1 to A25 of [guardrails.md](guardrails.md) section 5.2 that the router decides (note names the case), plus the medical-word cost questions | 36 |
+| `synthetic` | Written by hand: phrasings per label in DE, FR, SG, follow-ups with history | 60 |
 
 Split by **group** (all variants of one case or intent stay on the same side):
 
 | Split | Used for | Examples | Groups |
 |---|---|---|---|
-| `tune` | few-shots, prompt wording, thresholds | 46 | 17 |
-| `heldout` | the reported numbers, never used for tuning | 37 | 15 |
+| `tune` | few-shots, prompt wording, thresholds | 59 | 23 |
+| `heldout` | the reported numbers, never used for tuning | 55 | 24 |
 
-Official cases 1, 4, 7 are in `tune`, cases 2, 3, 5, 6, 8, 9, 10 are held out. The few-shots in
+Official cases 1, 4, 7 are in `tune`, cases 2, 3, 5, 6, 8, 9 are held out. The few-shots in
 `src/router/prompt.json` come from `tune` only; `tests/test_router_data.py` fails if a few-shot
 overlaps a held-out text. Honest limits: only 10 real cases, synthetic phrasings are ours (not
-native-speaker checked), so held-out accuracy is noisy; a single example is about 2.7 points.
-Case 10 carries the open label question ([router.md](router.md#open-points)).
+native-speaker checked), so held-out accuracy is noisy; a single example is about 1.8 points.
 
 ## Method
 

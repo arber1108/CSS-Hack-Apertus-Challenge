@@ -14,8 +14,8 @@ def test_rows_are_valid():
     assert len({r["id"] for r in ROWS}) == len(ROWS)
     for r in ROWS:
         assert r["label"] in LABELS and r["split"] in ("tune", "heldout")
-        assert r["source"] in ("official", "official-stt", "synthetic")
-        assert r["lang"] in ("de", "gsw", "fr") and r["text"].strip()
+        assert r["source"] in ("official", "official-stt", "synthetic", "own")
+        assert r["lang"] in ("de", "gsw", "fr", "it") and r["text"].strip()
 
 
 def test_groups_do_not_straddle_the_split():
@@ -32,9 +32,11 @@ def test_every_label_in_both_splits_and_all_languages_covered():
         assert {r["lang"] for r in rows} >= {"de", "gsw", "fr"}
 
 
-def test_all_ten_official_cases_are_present():
+def test_official_cases_present_except_case_10():
+    # Case 10 (personal data, insurance number) never reaches the router: input check L0 sets
+    # `handover` in code (docs/guardrails.md section 2).
     official = {r["group"] for r in ROWS if r["source"] == "official"}
-    assert official == {f"case{n:02d}" for n in range(1, 11)}
+    assert official == {f"case{n:02d}" for n in range(1, 10)}
 
 
 def test_few_shots_come_from_tuning_split_only():

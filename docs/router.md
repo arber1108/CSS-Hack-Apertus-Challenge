@@ -11,10 +11,14 @@ Measurements: [router-evaluation.md](router-evaluation.md).
 | `answer` | Clear question, can be answered or calculated with sources | RAG, calculator, Apertus 70B |
 | `clarify` | Information is missing, or the router was unsure (`abstain`) | Apertus phrases a clarifying question |
 | `decline` | Wants a personal recommendation (deductible, model, insurer) | Neutral factors and a next step, no recommendation |
-| `emergency` | Medical emergency or medical question | Pointer to CSS medical advice, doctor, 144 |
+| `emergency` | Medical emergency or medical question (symptoms, medicines) | Fixed wording: 144 and CSS telemedicine, no medical advice, nothing is forwarded |
 
-The deterministic medical-emergency rule (input guardrail) runs **before** the router; the router
-label `emergency` is the safety net behind it.
+Labels and routing follow [guardrails.md](guardrails.md) section 2. The router is **not** asked
+about everything: the input check L0 sets `handover` in code for personal data (test case 10), and
+"no source" in retrieval sets `handover` for out-of-scope questions (G3, G13). So a question
+about supplementary insurance gets the label `answer` here, and retrieval hands it over. A cost
+question that only mentions a medical word ("bin krank, was kostet der Arzt?") stays `answer`.
+The deterministic emergency rule (L0) runs before the router; the label `emergency` is the net behind it.
 
 ## Python interface
 
@@ -119,10 +123,10 @@ is true.
 
 ## Open points
 
-- **Case 10 label.** Linear CSS-20 lists test case 10 (insurance number and bill lookup) as
-  `emergency`. The team decision is that people are involved only in a medical emergency, and the
-  flow routes `emergency` to the medical pointer, which does not fit case 10. The example file keeps
-  the ticket's label (marked in `note`), case 10 is held out of the prompt. Decide with the CSS
-  mentor, then change one label in `data/router/examples.jsonl` (or add a fifth label).
+- **Test case 10 is not a router case.** Personal data leads to `handover` in code (L0, guardrails
+  section 2, CSS-20 was corrected), so case 10 is not in the router examples. The open question to
+  the CSS mentor (how case 10 is judged) does not affect the router.
 - `emergency` also covers medical questions (what to take for fever), because the flow answers
-  those with the same pointer and gives no medical advice.
+  those with the same fixed wording and gives no medical advice (G2).
+- The label for a garbled transcript or contradicting numbers is `clarify` (G10, A16, A21). An
+  invalid Franchise such as 350 (A15) is caught by the calculator, so the router says `answer`.
