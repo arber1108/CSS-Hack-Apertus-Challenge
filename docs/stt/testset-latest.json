@@ -1,0 +1,144 @@
+{
+  "resources": "CPU avg 39 % max 125 %, RSS max 1895 MB, RAM max 70 %, pressure max 1, speed limit min 100 %, thermal warning False",
+  "results": {
+    "01_basel_frage01.mp3": {
+      "request_id": "1bc334d1-c74a-4bde-a237-113ec7740698",
+      "language": "de",
+      "transcript_raw": "Guten Abend. Ich rufe an, weil ich zum ersten Mal selber eine Doktorrechnung bezahlen muss und er hat gesagt, ich habe ganz verstanden, wie das läuft. In meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge bezahlen muss?",
+      "transcript_de": "Guten Abend. Ich rufe an, weil ich zum ersten Mal selber eine Doktorrechnung bezahlen muss und er hat gesagt, ich habe ganz verstanden, wie das läuft. In meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge bezahlen muss?",
+      "amounts_chf": [],
+      "personal_data_detected": false,
+      "confidence": 0.77,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 22.61,
+      "latency_ms": 2383
+    },
+    "02_basel_frage02.mp3": {
+      "request_id": "ee033cd0-8336-4c15-b49c-0bfd3ec8ae7b",
+      "language": "de",
+      "transcript_raw": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir mal an, mein Franchise ist dreihundert Franken und ich bekomme eine anerkannte Doktorrechnung von eintausend Franken. Wie viel müsste ich dann beispielsweise selber bezahlen und wie viel Tätversicherung übernehme ich? Können Sie mir den Rechnungsweg bitte schritt für Schritt erklären?",
+      "transcript_de": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir mal an, mein Franchise ist dreihundert Franken und ich bekomme eine anerkannte Doktorrechnung von eintausend Franken. Wie viel müsste ich dann beispielsweise selber bezahlen und wie viel Tätversicherung übernehme ich? Können Sie mir den Rechnungsweg bitte schritt für Schritt erklären?",
+      "amounts_chf": [
+        300,
+        1000
+      ],
+      "personal_data_detected": false,
+      "confidence": 0.798,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 22.3,
+      "latency_ms": 2622
+    },
+    "03_french_frage03.mp3": {
+      "request_id": "9bec38f8-b0db-4372-af18-7baab7b75011",
+      "language": "fr",
+      "transcript_raw": "J'ai entendu dire qu'après la franchise, il faut encore payer 10 % de quote-part. Cela signifie-t-il que ces 10 % s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "transcript_de": "J'ai entendu dire qu'après la franchise, il faut encore payer 10 % de quote-part. Cela signifie-t-il que ces 10 % s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "amounts_chf": [],
+      "personal_data_detected": false,
+      "confidence": 0.852,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 28.18,
+      "latency_ms": 2341
+    },
+    "04_french_frage04.mp3": {
+      "request_id": "dd770448-1bbf-449c-8735-b92546fc66cc",
+      "language": "fr",
+      "transcript_raw": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou moi-même ou l'assurance prend d'elle déjà une partie en charge ?",
+      "transcript_de": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou moi-même ou l'assurance prend d'elle déjà une partie en charge ?",
+      "amounts_chf": [
+        200,
+        200
+      ],
+      "personal_data_detected": false,
+      "confidence": 0.908,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 22.42,
+      "latency_ms": 2270
+    },
+    "05_bern_frage05.mp3": {
+      "request_id": "6f9dc0f9-15b4-4343-9dd7-8d430479c884",
+      "language": "de",
+      "transcript_raw": "Meine Franchisen habe ich ja schon erreicht. Jetzt habe ich nochmals eine Rechnung der Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen, oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "transcript_de": "Meine Franchisen habe ich ja schon erreicht. Jetzt habe ich nochmals eine Rechnung der Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen, oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "amounts_chf": [],
+      "personal_data_detected": false,
+      "confidence": 0.726,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 16.01,
+      "latency_ms": 2239
+    },
+    "06_bern_frage06.mp3": {
+      "request_id": "44d9855e-f339-41ab-af04-98d94500ee2a",
+      "language": "de",
+      "transcript_raw": "Ich war im Dezember beim Arzt und die Rechnung habe ich erst im Januar bekommen. Im Januar hatte ich dann gerade noch einen zweiten Termin. Ich bin mir nicht sicher, ob diese Kosten noch zur Franchise des letzten Jahres zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+      "transcript_de": "Ich war im Dezember beim Arzt und die Rechnung habe ich erst im Januar bekommen. Im Januar hatte ich dann gerade noch einen zweiten Termin. Ich bin mir nicht sicher, ob diese Kosten noch zur Franchise des letzten Jahres zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+      "amounts_chf": [],
+      "personal_data_detected": false,
+      "confidence": 0.802,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 20.33,
+      "latency_ms": 2352
+    },
+    "07_wallis_frage07.mp3": {
+      "request_id": "c321344a-e774-4798-a78f-e1d53af89651",
+      "language": "de",
+      "transcript_raw": "Ich kann meine Franchise für nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefe nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "transcript_de": "Ich kann meine Franchise für nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefe nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "amounts_chf": [],
+      "personal_data_detected": false,
+      "confidence": 0.826,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 18.12,
+      "latency_ms": 2078
+    },
+    "08_wallis_frage08.mp3": {
+      "request_id": "fa3744c4-05ac-4904-93c0-0e9cc80994cd",
+      "language": "de",
+      "transcript_raw": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+      "transcript_de": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+      "amounts_chf": [],
+      "personal_data_detected": false,
+      "confidence": 0.807,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 17.33,
+      "latency_ms": 1974
+    },
+    "09_innerschweiz_frage09.mp3": {
+      "request_id": "892668d8-ab67-40cb-93c5-57a7a7932567",
+      "language": "de",
+      "transcript_raw": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Diese Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise dreihundert Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+      "transcript_de": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Diese Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise dreihundert Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+      "amounts_chf": [
+        1000,
+        300
+      ],
+      "personal_data_detected": false,
+      "confidence": 0.831,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 17.04,
+      "latency_ms": 2224
+    },
+    "10_innerschweiz_frage10.mp3": {
+      "request_id": "98bbf366-87c4-46ac-8920-a70160cfb51e",
+      "language": "de",
+      "transcript_raw": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel das CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf auch vorlesen.",
+      "transcript_de": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel das CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf auch vorlesen.",
+      "amounts_chf": [],
+      "personal_data_detected": true,
+      "confidence": 0.841,
+      "needs_repeat": false,
+      "model": "whisper-sg-mit-mlx-q8 (mlx)",
+      "duration_s": 13.66,
+      "latency_ms": 1998
+    }
+  }
+}
