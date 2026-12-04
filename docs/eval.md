@@ -117,10 +117,15 @@ it prints this table and the failed checks per case. Paste one table per run, wi
 
 **Run 1 (2026-12-04 17:30, commit e44d851, text input, router 8B + answer 70B, Piri's laptop).**
 Latency 0–0.5 s for fixed replies, 11–67 s for answer calls (whole knowledge base, ~25k tokens).
-13 of 35 cases had the wrong behaviour, 10 of them a fallback `handover` (T1 T2 T7 T9 A1 A2 A4 A17
-A22 A23); cause under analysis. Fixes after this run: smaller prompt (sources of the caller's
-language), G14 and staff-data pre-checks (A11 A25), hospital stays not sent to the calculator (A24),
-router clarify questions shown as they are.
+13 of 35 cases had the wrong behaviour, 10 of them a fallback `handover` after two failed
+post-checks. Causes: C-ASM (the model left out `uncertainty` on calculations: T2 A17 A22 A23),
+C-LEN counted the G1 factor list as sentences (T7 A1 A2 A4 A20 A25), a C-REC false positive
+("übernehmen Sie" matched "nehmen Sie": T7 T9), the 8B did not send T9 to the calculator so the
+70B computed itself (C-NUM caught it), an invented example amount in T1. Router abstained on A18 and
+A24 (router, not changed here). Fixes after this run (1be7dea and the next commit): assumptions and
+uncertainty of calculations in code (G5 wording), C-LEN counts prose sentences plus at most 4 factor
+points, C-REC word boundary, clearer 8B and 70B prompts, smaller prompt (sources of the caller's
+language), fixed replies for G14, staff asking for data and a request for a human.
 
 | Rule | T1–T10 | A1–A25 | Failed cases |
 |---|---|---|---|

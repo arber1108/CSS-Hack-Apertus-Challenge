@@ -143,3 +143,16 @@ def test_parse_json_and_table():
 
 def test_calculator_inputs_none_when_no_calculation():
     assert calculator_inputs("Was ist eine Franchise?", llm()) is None
+
+
+def test_calculation_gets_fixed_assumptions_and_uncertainty():
+    bare = {k: v for k, v in GOOD_T2.items() if k not in ("assumptions", "uncertainty")}
+    answer = respond(T2, "de", llm=llm(CALC_T2, bare), router=router("answer"))["answer"]
+    assert answer["uncertainty"] and answer["assumptions"] and failed(answer) == [], failed(answer)
+
+
+def test_request_for_a_human_is_a_referral_without_model():
+    fake_router = router("decline")
+    answer = respond("Ich will mit einem Menschen reden.", "de", llm=llm(), router=fake_router)["answer"]
+    assert answer["route"] == "handover" and answer["handover"]["reason"] == "caller_request"
+    assert fake_router.calls == [] and failed(answer) == [], failed(answer)

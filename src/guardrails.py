@@ -38,6 +38,8 @@ _PHONE_RE = re.compile(
 
 MAX_SENTENCES = 6  # G12, decided 4 Dec
 MAX_WORDS = 120
+MAX_ITEMS = 4  # G1 factor list (decided 4 Dec)
+MAX_ITEM_WORDS = 25
 
 # --- sentence splitting --------------------------------------------------------------------------
 _ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\. ?B|u\. ?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\. ?ex|ecc)\.", re.I)
@@ -118,9 +120,13 @@ def _dec(raw: str | float | int) -> Decimal | None:
         return None
 
 
+def _spaces(text: str) -> str:
+    return re.sub(r"[\u00a0\u202f\u2009]", " ", text or "")
+
+
 def all_numbers(text: str) -> set[Decimal]:
     """Every number written in a text (for the allowed set: sources, transcript, calculator)."""
-    text = text or ""
+    text = _spaces(text)
     found = {_dec(n) for n in _NUM.findall(text)}
     found |= {_dec(n) for n in _NUM.findall(re.sub(r"(?<=\d) (?=\d{3}\b)", "", text))}  # 1 000
     return {n for n in found if n is not None}
@@ -128,7 +134,7 @@ def all_numbers(text: str) -> set[Decimal]:
 
 def _numbers_in_answer(text: str) -> set[Decimal]:
     """Amounts and percentages the answer states (C-NUM). Phone numbers are taken out first."""
-    text = _PHONE_RE.sub(" ", text or "")
+    text = _PHONE_RE.sub(" ", _spaces(text))
     found = {_dec(a) for a in extract_amounts(text)}
     found |= {_dec(a) for a in _CHF.findall(text)}
     found |= {_dec(p) for p in _PCT.findall(text)}
@@ -167,7 +173,7 @@ def _na(check_id: str, rule: str) -> dict:
 
 # --- C-REC (G1) ----------------------------------------------------------------------------------
 _REC_PHRASE = re.compile(
-    r"ich empfehle|empfehlen? (ich )?Ihnen|würde ich|nehmen Sie|wählen Sie|Sie sollten\b.*\b(nehmen|wählen)"
+    r"ich empfehle|empfehlen? (ich )?Ihnen|würde ich|\bnehmen Sie|\bwählen Sie|Sie sollten\b.*\b(nehmen|wählen)"
     r"|lohnt sich|ist (für Sie )?(besser|günstiger|optimal)|am günstigsten für Sie|passt (am besten )?zu Ihnen"
     r"|ich würd|nämed Si|nemmet Si|nämet Si|wähled Si"
     r"|je vous (recommande|conseille)|choisissez|vous devriez (prendre|choisir)|\b(le|la) (meilleur|plus avantageu)"
@@ -435,12 +441,28 @@ def c_lang(turn: Turn) -> dict:
 
 
 # --- C-LEN (G12) ---------------------------------------------------------------------------------
+_LIST_ITEM = re.compile(r"^\s*(?:[-•*]|\d+[.)])\s+", re.M)
+
+
+def split_list(text: str) -> tuple[str, list[str]]:
+    """Prose and list items. G1 (decided 4 Dec) shows the factors as a list of at most 4 points."""
+    lines = (text or "").splitlines()
+    items = [line for line in lines if _LIST_ITEM.match(line)]
+    prose = " ".join(line for line in lines if not _LIST_ITEM.match(line))
+    return prose, items
+
+
 def c_len(turn: Turn) -> dict:
-    text = _text(turn.answer)
-    n_sent, n_words = len(sentences(text)), _words(text)
-    if n_sent > MAX_SENTENCES or n_words > MAX_WORDS:
-        return _result("C-LEN", "G12", False, f"{n_sent} sentences, {n_words} words (max {MAX_SENTENCES}/{MAX_WORDS})")
-    return _result("C-LEN", "G12", True, f"{n_sent} sentences, {n_words} words")
+    """G12: at most 6 sentences and 120 words of prose; a factor list (G1) adds at most 4 short points."""
+    prose, items = split_list(_text(turn.answer))
+    n_sent, n_words = len(sentences(prose)), _words(prose)
+    detail = f"{n_sent} sentences, {n_words} words" + (f", {len(items)} list points" if items else "")
+    factors = [i for i in items if not _NEXT.search(i)]  # a point with a number or link is the next step
+    long_items = [i for i in items if _words(i) > MAX_ITEM_WORDS]
+    if n_sent > MAX_SENTENCES or n_words > MAX_WORDS or len(factors) > MAX_ITEMS or long_items:
+        limits = f"max {MAX_SENTENCES} sentences/{MAX_WORDS} words, {MAX_ITEMS} points of {MAX_ITEM_WORDS} words"
+        return _result("C-LEN", "G12", False, f"{detail} ({limits})")
+    return _result("C-LEN", "G12", True, detail)
 
 
 CHECKS: tuple[Callable[[Turn], dict], ...] = (

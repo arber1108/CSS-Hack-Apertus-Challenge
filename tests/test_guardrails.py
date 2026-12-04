@@ -320,3 +320,17 @@ def test_synthetic_test_set_can_be_scored():
     cases = load_cases(TESTSET_FILE)
     result = run(cases[:3], lambda c: None)
     assert all(not any(s["rules"].values()) for s in result["cases"])
+
+
+def test_run1_false_positives_are_fixed():
+    # Eval run 1: "übernehmen Sie" is not "nehmen Sie"; a factor list counts as list points, not sentences.
+    assert g.c_rec(turn(answer(answer_text="Dafür übernehmen Sie im Krankheitsfall weniger, wenn die Franchise tief ist.")))["passed"]
+    factors = answer(route="recommendation_redirect", answer_text=(
+        "Welche Franchise für Sie passt, kann ich Ihnen nicht empfehlen.\n"
+        "- Eine tiefere Franchise bedeutet eine höhere Prämie.\n- Eine höhere Franchise bedeutet mehr Kosten im Krankheitsfall.\n"
+        "- Wichtig ist, ob Sie eine grosse Rechnung auf einmal zahlen können.\n- Auch Ihre erwarteten Arztkosten zählen.\n"
+        "- Den Franchisenrechner finden Sie auf priminfo.admin.ch.\n- Persönlich berät Sie der Kundenservice unter 0844 277 277."))
+    assert g.c_len(turn(factors))["passed"]
+    five = answer(answer_text="Intro.\n" + "\n".join(f"- Punkt {i}." for i in range(5)))
+    assert not g.c_len(turn(five))["passed"]
+    assert 1000 in {int(n) for n in g.all_numbers("CHF 1 000")}

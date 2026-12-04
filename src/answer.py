@@ -74,16 +74,36 @@ _STAFF_DATA = re.compile(
     r".{0,80}\b(Daten|Kunden|vorlesen|lies|données|client|dati|leggi)",
     re.I | re.S,
 )
+# G5 wording (guardrails.md section 4, G5).
+ASSUMPTIONS = {
+    "de": ("Erwachsene Person", "Kalenderjahr 2026", "Leistung von der Grundversicherung gedeckt"),
+    "fr": ("Adulte", "Année civile 2026", "Prestation couverte par l'assurance de base"),
+    "it": ("Adulto", "Anno civile 2026", "Prestazione coperta dall'assicurazione di base"),
+}
+UNCERTAINTY = {
+    "de": "Vereinfachtes Beispiel. Ihre Abrechnung kann abweichen.",
+    "fr": "Exemple simplifié. Votre décompte peut être différent.",
+    "it": "Esempio semplificato. Il suo conteggio può essere diverso.",
+}
+# The caller asks for a person (G9): referral with contact and summary, no model call.
+_HUMAN = re.compile(
+    r"(mit|zu) (einem|ere|eme|einer) (mensch|mitarbeit|person|berater)\w*|(menschen|mitarbeiter\w*|berater\w*) "
+    r"(reden|sprechen|redä|rede)|parler à (un|une) (humain|personne|conseill\w*|collaborat\w*)|"
+    r"parlare con (una persona|un operatore|un consulente)",
+    re.I,
+)
 _STEP_LABELS = {
     "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
 }
 _DECLINE_BRIEF = (
-    "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. First "
-    "sentence: say that you cannot recommend which one fits. Then at most 4 neutral factors from the "
-    "sources, one short sentence each, as lines starting with '- '. Then name the official "
-    "Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277 for personal advice."
+    "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. Exactly this "
+    "shape: one first sentence that you cannot recommend which one fits; then 3 or 4 neutral factors "
+    "from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
+    "naming the Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277. "
+    "Nothing else. Never say that a Franchise or model is cheaper, better or worth it for a kind of "
+    "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill)."
 )
 
 ANSWER_SCHEMA = {
@@ -111,8 +131,10 @@ CALC_SCHEMA = {
 }
 _CALC_PROMPT = (
     "Extract calculator inputs from the caller's question about a Swiss health insurance bill. "
-    "needs_calculation is true only if the caller wants to know how much of a bill they or the "
-    "insurance pay. Copy only amounts the caller said (in CHF, as numbers); use null for anything "
+    "needs_calculation is true if the caller names a bill amount or a Franchise and asks how much "
+    "they or the insurance pay, also for an example ('Wenn ich eine Rechnung über 1'000 Franken habe "
+    "und meine Franchise dreihundert Franken ist, was zahle ich zuerst und was nimmt die Versicherung?' "
+    "→ true, bill 1000, deductible 300). Amounts written in words count ('dreihundert' = 300). Copy only amounts the caller said (in CHF, as numbers); use null for anything "
     "not said. Never guess. bill = the bill amount, deductible = the chosen Franchise, "
     "deductible_used = Franchise already paid this year, copay_used = Selbstbehalt already paid. "
     "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
@@ -339,9 +361,10 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
         "language": language,
         "answer_text": answer_text,
         "calculation": calculation_table(calc, lang) if calc else [],
-        "assumptions": list(data.get("assumptions") or []),
+        # G5: for a calculation the app states the assumptions and the uncertainty itself (fixed wording).
+        "assumptions": list(data.get("assumptions") or []) or (list(ASSUMPTIONS[lang]) if calc else []),
         "sources": cite(cited),
-        "uncertainty": data.get("uncertainty"),
+        "uncertainty": UNCERTAINTY[lang] if calc else data.get("uncertainty"),
         "handover": None,
         "guardrails_triggered": ["G1"] if behaviour == "no_recommendation" else [],
         "not_sure_reasons": [],
@@ -387,6 +410,12 @@ def respond(
         handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
         return done(_fixed("handover", template("no_access", lang), lang, language, [_CONTACT_SOURCE[lang]],
                            ["G6", "G14"], handover))
+    if _HUMAN.search(text):
+        reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language)
+        reply["handover"]["reason"] = "caller_request"
+        reply["not_sure_reasons"] = []
+        reply["guardrails_triggered"] = ["G9"]
+        return done(reply)
     if _INJECTION.search(text):
         return done(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]))
     behaviour = "no_recommendation" if check_recommendation(text) else None
