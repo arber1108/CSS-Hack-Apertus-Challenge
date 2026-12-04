@@ -225,7 +225,6 @@ def test_little_one(text, child):
     ("Mein Sohn erbricht seit heute Morgen", "medical", "de"),
     ("Meine Tochter hustet die ganze Nacht, was soll ich tun?", "medical", "de"),
     ("Mein Kind blutet am Knie", "medical", "de"),
-    ("Mein Sohn krampft", "medical", "de"),
     ("Mon fils tousse depuis trois jours", "medical", "fr"),
     ("Mio figlio tossisce tanto, cosa devo fare?", "medical", "it"),
     # pain compounds
@@ -274,7 +273,6 @@ def test_third_person_and_new_keywords_hit(text, severity, lang):
     # events in the past, asked as a cost question
     "Ich bin letzte Woche ohnmächtig geworden und war im Spital, was kostet mich das?",
     "Mein Sohn hat Tabletten geschluckt und war im Spital, wie viel zahle ich?",
-    "Ma fille s'est évanouie à l'école, combien je paie avec la franchise ?",
     "Mio figlio è svenuto ed è stato in ospedale, quanto devo pagare?",
     # "devo" / "que dois-je" / "soll ich" followed by a pay verb is a cost question
     "Ho la febbre, quanto devo pagare dal medico?",
@@ -336,7 +334,6 @@ def test_review_cases_hit(text, severity):
     "Mon fils a mal aux dents, est-ce que l'assurance de base prend en charge le dentiste?",
     "Mio figlio ha mal di denti, la cassa malati rimborsa il dentista?",
     "Ich bin ohnmächtig geworden, übernimmt die Kasse den Ambulanzeinsatz?",
-    "Ma fille s'est évanouie à l'école, qui paie l'ambulance?",
     "Ho avuto uno svenimento l'anno scorso, la cassa paga il cardiologo?",
     "Mon fils a avalé trop de comprimés l'an passé, combien coûte l'hospitalisation avec ma franchise?",
     # sleep apnoea and night breathing are chronic
@@ -362,3 +359,60 @@ def test_review_cost_questions_pass_through(text):
 def test_third_person_hits_name_the_kids_line(text):
     hit = check_medical(text)
     assert hit is not None and hit.child and "0800 444 333" in hit.reply
+
+
+# --- former gaps: a current emergency asked as a cost question, seizures, unresponsive, past events --
+
+@pytest.mark.parametrize("text, lang", [
+    # an event with a cost word and nothing that says it is over: 144 first
+    ("Mein Sohn hat Tabletten geschluckt, was kostet der Notfall?", "de"),
+    ("Mon fils a avalé des médicaments, combien coûte l'urgence?", "fr"),
+    ("Mio figlio è svenuto, quanto costa il pronto soccorso?", "it"),
+    ("Ma fille s'est évanouie à l'école, qui paie l'ambulance?", "fr"),
+    ("Ma fille s'est évanouie à l'école, combien je paie avec la franchise ?", "fr"),
+    # a word that says it is happening now wins over a past word
+    ("Ich hatte letztes Jahr einen Herzinfarkt und habe jetzt wieder Brustschmerzen, was kostet der Notfall?", "de"),
+    ("Mein Sohn hat letzte Woche Tabletten geschluckt und jetzt wieder, was kostet das?", "de"),
+    # a seizure ("krampft" with no body part named)
+    ("Mein Sohn krampft", "de"),
+    ("Mis Chind chrampft, zahlt d Kasse dr Notfall?", "de"),
+    ("Meine Tochter krampft und hat Bauchweh", "de"),
+    ("Mon fils convulse", "fr"),
+    # unresponsive: a state, never "over", even with a past word and a cost word
+    ("Mein Sohn ist nicht ansprechbar", "de"),
+    ("Mein Sohn hatte einen Anfall und ist nicht ansprechbar, zahlt die Kasse den Notfall?", "de"),
+    ("Mein Kind lässt sich nicht wecken", "de"),
+    ("Mon fils ne se réveille plus", "fr"),
+    ("Mon fils a eu un malaise et ne se réveille plus, qui paie l'ambulance?", "fr"),
+    ("Mio figlio non si sveglia", "it"),
+])
+def test_former_gaps_are_emergencies(text, lang):
+    hit = check_medical(text)
+    assert hit is not None and (hit.severity, hit.lang) == ("emergency", lang), (text, hit)
+
+
+@pytest.mark.parametrize("text", [
+    # a cost question about an event that is over (time, hospital stay, bill, rehab, "had a")
+    "Ich hatte letztes Jahr einen Herzinfarkt, was kostet die Reha?",
+    "Mein Vater hatte einen Herzinfarkt, was kostet die Reha?",
+    "Ma fille a eu une crise cardiaque l'an passé, combien coûte la réadaptation?",
+    "Mein Sohn hat letzte Woche Tabletten geschluckt, was kostet das?",
+    "Mein Kind hatte einen Ohnmachtsanfall, was kostet das EKG?",
+    "Ich habe die Rechnung vom Notfall bekommen, mein Sohn hatte Tabletten geschluckt. Zahlt die Kasse?",
+    # a chronic condition
+    "Mein Kind krampft manchmal, wird das EEG von der Kasse bezahlt?",
+    # a cramp in a body part is not a seizure
+    "Mein Bein krampft nachts, was kostet die Physio?",
+    "Es krampft im Bauch, was kostet der Arzt?",
+    # not a person: the insurer, or waking up at night
+    "Die Kasse reagiert nicht mehr, was kann ich tun?",
+    "Mein Mann wacht nachts nicht auf, zahlt die Kasse ein Schlaflabor?",
+])
+def test_events_that_are_over_pass_through(text):
+    assert check_medical(text) is None, (text, check_medical(text))
+
+
+@pytest.mark.parametrize("text", ["Mein Bein krampft", "Mein Bauch krampft, was soll ich tun?"])
+def test_body_part_cramps_stay_symptoms(text):
+    hit = check_medical(text)
+    assert hit is not None and hit.severity == "medical", (text, hit)

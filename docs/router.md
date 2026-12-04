@@ -72,8 +72,15 @@ nicht mehr", "Mis Chind schnuufet nüme", "Mon fils ne respire plus", "Mio figli
 is always an emergency, unless a word for nose, device, night or "not well" follows ("atmet nicht
 mehr ohne Sauerstoffgerät", "ne respire plus par le nez": no hit; "atmet nicht so gut": a symptom),
 or the text names sleep apnoea / CPAP.
-Events (fainted, swallowed pills) offer 144 first but, like symptoms, pass on when the text is a cost
-question about a past event. Third-person symptom verbs ("erbricht", "hustet", "tousse",
+Not waking up ("nicht ansprechbar", "lässt sich nicht wecken", "ne se réveille plus", "non si
+sveglia") is always an emergency too. Events (fainted, swallowed pills) and seizures ("krampft",
+"chrampft", "convulse"; not when a body part is named: "Mein Bein krampft" is a symptom) offer 144
+first, also in a cost question ("Mein Sohn hat Tabletten geschluckt, was kostet der Notfall?").
+They and the severe words pass on to the router only when the text is a cost question about an
+event that is over: a past time ("letzte Woche", "l'an passé", "l'anno scorso"), "hatte einen ...",
+a hospital stay, a bill, rehab, a chronic condition ("manchmal", "souvent") or the caller fainted
+and is speaking now. A word for "now" ("jetzt", "wieder", "maintenant", "adesso") keeps 144 first.
+Third-person symptom verbs ("erbricht", "hustet", "tousse",
 "tossisce") and pain compounds ("Ohrenschmerzen", "Zahnweh") are symptom words. The keyword lists are first guesses; extend them in `medical.py`, every new
 word needs a positive and a negative test in `tests/test_router_medical.py`. Switch off with
 `ROUTER_MEDICAL_RULES=false` (the evaluation does that by default to measure the model).
