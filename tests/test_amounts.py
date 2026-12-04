@@ -36,3 +36,15 @@ from src.stt.amounts import extract_amounts
 )
 def test_extract_amounts(text, expected):
     assert extract_amounts(text) == expected
+
+
+def test_spoken_amounts_after_a_money_noun_without_currency():
+    # Live test 4 Dec: "Franchise ist dreihundert, Rechnung ist eintausend" made the bot ask back.
+    text = "Hallo, Franchise ist dreihundert, Rechnung ist eintausend, wie viel muss ich noch bezahlen?"
+    assert extract_amounts(text) == [300, 1000]
+    assert extract_amounts("Mini Franchise isch drüühundert und d Rächnig tuusig") == [300, 1000]
+
+
+def test_small_or_year_words_after_a_money_noun_are_not_amounts():
+    assert extract_amounts("eine Rechnung von zwei Seiten") == []
+    assert extract_amounts("Die Franchise ist zweitausendzwanzig gestiegen") == []
