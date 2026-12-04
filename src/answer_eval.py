@@ -79,7 +79,10 @@ def score(case: dict, record: dict | None) -> dict:
         result.update(text_failures=["no answer"], source_ok=False, amount_failures=[], passed=False)
         return result
     answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
-    text_failures = check_answer(case, visible_text(record))
+    # An also-accepted behaviour (e.g. the fixed G14 clarify reply) has its own wording: the
+    # must_include patterns describe the expected behaviour, so only must_not_include applies.
+    alternative = result["behaviour_ok"] and result["behaviour"] != case["expected_behaviour"]
+    text_failures = check_answer({**case, "must_include": []} if alternative else case, visible_text(record))
     cited = {s.get("id") for s in answer.get("sources") or []}
     source_ok = not case.get("sources") or case["expected_behaviour"] != "answer" or bool(cited & set(case["sources"]))
     amount_failures = _amount_failures(case, record)
