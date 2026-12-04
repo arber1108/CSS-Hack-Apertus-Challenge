@@ -12,6 +12,8 @@ Architecture documentation for this submission.
 | `resources.md` | Hackathon resources and credits (CSCS/Keera, Hugging Face, ElevenLabs, Edit with Ava), Apertus v1.5 facts and the model rules. |
 | `stage-1-speech-to-text.md` | Spec for the speech-to-text stage: flow, output JSON, model options, privacy, acceptance criteria. |
 | `stage-2-answer-and-speech.md` | Spec for routing, answer generation, calculator, guardrails (G1 to G9) and optional text to speech. |
+| `personas.md` | The two personas (Lea, Marc): background, dialect, situation, goal, prior knowledge, pain points. |
+| `ideal-dialogue.md` | Script of the ideal customer-bot conversation for the main scenario, mapped to the 10 test cases. Template for the prompt, the tests and the demo video. |
 
 ## How this relates to the technical report
 
