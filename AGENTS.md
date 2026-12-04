@@ -1,0 +1,68 @@
+# Project brain: CSS Voicebot (Hack Apertus Basel, 4–5 Dec 2026)
+
+Shared context for every person and every AI agent working in this repo.
+Keep it short. Details live in `docs/`.
+
+## Goal
+
+A voicebot that helps (young) insured people understand cost sharing in Swiss basic health
+insurance: deductible (Franchise), co-payment (Selbstbehalt) and the annual cap. It understands
+spoken Swiss German (plus FR/IT), answers in text with sources, asks when a request is unclear
+and hands over to a human when it cannot answer reliably.
+
+## Hard rules (never break)
+
+1. **Runtime LLM is Apertus v1.5 only** (8B or 70B) via `LLM_NAME`, `LLM_BASE_URL`, `LLM_API_KEY`.
+   No cloud AI APIs, no CDNs, no external fonts at runtime.
+2. **No recommendations** on deductible, insurance model or insurer. Give the factors and a next step.
+3. **No medical advice.** Refer to the 24/7 medical advice line.
+4. **No personal data** accepted or stored (insurance number, bill details).
+5. **All arithmetic in the Python calculator**, never in the LLM.
+6. **Every factual statement needs a source** from `src/knowledge/`. No source: say so and hand over.
+7. **The repo is public:** no keys, no internal CSS information, no real customer data.
+8. **Every model used** (development and runtime) is listed in arc42 §8.6.
+
+## Bot behaviours
+
+`answer` · `clarify` · `no_recommendation` · `handover` · `medical_referral`
+Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
+
+## Stack and commands
+
+- Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: TBD (arc42 §9)
+- `uv sync` · `uv run pytest` · `uv run python -m src.eval` (eval over all audio files, TBD)
+- Rebuild the knowledge base: `uv run scripts/build_knowledge.py`
+- Inspect it: `python src/knowledge_base.py`
+
+## Where things are
+
+| Path | Content |
+|---|---|
+| `docs/arc42-architecture.md` | Architecture (arc42); decisions in §9. Source for the technical report |
+| `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
+| `docs/eval.md` | The 10 test cases, required content, results per run |
+| `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
+| `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from the source list |
+| `data/` | CSS test audio, expected behaviour, synthetic bill |
+
+## Team
+
+| Role | Person | Owns |
+|---|---|---|
+| A Speech recognition | TBD | Apertus audio, Whisper comparison, dialects |
+| B Apertus logic | TBD | Prompts, router, calculator tool, knowledge base |
+| C Backend + UI | TBD | API, browser recording, display |
+| D Security + eval | TBD | PII guardrail, eval runs, `docs/eval.md` |
+| E Platform + deliverables | TBD | Repo, Docker, this brain, arc42, report, deck, video |
+
+## Timeline
+
+- Fri 14:00 end-to-end with text input · Fri evening audio + first eval run
+- **Sat 11:30 feature freeze** · Sat 14:30 submission (hard deadline)
+
+## Working rules for agents
+
+- Read arc42 §9 before larger changes; record new decisions there.
+- After every eval run, add a row to the results table in `docs/eval.md`.
+- Small commits with descriptive messages. Do not rename or move template files.
+- Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.

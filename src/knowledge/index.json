@@ -1,0 +1,74 @@
+[
+  {
+    "id": "bag-kostenbeteiligung",
+    "title": "Krankenversicherung: Kostenbeteiligung für in der Schweiz wohnhafte Versicherte",
+    "url": "https://www.bag.admin.ch/de/krankenversicherung-kostenbeteiligung-fuer-in-der-schweiz-wohnhafte-versicherte",
+    "lang": "de",
+    "topic": "Franchise, Selbstbehalt, Spitalbeitrag, Höchstbetrag (Fragen 1-6, 8, 9)",
+    "retrieved_at": "2026-12-04",
+    "format": "html",
+    "sha256": "9e178c711fcdbad8",
+    "file": "bag-kostenbeteiligung.md",
+    "chars": "2260"
+  },
+  {
+    "id": "bag-wahlfranchisen",
+    "title": "Krankenversicherung: Wahlfranchisen",
+    "url": "https://www.bag.admin.ch/de/krankenversicherung-wahlfranchisen",
+    "lang": "de",
+    "topic": "Ordentliche und wählbare Franchisen (Frage 7: Faktoren statt Empfehlung)",
+    "retrieved_at": "2026-12-04",
+    "format": "html",
+    "sha256": "669ae4c728c10153",
+    "file": "bag-wahlfranchisen.md",
+    "chars": "1499"
+  },
+  {
+    "id": "bag-praemien-kostenbeteiligung",
+    "title": "Krankenversicherung: Prämien und Kostenbeteiligung",
+    "url": "https://www.bag.admin.ch/de/krankenversicherung-praemien-und-kostenbeteiligung",
+    "lang": "de",
+    "topic": "Überblick Prämien und Kostenbeteiligung",
+    "retrieved_at": "2026-12-04",
+    "format": "html",
+    "sha256": "fe0f39e44f603258",
+    "file": "bag-praemien-kostenbeteiligung.md",
+    "chars": "2053"
+  },
+  {
+    "id": "bag-selbstbehalt-arzneimittel",
+    "title": "Differenzierter Selbstbehalt bei Arzneimitteln",
+    "url": "https://www.bag.admin.ch/de/differenzierter-selbstbehalt-bei-arzneimitteln",
+    "lang": "de",
+    "topic": "Selbstbehalt 10 % / erhöhter Selbstbehalt bei Arzneimitteln",
+    "retrieved_at": "2026-12-04",
+    "format": "html",
+    "sha256": "a2bd2a82d8b150b6",
+    "file": "bag-selbstbehalt-arzneimittel.md",
+    "chars": "18066"
+  },
+  {
+    "id": "bag-faq-praemien-kosten",
+    "title": "Prämien und Kosten: Antworten auf häufige Fragen und hilfreiche Links",
+    "url": "https://www.bag.admin.ch/de/praemien-und-kosten-antworten-auf-haeufige-fragen",
+    "lang": "de",
+    "topic": "Häufige Fragen, Versicherungsmodelle, Links zu priminfo.ch",
+    "retrieved_at": "2026-12-04",
+    "format": "html",
+    "sha256": "e10a68f8e0c8d4ad",
+    "file": "bag-faq-praemien-kosten.md",
+    "chars": "15221"
+  },
+  {
+    "id": "bag-wichtigste-in-kuerze",
+    "title": "Krankenversicherung: Das Wichtigste in Kürze",
+    "url": "https://www.bag.admin.ch/de/krankenversicherung-das-wichtigste-in-kuerze",
+    "lang": "de",
+    "topic": "Grundlagen der Grundversicherung",
+    "retrieved_at": "2026-12-04",
+    "format": "html",
+    "sha256": "790492020be5cd42",
+    "file": "bag-wichtigste-in-kuerze.md",
+    "chars": "3201"
+  }
+]
