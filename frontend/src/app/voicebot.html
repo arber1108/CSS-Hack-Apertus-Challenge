@@ -172,7 +172,15 @@
                 </ol>
               </div>
             }
-            @if (m.reply && (uncertain(m.reply) || m.reply.route === 'clarify') && $last) {
+            @if (m.reply && clarifyReplies(m.reply).length && $last) {
+              <p class="note quick-caption">{{ clarifyCaption() }}</p>
+              <div class="quick-replies" [class.wrap]="m.reply.clarifyKind === 'invalid_franchise'" role="group"
+                   [attr.aria-label]="clarifyCaption()">
+                @for (q of clarifyReplies(m.reply); track q.label) {
+                  <button type="button" class="quick" (click)="pickQuickReply(q)" [disabled]="mode() !== 'idle'">{{ q.label }}</button>
+                }
+              </div>
+            } @else if (m.reply && (uncertain(m.reply) || m.reply.route === 'clarify') && $last) {
               <p class="note">{{ t().howContinue }}</p>
               <div class="quick-replies">
                 <button type="button" class="quick" (click)="rephrase()">{{ t().rephrase }}</button>

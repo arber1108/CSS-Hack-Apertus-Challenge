@@ -36,6 +36,11 @@ describe('toAnswerReply: cards of the Figma mockup', () => {
     expect(reply.notSure).toEqual(['no_source']);
   });
 
+  it('passes the clarify kind on for the quick replies (CSS-58)', () => {
+    expect(toAnswerReply({ route: 'clarify', answer_text: 'Wie hoch?', clarify_kind: 'amounts' }).clarifyKind).toBe('amounts');
+    expect(toAnswerReply({ route: 'explain', answer_text: 'x' }).clarifyKind).toBeNull();
+  });
+
   it('leaves handover empty when the answer has none', () => {
     expect(toAnswerReply({ route: 'explain', answer_text: 'x', handover: null }).handover).toBeNull();
   });

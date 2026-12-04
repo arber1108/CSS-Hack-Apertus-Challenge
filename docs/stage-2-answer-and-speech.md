@@ -93,6 +93,8 @@ Out of scope for the calculator, and the answer must say so when relevant: child
 }
 ```
 
+A `clarify` answer also carries `clarify_kind`, what the question asks for (CSS-58): `amounts` (Franchise and what is already counted), `invalid_franchise`, `contradiction`, `bill_missing`, `franchise_missing` (router input rules G10-R1 to R4), `unclear` (router not sure) or `off_topic` (G14). The widget shows matching quick-reply chips under the question (Figma screen 4, `frontend/src/app/quick-replies.ts`); a chip either sends a full sentence the caller sees in their bubble, or puts the start of an amount into the text field. Manual test: `uv run python -m manual_tests.quick_replies`.
+
 Answers are short: at most about 6 sentences before the calculation table. Plain words, no unexplained jargon, in the caller's language. **Swiss German input gets an answer in the same dialect** (decision 4 Dec, CSS: "talking the customer language"): Valais German in, Valais German out; not Bernese German and not standard German. Standard German only as a fallback when the dialect is not recognised. Amounts, legal terms and source titles stay exact.
 
 > Source: CSS on Discord, 4 Dec 12:34. Measure dialect quality per dialect in the eval (V1/V2), because Apertus' written dialect may vary. See [resources.md](resources.md#css-clarifications-on-discord-4-dec-2026).

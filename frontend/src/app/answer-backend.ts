@@ -12,6 +12,7 @@ export interface AnswerResult {
   uncertainty?: string | null;
   handover?: { summary_for_caller?: string; contact?: string; reason?: string } | null;
   not_sure_reasons?: string[];
+  clarify_kind?: string | null;
 }
 
 /**
@@ -71,6 +72,7 @@ export function toAnswerReply(r: AnswerResult): BotReply {
       ? { summary: h.summary_for_caller ?? '', contact: h.contact ?? '', reason: h.reason }
       : null,
     notSure: r.not_sure_reasons ?? [],
+    clarifyKind: r.clarify_kind ?? null,
   };
 }
 
