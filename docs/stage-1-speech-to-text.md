@@ -82,7 +82,7 @@ Prerequisite: someone fills the empty reference transcripts in `data/0X_*.txt` b
 
 ## 7a. Implementation (CSS-14)
 
-Decision: [arc42 AD2](architecture/09-architecture-decisions.md#ad2--speech-to-text-model-and-runtime). Code in `src/stt/`, API in `src/api/`.
+Decision: [arc42 AD3](architecture/09-architecture-decisions.md#ad3--speech-to-text-model-and-runtime). Code in `src/stt/`, API in `src/api/`.
 
 | Step | Where |
 | --- | --- |

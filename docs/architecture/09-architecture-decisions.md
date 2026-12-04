@@ -7,8 +7,9 @@
 | # | Decision | Status | Date | Consequences |
 | --- | --- | --- | --- | --- |
 | AD1 | Apertus v1.5 70B is the default model, 8B the fast option; no thinking variants | accepted | 2026-12-04 | Slower answers than 8B alone; both models are run in the evaluation |
-| AD2 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
-| AD3 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD2 | The answer is text, in the caller's dialect; speech output only as an extra with a self-hosted open-weights TTS, never ElevenLabs | accepted | 2026-12-04 | No voice reply in the minimum scope; dialect quality must be measured per dialect |
+| AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
+| AD4 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -34,7 +35,28 @@
   so switching the default to 8B needs no code change if the evaluation or the
   demo calls for it.
 
-## AD2 — Speech-to-text model and runtime
+## AD2 — Text answer in the caller's dialect, speech output only as an open-weights extra
+
+- **Context:** the challenge asks for a voicebot, but CSS clarified on 4 Dec 2026 that
+  answering spoken questions in text is enough. At runtime only Apertus and open-weights
+  supporting models are allowed. CSS called an answer in the caller's own dialect "Max Pro"
+  and said that ElevenLabs as the bot's voice is not the sovereign solution it wants.
+  Details: [resources.md](../resources.md#css-clarifications-on-discord-4-dec-2026).
+- **Options considered:**
+  - *Voice reply with ElevenLabs:* best dialect voice, but a closed API at runtime breaks
+    TC1a and sends answers out of the CSS infrastructure.
+  - *Voice reply with an open-weights TTS (e.g. Piper):* allowed, but speaks standard German,
+    not the caller's dialect, and costs time we need for the must-haves.
+  - *Text only, in standard German:* simplest, but misses "talking the customer language".
+- **Decision:** the bot answers in text, in the caller's dialect where Apertus can produce it
+  (R9), with standard German as fallback when the dialect is not recognised. Speech output is
+  extra E4 in [scope.md](../scope.md), self-hosted open-weights only. ElevenLabs is used only in
+  development, for synthetic test audio.
+- **Consequences:** the demo shows text answers. Written dialect quality from Apertus varies,
+  so the evaluation reports it per dialect. The pitch includes a recommendation how CSS could
+  add dialect speech output sovereignly ([scope.md §5](../scope.md#5-pitch-sovereign-speech-output-for-css-to-prepare)).
+
+## AD3 — Speech-to-text model and runtime
 
 - **Context:** the bot must understand spoken Swiss German (plus FR) with open-weights,
   self-hosted models only. Options are listed in `docs/stage-1-speech-to-text.md` section 4.
@@ -50,13 +72,13 @@
   Language detection is restricted to de/fr/it because Whisper labels Swiss German as
   Yiddish or Catalan otherwise.
 - **Consequences:** output is Standard German, which conflicts with the 4 Dec decision to keep
-  dialect information for answers in the caller's dialect (stage-1 doc): `transcript_raw`
+  dialect information for answers in the caller's dialect (stage-1 doc, AD2): `transcript_raw`
   holds Standard German, not dialect, so it equals `transcript_de`, and
   `gsw` cannot be reported separately from `de`. Amounts sometimes come as number words,
   so `src/stt/amounts.py` parses them. WER per dialect is still open until reference
   transcripts exist. Image size grows by ~3 GB for the weights.
 
-## AD3 — **TODO**
+## AD4 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.
