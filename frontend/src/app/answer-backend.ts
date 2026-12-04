@@ -73,6 +73,8 @@ export function toAnswerReply(r: AnswerResult): BotReply {
       : null,
     notSure: r.not_sure_reasons ?? [],
     clarifyKind: r.clarify_kind ?? null,
+    speech: r.answer_text?.trim() || undefined,
+    lang: r.language,
   };
 }
 

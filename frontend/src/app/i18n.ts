@@ -93,6 +93,8 @@ const TEXTS = {
     aboutPrivacy: 'Das Gespräch wird nicht gespeichert. Der Verlauf bleibt nur in diesem Fenster.',
     aboutBack: 'Zurück zum Gespräch',
     newChat: 'Neues Gespräch',
+    listen: 'Anhören',
+    listenStop: 'Stopp',
   },
   fr: {
     calcTitle: 'Calcul (CHF)',
@@ -184,6 +186,8 @@ const TEXTS = {
     aboutPrivacy: 'La conversation n’est pas enregistrée. L’historique reste uniquement dans cette fenêtre.',
     aboutBack: 'Retour à la conversation',
     newChat: 'Nouvelle conversation',
+    listen: 'Écouter',
+    listenStop: 'Arrêter',
   },
   it: {
     calcTitle: 'Calcolo (CHF)',
@@ -274,6 +278,8 @@ const TEXTS = {
     aboutPrivacy: 'La conversazione non viene salvata. La cronologia resta solo in questa finestra.',
     aboutBack: 'Torna alla conversazione',
     newChat: 'Nuova conversazione',
+    listen: 'Ascolta',
+    listenStop: 'Stop',
   },
 } satisfies Record<Lang, Record<string, string | string[]>>;
 

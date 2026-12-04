@@ -173,6 +173,8 @@ The rules G1 to G14 and their checks are in [docs/guardrails.md](docs/guardrails
 | Apertus v1.5 8B | `apertus-v1-5-8b` (gateway) | **runtime:** router, calculator-input extraction; eval: fact-check comparison | Apache-2.0 + AUP | CSCS via Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF revision `c27284d` | **runtime:** speech to text (CTranslate2, faster-whisper) | MIT | local, in the container |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` | HF repo as of 2026-12-04 | **runtime (Mac demo) and development:** speech to text, STT test CSS-9 | MIT | local, Apple Silicon |
+| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF revision `85e237c` | **runtime:** reads the checked answer aloud (Standard German, French, Italian; no dialect voice), PyTorch in the container | Apache-2.0 | local, in the container |
+| `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` | HF revision `6415d95` | **runtime (Mac demo) and development:** text to speech, bake-off and round-trip test (CSS-70) | Apache-2.0 | local, Apple Silicon |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` | **runtime (optional):** embeddings for the hybrid search | MIT | local |
 | ElevenLabs text to speech | `TODO model/version` | **development only:** synthetic test audio (`data/synthetic_audio/`) | proprietary | ElevenLabs cloud, synthetic text only |
 | Claude (Anthropic), via Claude Code | `TODO exact model versions` | **development only:** coding assistant, docs and tests | proprietary | Anthropic cloud, public repo content only |
@@ -229,7 +231,8 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
   insurer-specific models are explained from sources but not calculated.
 - **Retrieval:** the hybrid search is built and tested but off by default in code (`RETRIEVAL=off`,
   full context), because results varied between commits `(TODO: align with arc42 AD11, which says on)`.
-- **Not tested:** real callers, background noise, more than 10 simultaneous users, a GPU host, speech output.
+- **Speech output (CSS-70):** 21 test answers (all 10 CSS cases, DE/FR/IT) read by Qwen3-TTS and transcribed again by our STT: every amount came back in 20 of 21; the miss is the French homophone "de cent" / "deux cents". First audio after 0.33 s (median) on an M2 Pro.
+- **Not tested:** real callers, background noise, more than 10 simultaneous users, a GPU host, TTS on a CPU-only host.
 
 ## 11. Reproducibility
 

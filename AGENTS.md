@@ -25,7 +25,9 @@ and hands over to a human when it cannot answer reliably.
 8. **Every model used** (development and runtime) is listed in arc42 §8.6.
 9. **Answer in the caller's own dialect** ("talking the customer language", decided 4 Dec):
    Valais German in, Valais German out; not Bernese German, not standard German. Applies to the text answer.
-   Text answers are enough; no ElevenLabs at runtime (only for synthetic test audio).
+   **Spoken answers** (CSS-70, Samuel 4 Dec): read aloud with the open-weights Qwen3-TTS, in Standard German,
+   French or Italian only; no dialect voice (no open dialect TTS with a usable licence). Text stays the answer;
+   the voice is an add-on that may be off. No ElevenLabs at runtime (only for synthetic test audio).
 10. **The 10 CSS cases in `data/data_description.md` are the ground truth** (Samuel, 4 Dec): never edit
    that file, and every change must keep all 10 correct. `uv run python -m src.testset_router` runs them
    first as a gate and exits with code 1 if one breaks. If a synthetic or own label disagrees with
@@ -42,6 +44,9 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router`
 - Run the backend: `uv run uvicorn src.api.main:app --port 8000`, the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
   text answers: `POST /api/answer {"text", "lang", "history"}` (`src/answer.py`, history = last 5 exchanges, CSS-27)
+- Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
+  numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
+  Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
 - End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`
 - Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
 - Guardrail eval (T1–T10, A1–A25, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`

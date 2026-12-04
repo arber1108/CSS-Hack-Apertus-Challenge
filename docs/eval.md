@@ -359,3 +359,13 @@ so WER there is approximate. Notable errors: T1 "Säure-Doktorrechnung" for "sel
 The amount check only counts numbers followed by a currency word, so the corrected "fünfhundert"
 in SYN-EDGE-01 is not checked (it is in the transcript). End-to-end behaviour on these
 transcripts: pending (`--transcripts audio_stt.json`, needs the Apertus key).
+
+## Spoken answers: round trip TTS -> STT (CSS-70)
+
+21 answer texts written the way the bot writes them (`data/synthetic_tts/answers.json`: all 10 CSS cases plus
+synthetic text cases in DE/FR/IT and both synthetic bills) are read by Qwen3-TTS and transcribed by our STT; every
+`expected_amounts` value must come back. Run: `uv run pytest -m model -s tests/test_tts_roundtrip.py`.
+
+| Date/time | Commit | TTS | STT | Amounts kept | First audio (median / max) | Note |
+|---|---|---|---|---|---|---|
+| 2026-12-04 ~22:00 | branch css-70 | Qwen3-TTS 0.6B CustomVoice, MLX bf16, voice vivian, M2 Pro | whisper-sg-mit MLX q8 | 20/21 | 0.33 s / 0.63 s | t023 (FR): "une quote-part de cent francs" heard as "deux cents"; homophone, kept as a known xfail. Synthesis about 2x faster than real time |

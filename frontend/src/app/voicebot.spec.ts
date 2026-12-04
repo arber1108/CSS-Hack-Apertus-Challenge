@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend } from './chat-backend';
+import { TtsPlayer } from './tts-player';
 import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
@@ -79,6 +80,26 @@ describe('Voicebot', () => {
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
     await fixture.whenStable();
     expect(backend.calls[0]).toEqual({ kind: 'text', text: 'Was ist der Unterschied zwischen Franchise und Selbstbehalt?' });
+  });
+
+  it('reads the answer aloud by itself as soon as it arrives (CSS-70)', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Die Franchise ist 300 Franken.', speech: 'Die Franchise ist 300 Franken.', lang: 'de' };
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledWith('Die Franchise ist 300 Franken.', 'de', expect.any(String));
+    play.mockRestore();
+  });
+
+  it('does not read errors aloud', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Server down', speech: 'Server down', error: true };
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(play).not.toHaveBeenCalled();
+    play.mockRestore();
   });
 
   it('marks backend errors', async () => {

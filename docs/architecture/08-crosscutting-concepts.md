@@ -91,6 +91,8 @@ conversation**.
 | Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option; eval only: fact-check judge, 70B or 8B (`src/fact_check.py`, AD9) | Apache-2.0 plus the Apertus Acceptable Use Policy (gated on Hugging Face) | CSCS, through the Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
+| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF rev `85e237c` | runtime, text to speech in Docker / Linux (AD12, CSS-70): reads the checked answer aloud in Standard German, French, Italian; preset voice `serena` (all languages, Samuel 4 Dec) | Apache-2.0 | local, `qwen-tts` on PyTorch (CPU float32 or CUDA bfloat16) in the container |
+| `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` (MLX conversion of the same weights) | HF rev `6415d95` | runtime (Mac demo) and development: text to speech; bake-off and round-trip test (CSS-70) | Apache-2.0 | local, Apple Silicon via mlx-audio |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` (dense embeddings, 1024 dim) | runtime, embeddings for the hybrid search (CSS-50, `src/retrieval/`); open weights, no external API | MIT | local, `sentence-transformers` on CPU/GPU in our own process |
 | ElevenLabs text to speech | **TODO** model/version | development only: synthetic test audio (`data/synthetic_audio/`, CSS-46); never at runtime (AD2) | proprietary | ElevenLabs cloud, invented text only |
 | Claude (Anthropic), via Claude Code | **TODO** exact model versions per team member | development only: coding assistant for code, docs and tests; never at runtime | proprietary | Anthropic cloud, public repo content only |
@@ -119,6 +121,13 @@ read from a `.env` file in the repo root.
 | `ROUTER_RECOMMENDATION_RULES` | `true` | added by us | Deterministic recommendation pre-check before the router model (G1) |
 | `ROUTER_MEDICAL_RULES` | `true` | added by us | Deterministic medical pre-check before the router model (G2) |
 | `ROUTER_EXPLAIN` | `false` | added by us | One-sentence reason for the label, second model call (demo, debugging) |
+| `TTS_ENABLED` | `1` | added by us | `0` = no voice, text only (CSS-70) |
+| `TTS_BACKEND`, `TTS_MODEL`, `TTS_DEVICE` | `auto` (MLX on Apple Silicon, else `transformers`), pinned Qwen3-TTS 0.6B CustomVoice, `auto` | added by us | TTS runtime and weights; Docker sets `transformers` and `/models/tts` |
+| `TTS_VOICE_DE`, `TTS_VOICE_FR`, `TTS_VOICE_IT` | `serena` | added by us | Preset speaker per language (female: vivian, serena; male: ryan, aiden, eric, dylan) |
+| `TTS_MAX_CHARS` | `3000` | added by us | Longer texts are rejected by `/api/tts` |
+| `TTS_TEMPERATURE` | `0.3` | added by us | Sampling temperature; the model default 0.9 makes each play sound like another voice |
+| `TTS_SEED` | `42` | added by us | Fixed seed per sentence, so the same text always sounds the same; empty = random |
+| `TTS_SPEED` | `1.15` | added by us | Speaking tempo (1.0 = model pace), pitch unchanged (WSOLA in `src/tts/stretch.py`) |
 
 - **Loading.** A Python process calls `load_dotenv()` (python-dotenv) once at
   startup. A container gets the same file through `env_file: .env`. A variable

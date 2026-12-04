@@ -122,6 +122,19 @@
                 <span class="text">{{ m.text }}</span>
               }
             </div>
+            @if (!m.pending && m.reply?.speech && !m.reply?.error) {
+              <button type="button" class="listen" [class.playing]="playingId() === m.id" (click)="toggleListen(m)"
+                      [attr.aria-pressed]="playingId() === m.id"
+                      [attr.aria-label]="playingId() === m.id ? t().listenStop : t().listen">
+                @if (playingId() === m.id) {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>
+                  {{ t().listenStop }}
+                } @else {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7" /></svg>
+                  {{ t().listen }}
+                }
+              </button>
+            }
             @if (m.pending) {
               <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
             }

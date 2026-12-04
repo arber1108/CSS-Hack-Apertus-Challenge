@@ -18,6 +18,7 @@ flowchart LR
     D --> E[Apertus]
     E --> F{Output check}
     F --> G([Answer with sources])
+    G -. widget, unless muted .-> T([Qwen3-TTS reads it aloud])
     B -. medical emergency .-> H([Pointer: medical advice / 144])
     C -. clarify .-> Q([Clarifying question])
     C -. emergency .-> H
@@ -36,6 +37,17 @@ shorter) and, after the output check, one fixed acknowledgement sentence; from t
 frustrated turn in a row, or when distressed, also the contact sentence and the summary box. A bare
 "Das verstehe ich nicht." right after a bot answer skips the router and re-explains that answer.
 Medical, personal-data and injection replies are left untouched. The state is never logged (AD10).
+
+## 6.0.1 Spoken answer (CSS-70)
+
+After the text answer is on screen, the widget sends the same checked `answer_text` and the answer
+`language` to `POST /api/tts`. The server normalises it (amounts, percentages, dates and phone numbers
+as words; no links), splits it into sentences and synthesises them one after the other on its TTS
+worker thread. The WAV streams back as it is made and the widget plays the chunks with Web Audio, so
+the first sentence starts after about 0.3 s on the Mac while the rest is still generated. A new
+question, the microphone, "new chat" or the "Stopp" button under the answer stop playback at once and cancel the
+request; the server then stops generating. Nothing is stored or logged. If TTS is off, still loading
+or fails, `/api/tts` answers 503 and the widget stays silent: the text answer is unaffected.
 
 ## 6.1 Sourced answer to a spoken question about the sample bill
 

@@ -70,7 +70,7 @@ def test_backend_failure_is_503(client):
 
 def test_health(client):
     assert client(FakeBackend()).get("/health").json() == {
-        "status": "ok", "stt": {"model": "fake", "backend": "fake", "device": "none"}}
+        "status": "ok", "stt": {"model": "fake", "backend": "fake", "device": "none"}, "tts": None, "tts_status": "off"}
 
 
 def test_record_page(client):

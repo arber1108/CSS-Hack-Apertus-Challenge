@@ -72,6 +72,10 @@ export interface BotReply {
   notSure?: string[];
   /** What a clarifying question asks for (CSS-58): picks the quick-reply chips, see quick-replies.ts. */
   clarifyKind?: string | null;
+  /** Whole checked answer text to read aloud (CSS-70); absent = nothing is spoken. */
+  speech?: string;
+  /** Language the answer is written in (answer JSON `language`), picks the voice. */
+  lang?: string;
   /** Small technical line under the bubble, e.g. model and latency. */
   meta?: string;
   error?: boolean;

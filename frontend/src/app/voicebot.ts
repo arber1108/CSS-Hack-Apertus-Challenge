@@ -18,6 +18,7 @@ import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
+import { TtsPlayer } from './tts-player';
 
 export interface ChatMessage {
   id: number;
@@ -47,6 +48,7 @@ type Mode = 'idle' | 'listening' | 'busy';
 export class Voicebot implements OnDestroy {
   private readonly backend = inject(CHAT_BACKEND);
   private readonly recorder = new Recorder();
+  private readonly player = new TtsPlayer();
   private nextId = 1;
 
   /** Attribute `lang`: de | fr | it. */
@@ -85,6 +87,8 @@ export class Voicebot implements OnDestroy {
   );
   /** "Good morning / day / evening" by the local time when the widget opens (CSS-69). */
   protected readonly hello = computed(() => this.t().hello[dayPart(new Date().getHours())]);
+  /** Voice output (CSS-70): the answer whose "Listen" button is playing, null if none. In memory only. */
+  protected readonly playingId = signal<number | null>(null);
   protected readonly chf = chf;
   protected readonly link = safeLink;
 
@@ -100,6 +104,9 @@ export class Voicebot implements OnDestroy {
   private readonly textInput = viewChild<ElementRef<HTMLInputElement>>('textInput');
 
   constructor() {
+    this.player.onSpeaking = (on) => {
+      if (!on) this.playingId.set(null);
+    };
     effect(() => this.activeLang.set(toLang(this.lang())));
     effect(() => {
       this.messages();
@@ -110,8 +117,31 @@ export class Voicebot implements OnDestroy {
 
   ngOnDestroy(): void {
     this.recorder.cancel();
+    this.stopAudio();
     this.stopMeter();
     clearInterval(this.waitTimer);
+  }
+
+  /** Stops the answer that is being read aloud, at once. For barge-in (CSS-64). */
+  stopAudio(): void {
+    this.player.stop();
+    this.playingId.set(null);
+  }
+
+  /** "Listen" / "Stop" under an answer: reads that answer aloud, or stops it (CSS-70). */
+  protected toggleListen(m: ChatMessage): void {
+    if (this.playingId() === m.id) {
+      this.stopAudio();
+      return;
+    }
+    const speech = m.reply?.speech;
+    if (!speech) return;
+    this.stopAudio();
+    this.playingId.set(m.id);
+    void this.player.play(speech, m.reply?.lang ?? this.activeLang(), this.apiBase()).then(() => {
+      // Nothing came back (no voice on the server): show the button as idle again.
+      if (this.playingId() === m.id && !this.player.active) this.playingId.set(null);
+    });
   }
 
   /**
@@ -179,6 +209,8 @@ export class Voicebot implements OnDestroy {
 
   protected async startRecording(): Promise<void> {
     if (this.mode() !== 'idle' || !this.consented()) return;
+    this.stopAudio(); // the user talks: the bot stops talking
+    this.player.unlock(); // inside the click, so the answer may play by itself later (autoplay rules)
     try {
       await this.recorder.start();
       this.mode.set('listening');
@@ -273,11 +305,14 @@ export class Voicebot implements OnDestroy {
   }
 
   protected reset(): void {
+    this.stopAudio();
     this.messages.set([]);
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
   async send(input: ChatInput, userText: string, via: ChatMessage['via']): Promise<void> {
+    this.stopAudio();
+    this.player.unlock(); // still inside the user's click or key press
     this.mode.set('busy');
     const history = recentHistory(this.messages());
     const user = this.push({ from: 'user', text: userText, via });
@@ -302,6 +337,9 @@ export class Voicebot implements OnDestroy {
       }),
     );
     this.mode.set('idle');
+    // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.
+    const answered = this.messages().find((m) => m.id === bot.id);
+    if (answered && reply.speech && !reply.error) this.toggleListen(answered);
   }
 
   private push(m: Omit<ChatMessage, 'id'>): ChatMessage {
