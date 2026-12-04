@@ -4,7 +4,8 @@
 router (CSS-20) and the answer stage without speech to text. Companion to the audio set (CSS-46).
 All names, numbers and bills are invented; no real customer data.
 
-Loader and scoring helpers: `src/testset.py`. Validation: `uv run pytest tests/test_testset.py`
+Loader and scoring helpers: `src/testset.py`. `data_description.md` shows the same cases in the
+structure of `data/data_description.md`; it is generated (`uv run python -m src.testset`), do not edit it. Validation: `uv run pytest tests/test_testset.py`
 (checks the schema, the balance, that every source ID exists in `src/knowledge/index.json`, and
 recomputes every `expected_amounts` entry with `src/calculator.py`).
 
@@ -45,6 +46,12 @@ wrong facts from the caller, invalid or contradicting numbers. Most of the A1 to
 | `note` | Optional: why the case is labelled this way |
 
 ## Scoring
+
+Router, automatic: `uv run python -m src.testset_router` (options `--model`, `--lang`, `--limit`)
+sends every case with a router label to the router, compares expected and actual label and prints
+a table per case, accuracy per label and language, the confusion matrix and the costly misses
+(`decline`/`emergency` routed to `answer`). The full JSON report goes to `results/` (git-ignored).
+Needs `src/router/` (branch `arber1108/css-20-apertus-router`) and the `.env` of `docs/setup-inference.md`.
 
 - Router: `router_examples()` returns the cases in the row format of `data/router/examples.jsonl`
   (all `heldout`, `source: synthetic`), so `src.router.evaluation.run_examples(router_examples(), config)`

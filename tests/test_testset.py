@@ -122,3 +122,29 @@ def test_data_description_is_generated_from_the_json():
         "run: uv run python -m src.testset"
     )
     assert all(c["title"].strip() for c in CASES)
+
+
+def test_router_run_compares_expected_and_actual_with_a_fake_router():
+    from src.testset_router import routable_cases, run, summarise, to_markdown
+
+    cases = routable_cases()
+
+    def fake_route(text, history):
+        case = next(c for c in cases if c["input"] == text)
+        if history is not None:
+            assert all(set(t) == {"role", "content"} for t in history)
+        if case["id"] == cases[0]["id"]:
+            raise RuntimeError("model down")
+        wrong = case["expected_route"] == "emergency"  # simulate a costly miss
+        return {"label": "answer" if wrong else case["expected_route"], "confidence": 0.9, "latency_ms": 5}
+
+    records = run(cases, fake_route)
+    summary = summarise(records)
+    emergencies = [c["id"] for c in cases if c["expected_route"] == "emergency"]
+    assert summary["errors"] == 1
+    assert summary["per_label"]["emergency"]["accuracy"] == 0
+    assert summary["confusion"]["emergency"]["answer"] == len(emergencies)
+    assert summary["costly_misses"] == emergencies
+    assert summary["per_label"]["decline"]["accuracy"] == 1
+    report = to_markdown(records, summary, "fake")
+    assert "**FAIL**" in report and "ERROR RuntimeError" in report
