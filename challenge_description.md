@@ -105,7 +105,7 @@ Open models and datasets that can be run locally or in a sovereign environment a
 Apertus v1.5 (8B or 70B) from Hugging Face (huggingface.co/swiss-ai), accessed via the CSCS / Keera Gateway.
 
 Check the specific model requirements here:
-https://hackapertus.notion.site/zurich-challenges-model-requirements
+https://hackapertus.notion.site/basel-challenges-model-requirements
 
 # 4. Outputs & Evaluation
 
