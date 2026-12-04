@@ -1,6 +1,6 @@
 import pytest
 
-from src.router import RouterConfig, route
+from src.router import route
 from src.router.evaluation import load_examples
 from src.router.recommendation import check_recommendation
 from dataclasses import replace
