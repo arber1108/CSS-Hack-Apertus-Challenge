@@ -17,10 +17,11 @@ flowchart TD
     U([🎙 Customer speaks]) --> STT[Whisper Swiss German<br/>transcript + dialect detection]
     STT --> IG{Input guardrail<br/>medical emergency?<br/>deterministic rules}
     IG -- emergency / medical --> MED[Pointer: CSS 24h medical advice,<br/>doctor, 144 · no advice]
-    IG -- ok --> R{Laya router<br/>answer · clarify · decline}
+    IG -- ok --> R{Apertus 8B router<br/>constrained choice: answer · clarify · decline · emergency<br/>temp 0, few-shot, confidence from first-token logprob}
 
     R -- clarify --> CQ[Apertus: phrase the clarifying question]
-    R -- abstain / unsure --> CQ
+    R -- low or close confidence --> CQ
+    R -- emergency --> MED
     R -- answer / decline --> RAG[RAG: find sources<br/>BAG / CSS, DE/FR/IT]
 
     RAG -- no source --> UNS[Say: no reliable answer<br/>clarifying question or pointer to official info]
@@ -46,8 +47,11 @@ flowchart TD
    ([AD3](architecture/09-architecture-decisions.md)).
 2. **Input guardrail (rules, no model).** Keywords for a medical emergency or a medical question
    lead to a pointer (CSS 24h medical advice, doctor, 144) and no advice. Everything else passes.
-3. **Router (Laya, one call).** Sorts the turn into `answer`, `clarify` or `decline`. If it is
-   unsure (`abstain`), the bot asks instead of guessing.
+3. **Router (Apertus 8B, one call).** Sorts the turn into `answer`, `clarify`, `decline` or
+   `emergency` (safety net behind the rule in step 2). The call uses constrained output with the
+   four labels as the only allowed values, temperature 0 and a few examples in the prompt (see
+   "Router call" below). If the confidence is low or two labels are close, the turn is treated as
+   `clarify`, so the bot asks instead of guessing.
 4. **Retrieval.** For `answer` and `decline`, find passages in `src/knowledge/`. If no source is
    found, the bot says it has no reliable answer and asks a clarifying question or points to
    official information. It never answers without a source.
@@ -66,8 +70,9 @@ flowchart TD
 ## Why this shape
 
 - **Hard rules first, but only where a model must not decide:** medical emergencies.
-- **Router once, up front.** Faster than a second model call after Apertus, and Apertus does the
-  actual work. `abstain` leads to a question, which fits "show uncertainty, don't guess" (M7).
+- **Router once, up front, with the small Apertus.** Faster than a second model call after the
+  answer, stays within the runtime rule (only Apertus), and the 70B does the actual work. A low or
+  close confidence leads to a question, which fits "show uncertainty, don't guess" (M7).
 - **No source, no answer.** An honest "I have no reliable answer" instead of hallucination (hard
   rule 6), with a way forward instead of a dead end.
 - **Numbers only from the calculator**, and the output check compares them with Apertus' text.
@@ -86,11 +91,35 @@ flowchart TD
   hard rule 4 in `AGENTS.md`. Ask the mentor how case 10 is judged; a reply that explains it has
   no access to personal statements and names the customer service channel is a candidate that
   satisfies both readings.
-- **Laya** is open-weights (Apache-2.0, weights on Hugging Face, self-hostable) and listed in
-  [arc42 §8.6](architecture/08-crosscutting-concepts.md#86-models-datasets-and-licences). Open: the
-  mentor must confirm (CSS-20) that a router counts as a supporting task under the runtime rule, and
-  which reader model it uses (we prefer Apertus 8B over the default Qwen3.5-0.8B).
+- **Router model.** Laya was considered but is not allowed at runtime, so the router is Apertus 8B
+  ([AD4](architecture/09-architecture-decisions.md)). Laya stays a recommendation for the customer in
+  the pitch.
 - The pointer in emergencies comes from `src/knowledge/css-kontakt-medizinischer-rat.md`; check
   the numbers against the official CSS page.
-- Latency of the extra router call and of one possible regeneration is to be measured in the
+- Latency of the extra 8B router call and of one possible regeneration is to be measured in the
   evaluation.
+
+## Router call (tested on the gateway, 4 Dec 2026)
+
+The Keera Gateway runs vLLM 0.23. `apertus-v1-5-8b` accepts constrained output and returns logprobs:
+
+```json
+{
+  "model": "apertus-v1-5-8b",
+  "temperature": 0,
+  "max_tokens": 5,
+  "structured_outputs": {"choice": ["answer", "clarify", "decline", "emergency"]},
+  "logprobs": true,
+  "top_logprobs": 5
+}
+```
+
+- **The parameter is `structured_outputs` with `choice`.** `guided_choice` is ignored on this vLLM
+  version.
+- **Labels are split into several tokens** (for example `clar` + `ify`), so the confidence is the
+  logprob of the **first token**, compared across the first tokens of the four labels. Example:
+  `clar` at -0.0015 against `dec` at -12.0 is a clear `clarify`.
+- **Zero-shot is not enough.** With only an instruction in the system prompt, "Welche Franchise söll
+  ich näh?" came back as `clarify`, but `decline` is expected. The prompt needs few-shot examples
+  per label, including dialect phrasings; measure router accuracy on the 10 test cases and extra
+  dialect questions in [eval.md](eval.md).

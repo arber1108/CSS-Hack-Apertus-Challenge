@@ -2,10 +2,11 @@ flowchart TD
     U([🎙 Customer speaks]) --> STT[Whisper Swiss German<br/>transcript + dialect detection]
     STT --> IG{Input guardrail<br/>medical emergency?<br/>deterministic rules}
     IG -- emergency / medical --> MED[Pointer: CSS 24h medical advice,<br/>doctor, 144 · no advice]
-    IG -- ok --> R{Laya router<br/>answer · clarify · decline}
+    IG -- ok --> R{Apertus 8B router<br/>constrained choice: answer · clarify · decline · emergency<br/>temp 0, few-shot, confidence from first-token logprob}
 
     R -- clarify --> CQ[Apertus: phrase the clarifying question]
-    R -- abstain / unsure --> CQ
+    R -- low or close confidence --> CQ
+    R -- emergency --> MED
     R -- answer / decline --> RAG[RAG: find sources<br/>BAG / CSS, DE/FR/IT]
 
     RAG -- no source --> UNS[Say: no reliable answer<br/>clarifying question or pointer to official info]
