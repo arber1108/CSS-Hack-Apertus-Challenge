@@ -334,6 +334,8 @@ never at runtime.
 
 ### STT run 2026-12-04 22:40 (main after PR 102, `--stt-only`, MacBook with Apple Silicon, default MLX model)
 
+Raw output: `docs/stt/audio-stt-2026-12-04.json` (re-score or run the answer step with `--transcripts docs/stt/audio-stt-2026-12-04.json`).
+
 All 15 files transcribed, no errors, no `needs_repeat`. Mean WER: **0.04** on the 10 CSS files,
 **0.00** on the 5 ElevenLabs files. All CHF amounts carried through. Latency 1.1–1.7 s per file
 (audio 6.5–28 s). Language detected correctly (`fr` for T3/T4, `de` otherwise).
