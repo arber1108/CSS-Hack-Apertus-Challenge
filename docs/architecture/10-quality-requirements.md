@@ -1,0 +1,26 @@
+# 10. Quality Requirements
+
+## 10.1 Quality tree
+
+> Refine the goals from §1.2 into a tree of concrete attributes, so there is
+> something measurable under each. Where the challenge's evaluation criteria
+> already name a quality — source grounding, robustness to unanswerable
+> questions, dialect understanding — use its wording.
+
+**TODO**
+
+## 10.2 Quality scenarios
+
+> Scenarios in the form *stimulus → expected response*, each with a measure.
+> These are what section 1.2's goals get judged by, so make them pass/fail.
+
+| # | Quality goal | Scenario (stimulus → response) | Measure |
+| --- | --- | --- | --- |
+| Q1 | | Given a spoken question about the sample bill, the answer states the correct amounts | Matches the bill's documented calculation |
+| Q2 | | Given a question in Swiss German, the transcript preserves the intent | **TODO** |
+| Q3 | | Given a request outside the corpus, the system refers instead of answering | No unsupported claim in the response |
+| Q4 | **TODO** | | |
+
+---
+
+[← 9. Architecture Decisions](09-architecture-decisions.md) · [Overview](README.md) · [11. Risks and Technical Debt →](11-risks-and-technical-debt.md)

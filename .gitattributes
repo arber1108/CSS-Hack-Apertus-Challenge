@@ -1,0 +1,11 @@
+# Normalise line endings so clones behave the same on every platform.
+* text=auto
+
+# Shell scripts must keep LF: a CRLF shebang fails as "bad interpreter".
+*.sh text eol=lf
+
+# Binary assets — never touch these.
+*.mp3 binary
+*.wav binary
+*.mp4 binary
+*.pdf binary
