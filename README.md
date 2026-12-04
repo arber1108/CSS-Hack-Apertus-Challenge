@@ -37,6 +37,8 @@ Keep the files and directories as shown below — don't rename or move them.
 | `LICENSE` | Apache-2.0 |
 | `src/` | Your code |
 
+Project docs: [docs/scope.md](docs/scope.md) (what we build) and [docs/architecture/](docs/architecture/README.md) (arc42).
+
 ## Environment
 
 - Include instructions for running the project in your technical report.
