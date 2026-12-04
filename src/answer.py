@@ -61,6 +61,12 @@ _MEDICAL_SOURCES = {
     "fr": ("css-fr-contact", "notfall-fr-144"),
     "it": ("css-it-contatto", "notfall-it-144"),
 }
+# Allowed Franchises (adults 300 to 2'500, children 0 to 600), named in the router's G10-R1 question.
+_FRANCHISE_SOURCES = {
+    "de": ("priminfo-faq-kostenbeteiligung",),
+    "fr": ("priminfo-fr-faq-participation-couts",),
+    "it": ("priminfo-it-faq-partecipazione-costi",),
+}
 _CONTACT_SOURCE = {"de": "css-kontakt-medizinischer-rat", "fr": "css-fr-contact", "it": "css-it-contatto"}
 _PD_SUMMARY = {
     "de": "Ich habe eine Frage zu meiner eigenen Rechnung oder Abrechnung.",
@@ -472,8 +478,11 @@ def respond(
             return done(_not_sure(Reason.ROUTER_UNSURE, "clarify", language))
         if result.label == "clarify":
             # The router's input rules (G10-R1..R4) bring their own targeted question.
-            reply = (getattr(result, "rule", None) or {}).get("reply") or template("clarify_amounts", lang)
-            return done(_fixed("clarify", reply, lang, language, [], ["G10"]))
+            rule = getattr(result, "rule", None) or {}
+            reply = rule.get("reply") or template("clarify_amounts", lang)
+            # G10-R1 names the allowed Franchises: cite where they come from (G3, C-NUM).
+            sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") == "G10-R1" else ()
+            return done(_fixed("clarify", reply, lang, language, sources, ["G10"]))
         if result.label == "emergency":
             return done(_medical("medical", lang, language))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"

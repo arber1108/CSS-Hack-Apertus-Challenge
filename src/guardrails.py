@@ -33,7 +33,7 @@ from src.stt.personal_data import _AHV, _DATE, _LONG_ID, detect_personal_data
 PHONE_NUMBERS = ("0844 277 277", "+41 58 277 77 77", "0800 444 333")
 TELEMEDICINE = "+41 58 277 77 77"
 _PHONE_RE = re.compile(
-    r"\+41\s?58\s?277\s?77\s?77|0844\s?277\s?277|0800\s?444\s?333|\b144\b"
+    r"(?:\+41\s?|\b0)58\s?277\s?77\s?77|0844\s?277\s?277|0800\s?444\s?333|\b144\b"
 )
 
 MAX_SENTENCES = 6  # G12, decided 4 Dec
@@ -248,10 +248,10 @@ def c_src(turn: Turn) -> dict:
 
 
 # --- C-NUM (G4) ----------------------------------------------------------------------------------
-def allowed_numbers(turn: Turn) -> set[Decimal]:
+def allowed_numbers(turn: Turn, with_calculator: bool = True) -> set[Decimal]:
     """Calculator output ∪ cited source texts ∪ what the caller said (phone numbers are removed first)."""
     allowed: set[Decimal] = set()
-    if turn.calculator_output and "error" not in turn.calculator_output:
+    if with_calculator and turn.calculator_output and "error" not in turn.calculator_output:
         allowed |= all_numbers(" ".join(_flatten(turn.calculator_output)))
     texts = _source_texts()
     for sid in _cited_ids(turn.answer):
@@ -264,7 +264,8 @@ def allowed_numbers(turn: Turn) -> set[Decimal]:
 def c_num(turn: Turn) -> dict:
     stated = _numbers_in_answer(_text(turn.answer) + " " + _calc_text(turn.answer))
     stated |= {_dec(s["chf"]) for s in turn.answer.get("calculation") or [] if s.get("chf") is not None}
-    stated = {n for n in stated if n is not None and not (1900 <= n <= 2100 and n == n.to_integral())}
+    # Years and zero ("CHF 0 Franchise für Kinder") are never an invented amount.
+    stated = {n for n in stated if n is not None and n != 0 and not (1900 <= n <= 2100 and n == n.to_integral())}
     if not stated:
         return _result("C-NUM", "G4", True, "no amounts")
     invented = sorted(stated - allowed_numbers(turn))
@@ -392,8 +393,14 @@ def c_clar(turn: Turn) -> dict:
     questions = [s for s in sentences(text) if s.rstrip().endswith("?")]
     if len(questions) != 1:
         return _result("C-CLAR", "G10", False, f"{len(questions)} questions, expected exactly 1")
+    if turn.answer.get("calculation"):
+        return _result("C-CLAR", "G10", False, "calculation table in a clarifying question")
+    # An amount the caller said or a cited source states (e.g. the allowed Franchises) is fine;
+    # anything else is a computed result, which a clarifying question must not give.
+    allowed = allowed_numbers(turn, with_calculator=False)
     for s in sentences(text):
-        if (_CHF.search(s) or turn.answer.get("calculation")) and not _EXAMPLE.search(s):
+        computed = [n for n in _numbers_in_answer(s) if n != 0 and n not in allowed]
+        if computed and not _EXAMPLE.search(s):
             return _result("C-CLAR", "G10", False, "computed amount in a clarifying question")
     if not _SLOT.search(questions[0]):
         return _result("C-CLAR", "G10", False, "question does not name the missing information")

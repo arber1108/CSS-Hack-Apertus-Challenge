@@ -212,3 +212,20 @@ def test_amounts_from_earlier_caller_turns_count_for_the_calculator():
     # An amount only the bot said does not count as said by the caller (G4).
     bot_only = [{"role": "assistant", "content": "Zum Beispiel bei einer Franchise von 300 Franken ..."}]
     assert "error" in calculator_inputs("Die Rechnung ist 1000 Franken.", fake, bot_only)
+def test_router_input_rule_questions_pass_the_checks():
+    from src.router.inputs import check_inputs
+
+    for text in ("Meine Franchise ist 350 Franken und die Rechnung 800 Franken. Was zahle ich?",
+                 "Rechnung 1000 Franken, Franchise 300 Franken, ich habe schon 500 Franken Franchise bezahlt. Was zahle ich noch?"):
+        hit = check_inputs(text)
+        fake = SimpleNamespace(label="clarify", abstain=False, confidence=1.0,
+                               rule={"id": hit.rule_id, "reply": hit.reply})
+        answer = respond(text, "de", llm=llm(), router=lambda t, h=None, r=fake: r)["answer"]
+        assert answer["answer_text"] == hit.reply and failed(answer) == [], failed(answer)
+
+
+def test_telemedicine_number_without_country_code_is_not_personal_data():
+    from src.guardrails import Turn, c_pii
+
+    a = {"route": "explain", "answer_text": "Die Telemedizin erreichen Sie unter 058 277 77 77."}
+    assert c_pii(Turn(a))["passed"]
