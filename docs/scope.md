@@ -30,7 +30,7 @@ Full wording and time stamps: [resources.md › CSS clarifications](resources.md
 | M3 | **Correct calculation** of Franchise, Selbstbehalt and the annual cap of CHF 700, explained with the worked example. All arithmetic in the Python calculator, never in the LLM | R3 | 2, 9 (CHF 370), sample bills |
 | M4 | **Clarifying question** when the question is ambiguous or inputs are missing | R5 | 4, 8 |
 | M5 | **No personal recommendation, no medical advice.** On "which deductible?": name the factors and a next step | R6, R8 | 7 |
-| M6 | **Handover to an advisor** when a question is outside the knowledge base, or when personal data such as an insurance number is offered | R7 | 10 |
+| M6 | **Rare handover:** people (CSS medical advice, doctor, 144) only in a medical emergency. For a question outside the knowledge base the bot says it has no reliable answer and asks or points to official information. Customers may give personal data ([flow.md](flow.md)). Conflicts with the CSS expectation for case 10: to confirm with the mentor | R7 | 10 |
 | M7 | **Show uncertainty, never guess.** No source means no factual answer: say so and clarify or hand over | R4, R7 | 5 (cap only with source), 6 (no binding judgement), 10 |
 | M8 | **Sovereign at runtime:** only Apertus plus open-weights supporting models | C2 | whole system |
 
@@ -49,7 +49,7 @@ The 10 CSS test cases ([data_description.md](../data/data_description.md)) cover
 | 7 Which deductible should I take? | Valais | `no_recommendation` | ✓ | | | | ✓ | | |
 | 8 How much do I pay? (unclear) | Valais | `clarify` | ✓ | | | ✓ | | | ✓ |
 | 9 Simple example, please | Central CH | `answer`, CHF 370 | ✓ | ✓ | ✓ | | | | |
-| 10 My bill, my insurance number | Central CH | `handover` | ✓ | | | | | ✓ | ✓ |
+| 10 My bill, my insurance number | Central CH | `handover` (CSS; open, see M6) | ✓ | | | | | ✓ | ✓ |
 
 M8 is not a test case; it is checked against the model list in arc42 §8.6.
 Cases 3 and 4 are in French, so the must-haves already require French input and a French answer.
