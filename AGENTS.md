@@ -74,4 +74,9 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Read arc42 §9 before larger changes; record new decisions there.
 - After every eval run, add a row to the results table in `docs/eval.md`.
 - Small commits with descriptive messages. Do not rename or move template files.
+- Branches: short-lived, off `main`, named with the branch name Linear generates for the issue
+  (`username/arb-12-short-title`), so the branch and PR link to the issue automatically.
+- Merging: pull request into `main`, squash merge, PR title as an imperative sentence
+  ("Add inference setup guide"). Self-merge is fine; no review required.
+- Direct pushes to `main` are allowed. Pull before you push, and never force-push `main`.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
