@@ -517,6 +517,15 @@ def answer_with_fallback(
         attempts.append(checked)
         hint = feedback(failed(checked))
 
+    # G12 (length) is about style, not safety: a correct answer that is one sentence too long is
+    # better for the caller than the "cannot answer" template. Keep the shorter draft, flagged.
+    style_only = [a for a in attempts if {c["id"] for c in failed(a)} == {"C-LEN"}]
+    if style_only:
+        best = min(style_only, key=lambda a: _words(a.get("answer_text", "")))
+        best["guardrails_triggered"] = list(dict.fromkeys([*best.get("guardrails_triggered", []), "G12"]))
+        best["failed_attempts"] = [failed(a) for a in attempts]
+        return best
+
     last = attempts[-1]
     signals = Signals(
         behaviour=behaviour_of(last) or "answer",

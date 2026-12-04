@@ -326,6 +326,8 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
 - **Never:** jargon without explanation, lists of conditions, blame ("Das hätten Sie wissen
   müssen"), emojis, marketing, more than one exclamation mark.
 - **C-LEN (L4):** ≤ 6 sentences and ≤ 120 words in `answer_text` **[decided 4 Dec]**; L5 judges tone.
+  If C-LEN is the only failed check after the regeneration, the shorter draft is shown (flagged
+  G12 in `guardrails_triggered`) instead of the handover template: length is style, not safety.
 - **Tests:** T9 (simpler); all.
 
 ### G13 Out of scope

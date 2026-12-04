@@ -325,3 +325,12 @@ def test_uebernehmen_sie_is_not_a_recommendation():
     from src.guardrails import _REC_PHRASE
     assert not _REC_PHRASE.search("Bei einer Franchise von CHF 300 übernehmen Sie die ersten CHF 300 selbst.")
     assert _REC_PHRASE.search("Nehmen Sie die Franchise 2500.")
+
+
+def test_fallback_keeps_shorter_draft_when_only_length_fails():
+    long_ = answer(answer_text=GOOD["answer_text"] + " Das ist so." * 8)
+    longer = answer(answer_text=long_["answer_text"] + " Noch etwas." * 3)
+    generate, calls = _generator(longer, long_)
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert len(calls) == 2
+    assert out["answer_text"] == long_["answer_text"] and "G12" in out["guardrails_triggered"]
