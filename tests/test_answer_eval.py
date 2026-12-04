@@ -49,3 +49,26 @@ def test_history_is_passed_in_pipeline_format():
     case = next(c for c in synthetic_cases() if c.get("history"))
     turns = _history(case)
     assert turns and all(set(t) == {"role", "content"} for t in turns)
+
+
+def test_timings_are_recorded_and_reported():
+    from types import SimpleNamespace
+
+    from src import answer
+    from src.answer_eval import timing_line, timing_report
+
+    def llm(messages, schema, fast):
+        if fast:
+            return {"needs_calculation": False, "bill": None, "deductible": None}
+        return {"answer_text": "Die Franchise ist ein fester Betrag pro Jahr.", "sources": ["bag-kostenbeteiligung"],
+                "assumptions": [], "uncertainty": None, "not_covered": False}
+
+    router = lambda text, history=None: SimpleNamespace(label="answer", abstain=False, confidence=0.9)  # noqa: E731
+    record = answer.respond("Was ist eine Franchise?", "de", llm=llm, router=router)
+    steps = [t["step"] for t in record["timings"]]
+    assert steps[0] == "router" and "8b" in steps and "search" in steps and "70b" in steps
+    assert all(t["s"] >= 0 for t in record["timings"])
+    assert next(t for t in record["timings"] if t["step"] == "70b")["prompt_chars"] > 1000
+    assert "70b" in timing_line(record["timings"])
+    report = timing_report([{"timings": record["timings"], "seconds": 1.0}])
+    assert "| 70b | 1 |" in report and "Cases with 1 answer call(s): 1" in report

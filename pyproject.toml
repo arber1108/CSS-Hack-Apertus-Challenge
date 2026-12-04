@@ -10,12 +10,17 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "python-multipart>=0.0.9",
     "numpy>=1.26",
-    "huggingface-hub>=0.24",
+    # mlx-audio (Mac) needs huggingface-hub 1.x, qwen-tts (Linux) pins transformers 4.57 which needs <1.0.
+    "huggingface-hub>=1.0; sys_platform == 'darwin'",
+    "huggingface-hub>=0.34,<1.0; sys_platform != 'darwin'",
     "python-dotenv>=1.0",
     "httpx>=0.27",  # router and Apertus client
     # Speech to text: same weights, two runtimes (see docs/stage-1-speech-to-text.md, arc42 AD).
     "faster-whisper>=1.1",
     "mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    # Text to speech (CSS-70): numbers to words for every backend; Qwen3-TTS on Apple Silicon via MLX.
+    "num2words>=0.5.14",
+    "mlx-audio>=0.6.9; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 
 [dependency-groups]
@@ -33,11 +38,28 @@ search = [
     "sentence-transformers>=3",
 ]
 
+# Text to speech on Linux / Docker (CSS-70): Qwen3-TTS with PyTorch, CPU wheels. Kept out of the
+# default groups so `uv sync` in CI stays small; the Docker image installs it.
+tts = [
+    "qwen-tts==0.1.1; sys_platform == 'linux'",
+    "torch>=2.6; sys_platform == 'linux'",
+    "torchaudio>=2.6; sys_platform == 'linux'",
+]
+
 [tool.uv]
 package = false
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchaudio = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["model: runs the real STT model on data/ (slow, downloads weights once)"]
+markers = ["model: runs the real STT or TTS model on data/ (slow, downloads weights once)"]
 addopts = "-m 'not model'"

@@ -12,9 +12,10 @@
 
 | Building block | Responsibility | Interfaces | Source |
 | --- | --- | --- | --- |
-| Chat widget `<css-voicebot>` | Chat UI: record or upload audio, type, show replies, DE / FR / IT | HTML custom element (`lang`, `api-base`, event `dismiss`); HTTP to the API | `frontend/` |
-| HTTP API | Entry point for the widget; CORS; serves the widget at `/widget/` | `POST /api/stt`, `GET /health` | `src/api/` |
+| Chat widget `<css-voicebot>` | Chat UI: record or upload audio, type, show replies, read answers aloud (mute button, `stopAudio()` for barge-in), DE / FR / IT | HTML custom element (`lang`, `api-base`, event `dismiss`); HTTP to the API | `frontend/` |
+| HTTP API | Entry point for the widget; CORS; serves the widget at `/widget/` | `POST /api/stt`, `POST /api/answer`, `POST /api/tts`, `GET /health` | `src/api/` |
 | Speech to text | Audio to the stage-1 JSON (transcript, amounts, personal-data flag) | `SttService.transcribe(bytes)` | `src/stt/` |
+| Text to speech (CSS-70) | Reads a checked answer aloud: numbers, dates and phone numbers to words, links and markdown removed, sentence by sentence on one worker thread, stops when the client disconnects; loads in the background, so the bot works text-only until it is ready (or if it fails) | `TtsService.prepare(text, lang)`, `.stream(sentences, lang) -> PCM16 chunks`; HTTP `POST /api/tts {text, lang}` -> streamed WAV | `src/tts/`, `frontend/src/app/tts-player.ts` |
 | **Router** | One Apertus call sorts a turn into `answer`, `clarify`, `decline`, `emergency`, with probabilities and a fallback to `clarify` when unsure. Self-contained, configured by environment variables, model switch 8B / 70B by `ROUTER_MODEL` | Python `route(text, history) -> RouterResult`; stand-alone HTTP `POST /api/route` and demo page `GET /router` (`src/router/app.py`, port 8001) | `src/router/` ([router.md](../router.md)) |
 | Certainty gate | Decides answer or no answer (CSS-33): five "not sure" conditions, fixed templates instead of a guess | `assess(Signals) -> Verdict`, `safe_reply(verdict, language)` | `src/certainty.py`, `src/safe_templates.py`, `src/prompts/answer_correctness.md` |
 | Out-of-scope check | Keyword pre-check after the medical, personal data and recommendation checks (CSS-34): other topics get a fixed referral to customer service with a summary to take along; English gets a German note with the number | `check_out_of_scope(text) -> ScopeHit`, `out_of_scope_reply(hit, language)`, `detect_english(text)`, `english_note()` | `src/out_of_scope.py` |

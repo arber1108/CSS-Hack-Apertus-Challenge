@@ -107,6 +107,10 @@ when the behaviour is right, `must_include` / `must_not_include` hold on the tex
 expected source is cited and the calculator amounts match. Needs `.env`. Add a row to the results
 table above after each run.
 
+Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 0.2 | 70b 9.8 (24k)]`
+(`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
+run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,
@@ -305,3 +309,13 @@ G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
 | File | Source | Dialect / language | Expected | Result |
 |---|---|---|---|---|
+
+## Spoken answers: round trip TTS -> STT (CSS-70)
+
+21 answer texts written the way the bot writes them (`data/synthetic_tts/answers.json`: all 10 CSS cases plus
+synthetic text cases in DE/FR/IT and both synthetic bills) are read by Qwen3-TTS and transcribed by our STT; every
+`expected_amounts` value must come back. Run: `uv run pytest -m model -s tests/test_tts_roundtrip.py`.
+
+| Date/time | Commit | TTS | STT | Amounts kept | First audio (median / max) | Note |
+|---|---|---|---|---|---|---|
+| 2026-12-04 ~22:00 | branch css-70 | Qwen3-TTS 0.6B CustomVoice, MLX bf16, voice vivian, M2 Pro | whisper-sg-mit MLX q8 | 20/21 | 0.33 s / 0.63 s | t023 (FR): "une quote-part de cent francs" heard as "deux cents"; homophone, kept as a known xfail. Synthesis about 2x faster than real time |

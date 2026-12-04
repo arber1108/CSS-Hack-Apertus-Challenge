@@ -18,6 +18,7 @@ flowchart LR
     D --> E[Apertus]
     E --> F{Output check}
     F --> G([Answer with sources])
+    G -. widget, unless muted .-> T([Qwen3-TTS reads it aloud])
     B -. medical emergency .-> H([Pointer: medical advice / 144])
     C -. clarify .-> Q([Clarifying question])
     C -. emergency .-> H
@@ -28,6 +29,17 @@ flowchart LR
 The scenarios below are paths through this flow: 6.1 is the `answer` path, 6.2 the `decline` path,
 6.3 the `clarify` path, 6.4 the paths without a reliable answer (rare; handover to people only in
 medical emergencies).
+
+## 6.0.1 Spoken answer (CSS-70)
+
+After the text answer is on screen, the widget sends the same checked `answer_text` and the answer
+`language` to `POST /api/tts`. The server normalises it (amounts, percentages, dates and phone numbers
+as words; no links), splits it into sentences and synthesises them one after the other on its TTS
+worker thread. The WAV streams back as it is made and the widget plays the chunks with Web Audio, so
+the first sentence starts after about 0.3 s on the Mac while the rest is still generated. A new
+question, the microphone, "new chat" or the mute button stop playback at once and cancel the
+request; the server then stops generating. Nothing is stored or logged. If TTS is off, still loading
+or fails, `/api/tts` answers 503 and the widget stays silent: the text answer is unaffected.
 
 ## 6.1 Sourced answer to a spoken question about the sample bill
 

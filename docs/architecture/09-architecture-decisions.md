@@ -16,6 +16,7 @@
 | AD8 | Conversation context (CSS-27): the widget keeps the chat in the browser and sends the **last 5 exchanges** with each question; the answer pipeline puts them into the answer prompt and the calculator-input prompt as context; the server stores nothing (CSS-30) | accepted | 2026-12-04 | Follow-up questions work ("und mindestens?"). Measured: the history adds ~3.4k characters to a ~43k-character answer prompt (~8 %, at most 6k with turns cut at 600 characters). Earlier bot answers are not sources; amounts count only if the caller said them; caller turns with personal data are replaced before the model call. A summary instead of raw turns is left for later |
 | AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged. Measured: 70B judge +1.6 s mean, 0 flagged; 8B judge +0.4 s, 2 false positives; recommendation: keep it eval only (70B if ever live) |
 | AD10 | Data storage (CSS-30): the server stores **no personal data and no conversation**. The chat lives only in the browser; logs keep route, check results and latency per turn, nothing the caller said | accepted | 2026-12-04 | Nothing to secure, retain or delete on the server; no transcripts for debugging or quality review of real calls; eval runs use the test sets instead |
+| AD12 | Spoken answers with Qwen3-TTS 0.6B CustomVoice (open weights, Apache-2.0, self-hosted): MLX on the Mac, PyTorch in Docker; Standard German, French and Italian only, **no dialect voice** (Samuel, 4 Dec); numbers to words before TTS; the voice is an add-on behind `TTS_ENABLED` (CSS-70) | accepted | 2026-12-04 | First audio after ~0.3 s on the Mac, about 2x faster than real time; all amounts in the 21 test answers survive TTS -> STT (§10); Docker image grows by the weights and PyTorch; CPU-only TTS is slow |
 | AD11 | Retrieval by default (CSS-51/53): a hybrid search (BM25 + bge-m3, `src/retrieval/`) passes the top 5 pieces plus the always-sources and the main page of the caller's language into the answer prompt; `RETRIEVAL=off`, a missing index or no hit falls back to the full context | accepted | 2026-12-04 | Shorter 70B prompt; text set 73/80 instead of 68/80, T1–T10 still 10/10 (`docs/eval.md`); needs the `search` group and a built index, else it silently uses the full context |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
@@ -269,6 +270,30 @@
 - **Consequences:** the index (`.search_index/`, not committed) and the `search` dependency group
   must be present where the bot runs; without them it falls back silently and only logs a warning.
   The Docker image has neither yet (open decision, CSS-55).
+
+
+## AD12 — Spoken answers with Qwen3-TTS, Standard German / French / Italian only
+
+- **Context:** CSS said text answers are enough, and speech output stayed extra E4 (AD2). A voicebot
+  that answers aloud is still the natural demo. Only open-weights models may run (TC1a). CSS-19
+  compared the open TTS models; CSS-70 built it.
+- **Options considered:**
+  - *Qwen3-TTS 0.6B CustomVoice* (Apache-2.0): native German, French and Italian, preset voices,
+    streaming; MLX build for the Mac. Bake-off on the Mac (M2 Pro, 4 Dec): first audio 0.3 s after
+    warm-up, about 2x faster than real time, all amounts heard correctly by our STT.
+  - *Kyutai Pocket TTS* (CC-BY-4.0, gated): CPU-friendly fallback; not needed after the bake-off.
+  - *Piper SwissDial* (`d41k4n/piper-swissdial`): the only open Swiss German voice, but CC BY-NC 4.0,
+    it needs dialect text (a second Apertus rewrite that could change amounts) and the STT cannot tell
+    which dialect the caller spoke.
+- **Decision:** Qwen3-TTS 0.6B CustomVoice, pinned revision, MLX on Apple Silicon and the official
+  `qwen-tts` package on PyTorch elsewhere. **No dialect voice** (Samuel, 4 Dec): the bot speaks
+  Standard German, French or Italian, chosen by the language of the answer. Only the checked answer
+  text is spoken; numbers, dates and phone numbers are turned into words first and links are not
+  read. TTS loads in the background and is optional (`TTS_ENABLED`); without it the widget is silent.
+- **Consequences:** ~2.5 GB more weights and PyTorch in the image; TTS on CPU works but is far slower
+  than real time, so the live demo runs on the Mac. A typed Swiss German answer is read with the
+  German voice. Dialect speech output for CSS would need a commercially licensed Swiss German TTS
+  (pitch, [scope.md §5](../scope.md#5-pitch-sovereign-speech-output-for-css-to-prepare)).
 
 ---
 
