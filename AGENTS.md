@@ -80,8 +80,13 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   branch (hours, not days) that is merged back the same day.
 - If you use a branch: name it with the branch name Linear generates for the issue
   (`username/arb-12-short-title`), so the branch and PR link to the issue automatically. Merge
-  by pull request with squash merge, PR title as an imperative sentence ("Add inference setup
-  guide"). Self-merge is fine; no review required.
+  by pull request with squash merge; the PR title follows the commit format below, because it
+  becomes the commit message on `main`. Self-merge is fine; no review required.
+- Commit messages and PR titles follow [Conventional Commits](https://www.conventionalcommits.org):
+  `<type>(<optional scope>): <description>`, description in the imperative and lower case, no
+  full stop, e.g. `docs: add inference setup guide` or `feat(stt): add whisper fallback`.
+  Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`. A breaking
+  change gets `!` after the type or scope.
 - `git pull --rebase` before every push; push small changes often instead of large ones late.
   Never force-push `main`.
 - Claude (and any other AI agent) must not name itself as author or co-author: no
@@ -99,7 +104,8 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   §1.1, quality results in §10. Fill the open TODOs as the facts become known. The technical report
   summarises arc42, so arc42 comes first.
 - After every eval run, add a row to the results table in `docs/eval.md`.
-- Small commits with descriptive messages. Do not rename or move template files.
+- Small commits, messages in the Conventional Commits format (see Git workflow). Do not rename
+  or move template files.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
 
 ## Manual test by hand for UI/frontend features (mandatory)
