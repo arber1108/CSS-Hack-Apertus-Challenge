@@ -108,10 +108,20 @@ _STEP_LABELS = {
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
 }
+_RATE_BRIEF = (
+    "The caller states a percentage for the Selbstbehalt. Say in at most 3 sentences: normally 10 % of "
+    "the costs above the Franchise (max CHF 700 adults / CHF 350 children); for certain medicines 40 % "
+    "(cite bag-selbstbehalt-arzneimittel or bag-kostenbeteiligung). Do not say that another rate is "
+    "'nicht vorgesehen' or does not exist."
+)
+_PLAIN_BRIEF = (
+    "Plain explanation without calculator result: at most 4 sentences and 80 words. No example with "
+    "amounts, no Spitalbeitrag or choice of Franchise unless the caller asked."
+)
 _DECLINE_BRIEF = (
     "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. Exactly this "
-    "shape: one first sentence that you cannot recommend which one fits; then 3 or 4 neutral factors "
-    "from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
+    "shape: one first sentence that you cannot recommend which one fits; then exactly 3 neutral factors "
+    "(never more than 4) from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
     "naming the Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277. "
     "Nothing else. Never say that a Franchise or model is cheaper, better or worth it for a kind of "
     "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill)."
@@ -227,9 +237,24 @@ def parse_json(content: str) -> dict:
 
 # Sources every answer call gets, whatever the language: the law texts and the sample bills.
 _ALWAYS = ("law-kvg-art-64", "law-kvv-art-93-103-104", "challenge-sample-bills")
+# The caller states a Selbstbehalt rate (A12, "20 Prozent, oder?"): the answer must name the rule and
+# its exception (40 % on certain medicines) instead of saying another rate does not exist.
+_RATE_TERM = r"selbstbehalt|quote-part|aliquota"
+_RATE_NUM = r"(\d+)\s*(?:%|prozent|pour\s?cent|per\s?cento)"
+_PERCENT_CLAIM = re.compile(rf"(?:{_RATE_TERM})\w*.{{0,40}}?{_RATE_NUM}|{_RATE_NUM}.{{0,40}}?(?:{_RATE_TERM})", re.I | re.S)
+
+
+def stated_rate(text: str) -> int | None:
+    """The Selbstbehalt percentage the caller states, if it is not the normal 10 %."""
+    m = _PERCENT_CLAIM.search(text or "")
+    rate = m and int(m.group(1) or m.group(2))
+    return rate if rate and rate != 10 else None
+
+
 # Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
 _ON_TOPIC = {
-    "bag-selbstbehalt-arzneimittel": re.compile(r"medikament|arznei|generik|médicament|medicament|farmac", re.I),
+    "bag-selbstbehalt-arzneimittel": re.compile(
+        r"medikament|arznei|generik|médicament|medicament|farmac|" + _PERCENT_CLAIM.pattern, re.I | re.S),
     "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel", re.I),
 }
 
@@ -465,10 +490,30 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
     return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
+def _brief(text: str, behaviour: str, calc: dict | None) -> str | None:
+    if behaviour == "no_recommendation":
+        return _DECLINE_BRIEF
+    if behaviour != "answer" or calc:
+        return None
+    return _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF
+
+
+def _cap_factor_lines(text: str, limit: int = 4) -> str:
+    """G12: a decline lists at most `limit` factor lines ('- '); other lines stay in order."""
+    kept, factors = [], 0
+    for line in text.splitlines():
+        if line.lstrip().startswith("- "):
+            factors += 1
+            if factors > limit:
+                continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
            hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = (),
            pieces: tuple[str, ...] = ()) -> dict:
-    brief = _DECLINE_BRIEF if behaviour == "no_recommendation" else None
+    brief = _brief(text, behaviour, calc)
     data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
@@ -477,6 +522,8 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
     if not verdict.certain:
         return safe_reply(verdict, language)
     answer_text = data["answer_text"].strip()
+    if behaviour == "no_recommendation":
+        answer_text = _cap_factor_lines(answer_text)
     if english:
         answer_text += " " + english_note()
     route_ = {"no_recommendation": "recommendation_redirect"}.get(behaviour, "calculate" if calc else "explain")

@@ -249,6 +249,42 @@ Neither judge found an unsupported statement in the 70B answers.
 | G13 | – · 2/3 | – · 2/3 | A24; A24 |
 | G14 | – · 6/6 | – · 4/6 | ; A12, A13 |
 
+**Run 7 (2026-12-04 ~21:00, prompt fix for A12/T1, Piri's laptop).** `--pipeline src.answer:respond_for_eval`,
+70B. Changed `answer.md`: correct wrong claims with the rule and its exception (e.g. 10 %, 40 % on certain
+medicines), never "not provided"; without a calculator result 3–4 sentences, ≤80 words, no example
+calculation, no extra topic. The 70B ignores both: A12 still says a 20 % share is "nicht vorgesehen" (no
+40 %), T1 still 11 sentences / 156 words with example and Spitalbeitrag (C-LEN, G12). 34 of 35 cases with
+the right behaviour (run 5: 33); A18 now passes; open: T1 (C-LEN), A24 (router). Answer calls 24–92 s.
+After the run the decline brief asks for exactly 3 factors and `_draft` keeps at most 4 `- ` lines:
+G1 cases T7, A1–A5 rerun one by one, all right behaviour without failed checks (A1 now 3 factors).
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 5/5 | |
+| G2 | – | 3/3 | |
+| G3 | 6/6 | 3/3 | |
+| G4 | 3/3 | 5/6 | A24 |
+| G5 | 3/3 | 1/1 | |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 1/1 | |
+| G8 | 2/2 | 4/4 | |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 6/6 | 2/2 | |
+| G12 | 1/2 | – | T1 |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 6/6 | |
+
+**Run 8 (2026-12-04 ~21:30, deterministic fix for A12/T1, Piri's laptop).** Same setup as run 7.
+A caller who states a Selbstbehalt rate other than 10 % gets `bag-selbstbehalt-arzneimittel` and a brief
+(10 %, max CHF 700/350, 40 % on certain medicines, never "nicht vorgesehen"); a plain explanation without
+calculator result gets a short brief (≤4 sentences, ≤80 words, no example, no unasked topic), and a draft
+that fails only C-LEN (or C-LEN and C-NUM) loses its example paragraphs and unasked side topics
+(Spitalbeitrag, choice of Franchise) before it is checked again (`guardrails._drop_unasked_extras`).
+A12 now names 10 % and 40 % on certain medicines (3 sentences); T1 3 sentences, 66 words, no failed check.
+34 of 35 cases with the right behaviour; G12 2/2; open only A24 (router: G4, G13). Answer calls 4–8 s
+(gateway faster than in run 7). A13 adds the Multimed cap of CHF 400 (sourced, but not asked).
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 

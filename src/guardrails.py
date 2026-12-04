@@ -546,6 +546,39 @@ def _drop_invented_amounts(checked: dict, kwargs: dict) -> dict | None:
     return check_answer(draft, **kwargs)
 
 
+# G12 repair for a plain explanation (T1): the 70B adds an example and side topics nobody asked for.
+_EXAMPLE_START = re.compile(r"^\W*(?:zum\s+)?(?:beispiel|bsp\.|exemple|par exemple|esempio|ad esempio)\b", re.I)
+_UNASKED_TOPICS = (
+    re.compile(r"spitalbeitrag|spitaltag|contribution aux frais|frais de séjour|contributo (?:ai costi )?ospedalier", re.I),
+    re.compile(r"wahlfranchise|höhere franchise|franchise .{0,30}wählen|franchise à option|choisir .{0,30}franchise"
+               r"|franchigia opzionale|scegliere .{0,30}franchigia", re.I),
+)
+
+
+def _drop_unasked_extras(checked: dict, kwargs: dict) -> dict | None:
+    """A too-long plain explanation without its example paragraphs and unasked side topics (G12)."""
+    if kwargs.get("calculator_output"):
+        return None
+    transcript = kwargs.get("transcript") or ""
+    topics = [t for t in _UNASKED_TOPICS if not t.search(transcript)]
+    lines = []
+    for line in _text(checked).splitlines():
+        parts = sentences(line) if line.strip() else []
+        if not parts:
+            continue
+        if _EXAMPLE_START.match(line) or any(t.search(parts[0]) for t in topics):
+            continue  # the whole paragraph is the example or the side topic
+        kept = [p for p in parts if not any(t.search(p) for t in topics)]
+        if kept:
+            lines.append(" ".join(kept))
+    text = "\n".join(lines).strip()
+    if not text or text == _text(checked).strip() or len(sentences(text)) < 2:
+        return None
+    draft = {k: v for k, v in checked.items() if k not in ("checks", "failed_attempts")}
+    draft["answer_text"] = text
+    return check_answer(draft, **kwargs)
+
+
 def answer_with_fallback(
     generate: Callable[[str | None], dict],
     *,
@@ -573,6 +606,13 @@ def answer_with_fallback(
         checked = check_answer(generate(hint), **kwargs)
         if not failed(checked):
             return checked
+        # G12 repair (T1): drop the unasked example and side topics; an invented example amount (C-NUM)
+        # goes with them. Only taken if everything then passes; nothing is rewritten.
+        if "C-LEN" in (ids := {c["id"] for c in failed(checked)}) and ids <= {"C-LEN", "C-NUM"}:
+            trimmed = _drop_unasked_extras(checked, kwargs)
+            if trimmed is not None and not failed(trimmed):
+                trimmed["failed_attempts"] = [*(failed(a) for a in attempts), failed(checked)]
+                return trimmed
         attempts.append(checked)
         hint = feedback(failed(checked))
 
