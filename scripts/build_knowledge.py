@@ -28,7 +28,7 @@ import trafilatura
 from pypdf import PdfReader
 
 OUT_DIR = Path("src/knowledge")
-USER_AGENT = "HackApertus-Basel-CSS-Voicebot/0.1 (knowledge base builder; hackathon prototype)"
+USER_AGENT = "Mozilla/5.0 (compatible; HackApertus-Basel-CSS-Voicebot/0.1; knowledge base builder for a hackathon prototype)"
 
 # Keep this list small and on topic: every page here ends up in the model's context.
 # topic: what the questions in data/data_description.md need it for.
@@ -75,10 +75,36 @@ SOURCES: list[dict[str, str]] = [
         "lang": "de",
         "topic": "FAQ Kostenbeteiligung (PDF, Stand 2022: Jahr bei Antworten nennen)",
     },
-    # TODO: add by hand, these pages need a browser or the URL is not confirmed yet:
-    # - KVG Art. 64 and KVV (fedlex.admin.ch renders with JavaScript: copy the articles as text)
-    # - CSS page on Franchise/Selbstbehalt (css.ch)
-    # - French versions of the BAG pages for the French questions (03, 04)
+    {
+        "id": "bag-okp-begriffe-2025",
+        "url": "https://www.bag.admin.ch/dam/bag/de/dokumente/kuv-aufsicht/krankenversicherung/wechsel-in-der-okp-erklaerung-begriffe-2025.pdf.download.pdf/wechsel-in-der-okp-erklaerung-begriffe-2025.pdf",
+        "lang": "de",
+        "topic": "Begriffe: ordentliche/wählbare Franchise Erwachsene und Kinder, Wechselfristen (Frage 7)",
+    },
+    {
+        "id": "css-berechnung-kostenbeteiligung",
+        "url": "https://consent-rm1.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf",
+        "lang": "de",
+        "topic": "Rechenbeispiele; Behandlungsdatum massgebend, Art. 103 Abs. 3 KVV (Frage 6)",
+    },
+    {
+        "id": "bag-fr-faq-participation-2022",
+        "url": "https://www.bag.admin.ch/dam/bag/fr/dokumente/kuv-aufsicht/krankenversicherung/faq-kostenbeteiligung.pdf.download.pdf/faq-kostenbeteiligung-f-2022.pdf",
+        "lang": "fr",
+        "topic": "FAQ participation aux coûts (PDF, état 2022)",
+    },
+    # --- Curated by hand (format "browser" or "manual" in the front matter) ---
+    # These files are edited on purpose: navigation removed, and CSS's own deductible
+    # recommendations and premium tables left out, because the bot must not recommend.
+    # The script keeps them as they are and only lists them in index.json.
+    {"id": "law-kvg-art-64", "url": "https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de#art_64", "lang": "de", "topic": "KVG Art. 64", "curated": True},
+    {"id": "law-kvv-art-93-103-104", "url": "https://www.fedlex.admin.ch/eli/cc/1995/3867_3867_3867/de#art_103", "lang": "de", "topic": "KVV Art. 93, 103, 104", "curated": True},
+    {"id": "css-kostenbeteiligung", "url": "https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/kostenbeteiligung.html", "lang": "de", "topic": "CSS Kostenbeteiligung", "curated": True},
+    {"id": "css-krankenkasse-erklaert", "url": "https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/versicherungstipps/krankenkasse-erklaert.html", "lang": "de", "topic": "CSS Krankenkasse erklärt", "curated": True},
+    {"id": "css-kontakt-medizinischer-rat", "url": "https://www.css.ch/de/privatkunden/meine-gesundheit/beratung/medizinischer-rat-24h.html", "lang": "de", "topic": "CSS Kontaktkanäle", "curated": True},
+    {"id": "bag-fr-participation-aux-couts", "url": "https://www.bag.admin.ch/fr/assurance-maladie-participation-aux-couts-pour-assures-domicilies-en-suisse", "lang": "fr", "topic": "BAG participation aux coûts", "curated": True},
+    {"id": "css-fr-participation-couts", "url": "https://www.css.ch/fr/clients-prives/bien-assure/bon-a-savoir/participation-couts.html", "lang": "fr", "topic": "CSS participation aux coûts", "curated": True},
+    # TODO: Italian sources (optional)
 ]
 
 
@@ -154,7 +180,20 @@ def main() -> int:
     index = {e["id"]: e for e in json.loads(index_path.read_text())} if index_path.exists() else {}
 
     failed = []
-    with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=30, follow_redirects=True) as client:
+    for source in [s for s in sources if s.get("curated")]:
+        path = OUT_DIR / f"{source['id']}.md"
+        if path.exists():
+            head = path.read_text(encoding="utf-8").split("\n---\n", 1)[0].removeprefix("---\n")
+            entry = {k: json.loads(v) for k, _, v in (line.partition(": ") for line in head.splitlines())}
+            entry["file"] = path.name
+            index[source["id"]] = entry
+            print(f"kept  {source['id']:<34} curated by hand")
+        else:
+            failed.append(source["id"])
+            print(f"MISS  {source['id']:<34} curated file missing", file=sys.stderr)
+    sources = [s for s in sources if not s.get("curated")]
+
+    with httpx.Client(headers={"User-Agent": USER_AGENT, "Accept-Language": "de-CH,de;q=0.9,fr;q=0.8,en;q=0.7"}, timeout=30, follow_redirects=True) as client:
         for source in sources:
             try:
                 entry = build(source, client, today)
@@ -165,7 +204,7 @@ def main() -> int:
                 print(f"FAIL  {source['id']:<34} {error}", file=sys.stderr)
 
     index_path.write_text(json.dumps(list(index.values()), ensure_ascii=False, indent=2) + "\n")
-    print(f"\n{len(sources) - len(failed)}/{len(sources)} sources written to {OUT_DIR}/")
+    print(f"\n{len(index)} sources in {OUT_DIR}/, {len(failed)} failed")
     return 1 if failed else 0
 
 

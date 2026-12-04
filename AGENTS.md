@@ -13,7 +13,8 @@ and hands over to a human when it cannot answer reliably.
 ## Hard rules (never break)
 
 1. **Runtime LLM is Apertus v1.5 only** (8B or 70B) via `LLM_NAME`, `LLM_BASE_URL`, `LLM_API_KEY`.
-   No cloud AI APIs, no CDNs, no external fonts at runtime.
+   No cloud AI APIs, no CDNs, no external fonts at runtime. Open-weights supporting models are
+   allowed (confirmed 4 Dec): Whisper for speech-to-text is fine (`docs/resources.md`, CSS clarifications).
 2. **No recommendations** on deductible, insurance model or insurer. Give the factors and a next step.
 3. **No medical advice.** Refer to the 24/7 medical advice line.
 4. **No personal data** accepted or stored (insurance number, bill details).
@@ -21,6 +22,9 @@ and hands over to a human when it cannot answer reliably.
 6. **Every factual statement needs a source** from `src/knowledge/`. No source: say so and hand over.
 7. **The repo is public:** no keys, no internal CSS information, no real customer data.
 8. **Every model used** (development and runtime) is listed in arc42 §8.6.
+9. **Answer in the caller's own dialect** ("talking the customer language", decided 4 Dec):
+   Valais German in, Valais German out; not Bernese German, not standard German. Applies to the text answer.
+   Text answers are enough; no ElevenLabs at runtime (only for synthetic test audio).
 
 ## Bot behaviours
 
@@ -39,6 +43,8 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | Path | Content |
 |---|---|
 | `docs/architecture/` | Architecture (arc42), one file per section; decisions in `09-architecture-decisions.md`. Source for the technical report |
+| `docs/setup-inference.md` | Fresh-clone setup of Apertus access: `.env`, hello-world test, troubleshooting |
+| `docs/scope.md` | Agreed scope: must-haves per test case, extras, out of scope, CSS rules |
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
@@ -59,6 +65,22 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 
 - Fri 14:00 end-to-end with text input · Fri evening audio + first eval run
 - **Sat 11:30 feature freeze** · Sat 14:30 submission (hard deadline)
+
+## Git workflow: trunk-based
+
+- `main` is the trunk and must always run. Commit to `main` directly, or use a short-lived
+  branch (hours, not days) that is merged back the same day.
+- If you use a branch: name it with the branch name Linear generates for the issue
+  (`username/arb-12-short-title`), so the branch and PR link to the issue automatically. Merge
+  by pull request with squash merge, PR title as an imperative sentence ("Add inference setup
+  guide"). Self-merge is fine; no review required.
+- `git pull --rebase` before every push; push small changes often instead of large ones late.
+  Never force-push `main`.
+- Claude (and any other AI agent) must not name itself as author or co-author: no
+  `Co-Authored-By` trailer in commit messages, no "Generated with" line or similar in pull
+  request titles or descriptions. Models used are listed in arc42 §8.6 instead.
+- Run `uv run pytest` before pushing. If `main` breaks, fixing it comes first.
+- Unfinished features go in behind a flag or stay unwired; no long-running feature branches.
 
 ## Working rules for agents
 

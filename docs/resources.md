@@ -94,3 +94,25 @@ These are the full rules from the Notion page "Model requirements". [arc42 secti
 6. The technical report lists every model used in development and at runtime, with version and role.
 
 Breaking rule 1, 3, 5 or 6 makes a submission ineligible for awards.
+
+## CSS clarifications on Discord (4 Dec 2026)
+
+Lisa (CSS) answered questions from the teams in the hackathon Discord. Her messages, summarised:
+
+| Time | Statement | What it means for us |
+|---|---|---|
+| 12:16 | Reminder of the getting started guide: any tools and models during development; at runtime only Apertus plus open-weights supporting models (embeddings, OCR, speech-to-text, reranking). No closed models or proprietary AI APIs at runtime. | Same as rules 2 and 3 above. |
+| 12:18 | The workshop slides are in the challenge template repo (HackApertus/basel-css, `data/`). | Evaluation criteria V1–V6 are in [eval.md](eval.md). |
+| 12:34 | The voicebot does **not** have to talk back: answering voice questions **in text** is the challenge. | Text answers are enough. Speech output is a stretch goal. |
+| 12:34 | "This must be Apertus, no other open-source models allowed for your solution." | Resolved: open-weights supporting models such as Whisper stay allowed (rule 3), see decisions below. |
+| 12:34 | If Apertus manages to talk back **in the dialect of the customer**, that is "Max Pro". Check the technical possibility. | Bonus, not required. Apertus produces text only; check what is possible. |
+| 12:34 | ElevenLabs may be used to generate more **synthetic voice examples** for testing. | Development only, listed in arc42 §8.6. |
+| 12:34 | Using ElevenLabs so that the bot talks back is **not the sovereign solution** CSS wants. If we do, the pitch needs a recommendation how CSS could approach this sovereignly. | No ElevenLabs at runtime in our solution; if we show it, say how CSS would replace it. |
+| 12:34 | Customer perspective: "talking the customer language". Someone speaking Valais German should get an answer in Valais German; an answer in Bernese German is less nice, and standard German should be avoided. | Goal for the answer language: the caller's own dialect. |
+
+### Decisions after the clarifications (4 Dec 2026)
+
+1. **Speech-to-text:** open-weights speech-to-text such as Whisper **is allowed** as a supporting model
+   (getting started guide, rule 3). Apertus remains the model for the core task.
+2. **Answer language:** we do what CSS asks: the bot answers **in the caller's dialect**, also in the
+   written text answer. Standard German only as a fallback when the dialect is not recognised.

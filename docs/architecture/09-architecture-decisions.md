@@ -6,10 +6,35 @@
 
 | # | Decision | Status | Date | Consequences |
 | --- | --- | --- | --- | --- |
-| AD1 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
-| AD2 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD1 | Apertus v1.5 70B is the default model, 8B the fast option; no thinking variants | accepted | 2026-12-04 | Slower answers than 8B alone; both models are run in the evaluation |
+| AD2 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
+| AD3 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
-## AD1 — Speech-to-text model and runtime
+## AD1 — 70B as default model, 8B as fast option, no thinking variants
+
+- **Context:** the Keera Gateway offers four Apertus v1.5 models:
+  `apertus-v1-5-8b` and `apertus-v1-5-70b`, which support tool calls, and
+  `apertus-v1-5-8b-thinking` and `apertus-v1-5-70b-thinking`, which reason
+  before answering and do not support tool calls. The bot has to pick one of
+  five behaviours reliably, return structured output for the router, and
+  answer fast enough for a spoken conversation.
+- **Options considered:**
+  - *8B only:* fastest, but we expect it to follow instructions and produce
+    valid JSON less reliably. Not measured yet.
+  - *Thinking variants:* too slow for a voice call and no tool calls. Their
+    main benefit would be multi-step reasoning, and our arithmetic is done in
+    the Python calculator, not in the model.
+- **Decision:** `LLM_NAME=apertus-v1-5-70b` is the default.
+  `LLM_NAME_FAST=apertus-v1-5-8b` is the fast option. Both are run over the
+  test cases and compared in [eval.md](../eval.md). The thinking variants are
+  not used.
+- **Consequences:** higher latency per answer on a shared gateway (a single
+  greeting from 70B took 4 to 10 seconds on 2026-12-04). The model is a
+  configuration value ([§8.7](08-crosscutting-concepts.md#87-configuration)),
+  so switching the default to 8B needs no code change if the evaluation or the
+  demo calls for it.
+
+## AD2 — Speech-to-text model and runtime
 
 - **Context:** the bot must understand spoken Swiss German (plus FR) with open-weights,
   self-hosted models only. Options are listed in `docs/stage-1-speech-to-text.md` section 4.
@@ -24,12 +49,14 @@
   faster-whisper (CPU int8 or CUDA float16) everywhere else, including the Docker image.
   Language detection is restricted to de/fr/it because Whisper labels Swiss German as
   Yiddish or Catalan otherwise.
-- **Consequences:** output is Standard German, so `transcript_raw` = `transcript_de` and
+- **Consequences:** output is Standard German, which conflicts with the 4 Dec decision to keep
+  dialect information for answers in the caller's dialect (stage-1 doc): `transcript_raw`
+  holds Standard German, not dialect, so it equals `transcript_de`, and
   `gsw` cannot be reported separately from `de`. Amounts sometimes come as number words,
   so `src/stt/amounts.py` parses them. WER per dialect is still open until reference
   transcripts exist. Image size grows by ~3 GB for the weights.
 
-## AD2 — **TODO**
+## AD3 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.

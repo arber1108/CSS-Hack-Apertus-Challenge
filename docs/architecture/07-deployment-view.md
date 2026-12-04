@@ -23,9 +23,24 @@
 
 | Node | Runs | Requirements | Notes |
 | --- | --- | --- | --- |
+| Application host (developer laptop, or one container) | Backend, ASR, calculator, knowledge base | **TODO** | Gets its configuration from `.env`; see [§8.7](08-crosscutting-concepts.md#87-configuration) |
+| Keera Gateway (`gateway.keera.ch`) | OpenAI-compatible API in front of the model | Outbound HTTPS from the application host | Shared by about 150 hackathon participants |
+| CSCS | Apertus v1.5, 8B and 70B | None on our side | Operated by CSCS; we have no access beyond the API |
 | Backend container (`Dockerfile`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper) | CPU: ~2 GB RAM for STT, ~3.5 GB disk for weights; optional NVIDIA GPU (float16) | Weights baked into the image, `HF_HUB_OFFLINE=1` |
 | Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit) | ~2 GB RAM, Metal GPU | `uv run uvicorn src.api.main:app` |
 | **TODO** | | GPU / RAM / disk | |
+
+**Where Apertus runs now.** During the hackathon the model runs at CSCS and we
+reach it through the Keera Gateway. It is the only call that leaves the
+application host. Setup from a fresh clone: [setup-inference.md](../setup-inference.md).
+
+**Swapping the endpoint.** The application knows the model only as an
+OpenAI-compatible endpoint, given by `LLM_BASE_URL`, `LLM_API_KEY` and
+`LLM_NAME`. Moving to a self-hosted target means changing these values and no
+code. Apertus v1.5 can be served with vLLM through the swiss-ai image
+`ghcr.io/swiss-ai/vllm_apertus_1.5_release`, which exposes the same API (see
+[resources.md](../resources.md#apertus-models)). We have not run this ourselves
+yet, and the GPU requirements for 70B are still **TODO**.
 
 ## 7.3 Dependencies: build time vs. runtime
 

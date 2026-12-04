@@ -9,6 +9,8 @@
 
 | # | Risk | Impact | Likelihood | Mitigation |
 | --- | --- | --- | --- | --- |
+| R1 | The Keera Gateway is slow or down during the live demo or judging. It is shared by about 150 participants and is our only path to the model | High: without Apertus the bot cannot answer, and no other LLM may step in (TC1) | Medium | One client with timeout, retry and on-disk cache, so the demo questions are answered from disk ([§8.8](08-crosscutting-concepts.md#88-error-handling-and-degradation)). Switch to 8B through `LLM_NAME` if 70B is the slow one. The recorded demo video as the last resort. The cache is not built yet |
+| R2 | The shared team key leaks through the public repo | Medium: the whole team loses access until the organisers replace the key | Low | `.env` is git-ignored, `.env.example` holds a placeholder, and the setup guide checks `git status` before the first commit ([setup-inference.md](../setup-inference.md)) |
 | **TODO** | | | | |
 
 > Candidates worth considering: dialect recognition degrading for speakers

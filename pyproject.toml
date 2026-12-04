@@ -1,17 +1,17 @@
 [project]
 name = "css-voicebot"
 version = "0.1.0"
-description = "CSS voicebot (Hack Apertus Basel): Swiss German speech to text and Apertus answers"
+description = "Voicebot for Swiss health insurance customers on Apertus (Hack Apertus Basel, CSS challenge)"
 readme = "README.md"
-license = "Apache-2.0"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.11,<3.13"
+license = { text = "Apache-2.0" }
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "python-multipart>=0.0.9",
     "numpy>=1.26",
     "huggingface-hub>=0.24",
-    # Speech to text: same weights, two runtimes (see docs/stage-1-speech-to-text.md).
+    # Speech to text: same weights, two runtimes (see docs/stage-1-speech-to-text.md, arc42 AD).
     "faster-whisper>=1.1",
     "mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
@@ -29,5 +29,6 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["model: runs the real STT model on data/ (slow, downloads weights once)"]
 addopts = "-m 'not model'"

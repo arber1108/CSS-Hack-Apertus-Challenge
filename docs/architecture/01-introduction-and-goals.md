@@ -23,6 +23,9 @@
 | R7 | Hands over to a human advisor when it cannot answer reliably | Challenge, "Context and Background" | **TODO** |
 | R8 | Gives no individual legal, medical or insurance advice | Challenge, "Ethical Guidelines" | **TODO** |
 
+Scope for the hackathon (must-haves M1 to M8, extras, out of scope) and the mapping to the
+10 CSS test cases: [scope.md](../scope.md).
+
 ## 1.2 Quality goals
 
 > The top three to five, ordered. These drive the architecture, so be specific
