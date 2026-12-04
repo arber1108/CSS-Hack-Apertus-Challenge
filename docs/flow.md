@@ -1,80 +1,104 @@
 # Input flow: from spoken question to answer
 
-How one customer turn is processed at runtime. This is the proposed target flow; the long form
+How one customer turn is processed at runtime. This is the flow as built on `main` (`src/answer.py`), with the planned RAG step marked orange; the long form
 is arc42 [§6 Runtime view](architecture/06-runtime-view.md), the decisions are
 [AD4](architecture/09-architecture-decisions.md). Which parts are must-haves and which extras:
 [scope.md](scope.md).
 
-Source of the diagram: [diagrams/06-runtime-flow.mmd](diagrams/06-runtime-flow.mmd) (Mermaid).
+Source of the diagram: [diagrams/06-runtime-flow.mmd](diagrams/06-runtime-flow.mmd) (Mermaid). Components and models
+on one page: [diagrams/05-architecture.mmd](diagrams/05-architecture.mmd) (arc42 §5).
 
-**Design principle:** the bot almost never hands over to a CSS advisor. It answers, asks a
-clarifying question, or says plainly that it has no reliable answer and points to official
-information. Only a medical emergency leads to people (CSS medical advice line, doctor, 144).
-Customers may give personal data.
+**Status (4 Dec):** retrieval is not built yet (CSS-48 to CSS-53). Today the sources for the topic go whole into the
+70B prompt (`select_sources()`); the diagram shows RAG as the planned replacement for that box. Runtime models:
+Whisper Swiss German (STT), Apertus 8B (router, calculator inputs), Apertus 70B (answer), bge-m3 (planned
+embeddings). Nothing else runs at runtime.
+
+**Design principle:** the bot answers, asks a clarifying question, or says plainly that it has no
+reliable answer and points to official information. A medical emergency leads to the CSS medical
+advice line, doctor and 144. Personal data, a wish for a human and out-of-scope topics get a fixed
+referral to customer service (`src/answer.py`, G6, G9, G13); the bot never processes personal data.
 
 ```mermaid
 flowchart TD
-    U([🎙 Customer speaks]) --> STT[Whisper Swiss German<br/>transcript + dialect detection]
-    STT --> IG{Input guardrail<br/>medical emergency?<br/>deterministic rules}
-    IG -- emergency / medical --> MED[Pointer: CSS 24h medical advice,<br/>doctor, 144 · no advice]
-    IG -- ok --> R{Apertus 8B router<br/>constrained choice: answer · clarify · decline · emergency<br/>temp 0, few-shot, confidence from first-token logprob}
+    %% Solid = on main (src/answer.py respond()). Dashed / orange = planned (RAG, CSS-48 to CSS-53).
+    U([Caller speaks or types]) --> STT["Speech to text<br/>Whisper Swiss German (open weights)<br/>POST /api/stt"]
+    STT --> TXT[Transcript + dialect]
+    TXT --> API["POST /api/answer<br/>text, lang, last 5 exchanges"]
 
-    R -- clarify --> CQ[Apertus: phrase the clarifying question]
-    R -- low or close confidence --> CQ
+    API --> PRE{"Rule pre-checks, no model call<br/>1 medical words<br/>2 personal data<br/>3 staff data / wish for a human<br/>4 prompt injection<br/>5 recommendation request<br/>6 out of scope topic"}
+    PRE -- medical / emergency --> MED["Fixed reply: CSS medical advice, doctor, 144"]
+    PRE -- personal data, human, out of scope --> REF["Fixed reply: referral to customer service"]
+    PRE -- injection --> OFF[Fixed reply: off topic]
+    PRE -- recommendation --> DEC[behaviour: no_recommendation]
+    PRE -- passes --> R
+
+    R{"Router: Apertus 8B<br/>answer, clarify, decline, emergency<br/>constrained choice, logprob confidence"}
+    R -- unsure --> CQ[Fixed clarifying question]
+    R -- clarify --> CQ
     R -- emergency --> MED
-    R -- answer / decline --> RAG[RAG: find sources<br/>BAG / CSS, DE/FR/IT]
+    R -- decline --> DEC
+    R -- answer --> CI
 
-    RAG -- no source --> UNS[Say: no reliable answer<br/>clarifying question or pointer to official info]
-    RAG --> CALC{Calculation needed?}
-    CALC -- yes --> RC[Calculator<br/>deductible / co-payment / max 700]
-    CALC -- no --> AP
-    RC --> AP[Apertus: answer in the caller's dialect<br/>only from sources + calculated values<br/>decline = factors + next step]
+    CI["Calculator inputs: Apertus 8B, JSON<br/>only amounts the caller said"] --> CALC["Python calculator<br/>deductible, co-payment, CHF 700 cap<br/>no LLM arithmetic"]
+    CALC -- input missing or wrong --> CQ
+    CALC --> SRC
+    DEC --> SRC
 
-    AP --> OG{Output check<br/>source cited? numbers = calculator?<br/>no recommendation?}
-    OG -- fail, first time --> AP
-    OG -- fail again --> UNC[Answer with explicit uncertainty<br/>+ pointer to official info]
-    OG -- ok --> OUT([💬 Answer with sources<br/>+ calculation steps])
-    CQ --> OUT
-    UNS --> OUT
-    UNC --> OUT
+    SRC["Sources into the prompt<br/>today: whole knowledge base, select_sources()<br/>src/knowledge/ BAG, CSS, law DE/FR/IT"]
+    RAGP["PLANNED RAG, CSS-48 to 53<br/>bge-m3 embeddings, vector search,<br/>top passages instead of whole base"]
+    RAGP -.-> SRC
+
+    SRC --> AP["Answer: Apertus 70B<br/>caller's dialect, only from sources + calculated values<br/>decline: factors + next step"]
+    AP --> GATE{"Certainty gate + 12 post-checks<br/>source cited and retrieved?<br/>numbers = calculator? no recommendation?"}
+    GATE -- fail, first time --> AP
+    GATE -- fail again --> TPL[Fixed safe template<br/>not sure + pointer to official info]
+    GATE -- ok --> OUT
+
     MED --> OUT
-    OUT -. follow-up question + conversation memory .-> STT
+    REF --> OUT
+    OFF --> OUT
+    CQ --> OUT
+    TPL --> OUT
+    OUT(["Reply: text + source links + calculation steps<br/>shown in chat widget"])
+    OUT -. "browser keeps chat, sends last 5 exchanges, server stores nothing" .-> API
+
+    classDef planned stroke:#d97706,stroke-width:2px,stroke-dasharray:5 5,fill:#fff7ed,color:#7c2d12
+    class RAGP planned
 ```
 
 ## Steps
 
-Implemented for text input in `src/answer.py` (`respond()`, HTTP `POST /api/answer`): steps 1 to 7
-without retrieval (the whole knowledge base is in the prompt, arc42 AD). Calculator inputs come from
-one 8B JSON call; an input the caller did not say is rejected and leads to a clarifying question.
-
+Implemented for text input in `src/answer.py` (`respond()`, HTTP `POST /api/answer`). Retrieval is not
+built yet (CSS-48 to CSS-53): the sources for the topic go whole into the prompt (arc42 AD).
 
 1. **Speech to text.** Whisper (Swiss German) returns the transcript and the detected dialect
-   ([AD3](architecture/09-architecture-decisions.md)).
-2. **Input guardrail (rules, no model).** Keywords for a medical emergency or a medical question
-   lead to a pointer (CSS 24h medical advice, doctor, 144) and no advice. Everything else passes.
+   ([AD3](architecture/09-architecture-decisions.md)). Text input skips this step.
+2. **Rule pre-checks (no model), in this order:** medical words (fixed reply: CSS medical advice,
+   doctor, 144), personal data (fixed referral to customer service), staff-data questions and a wish
+   for a human (referral), prompt injection (off-topic reply), recommendation request (goes on as
+   `no_recommendation`), out-of-scope topic (referral with a summary).
 3. **Router (Apertus 8B, one call).** Sorts the turn into `answer`, `clarify`, `decline` or
-   `emergency` (safety net behind the rule in step 2). The call uses constrained output with the
-   four labels as the only allowed values, temperature 0 and a few examples in the prompt (see
-   "Router call" below). If the confidence is low or two labels are close, the turn is treated as
-   `clarify`, so the bot asks instead of guessing.
-4. **Retrieval.** For `answer` and `decline`, find passages in `src/knowledge/`. If no source is
-   found, the bot says it has no reliable answer and asks a clarifying question or points to
-   official information. It never answers without a source.
-5. **Calculator.** If the question needs amounts, the Python calculator computes deductible,
-   co-payment and the CHF 700 cap. The model never calculates.
-6. **Apertus answers**, in the caller's dialect, only from the retrieved sources and the
-   calculated values. For `decline` (e.g. "which deductible?") it gives the factors and a next
-   step, not a recommendation.
-7. **Output check (rules, no model).** The answer must cite a source, its numbers must equal the
-   calculator's values, and it must contain no recommendation. On failure Apertus regenerates once.
-   If the second answer fails too, the bot answers with explicit uncertainty and points to
-   official information.
-8. **Reply** with sources and the calculation steps. A follow-up question re-enters at step 1,
-   with conversation memory (extra E3).
+   `emergency` (safety net behind the medical rule). Constrained output, temperature 0, few-shot
+   prompt, confidence from the first-token logprob (see "Router call" below). Unsure or close
+   labels lead to a fixed clarifying question, so the bot asks instead of guessing.
+4. **Calculator.** For `answer`, Apertus 8B extracts the amounts the caller said as JSON (an amount
+   the caller did not say is rejected and leads to a clarifying question). The Python calculator
+   computes deductible, co-payment and the CHF 700 cap. The model never calculates.
+5. **Sources.** Today: the relevant sources in `src/knowledge/` go whole into the prompt
+   (`select_sources()`). **Planned (CSS-48 to CSS-53):** RAG with bge-m3 embeddings finds the best
+   passages instead. If no source fits, the bot says it has no reliable answer.
+6. **Apertus 70B answers**, in the caller's dialect, only from the sources and the calculated
+   values. For `no_recommendation` (e.g. "which deductible?") it gives the factors and a next step.
+7. **Certainty gate and post-checks (rules, no model).** The answer must cite a retrieved source, its
+   numbers must equal the calculator's values, and it must contain no recommendation (12 checks).
+   On failure Apertus regenerates once; if the second answer fails too, a fixed template states the
+   uncertainty and points to official information.
+8. **Reply** with source links and the calculation steps. A follow-up re-enters at step 1; the
+   browser keeps the chat and sends the last 5 exchanges, the server stores nothing (AD8).
 
 ## Why this shape
 
-- **Hard rules first, but only where a model must not decide:** medical emergencies.
+- **Hard rules first, where a model must not decide:** medical, personal data, recommendation, scope.
 - **Router once, up front, with the small Apertus.** Faster than a second model call after the
   answer, stays within the runtime rule (only Apertus), and the 70B does the actual work. A low or
   close confidence leads to a question, which fits "show uncertainty, don't guess" (M7).
@@ -87,8 +111,9 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
 
 ## Open points
 
-- **Conflict with test case 10 and the personal-data rule (to confirm with the CSS mentor).** The
-  flow now lets customers give personal data and has no handover to an advisor for it. But
+- **Test case 10 and personal data (to confirm with the CSS mentor).** The code refers personal data
+  to customer service (G6), as test case 10 expects; earlier versions of this page said customers may
+  give personal data. These places should be checked for consistency:
   `data/data_description.md` case 10 expects a handover when an insurance number is mentioned, and
   these places still say so and have not been changed: [eval.md](eval.md) (case 10, V6),
   [scope.md](scope.md) (case 10 row), [domain.md](domain.md) (`handover`),

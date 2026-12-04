@@ -1,0 +1,47 @@
+flowchart LR
+    %% Components and models. Dashed / orange = planned.
+    subgraph Client["Browser / myCSS"]
+        W["Chat widget css-voicebot<br/>Angular Element, frontend/<br/>mic, upload, text, DE/FR/IT"]
+    end
+
+    subgraph Backend["Backend: FastAPI, one container (src/api)"]
+        direction TB
+        STTS["STT service src/stt<br/>faster-whisper / MLX<br/>amounts + personal-data flag"]
+        PIPE["Answer pipeline src/answer.py<br/>respond()"]
+        PRE["Rule pre-checks<br/>medical, personal data, injection,<br/>recommendation, out of scope"]
+        RT["Router src/router<br/>rules + Apertus 8B"]
+        CALC["Calculator src/calculator.py"]
+        KB[("Knowledge base src/knowledge<br/>BAG, CSS, KVG/KVV DE/FR/IT<br/>URL + retrieval date")]
+        GUARD["Certainty gate + post-checks<br/>src/certainty.py, src/guardrails.py<br/>fixed templates src/safe_templates.py"]
+        SRCL["Source list src/sources.py"]
+        PIPE --> PRE --> RT
+        PIPE --> CALC
+        PIPE --> KB
+        PIPE --> GUARD --> SRCL
+    end
+
+    subgraph Open["Open-weights models, runtime"]
+        WH["Whisper large-v3<br/>Swiss German fine-tune, MIT<br/>runs in the container"]
+        EMB["bge-m3 embeddings<br/>PLANNED, CSS-48 to 53"]
+    end
+
+    subgraph CSCS["Apertus v1.5 at CSCS via Keera Gateway"]
+        A8["Apertus 8B<br/>router, calculator inputs"]
+        A70["Apertus 70B<br/>answer in the caller's dialect"]
+    end
+
+    W -- "POST /api/stt audio" --> STTS
+    STTS --> WH
+    STTS -- "transcript, dialect" --> W
+    W -- "POST /api/answer text, lang, last 5 exchanges" --> PIPE
+    RT --> A8
+    PIPE -- "calculator inputs" --> A8
+    PIPE -- "answer call: sources + calc values" --> A70
+    PIPE -- "answer, sources, calculation" --> W
+
+    KB -. "planned: index + vector search" .-> EMB
+    ELD["ElevenLabs: only for synthetic test audio, never at runtime"]:::note
+
+    classDef planned stroke:#d97706,stroke-width:2px,stroke-dasharray:5 5,fill:#fff7ed,color:#7c2d12
+    classDef note fill:#f3f4f6,stroke:#9ca3af,color:#374151
+    class EMB planned

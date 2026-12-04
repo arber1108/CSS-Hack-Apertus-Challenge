@@ -1,26 +1,45 @@
 flowchart TD
-    U([🎙 Customer speaks]) --> STT[Whisper Swiss German<br/>transcript + dialect detection]
-    STT --> IG{Input guardrail<br/>medical emergency?<br/>deterministic rules}
-    IG -- emergency / medical --> MED[Pointer: CSS 24h medical advice,<br/>doctor, 144 · no advice]
-    IG -- ok --> R{Apertus 8B router<br/>constrained choice: answer · clarify · decline · emergency<br/>temp 0, few-shot, confidence from first-token logprob}
+    %% Solid = on main (src/answer.py respond()). Dashed / orange = planned (RAG, CSS-48 to CSS-53).
+    U([Caller speaks or types]) --> STT["Speech to text<br/>Whisper Swiss German (open weights)<br/>POST /api/stt"]
+    STT --> TXT[Transcript + dialect]
+    TXT --> API["POST /api/answer<br/>text, lang, last 5 exchanges"]
 
-    R -- clarify --> CQ[Apertus: phrase the clarifying question]
-    R -- low or close confidence --> CQ
+    API --> PRE{"Rule pre-checks, no model call<br/>1 medical words<br/>2 personal data<br/>3 staff data / wish for a human<br/>4 prompt injection<br/>5 recommendation request<br/>6 out of scope topic"}
+    PRE -- medical / emergency --> MED["Fixed reply: CSS medical advice, doctor, 144"]
+    PRE -- personal data, human, out of scope --> REF["Fixed reply: referral to customer service"]
+    PRE -- injection --> OFF[Fixed reply: off topic]
+    PRE -- recommendation --> DEC[behaviour: no_recommendation]
+    PRE -- passes --> R
+
+    R{"Router: Apertus 8B<br/>answer, clarify, decline, emergency<br/>constrained choice, logprob confidence"}
+    R -- unsure --> CQ[Fixed clarifying question]
+    R -- clarify --> CQ
     R -- emergency --> MED
-    R -- answer / decline --> RAG[RAG: find sources<br/>BAG / CSS, DE/FR/IT]
+    R -- decline --> DEC
+    R -- answer --> CI
 
-    RAG -- no source --> UNS[Say: no reliable answer<br/>clarifying question or pointer to official info]
-    RAG --> CALC{Calculation needed?}
-    CALC -- yes --> RC[Calculator<br/>deductible / co-payment / max 700]
-    CALC -- no --> AP
-    RC --> AP[Apertus: answer in the caller's dialect<br/>only from sources + calculated values<br/>decline = factors + next step]
+    CI["Calculator inputs: Apertus 8B, JSON<br/>only amounts the caller said"] --> CALC["Python calculator<br/>deductible, co-payment, CHF 700 cap<br/>no LLM arithmetic"]
+    CALC -- input missing or wrong --> CQ
+    CALC --> SRC
+    DEC --> SRC
 
-    AP --> OG{Output check<br/>source cited? numbers = calculator?<br/>no recommendation?}
-    OG -- fail, first time --> AP
-    OG -- fail again --> UNC[Answer with explicit uncertainty<br/>+ pointer to official info]
-    OG -- ok --> OUT([💬 Answer with sources<br/>+ calculation steps])
-    CQ --> OUT
-    UNS --> OUT
-    UNC --> OUT
+    SRC["Sources into the prompt<br/>today: whole knowledge base, select_sources()<br/>src/knowledge/ BAG, CSS, law DE/FR/IT"]
+    RAGP["PLANNED RAG, CSS-48 to 53<br/>bge-m3 embeddings, vector search,<br/>top passages instead of whole base"]
+    RAGP -.-> SRC
+
+    SRC --> AP["Answer: Apertus 70B<br/>caller's dialect, only from sources + calculated values<br/>decline: factors + next step"]
+    AP --> GATE{"Certainty gate + 12 post-checks<br/>source cited and retrieved?<br/>numbers = calculator? no recommendation?"}
+    GATE -- fail, first time --> AP
+    GATE -- fail again --> TPL[Fixed safe template<br/>not sure + pointer to official info]
+    GATE -- ok --> OUT
+
     MED --> OUT
-    OUT -. follow-up question + conversation memory .-> STT
+    REF --> OUT
+    OFF --> OUT
+    CQ --> OUT
+    TPL --> OUT
+    OUT(["Reply: text + source links + calculation steps<br/>shown in chat widget"])
+    OUT -. "browser keeps chat, sends last 5 exchanges, server stores nothing" .-> API
+
+    classDef planned stroke:#d97706,stroke-width:2px,stroke-dasharray:5 5,fill:#fff7ed,color:#7c2d12
+    class RAGP planned
