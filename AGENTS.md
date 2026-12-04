@@ -65,7 +65,12 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 
 - `main` is the trunk and must always run. Commit to `main` directly, or use a short-lived
   branch (hours, not days) that is merged back the same day.
+- If you use a branch: name it with the branch name Linear generates for the issue
+  (`username/arb-12-short-title`), so the branch and PR link to the issue automatically. Merge
+  by pull request with squash merge, PR title as an imperative sentence ("Add inference setup
+  guide"). Self-merge is fine; no review required.
 - `git pull --rebase` before every push; push small changes often instead of large ones late.
+  Never force-push `main`.
 - Run `uv run pytest` before pushing. If `main` breaks, fixing it comes first.
 - Unfinished features go in behind a flag or stay unwired; no long-running feature branches.
 
@@ -74,9 +79,4 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Read arc42 §9 before larger changes; record new decisions there.
 - After every eval run, add a row to the results table in `docs/eval.md`.
 - Small commits with descriptive messages. Do not rename or move template files.
-- Branches: short-lived, off `main`, named with the branch name Linear generates for the issue
-  (`username/arb-12-short-title`), so the branch and PR link to the issue automatically.
-- Merging: pull request into `main`, squash merge, PR title as an imperative sentence
-  ("Add inference setup guide"). Self-merge is fine; no review required.
-- Direct pushes to `main` are allowed. Pull before you push, and never force-push `main`.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
