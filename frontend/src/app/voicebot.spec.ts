@@ -442,7 +442,7 @@ describe('Voicebot interaction polish (CSS-69)', () => {
     it('starts empty', async () => {
       const { root } = await setup();
       expect(pill(root).textContent).toContain('–');
-      expect(root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[2].disabled).toBe(true);
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
     });
 
     it('sends the picked Franchise and paid amount with the question', async () => {
@@ -483,7 +483,6 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       await fixture.whenStable();
       expect(backend.contexts[0].profile).toBeUndefined();
       expect(bar(root).textContent).toContain('2’500');
-      expect(bar(root).textContent).toContain('500');
       expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
     });
   });

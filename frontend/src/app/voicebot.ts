@@ -96,7 +96,7 @@ export class Voicebot implements OnDestroy {
   protected readonly profile = signal<Profile>(EMPTY_PROFILE);
   protected readonly barOpen = signal(false);
   /** Which chip opened the card (highlighted). */
-  protected readonly barFocus = signal<'who' | 'franchise' | 'paid'>('franchise');
+  protected readonly barFocus = signal<'who' | 'franchise'>('franchise');
   /** Short highlight when the chat filled the bar. */
   protected readonly barFlash = signal(false);
   protected readonly franchiseOptions = computed(() => franchises(this.profile().child));
@@ -296,7 +296,7 @@ export class Voicebot implements OnDestroy {
   }
 
   /** A chip opens the card; the same chip again closes it (Figma CSS-71, variant B). */
-  protected openBar(focus: 'who' | 'franchise' | 'paid'): void {
+  protected openBar(focus: 'who' | 'franchise'): void {
     if (this.barOpen() && this.barFocus() === focus) {
       this.barOpen.set(false);
       return;

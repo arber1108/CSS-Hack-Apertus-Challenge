@@ -29,12 +29,6 @@
         <strong>{{ profile().franchise !== null ? amount(profile().franchise!) : '–' }}</strong>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
-      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'paid'" (click)="openBar('paid')"
-              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel" [disabled]="profile().franchise === null">
-        <span>{{ t().paidShort }}</span>
-        <strong>{{ profile().franchise !== null ? amount(profile().paid) : '–' }}</strong>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
     </div>
     @if (barFlash() && profile().origin === 'chat' && !barOpen()) {
       <p class="ctx-toast" role="status">
