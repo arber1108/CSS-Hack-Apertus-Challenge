@@ -96,6 +96,9 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   (`username/arb-12-short-title`), so the branch and PR link to the issue automatically. Merge
   by pull request with squash merge; the PR title follows the commit format below, because it
   becomes the commit message on `main`. Self-merge is fine; no review required.
+- Linear status: when you start work on a feature, set its issue to **In Review** and, if
+  possible, assign it to the team member doing the work (Alperen, Samuel, Piriyan, Arber or
+  Marc). Shortly before merging (or pushing the last commit of the feature), set it to **Done**.
 - Commit messages and PR titles follow [Conventional Commits](https://www.conventionalcommits.org):
   `<type>(<optional scope>): <description>`, description in the imperative and lower case, no
   full stop, e.g. `docs: add inference setup guide` or `feat(stt): add whisper fallback`.
