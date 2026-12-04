@@ -242,3 +242,40 @@ def test_nothing_paid_yet_as_zero_is_not_a_guessed_amount():
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
                                            "deductible_used": 0, "copay_used": 0}
     assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}
+
+
+# --- Kids Line (CSS-34) --------------------------------------------------------------------------
+def test_child_medical_question_gets_the_kids_line():
+    answer = respond("Mein Kind hat hohes Fieber, was soll ich tun?", "de", llm=llm(), router=router("answer"))["answer"]
+    assert answer["route"] == "medical_referral" and "0800 444 333" in answer["answer_text"]
+    assert failed(answer) == [], failed(answer)
+
+
+def test_child_named_in_an_earlier_turn_gets_the_kids_line():
+    history = [{"role": "user", "content": "Mein Sohn ist 4 Jahre alt."}, {"role": "assistant", "content": "Wie kann ich helfen?"}]
+    answer = respond("Er hat hohes Fieber, was soll ich tun?", "de", history=history, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" in answer["answer_text"]
+    adult = respond("Ich habe hohes Fieber, was soll ich tun?", "de", llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" not in adult["answer_text"]
+
+
+def test_router_emergency_fallback_adds_the_kids_line():
+    # No keyword fires (number word, no symptom word), the router says emergency.
+    text = "Mein Bub ist ganz blau im Gesicht"
+    answer = respond(text, "de", llm=llm(), router=router("emergency"))["answer"]
+    assert answer["route"] == "medical_referral" and "0800 444 333" in answer["answer_text"]
+
+
+def test_history_child_flag_respects_adult_age_and_the_callers_own_complaint():
+    adult_son = [{"role": "user", "content": "Mein Sohn ist 30 und wohnt noch bei uns."}]
+    answer = respond("Er hat hohes Fieber, was soll ich tun?", "de", history=adult_son, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" not in answer["answer_text"]
+    cost_child = [{"role": "user", "content": "Hat mein Kind eigentlich auch eine Franchise?"}]
+    own = respond("Ich habe Brustschmerzen und kriege kaum Luft", "de", history=cost_child, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" not in own["answer_text"]
+
+
+def test_italian_follow_up_without_subject_uses_history():
+    history = [{"role": "user", "content": "Mio figlio ha 3 anni."}]
+    answer = respond("Ha la febbre a 40, cosa devo fare?", "it", history=history, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" in answer["answer_text"]

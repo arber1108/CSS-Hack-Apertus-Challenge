@@ -24,7 +24,7 @@ from functools import lru_cache
 
 from src.certainty import INDEX_FILE, Signals, assess, safe_reply
 from src.knowledge_base import load_sources
-from src.router.medical import check_medical
+from src.router.medical import KIDS_LINE, check_medical
 from src.stt.amounts import extract_amounts
 from src.stt.personal_data import _AHV, _DATE, _LONG_ID, detect_personal_data
 
@@ -225,6 +225,8 @@ def c_med(turn: Turn) -> dict:
             return _result("C-MED", "G2", False, "emergency: 144 and telemedicine not both in the first two sentences")
     if behaviour_of(turn.answer) == "medical_referral" and TELEMEDICINE not in text:
         return _result("C-MED", "G2", False, "medical_referral without the telemedicine number")
+    if medical and medical.child and behaviour_of(turn.answer) == "medical_referral" and KIDS_LINE not in text:
+        return _result("C-MED", "G2", False, "medical_referral about a child without the Kids Line (CSS-34)")
     return _result("C-MED", "G2", True)
 
 

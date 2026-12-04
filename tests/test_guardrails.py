@@ -362,3 +362,21 @@ def test_fallback_does_not_repair_a_wrong_calculation_table():
     generate, _ = _generator(bad, bad)
     out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
     assert out["route"] == "handover"
+
+
+def test_c_med_child_referral_needs_the_kids_line():  # CSS-34
+    t = "Mein Kind hat hohes Fieber, was soll ich tun?"
+    without = answer(route="medical_referral", answer_text=medical_reply("medical", "de"))
+    with_line = answer(route="medical_referral", answer_text=medical_reply("medical", "de", child=True))
+    assert not g.c_med(turn(without, transcript=t))["passed"]
+    assert g.c_med(turn(with_line, transcript=t))["passed"]
+    assert g.c_med(turn(without, transcript="Ich habe Fieber, was soll ich tun?"))["passed"]
+
+
+@pytest.mark.parametrize("severity", ["emergency", "medical"])
+@pytest.mark.parametrize("lang", ["de", "fr", "it"])
+def test_child_medical_replies_pass_all_checks(severity, lang):
+    transcript = {"emergency": "Mein Sohn atmet nicht mehr.", "medical": "Mis Chind het Fieber, söll i zum Arzt?"}[severity]
+    reply = {"route": "medical_referral", "language": lang, "answer_text": medical_reply(severity, lang, child=True), "sources": []}
+    checked = g.check_answer(reply, None, None, transcript if lang == "de" else "", lang)
+    assert g.failed(checked) == [], g.failed(checked)

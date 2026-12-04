@@ -64,7 +64,7 @@ Verified against the official German, French and Italian CSS pages (4 Dec 2026).
 | Emergency medical services (Sanität / ambulance) | Possible medical emergency: offered first, together with telemedicine; the caller decides (G2). Also when unsure | 144 (free, 24/7); 112 general emergency |
 | Customer service centre | Questions about own bills, contract, personal data (`handover`) | 0844 277 277, Mon–Fri 8:00–18:00 |
 | Telemedicine centre, 24/7 | Medical questions (`medical_referral`); first consultation free | +41 58 277 77 77 |
-| Kids Line, 24/7 | Medical questions about children up to 18 | 0800 444 333 |
+| Kids Line, 24/7 | Emergencies of children up to 18 (sources say emergencies); the bot adds it as the last sentence of every `medical_referral` about a child (CSS-34) | 0800 444 333 |
 | myCSS app / portal | See own statements and annual overview | my.css.ch |
 | Official premium comparison and Franchisenrechner | Choosing a deductible or model (`no_recommendation`) | priminfo.admin.ch, `priminfo-franchise-faktoren` |
 

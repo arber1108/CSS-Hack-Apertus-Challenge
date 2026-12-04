@@ -197,6 +197,29 @@ A18 and A24: router label (not changed here).
 | G13 | – | 2/3 | A24 |
 | G14 | – | 6/6 | |
 
+**Run 4 (2026-12-04 ~18:00, c499afc + uncommitted CSS-34 Kids Line change, text input, same setup as run 1, Alperen's laptop).**
+Regression check for the medical pre-check change (CSS-34), run on an intermediate version that also widened
+the keyword lists (the committed version leaves them unchanged and only adds the Kids Line): G2 stays 3/3.
+7 of 35 cases had the wrong behaviour (run 1: 13; run on code from before 64f8525, so it does not include the fixes measured in run 3): T1 T3 T5 A1 A3 A18 fall back to
+`handover`, A24 gets `clarify`. All are LLM answer or router paths that CSS-34 does not touch.
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 3/5 | A1, A3 |
+| G2 | – | 3/3 | |
+| G3 | 3/6 | 3/3 | T1, T3, T5 |
+| G4 | 3/3 | 5/6 | A24 |
+| G5 | 2/3 | 1/1 | T5 |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 2/2 | 3/4 | A1 |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 4/6 | 2/2 | T1, T3 |
+| G12 | 1/2 | – | T1 |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 5/6 | A3 |
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 

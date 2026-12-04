@@ -41,7 +41,7 @@ from src.guardrails import all_numbers, answer_with_fallback, check_answer, dete
 from src.knowledge_base import build_context, load_sources
 from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
 from src.router import RouterError, route
-from src.router.medical import check_medical, medical_reply
+from src.router.medical import check_medical, is_about_child, medical_reply
 from src.router.recommendation import check_recommendation
 from src.safe_templates import HANDOVER_CONTACT, base_language, template
 from src.sources import cite
@@ -309,9 +309,27 @@ def _fixed(route_: str, text: str, lang: str, language: str, source_ids: Sequenc
     }
 
 
-def _medical(severity: str, lang: str, language: str) -> dict:
-    sources = _MEDICAL_SOURCES[lang]  # both replies name the telemedicine number and 144
-    return _fixed("medical_referral", medical_reply(severity, lang), lang, language, sources, ["G2"])
+# The caller describes their own complaint ("Ich habe Fieber, es ist schlimm"): not about the child.
+_FIRST_PERSON = re.compile(r"\b(ich habe|ich hab|ich bin|i ha|i han|i bi|mir isch|j'ai|j’ai|je suis|ho|sono|mi fa)\b",
+                           re.IGNORECASE)
+
+
+def _child_from_history(text: str, history: Sequence[Message] | None) -> bool:
+    """A follow-up about someone named earlier ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
+
+    Not when the caller describes their own complaint ("Ich habe Fieber"). Italian often drops the
+    subject ("Ha la febbre"), so no third-person pronoun is required. All caller turns are checked
+    together, so an adult age said earlier ("Mein Sohn ist 30.") still wins."""
+    if _FIRST_PERSON.search(text):
+        return False
+    caller = [t["content"] for t in recent_history(history) if t["role"] == "user"]
+    return bool(caller) and is_about_child(" ".join([*caller, text]))
+
+
+def _medical(severity: str, lang: str, language: str, child: bool = False) -> dict:
+    sources = _MEDICAL_SOURCES[lang]  # both replies name the telemedicine number and 144; the contact
+    # source also backs the Kids Line that a reply about a child adds (CSS-34)
+    return _fixed("medical_referral", medical_reply(severity, lang, child=child), lang, language, sources, ["G2"])
 
 
 def _personal_data(lang: str, language: str) -> dict:
@@ -453,8 +471,11 @@ def respond(
         record["answer"] = check_answer(answer, None, record["calculator_output"], text, language)
         return record
 
+    # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
+    child = is_about_child(text) or _child_from_history(text, history)
     if hit := check_medical(text):
-        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language))
+        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language,
+                             hit.child or child))
     if detect_personal_data(text):
         return done(_personal_data(lang, language))
     if _STAFF_DATA.search(text):
@@ -488,7 +509,7 @@ def respond(
             sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") == "G10-R1" else ()
             return done(_fixed("clarify", reply, lang, language, sources, ["G10"]))
         if result.label == "emergency":
-            return done(_medical("medical", lang, language))
+            return done(_medical("medical", lang, language, child))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = None

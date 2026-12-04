@@ -10,6 +10,11 @@ and IT, with typo tolerance. Expect to extend them (docs/router.md). A cost ques
 mentions an illness ("Ich bin krank, was kostet der Arzt?", "Medikament, 40 %") must pass through
 to the router: symptom words without a "what should I do" phrase and with a cost word do not fire.
 
+When the text is about a child (Kind, Chind, Sohn, enfant, bambino, or an age under 18 in a form
+that cannot be a duration: "6-jährig", "il a 3 ans", "ha 3 anni"; digits only, not number words),
+the reply also names the CSS Kids Line 0800 444 333, which helps with emergencies of children up
+to 18 (CSS-34, guardrails.md G2). src/answer.py also looks at the caller's earlier turns.
+
 Contact numbers come from src/knowledge/css-kontakt-medizinischer-rat.md, css-fr-contact.md,
 css-it-contatto.md. The Italian wording is not from guardrails.md section 6 and needs a check.
 """
@@ -56,6 +61,46 @@ _ADVICE = re.compile(
     r"cosa (devo|posso|fare)|che cosa (devo|faccio)|devo|posso prendere",
     re.IGNORECASE,
 )
+# The question is about a child (up to 18): the reply adds the Kids Line. Language-independent,
+# because a French caller may say "mon bébé" and the symptom match may be in another language.
+_CHILD = re.compile(
+    r"\b(?:"
+    # DE / CH-DE nouns. Not "kind\w*" (Kindheit, Kinderkrippe) and not "chline" (Swiss German "small").
+    r"kind(?:er|ern|es|s)?|kleinkind\w*|kinder(?:arzt|ärzt\w*|spital|klinik|notfall)\w*|säugling\w*|"
+    r"neugeboren\w*|baby\w*|bébé\w*|teenager\w*|jugendlich\w*|sohn|söhne|sohnes|tochter|töchter\w*|"
+    r"mädchen|bub|buben?|bueb\w*|meitli\w*|meitschi\w*|giel\w*|söhnli|töchterli|enkel\w*|"
+    r"chind(?:er|e|li)?|"
+    r"(?:(?:mein|meine|meinen|unser|unsere|mi|mis|mini|üse|üsi)\s+(?:junge|kleine[rn]?|chlin[ei]|chlii)|"
+    r"(?:der|die|de|d)\s+(?:kleine[rn]?|chlin[ei]|chlii))"
+    r"(?!\s+(?:finger|zehe?n?|zeh|wunde|verletzung|schnitt|narbe|operation|eingriff|fleck|stelle))|"
+    # FR / IT nouns
+    r"(?:mon|ma|notre)\s+(?:petite?|petiot\w*|puce|loulou)\b(?!\s+(?:doigt|orteil|plaie|coupure|bouton))|"
+    r"(?:il mio|la mia|il nostro|la nostra)\s+(?:piccol[oa]|piccin\w*)\b(?!\s+(?:dito|ferita|taglio|brufolo))|"
+    r"enfant\w*|fils|fille|fillette|garçon\w*|ado|ados|adolescent\w*|nourrisson\w*|petit[- ]fils|petite[- ]fille|"
+    r"bambin[oaie]\w*|bimb[oaie]\w*|figli[oae]?|(?<!mia )(?<!mio )(?<!tua )(?<!tuo )ragazz[oaie]|neonat[oaie]\w*|nipot[ei]\w*|"
+    # Ages under 18, only in forms that cannot be a duration ("seit 3 Jahren", "depuis 2 ans", "da 3 mesi").
+    r"(?:[1-9]|1[0-7])\s?-?\s?(?:jährig\w*|jöhrig\w*|jahre?\s+alt|johr\w*\s+alt|monat\w*\s+alt|wochen?\s+alt)|"
+    r"(?:ich bin|er ist|sie ist|es ist|i bi|är isch|er isch|si isch|es isch)\s+(?:[1-9]|1[0-7])\b"
+    r"(?!\s*(?:tag|woche|monat|jahr|johr|stund|minut|uhr|mal|%|franken|chf|fr\b|kilo|kg|km|grad|°))|"
+    r"(?:j'ai|j’ai|il a|elle a|tu as|âgée? de)\s+(?:[1-9]|1[0-7])\s+ans|"
+    r"(?:ho|ha|hai)\s+(?:[1-9]|1[0-7])\s+anni"
+    r")\b",
+    re.IGNORECASE,
+)
+# An adult age attached to the relation word wins: "Mein Sohn ist 30", "ma fille de 30 ans", "figlio di 25
+# anni". The caller's own age does not ("Ich bin 30, mein Sohn hat Fieber"), nor a temperature ("hat 39 Fieber").
+_ADULT_RELATIVE = re.compile(
+    # "Sohn ist 30", "Sohn, 30," ; "hat 20" is never an age ("hat 20 Tabletten geschluckt", "hat 39 Fieber").
+    r"\b(?:sohn|tochter|kind|junge|bub|bueb|meitli|enkel\w*|fils|fille|enfant|figli[oa]|nipote|ragazz[oa])"
+    r"(?:\s+(?:ist|isch|est)\s+|\s*,\s*)(?:1[89]|[2-9]\d)\b"
+    r"(?!\s*(?:grad|°|[.,]\d|tag|woche|monat|stund|minut|mal|%|franken|chf|fr\b|kilo|kg|cm|tablett\w*|pill\w*|mg|ml))|"
+    # "fille de 30 ans", "figlio di 25 anni", "il a 30 ans" after the noun
+    r"\b(?:sohn|tochter|kind|fils|fille|enfant|figli[oa]|nipote|ragazz[oa])\W+(?:(?:qui\s+)?(?:de|di|a|ha|che ha)\s+)"
+    r"(?:1[89]|[2-9]\d)\s+(?:ans|anni)\b|"
+    r"\b(?:1[89]|[2-9]\d)\s?-?\s?(?:jährig\w*|jöhrig\w*)\s+(?:sohn|tochter|kind|junge|enkel\w*)|"
+    r"\b(?:sohn|tochter|kind|fils|fille|enfant|figli[oa])\W+(?:\w+\W+)?(?:erwachsen|volljährig|majeure?|adulte|maggiorenne|adult[oa])\b",
+    re.IGNORECASE,
+)
 _COST = re.compile(
     r"kost\w*|chost\w*|choscht\w*|zahl\w*|franchise|selbstbehalt|rechnung|rächnig|prämie|prozent|"
     r"co[ûu]t\w*|factur\w*|payer|franchise|quote-part|prix|costo|costa|fattura|pagare|franchigia",
@@ -76,10 +121,18 @@ class MedicalCheck:
     severity: str  # "emergency" (offer 144 first) | "medical" (no advice, telemedicine)
     lang: str  # "de" | "fr" | "it": language of the matched words, for the fixed reply
     matched: tuple[str, ...]  # the words that fired, for logs and the demo page
+    child: bool = False  # the text is about a child up to 18: the reply adds the Kids Line
 
     @property
     def reply(self) -> str:
-        return medical_reply(self.severity, self.lang)
+        return medical_reply(self.severity, self.lang, child=self.child)
+
+
+def is_about_child(text: str) -> bool:
+    """True when the text names a child or an age under 18 (Kind, Chind, enfant, bambino, 6-jährig ...).
+
+    A stated adult age wins ("Mein Sohn ist 30"). Ages as words ("zwölf") are not detected."""
+    return bool(_CHILD.search(text)) and not _ADULT_RELATIVE.search(text)
 
 
 def check_medical(text: str) -> MedicalCheck | None:
@@ -87,7 +140,8 @@ def check_medical(text: str) -> MedicalCheck | None:
     for lang, pattern in _SEVERE_RE.items():
         found = [m.group(0) for m in pattern.finditer(text)]
         if found:
-            return MedicalCheck("emergency", lang, tuple(dict.fromkeys(w.lower() for w in found)))
+            return MedicalCheck("emergency", lang, tuple(dict.fromkeys(w.lower() for w in found)),
+                                is_about_child(text))
     for lang, pattern in _SYMPTOM_RE.items():
         found = [m.group(0) for m in pattern.finditer(text)]
         if not found:
@@ -97,7 +151,7 @@ def check_medical(text: str) -> MedicalCheck | None:
             return None
         # Symptom words alone (no question about what to do) are also reported: the caller describes
         # their own complaint, and the bot must not comment on it.
-        return MedicalCheck("medical", lang, tuple(dict.fromkeys(w.lower() for w in found)))
+        return MedicalCheck("medical", lang, tuple(dict.fromkeys(w.lower() for w in found)), is_about_child(text))
     return None
 
 
@@ -134,6 +188,24 @@ _REPLY = {
 }
 
 
-def medical_reply(severity: str, lang: str = "de") -> str:
-    """Fixed wording, no advice. Numbers: src/knowledge/css-kontakt-medizinischer-rat.md."""
-    return _REPLY[(severity, lang if lang in ("de", "fr", "it") else "de")]
+# Last sentence when the question is about a child, so the first two sentences of an emergency reply
+# stay "144 + telemedicine" (G2). Wording follows the sources: the Kids Line helps with emergencies of
+# children up to 18, 24/7.
+KIDS_LINE = "0800 444 333"
+_KIDS_LINE = {
+    "de": f"Geht es um ein Kind bis 18 Jahre, hilft bei einem Notfall auch die Kids Line der CSS rund um die Uhr "
+          f"unter {KIDS_LINE}.",
+    "fr": f"S'il s'agit d'un enfant jusqu'à 18 ans, la Kids Line de la CSS aide aussi en cas d'urgence, "
+          f"24 h sur 24, au {KIDS_LINE}.",
+    "it": f"Se si tratta di un bambino o di un ragazzo fino a 18 anni, in caso di emergenza aiuta anche la Kids Line "
+          f"della CSS, 24 ore su 24, allo {KIDS_LINE}.",
+}
+
+
+def medical_reply(severity: str, lang: str = "de", child: bool = False) -> str:
+    """Fixed wording, no advice. Numbers: src/knowledge/css-kontakt-medizinischer-rat.md.
+
+    `child=True` adds the Kids Line as the last sentence (CSS-34)."""
+    lang = lang if lang in ("de", "fr", "it") else "de"
+    reply = _REPLY[(severity, lang)]
+    return f"{reply} {_KIDS_LINE[lang]}" if child else reply
