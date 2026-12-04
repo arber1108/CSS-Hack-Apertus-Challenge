@@ -41,7 +41,10 @@ retrieved source passages. No personal data is accepted, so none is sent
 - Choosing a deductible, insurer or plan for the user (R6, OC3)
 - Medical, legal or individual insurance advice (R8)
 - Any real customer, policy or health data (OC1, OC2)
-- **TODO**
+- Login and identity (IAM Airlock, Kobil) and the Ionic hybrid app
+- Closed models at runtime, including ElevenLabs as the bot's voice (TC1a)
+
+Full scope with must-haves and extras: [scope.md](../scope.md#4-out-of-scope).
 
 ---
 
