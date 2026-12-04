@@ -42,6 +42,8 @@ Turn a spoken question (Swiss German first, French and standard German as well) 
 
 ## 4. Model options
 
+> **Decision (4 Dec):** open-weights speech-to-text such as Whisper is allowed as a supporting model. Keep the transcript's dialect information (`transcript_raw`, detected dialect), because Stage 2 answers in the caller's dialect. See [resources.md](resources.md#css-clarifications-on-discord-4-dec-2026).
+
 All candidates must be open-weights and self-hostable. Decide by measuring on the 10 test audios (section 7), then record the decision in [arc42 §9](architecture/09-architecture-decisions.md).
 
 | Option | How | Pros | Cons |

@@ -111,9 +111,13 @@ Out of scope for the calculator, and the answer must say so when relevant: child
 }
 ```
 
-Answers are short: at most about 6 sentences before the calculation table. Plain words, no unexplained jargon, in the caller's language. Swiss German input gets a standard German answer (written Swiss German is not expected).
+Answers are short: at most about 6 sentences before the calculation table. Plain words, no unexplained jargon, in the caller's language. **Swiss German input gets an answer in the same dialect** (decision 4 Dec, CSS: "talking the customer language"): Valais German in, Valais German out; not Bernese German and not standard German. Standard German only as a fallback when the dialect is not recognised. Amounts, legal terms and source titles stay exact.
+
+> Source: CSS on Discord, 4 Dec 12:34. Measure dialect quality per dialect in the eval (V1/V2), because Apertus' written dialect may vary. See [resources.md](resources.md#css-clarifications-on-discord-4-dec-2026).
 
 ## 7. Text to speech (optional stretch goal)
+
+> **CSS clarification (4 Dec, 12:34):** text answers are enough; talking back is not required. Talking back in the caller's dialect with Apertus would be "Max Pro". An open-weights TTS model (e.g. Piper) is allowed as a supporting model (decision 4 Dec), but it speaks standard German, not the caller's dialect. ElevenLabs for talking back is not sovereign: if we show it, the pitch must recommend how CSS could do it sovereignly.
 
 - **Model:** open-weights only, self-hosted. Candidate: Piper (MIT runtime). Check each voice's own licence and record it in [arc42 §8.6](architecture/08-crosscutting-concepts.md#86-models-datasets-and-licences). ElevenLabs is not allowed at runtime.
 - **What is spoken:** `answer_text` only, plus the handover sentence. Sources and the calculation table stay on screen.

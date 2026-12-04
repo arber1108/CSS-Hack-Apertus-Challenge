@@ -13,7 +13,8 @@ and hands over to a human when it cannot answer reliably.
 ## Hard rules (never break)
 
 1. **Runtime LLM is Apertus v1.5 only** (8B or 70B) via `LLM_NAME`, `LLM_BASE_URL`, `LLM_API_KEY`.
-   No cloud AI APIs, no CDNs, no external fonts at runtime.
+   No cloud AI APIs, no CDNs, no external fonts at runtime. Open-weights supporting models are
+   allowed (confirmed 4 Dec): Whisper for speech-to-text is fine (`docs/resources.md`, CSS clarifications).
 2. **No recommendations** on deductible, insurance model or insurer. Give the factors and a next step.
 3. **No medical advice.** Refer to the 24/7 medical advice line.
 4. **No personal data** accepted or stored (insurance number, bill details).
@@ -21,6 +22,9 @@ and hands over to a human when it cannot answer reliably.
 6. **Every factual statement needs a source** from `src/knowledge/`. No source: say so and hand over.
 7. **The repo is public:** no keys, no internal CSS information, no real customer data.
 8. **Every model used** (development and runtime) is listed in arc42 §8.6.
+9. **Answer in the caller's own dialect** ("talking the customer language", decided 4 Dec):
+   Valais German in, Valais German out; not Bernese German, not standard German. Applies to the text answer.
+   Text answers are enough; no ElevenLabs at runtime (only for synthetic test audio).
 
 ## Bot behaviours
 
