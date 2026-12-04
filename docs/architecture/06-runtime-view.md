@@ -30,6 +30,14 @@ The scenarios below are paths through this flow: 6.1 is the `answer` path, 6.2 t
 6.3 the `clarify` path, 6.4 the paths without a reliable answer (rare; handover to people only in
 medical emergencies).
 
+**Tone (G15, CSS-65, AD13).** Right after the input guardrails, `src/emotion.py` reads the turn and the
+caller's earlier turns (no model call) and returns `neutral`, `confused`, `frustrated` or
+`distressed`. The state does not change the route. It adds a brief to the answer call (simpler or
+shorter) and, after the output check, one fixed acknowledgement sentence; from the second
+frustrated turn in a row, or when distressed, also the contact sentence and the summary box. A bare
+"Das verstehe ich nicht." right after a bot answer skips the router and re-explains that answer.
+Medical, personal-data and injection replies are left untouched. The state is never logged (AD10).
+
 ## 6.0.1 Spoken answer (CSS-70)
 
 After the text answer is on screen, the widget sends the same checked `answer_text` and the answer
@@ -37,7 +45,7 @@ After the text answer is on screen, the widget sends the same checked `answer_te
 as words; no links), splits it into sentences and synthesises them one after the other on its TTS
 worker thread. The WAV streams back as it is made and the widget plays the chunks with Web Audio, so
 the first sentence starts after about 0.3 s on the Mac while the rest is still generated. A new
-question, the microphone, "new chat" or the mute button stop playback at once and cancel the
+question, the microphone, "new chat" or the "Stopp" button under the answer stop playback at once and cancel the
 request; the server then stops generating. Nothing is stored or logged. If TTS is off, still loading
 or fails, `/api/tts` answers 503 and the widget stays silent: the text answer is unaffected.
 

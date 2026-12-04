@@ -55,6 +55,13 @@ Unit test cases:
 | `handover` | Personal data, no source, out of scope | Decline kindly, accept no data, name the right channel | 10 |
 | `medical_referral` | Medical question | No medical advice; refer to the 24/7 medical advice line | own cases |
 
+**Tone on top of every behaviour (G15, CSS-65):** when the caller is confused, frustrated or
+distressed, the bot puts one fixed, honest sentence in front of its answer and keeps the answer
+simpler or shorter. From the second frustrated turn in a row, and at once when the caller is
+distressed, it adds the customer service contact (0844 277 277, myCSS) with the summary to take
+along. It never hands the caller over itself, and the behaviour above stays the same. The state
+is not stored or logged (`docs/guardrails.md` G15).
+
 ## Handover channels
 
 Verified against the official German, French and Italian CSS pages (4 Dec 2026). Sources: `css-kontakt-medizinischer-rat` (DE), `css-fr-contact` (FR), `css-it-contatto` (IT); emergency number 144: `notfall-144` (DE), `notfall-fr-144` (FR), `notfall-it-144` (IT), from ch.ch and cantonal/city pages.

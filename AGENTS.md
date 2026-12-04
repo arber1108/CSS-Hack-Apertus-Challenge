@@ -48,6 +48,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
   Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
 - End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`
+- Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
 - Guardrail eval (T1–T10, A1–A25, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
 - Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)

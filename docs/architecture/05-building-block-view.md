@@ -12,7 +12,7 @@
 
 | Building block | Responsibility | Interfaces | Source |
 | --- | --- | --- | --- |
-| Chat widget `<css-voicebot>` | Chat UI: record or upload audio, type, show replies, read answers aloud (mute button, `stopAudio()` for barge-in), DE / FR / IT | HTML custom element (`lang`, `api-base`, event `dismiss`); HTTP to the API | `frontend/` |
+| Chat widget `<css-voicebot>` | Chat UI: record or upload audio, type, show replies, read answers aloud (automatically, "Anhören"/"Stopp" under each answer, `stopAudio()` for barge-in), DE / FR / IT | HTML custom element (`lang`, `api-base`, event `dismiss`); HTTP to the API | `frontend/` |
 | HTTP API | Entry point for the widget; CORS; serves the widget at `/widget/` | `POST /api/stt`, `POST /api/answer`, `POST /api/tts`, `GET /health` | `src/api/` |
 | Speech to text | Audio to the stage-1 JSON (transcript, amounts, personal-data flag) | `SttService.transcribe(bytes)` | `src/stt/` |
 | Text to speech (CSS-70) | Reads a checked answer aloud: numbers, dates and phone numbers to words, links and markdown removed, sentence by sentence on one worker thread, stops when the client disconnects; loads in the background, so the bot works text-only until it is ready (or if it fails) | `TtsService.prepare(text, lang)`, `.stream(sentences, lang) -> PCM16 chunks`; HTTP `POST /api/tts {text, lang}` -> streamed WAV | `src/tts/`, `frontend/src/app/tts-player.ts` |
@@ -21,7 +21,7 @@
 | Out-of-scope check | Keyword pre-check after the medical, personal data and recommendation checks (CSS-34): other topics get a fixed referral to customer service with a summary to take along; English gets a German note with the number | `check_out_of_scope(text) -> ScopeHit`, `out_of_scope_reply(hit, language)`, `detect_english(text)`, `english_note()` | `src/out_of_scope.py` |
 | Source list | Turns the source IDs an answer cites into title + link for the UI (CSS-37, G3); unknown IDs are dropped | `cite(ids) -> [{id, title, url, retrieved_at}]` | `src/sources.py` |
 | Post-checks (L4) | Twelve machine checks C-xx on every draft; regenerate once, then fixed template (CSS-44) | `check_answer(answer, retrieved_sources, calculator_output, transcript)`, `answer_with_fallback(generate, ...)` | `src/guardrails.py`, eval `src/guardrail_eval.py` |
-| Answer pipeline (Stage 2) | One text turn end to end: medical, personal data, recommendation and out-of-scope pre-checks, router, calculator inputs (8B, JSON), answer call (70B, top search pieces from `src/retrieval/`, full context as fallback, AD11), certainty gate, post-checks | `respond(text, language, history) -> {answer, calculator_output, ...}`, HTTP `POST /api/answer {text, lang, history}` (history: last 5 exchanges from the browser, AD8) | `src/answer.py`, `src/prompts/answer.md`, `src/api/main.py` |
+| Answer pipeline (Stage 2) | One text turn end to end: medical, personal data, recommendation and out-of-scope pre-checks, caller mood (`src/emotion.py`, G15, AD13), router, calculator inputs (8B, JSON), answer call (70B, top search pieces from `src/retrieval/`, full context as fallback, AD11), certainty gate, post-checks | `respond(text, language, history) -> {answer, calculator_output, ...}`, HTTP `POST /api/answer {text, lang, history}` (history: last 5 exchanges from the browser, AD8) | `src/answer.py`, `src/prompts/answer.md`, `src/api/main.py` |
 | **TODO** | | | `src/...` |
 
 ## 5.2 Level 2

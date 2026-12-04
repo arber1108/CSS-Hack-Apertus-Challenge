@@ -55,7 +55,7 @@ def test_answer_with_retrieval_writes_nothing(tmp_path, monkeypatch):
 
 def test_only_known_code_writes_files():
     """No module on the answer path writes files. Writers: eval/report tools and the index build."""
-    allowed = {"answer_eval.py", "guardrail_eval.py", "testset.py", "evaluation.py", "audio.py", "testset_router.py", "index.py"}
+    allowed = {"answer_eval.py", "audio_eval.py", "guardrail_eval.py", "testset.py", "evaluation.py", "audio.py", "testset_router.py", "index.py"}
     writers = {
         p.name
         for p in SRC.rglob("*.py")

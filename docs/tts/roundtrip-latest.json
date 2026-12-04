@@ -1,0 +1,54 @@
+{
+  "resources": "CPU avg 59 % max 135 %, RSS max 4322 MB, RAM max 82 %, pressure max 2, speed limit min 100 %, thermal warning False",
+  "first_audio_s_median": 0.29,
+  "first_audio_s_max": 0.51,
+  "results": {
+    "css01": {
+      "lang": "de",
+      "first_audio_s": 0.51,
+      "total_s": 9.78,
+      "audio_s": 17.9,
+      "expected": [
+        700
+      ],
+      "heard_amounts": [
+        700
+      ],
+      "transcript": "Zuerst zahlen Sie die Franchise. Alle Kosten bis zu diesem Betrag pro Kalenderjahr. Danach zahlen Sie den Selbstbehalt von zehn Prozent auf die Kosten über der Franchise. Höchstens siebenhundert Franken pro Jahr. Quelle BAG – Kostenbeteiligung"
+    },
+    "css02": {
+      "lang": "de",
+      "first_audio_s": 0.29,
+      "total_s": 16.8,
+      "audio_s": 26.7,
+      "expected": [
+        300,
+        700,
+        70,
+        370,
+        630
+      ],
+      "heard_amounts": [
+        300,
+        700,
+        70,
+        370,
+        630
+      ],
+      "transcript": "So rechnet sich Ihr Beispiel. Franchise. 300 Franken zahlen Sie selbst. Selbstbehalt. Zehn Prozent von siebenhundert Franken. Also siebzig Franken. Total für Sie. dreihundertsiebzig Franken. Die Versicherung übernimmt sechshundertdreißig Franken. Annahme. Die Franchise ist dieses Jahr noch offen."
+    },
+    "css03": {
+      "lang": "fr",
+      "first_audio_s": 0.29,
+      "total_s": 8.2,
+      "audio_s": 15.8,
+      "expected": [
+        700
+      ],
+      "heard_amounts": [
+        700
+      ],
+      "transcript": "La cote part de 10 % s'applique seulement aux coûts qui dépassent la franchise, pas à toute la facture. Elle est plafonnée à 700 francs par année pour les adultes. Source. OFSP. Participation au coût."
+    }
+  }
+}
