@@ -4,7 +4,7 @@ Architecture of this project, following the [arc42](https://arc42.org) template.
 
 - **Challenge partner:** CSS
 - **Challenge:** Voicebot for Swiss Health Insurance Customers
-- **Team:** `team name`
+- **Team:** RemontadAI
 - **Status:** `draft` — sections marked **TODO** still need filling in
 - **Last updated:** `YYYY-MM-DD`
 
