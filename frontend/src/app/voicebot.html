@@ -88,6 +88,12 @@
       @if (m.from === 'user') {
         <div class="row user">
           <div class="bubble">
+            @if (m.attachment; as attachment) {
+              <div class="attachment-card sent-attachment">
+                <span class="attachment-icon" aria-hidden="true">{{ attachment.kind === 'pdf' ? 'PDF' : '♪' }}</span>
+                <span class="attachment-details"><strong>{{ attachment.name }}</strong><small>{{ attachment.kind === 'pdf' ? 'PDF' : t().audioFile }} · {{ formatBytes(attachment.size) }}</small></span>
+              </div>
+            }
             @if (m.via === 'voice' || m.via === 'file' || m.via === 'bill') {
               <span class="via">
                 @if (m.via === 'voice') {
@@ -99,7 +105,7 @@
                 }
               </span>
             }
-            {{ m.text }}
+            <span class="user-question">{{ m.text }}</span>
           </div>
         </div>
       } @else {
@@ -299,8 +305,9 @@
         </button>
       </form>
       @if (selectedBill(); as bill) {
-        <div class="selected-pdf" role="status">
-          <span>{{ t().samplePdf }}: {{ bill.name }}</span>
+        <div class="attachment-card selected-pdf" role="status">
+          <span class="attachment-icon" aria-hidden="true">PDF</span>
+          <span class="attachment-details"><strong>{{ bill.name }}</strong><small>PDF · {{ formatBytes(bill.size) }}</small></span>
           <button type="button" (click)="selectedBill.set(null)" [attr.aria-label]="t().removePdf">×</button>
         </div>
       }

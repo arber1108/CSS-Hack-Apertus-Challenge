@@ -25,6 +25,7 @@ export interface ChatMessage {
   text: string;
   /** How the user sent it; shown as a small label on the bubble. */
   via?: 'voice' | 'file' | 'bill' | 'text';
+  attachment?: { name: string; kind: 'audio' | 'pdf'; size: number };
   pending?: boolean;
   reply?: BotReply;
 }
@@ -105,6 +106,10 @@ export class Voicebot implements OnDestroy {
     this.activeLang.set(lang);
   }
 
+  protected formatBytes(size: number): string {
+    return size < 1_000_000 ? `${Math.max(1, Math.round(size / 1_000))} KB` : `${(size / 1_000_000).toFixed(1)} MB`;
+  }
+
   protected showAbout(): void {
     if (this.mode() === 'listening') return;
     this.view.set('about');
@@ -165,7 +170,7 @@ export class Voicebot implements OnDestroy {
     const file = el.files?.[0];
     el.value = '';
     if (!file || this.mode() !== 'idle' || !this.consented()) return;
-    await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file');
+    await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file', { name: file.name, kind: 'audio', size: file.size });
   }
 
   protected onBillFile(event: Event): void {
@@ -188,7 +193,7 @@ export class Voicebot implements OnDestroy {
     if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
     this.selectedBill.set(null);
-    if (bill) await this.send({ kind: 'bill', pdf: bill, text: q }, `${bill.name} · ${q}`, 'bill');
+    if (bill) await this.send({ kind: 'bill', pdf: bill, text: q }, q, 'bill', { name: bill.name, kind: 'pdf', size: bill.size });
     else await this.send({ kind: 'text', text: q }, q, 'text');
   }
 
@@ -240,10 +245,10 @@ export class Voicebot implements OnDestroy {
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
-  async send(input: ChatInput, userText: string, via: ChatMessage['via']): Promise<void> {
+  async send(input: ChatInput, userText: string, via: ChatMessage['via'], attachment?: ChatMessage['attachment']): Promise<void> {
     this.mode.set('busy');
     const history = recentHistory(this.messages());
-    const user = this.push({ from: 'user', text: userText, via });
+    const user = this.push({ from: 'user', text: userText, via, attachment });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, pending: true });
     let reply: BotReply;
     try {
