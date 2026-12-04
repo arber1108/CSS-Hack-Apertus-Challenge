@@ -70,28 +70,10 @@ SOURCES: list[dict[str, str]] = [
         "topic": "Grundlagen der Grundversicherung",
     },
     {
-        "id": "bag-faq-kostenbeteiligung-2022",
-        "url": "https://www.bag.admin.ch/dam/bag/de/dokumente/kuv-aufsicht/krankenversicherung/faq-kostenbeteiligung.pdf.download.pdf/faq-kostenbeteiligung-d-2022.pdf",
-        "lang": "de",
-        "topic": "FAQ Kostenbeteiligung (PDF, Stand 2022: Jahr bei Antworten nennen)",
-    },
-    {
-        "id": "bag-okp-begriffe-2025",
-        "url": "https://www.bag.admin.ch/dam/bag/de/dokumente/kuv-aufsicht/krankenversicherung/wechsel-in-der-okp-erklaerung-begriffe-2025.pdf.download.pdf/wechsel-in-der-okp-erklaerung-begriffe-2025.pdf",
-        "lang": "de",
-        "topic": "Begriffe: ordentliche/wählbare Franchise Erwachsene und Kinder, Wechselfristen (Frage 7)",
-    },
-    {
         "id": "css-berechnung-kostenbeteiligung",
         "url": "https://consent-rm1.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf",
         "lang": "de",
         "topic": "Rechenbeispiele; Behandlungsdatum massgebend, Art. 103 Abs. 3 KVV (Frage 6)",
-    },
-    {
-        "id": "bag-fr-faq-participation-2022",
-        "url": "https://www.bag.admin.ch/dam/bag/fr/dokumente/kuv-aufsicht/krankenversicherung/faq-kostenbeteiligung.pdf.download.pdf/faq-kostenbeteiligung-f-2022.pdf",
-        "lang": "fr",
-        "topic": "FAQ participation aux coûts (PDF, état 2022)",
     },
     # --- Curated by hand (format "browser" or "manual" in the front matter) ---
     # These files are edited on purpose: navigation removed, and CSS's own deductible
@@ -104,7 +86,15 @@ SOURCES: list[dict[str, str]] = [
     {"id": "css-kontakt-medizinischer-rat", "url": "https://www.css.ch/de/privatkunden/meine-gesundheit/beratung/medizinischer-rat-24h.html", "lang": "de", "topic": "CSS Kontaktkanäle", "curated": True},
     {"id": "bag-fr-participation-aux-couts", "url": "https://www.bag.admin.ch/fr/assurance-maladie-participation-aux-couts-pour-assures-domicilies-en-suisse", "lang": "fr", "topic": "BAG participation aux coûts", "curated": True},
     {"id": "css-fr-participation-couts", "url": "https://www.css.ch/fr/clients-prives/bien-assure/bon-a-savoir/participation-couts.html", "lang": "fr", "topic": "CSS participation aux coûts", "curated": True},
-    # TODO: Italian sources (optional)
+    # CSS-15: official BAG Priminfo FAQ (plain-language cost sharing, DE/FR/IT) and franchise factors
+    {"id": "priminfo-faq-kostenbeteiligung", "url": "https://www.priminfo.admin.ch/de/faq", "lang": "de", "topic": "BAG FAQ Kostenbeteiligung: Behandlungsdatum, Jahreswechsel (Frage 6)", "curated": True},
+    {"id": "priminfo-fr-faq-participation-couts", "url": "https://www.priminfo.admin.ch/fr/faq", "lang": "fr", "topic": "OFSP FAQ participation aux coûts (Frage 6)", "curated": True},
+    {"id": "priminfo-it-faq-partecipazione-costi", "url": "https://www.priminfo.admin.ch/it/faq", "lang": "it", "topic": "UFSP FAQ partecipazione ai costi (Frage 6)", "curated": True},
+    {"id": "priminfo-franchise-faktoren", "url": "https://www.priminfo.admin.ch/de/sparen/grundversicherung", "lang": "de", "topic": "BAG Franchise wählen: neutrale Faktoren (Frage 7)", "curated": True},
+    {"id": "priminfo-fr-franchise-facteurs", "url": "https://www.priminfo.admin.ch/fr/sparen/grundversicherung", "lang": "fr", "topic": "OFSP choisir sa franchise: facteurs (Frage 7)", "curated": True},
+    {"id": "priminfo-it-franchigia-fattori", "url": "https://www.priminfo.admin.ch/it/sparen/grundversicherung", "lang": "it", "topic": "UFSP scegliere la franchigia: fattori (Frage 7)", "curated": True},
+    {"id": "css-fr-contact", "url": "https://www.css.ch/fr/clients-prives/vite-regle/contact.html", "lang": "fr", "topic": "CSS contact et conseil médical (Frage 10)", "curated": True},
+    {"id": "css-it-contatto", "url": "https://www.css.ch/it/clienti-privati/presto-fatto/contatto.html", "lang": "it", "topic": "CSS contatto e consulenza medica (Frage 10)", "curated": True},
 ]
 
 

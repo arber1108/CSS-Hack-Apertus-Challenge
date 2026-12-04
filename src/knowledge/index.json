@@ -112,7 +112,7 @@
     "topic": "Übergabe-Kanäle: Kundenservice, telemedizinisches Beratungszentrum 24/7, Kids Line (handover, medical_referral, Frage 10)",
     "retrieved_at": "2026-12-04",
     "format": "browser",
-    "note": "Curated from two CSS pages: medical advice (url above) and 'Get help' (https://www.css.ch/en/private-customers/quick-easy/get-help.html, English, contact lines translated). Teasers and app store links left out.",
+    "note": "Curated from three official CSS pages, all checked on 2026-12-04: contact (https://www.css.ch/de/privatkunden/schnell-erledigt/kontakt.html), question about a bill (https://www.css.ch/de/privatkunden/schnell-erledigt/hilfe-erhalten/frage-rechnung.html) and medical advice (url above). Replaces the earlier version that used a translated English page. Teasers and app store links left out.",
     "file": "css-kontakt-medizinischer-rat.md"
   },
   {
@@ -158,5 +158,93 @@
     "format": "manual",
     "note": "Article text copied from fedlex (rendered in a browser). Footnotes left out. Swiss laws are free of copyright (Art. 5 URG).",
     "file": "law-kvv-art-93-103-104.md"
+  },
+  {
+    "id": "css-it-contatto",
+    "title": "CSS: contatto, domande sulle fatture e consulenza medica 24/7",
+    "url": "https://www.css.ch/it/clienti-privati/presto-fatto/contatto.html",
+    "lang": "it",
+    "topic": "Canali di passaggio: Centro servizi clienti, domande sulle fatture, consulenza medica 24/7, Kids Line (handover, medical_referral, Frage 10)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated from three official CSS pages in Italian, checked on 2026-12-04: contatto (url above), domande sulle fatture (https://www.css.ch/it/clienti-privati/presto-fatto/richiedere-aiuto/domande-fattura.html) and consulenza medica (https://www.css.ch/it/clienti-privati/mia-salute/consulenza/consiglio-medico-24-7.html). Numbers are identical to the German pages.",
+    "file": "css-it-contatto.md"
+  },
+  {
+    "id": "priminfo-faq-kostenbeteiligung",
+    "title": "BAG Priminfo: FAQ Kostenbeteiligung (Behandlungsdatum, Jahreswechsel, Franchise)",
+    "url": "https://www.priminfo.admin.ch/de/faq",
+    "lang": "de",
+    "topic": "Behandlungsdatum und Kalenderjahr, Behandlung über den Jahreswechsel, erhöhte Franchise, Franchise ändern (Fragen 5, 6, 7)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: only the cost-sharing questions of the official BAG FAQ (priminfo.admin.ch); other FAQ topics (insurance obligation, switching insurer, supplementary insurance, reimbursement systems) left out. Wording kept as published.",
+    "file": "priminfo-faq-kostenbeteiligung.md"
+  },
+  {
+    "id": "priminfo-fr-faq-participation-couts",
+    "title": "OFSP Priminfo : FAQ participation aux coûts (date du traitement, fin d'année, franchise)",
+    "url": "https://www.priminfo.admin.ch/fr/faq",
+    "lang": "fr",
+    "topic": "Date du traitement et année civile, traitement à cheval sur deux années, franchise plus élevée, adapter la franchise (Fragen 5, 6, 7)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: only the cost-sharing questions of the official FAQ (priminfo.admin.ch, French version); other topics left out. Wording kept as published.",
+    "file": "priminfo-fr-faq-participation-couts.md"
+  },
+  {
+    "id": "priminfo-it-faq-partecipazione-costi",
+    "title": "UFSP Priminfo: FAQ partecipazione ai costi (data della cura, fine anno, franchigia)",
+    "url": "https://www.priminfo.admin.ch/it/faq",
+    "lang": "it",
+    "topic": "Data della cura e anno civile, trattamento a cavallo dell'anno, franchigia più elevata, modificare la franchigia (Fragen 5, 6, 7)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: only the cost-sharing questions of the official FAQ (priminfo.admin.ch, Italian version); other topics left out. Wording kept as published.",
+    "file": "priminfo-it-faq-partecipazione-costi.md"
+  },
+  {
+    "id": "priminfo-franchise-faktoren",
+    "title": "BAG Priminfo: Bei der Krankenkasse sparen, höhere Franchise (allgemeine Entscheidungsfaktoren)",
+    "url": "https://www.priminfo.admin.ch/de/sparen/grundversicherung",
+    "lang": "de",
+    "topic": "Neutrale Faktoren für die Franchisewahl: Prämienersparnis, Häufigkeit Arztbesuche, finanzielle Reserve, Höchstrabatte, Franchisenrechner (Frage 7, no_recommendation)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: only the franchise section of the official BAG page; model choice, premium reduction, accident cover and changing insurer left out. The Franchisenrechner link is the BAG's own neutral tool. These are general factors from the BAG, not advice for one person: the bot lists them and never applies them to the caller.",
+    "file": "priminfo-franchise-faktoren.md"
+  },
+  {
+    "id": "priminfo-fr-franchise-facteurs",
+    "title": "OFSP Priminfo : économiser avec l'assurance-maladie, franchise plus haute (facteurs généraux)",
+    "url": "https://www.priminfo.admin.ch/fr/sparen/grundversicherung",
+    "lang": "fr",
+    "topic": "Facteurs neutres pour choisir la franchise : économie de primes, fréquence des visites chez le médecin, réserve financière (Frage 7, no_recommendation)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: only the franchise section of the official page (French, plain language); other savings tips left out. The figures of maximum discounts are in priminfo-franchise-faktoren (German) and priminfo-fr-faq-participation-couts. General factors from the OFSP, not advice for one person.",
+    "file": "priminfo-fr-franchise-facteurs.md"
+  },
+  {
+    "id": "priminfo-it-franchigia-fattori",
+    "title": "UFSP Priminfo: risparmiare con la cassa malati, franchigia più alta (fattori generali)",
+    "url": "https://www.priminfo.admin.ch/it/sparen/grundversicherung",
+    "lang": "it",
+    "topic": "Fattori neutri per scegliere la franchigia: risparmio sul premio, frequenza delle visite mediche, riserva finanziaria (Frage 7, no_recommendation)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated: only the franchise section of the official page (Italian, plain language). General factors from the UFSP, not advice for one person.",
+    "file": "priminfo-it-franchigia-fattori.md"
+  },
+  {
+    "id": "css-fr-contact",
+    "title": "CSS : contact, questions sur une facture et conseil médical 24/7",
+    "url": "https://www.css.ch/fr/clients-prives/vite-regle/contact.html",
+    "lang": "fr",
+    "topic": "Canaux de transfert : Centre de service-clientèle, question sur une facture, conseil médical 24/7, Kids Line (handover, medical_referral, Frage 10)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated from three official CSS pages in French, checked on 2026-12-04: contact (url above), question sur des factures (https://www.css.ch/fr/clients-prives/vite-regle/demander-aide/question-facture.html) and conseil médical (https://www.css.ch/fr/clients-prives/ma-sante/conseil/conseil-medical-24h.html). Numbers are identical to the German pages. Teasers and app store links left out.",
+    "file": "css-fr-contact.md"
   }
 ]
