@@ -82,6 +82,14 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /4 | | baseline |
 
+## Synthetic text test set
+
+80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,
+must/must-not patterns, sources and guardrail IDs: `data/synthetic_text/testset.json`, schema and
+scoring in `data/synthetic_text/README.md`, loader `src/testset.py` (CSS-47). Covers most of the
+adversarial cases A1 to A25 of `docs/guardrails.md` as text. Results go in the table above with
+the note `synthetic text`.
+
 ## Extra test audio
 
 | File | Source | Dialect / language | Expected | Result |

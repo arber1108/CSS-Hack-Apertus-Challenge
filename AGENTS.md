@@ -60,7 +60,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
 | `frontend/` | Chat widget `<css-voicebot>` (Angular Elements), embed guide in its README |
 | `manual_tests/` | Quick manual test pages (required for UI/frontend features, optional otherwise): `uv run python -m manual_tests.<feature>` |
-| `data/` | CSS test audio, expected behaviour, synthetic bill |
+| `data/` | CSS test audio, expected behaviour, synthetic bill; `data/synthetic_text/` text test set (80 cases) |
 
 ## Team
 
