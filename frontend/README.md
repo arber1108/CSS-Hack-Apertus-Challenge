@@ -36,6 +36,7 @@ The backend serves the built widget at `http://localhost:8000/widget/`
 | `lang` | `de` (default), `fr`, `it`. The user can switch in the header too. |
 | `api-base` | URL of the FastAPI backend. Empty = same origin. Other origins must be listed in the backend's `CORS_ORIGINS`. |
 | `terms-url`, `privacy-url` | Links in the consent banner (CSS-38). Empty = the banner shows a placeholder text instead. Only http(s). |
+| `save-chats` | `on` (default): past chats are saved in this browser only (`localStorage`, key `css-voicebot:chats:v1`) after consent, and listed under the header button (CSS-66, arc42 AD12). `off`: memory only, nothing saved. |
 | `dismiss` (event) | The back arrow was pressed. The host decides what to do (close a modal, navigate back). |
 
 The element fills its parent's height, so give the container a height (e.g. a full-screen Ionic page).
@@ -53,6 +54,12 @@ arrow returns to the chat from there instead of firing `dismiss`.
 view (public sample bill "Lea", franchise 2'500) with an assistant card. "Assistent starten" or the mic
 button opens a fresh widget; its back arrow closes it, so each open starts a new conversation with the
 consent banner. `/widget/#assistant` opens the widget directly (e.g. for the live demo).
+
+Past chats (CSS-66): after "Accept", each finished answer saves the chat in the browser only
+(`src/app/chat-store.ts`), never on the server and never in a cookie. The list button in the header
+shows them (newest first, at most 20, none older than 30 days); open one to continue it (the last 5
+exchanges go with the next question, as before), delete one, or delete all. A question flagged as
+personal data is saved as a placeholder.
 
 Theme colours via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`
 (see `src/app/voicebot.css`). No CDN, no external fonts: the bundle is self-contained (~160 kB, ~48 kB gzip).

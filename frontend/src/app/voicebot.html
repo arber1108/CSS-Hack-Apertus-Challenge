@@ -7,6 +7,13 @@
       <h1>{{ t().title }}</h1>
       <p>{{ t().subtitle }}</p>
     </div>
+    @if (canSave()) {
+      <button class="icon-btn chats-btn" type="button" (click)="toggleList()" [class.active]="view() === 'list'"
+              [attr.aria-pressed]="view() === 'list'" [attr.aria-label]="view() === 'list' ? t().backToChat : t().chats"
+              [title]="view() === 'list' ? t().backToChat : t().chats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+      </button>
+    }
     <div class="langs" role="group" aria-label="Sprache / Langue / Lingua">
       @for (l of LANGS; track l) {
         <button type="button" [class.active]="l === activeLang()" [attr.aria-pressed]="l === activeLang()"
@@ -30,7 +37,7 @@
     <div class="card summary">
       <p class="card-label primary">{{ t().aboutSovTitle }}</p>
       <p>{{ t().aboutSovText }}</p>
-      <p class="note">{{ t().aboutPrivacy }}</p>
+      <p class="note">{{ savingOn() ? t().aboutPrivacySaved : t().aboutPrivacy }}</p>
     </div>
     <button type="button" class="btn secondary" (click)="closeAbout()">{{ t().aboutBack }}</button>
     <p class="disclaimer about-disclaimer">
@@ -40,6 +47,38 @@
   </div>
   } @else {
   <div class="scroller" #scroller role="log" aria-live="polite">
+    @if (view() === 'list') {
+    <section class="chat-list" [attr.aria-label]="t().chats">
+      <div class="list-head">
+        <h2>{{ t().chats }}</h2>
+        <button type="button" class="quick new-chat" (click)="reset()" [disabled]="mode() !== 'idle'">+ {{ t().newChat }}</button>
+      </div>
+      @if (chats().length) {
+        <ul class="chats">
+          @for (c of chats(); track c.id) {
+            <li [class.current]="c.id === chatId()">
+              <button type="button" class="chat-open" (click)="openChat(c.id)" [attr.aria-label]="t().openChat + ': ' + c.title"
+                      [disabled]="mode() !== 'idle'">
+                <span class="chat-title">{{ c.title }}</span>
+                <small class="chat-date">{{ chatDate(c) }}</small>
+              </button>
+              <button type="button" class="icon-btn chat-delete" (click)="deleteChat(c.id)"
+                      [attr.aria-label]="t().deleteChat + ': ' + c.title" [title]="t().deleteChat">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="note chats-empty">{{ t().chatsEmpty }}</p>
+      }
+      <p class="note chats-note" role="note">{{ t().chatsNote }}</p>
+      @if (chats().length) {
+        <button type="button" class="link-btn delete-all" (click)="deleteAllChats()">
+          {{ confirmDeleteAll() ? t().deleteAllConfirm : t().deleteAll }}</button>
+      }
+    </section>
+    } @else {
     <div class="row bot">
       <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg></span>
       <div class="bubble">{{ t().greeting }}</div>
@@ -224,6 +263,7 @@
         </div>
       }
     }
+    }
   </div>
 
   @if (consent() === 'declined') {
@@ -234,7 +274,7 @@
   } @else if (!consented()) {
     <div class="consent" role="dialog" aria-modal="false" aria-labelledby="consent-title" aria-describedby="consent-text">
       <h2 id="consent-title">{{ t().consentTitle }}</h2>
-      <p id="consent-text">{{ t().consentText }}</p>
+      <p id="consent-text">{{ t().consentText }}@if (savingOn()) { {{ t().consentSaving }} }</p>
       <p class="legal-links">
         @if (link(termsUrl()); as href) {
           <a [href]="href" target="_blank" rel="noopener noreferrer">{{ t().terms }}</a>
@@ -300,7 +340,7 @@
       </p>
       <button type="button" class="link-btn inline about-link" (click)="showAbout()">{{ t().about }}</button>
       @if (messages().length) {
-        <button type="button" class="link-btn inline" (click)="reset()" [disabled]="mode() !== 'idle'">{{ t().newChat }}</button>
+        <button type="button" class="link-btn inline new-chat-link" (click)="reset()" [disabled]="mode() !== 'idle'">{{ t().newChat }}</button>
       }
     </footer>
   }

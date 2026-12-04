@@ -166,3 +166,17 @@ span.chip-source { color: var(--vb-muted); }
 @keyframes blink { 50% { opacity: .25; } }
 @keyframes pulse { from { transform: scale(1); opacity: .5; } to { transform: scale(1.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pulse, .dots i { animation: none; } }
+
+/* Past chats (CSS-66): list of chats saved in this browser only. */
+.chats-btn.active { background: var(--vb-primary-tint); }
+.chat-list { display: flex; flex-direction: column; gap: 12px; }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.list-head h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.chats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.chats li { display: flex; align-items: center; gap: 4px; background: var(--vb-surface); border: 1px solid var(--vb-line); border-radius: 12px; box-shadow: var(--vb-shadow); }
+.chats li.current { border-color: var(--vb-primary); }
+.chat-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 0; background: none; padding: 10px 12px; text-align: left; min-height: 44px; }
+.chat-title { max-width: 100%; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-date { font-size: 12px; color: var(--vb-muted); }
+.chat-delete { color: var(--vb-red); flex: none; }
+.delete-all { align-self: flex-start; color: var(--vb-red); }

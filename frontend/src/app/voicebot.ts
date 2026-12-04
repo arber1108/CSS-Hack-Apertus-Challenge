@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
+import { CHAT_STORE, NO_CHAT_STORE, SavedChat, chatTitle, newChatId, toSaved } from './chat-store';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
@@ -44,6 +45,7 @@ type Mode = 'idle' | 'listening' | 'busy';
 })
 export class Voicebot implements OnDestroy {
   private readonly backend = inject(CHAT_BACKEND);
+  private readonly browserStore = inject(CHAT_STORE);
   private readonly recorder = new Recorder();
   private nextId = 1;
 
@@ -55,6 +57,11 @@ export class Voicebot implements OnDestroy {
   readonly termsUrl = input('');
   /** Attribute `privacy-url`: link to the privacy policy. Empty = placeholder text in the banner (CSS-38). */
   readonly privacyUrl = input('');
+  /**
+   * Attribute `save-chats`: `off` keeps chats in memory only, as before CSS-66. Default: past chats
+   * are saved in this browser (localStorage) after consent, never on the server (arc42 AD12).
+   */
+  readonly saveChats = input('on');
   /** Event `dismiss`: the back arrow was pressed (the host app decides what to do). */
   readonly dismiss = output<void>();
 
@@ -68,7 +75,8 @@ export class Voicebot implements OnDestroy {
   /**
    * Consent banner (CSS-38): shown every time the widget opens, nothing can be sent before
    * "Accept". "Decline" keeps the chat locked and shows contacts and static facts instead
-   * (nothing is sent). Kept in memory only (no cookie, no localStorage), so nothing is stored (G6).
+   * (nothing is sent). The choice itself is kept in memory only. Chats are saved in the browser
+   * only after "Accept" (CSS-66, AD12); with "Decline" nothing is saved or shown from storage.
    */
   protected readonly consent = signal<'open' | 'accepted' | 'declined'>('open');
   protected readonly consented = computed(() => this.consent() === 'accepted');
@@ -77,10 +85,20 @@ export class Voicebot implements OnDestroy {
   /** Which placeholder text is open in the banner when no URL is configured. */
   protected readonly legalOpen = signal<'terms' | 'privacy' | null>(null);
   /** Transparency screen (Figma screen 9, CSS-59): replaces the chat until "Back to the conversation". */
-  protected readonly view = signal<'chat' | 'about'>('chat');
+  protected readonly view = signal<'chat' | 'about' | 'list'>('chat');
   protected readonly aboutSteps = computed(() =>
     this.t().aboutStepTitles.map((title, i) => ({ title, text: this.t().aboutStepTexts[i] })),
   );
+  /** Past chats (CSS-66): the store in use, or none when turned off by `save-chats="off"`. */
+  private readonly store = computed(() => (this.saveChats() === 'off' ? NO_CHAT_STORE : this.browserStore));
+  /** The chat list is offered only after consent and when the browser can save. */
+  protected readonly savingOn = computed(() => this.store().enabled);
+  protected readonly canSave = computed(() => this.consented() && this.savingOn());
+  protected readonly chats = signal<SavedChat[]>([]);
+  /** Id of the chat on screen in the store; null until its first answer is saved. */
+  protected readonly chatId = signal<string | null>(null);
+  protected readonly confirmDeleteAll = signal(false);
+  private chatCreatedAt = 0;
   protected readonly chf = chf;
   protected readonly link = safeLink;
 
@@ -115,12 +133,13 @@ export class Voicebot implements OnDestroy {
 
   /** Header back arrow: leaves the transparency screen first, otherwise tells the host app. */
   protected back(): void {
-    if (this.view() === 'about') this.closeAbout();
+    if (this.view() !== 'chat') this.view.set('chat');
     else this.dismiss.emit();
   }
 
   protected acceptConsent(): void {
     this.consent.set('accepted');
+    this.refreshChats();
     this.legalOpen.set(null);
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
@@ -218,11 +237,91 @@ export class Voicebot implements OnDestroy {
 
   protected reset(): void {
     this.messages.set([]);
+    this.chatId.set(null);
+    this.view.set('chat');
+  }
+
+  protected toggleList(): void {
+    if (this.view() === 'list') {
+      this.view.set('chat');
+      return;
+    }
+    this.refreshChats();
+    this.confirmDeleteAll.set(false);
+    this.view.set('list');
+  }
+
+  /** Opens a saved chat with all its messages; the next question continues it (last 5 exchanges, AD8). */
+  protected openChat(id: string): void {
+    if (this.mode() !== 'idle') return;
+    const chat = this.store().get(id);
+    if (!chat) {
+      this.refreshChats();
+      return;
+    }
+    this.messages.set(chat.messages.map((m) => ({ ...m })));
+    this.nextId = Math.max(0, ...chat.messages.map((m) => m.id)) + 1;
+    this.chatId.set(chat.id);
+    this.chatCreatedAt = chat.createdAt;
+    this.view.set('chat');
+  }
+
+  protected deleteChat(id: string): void {
+    this.store().remove(id);
+    if (this.chatId() === id) {
+      this.messages.set([]);
+      this.chatId.set(null);
+    }
+    this.refreshChats();
+  }
+
+  protected deleteAllChats(): void {
+    if (!this.confirmDeleteAll()) {
+      this.confirmDeleteAll.set(true);
+      return;
+    }
+    this.store().clear();
+    this.messages.set([]);
+    this.chatId.set(null);
+    this.confirmDeleteAll.set(false);
+    this.refreshChats();
+  }
+
+  protected chatDate(chat: SavedChat): string {
+    const locale = { de: 'de-CH', fr: 'fr-CH', it: 'it-CH' }[this.activeLang()];
+    return new Date(chat.updatedAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  private refreshChats(): void {
+    this.chats.set(this.canSave() ? this.store().list() : []);
+  }
+
+  /** Saves the chat on screen after an answer, only with consent (G6: personal data replaced). */
+  private persist(): void {
+    if (!this.canSave()) return;
+    const messages = toSaved(this.messages(), this.t().removedPersonalData);
+    if (!messages.length) return;
+    let id = this.chatId();
+    const now = Date.now();
+    if (!id) {
+      id = newChatId();
+      this.chatId.set(id);
+      this.chatCreatedAt = now;
+    }
+    this.store().save({
+      id,
+      title: chatTitle(messages, this.t().newChat),
+      lang: this.activeLang(),
+      createdAt: this.chatCreatedAt || now,
+      updatedAt: now,
+      messages,
+    });
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
   async send(input: ChatInput, userText: string, via: ChatMessage['via']): Promise<void> {
     this.mode.set('busy');
+    this.view.set('chat');
     const history = recentHistory(this.messages());
     const user = this.push({ from: 'user', text: userText, via });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, pending: true });
@@ -241,6 +340,7 @@ export class Voicebot implements OnDestroy {
       }),
     );
     this.mode.set('idle');
+    this.persist();
   }
 
   private push(m: Omit<ChatMessage, 'id'>): ChatMessage {

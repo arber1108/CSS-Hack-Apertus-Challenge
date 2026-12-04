@@ -240,10 +240,16 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   (CSS-27), and the server keeps nothing after the answer. Logs hold route, router label and
   confidence, triggered rules, check results, source IDs and latency per turn, never the
   transcript, the history or the answer text (`turn_log()` in `src/api/main.py`). The summary to
-  take along (G9) is shown on screen only, never saved.
+  take along (G9) is never saved on the server.
+- **Saved chats in the browser (CSS-66) [decided 4 Dec, Alperen]:** past chats are saved only in the
+  user's browser (`localStorage`, never a cookie, so nothing is sent to the server), and only after
+  consent; at most 20 chats and 30 days; delete one or all in the widget. A question flagged as
+  personal data is saved as a placeholder, never in its wording
+  ([AD12](architecture/09-architecture-decisions.md#ad12--past-chats-saved-in-the-browser-only)).
+  `save-chats="off"` turns saving off.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
   when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
-  DE/FR/IT; acceptance kept in memory only; "Decline" keeps the chat locked and shows contacts
+  DE/FR/IT; acceptance kept in memory only; the text says chats are saved on this device (CSS-66); "Decline" keeps the chat locked and shows contacts
   and static facts with sources, nothing is sent) **[done 4 Dec]**. Uploading a bill is **not allowed**: a bill contains personal data
   and nothing personal is stored (CSS-30). If allowed later, only the synthetic sample bills for the
   demo **[decided 4 Dec]**.

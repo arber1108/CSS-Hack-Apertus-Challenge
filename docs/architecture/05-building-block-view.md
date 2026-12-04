@@ -12,7 +12,7 @@
 
 | Building block | Responsibility | Interfaces | Source |
 | --- | --- | --- | --- |
-| Chat widget `<css-voicebot>` | Chat UI: record or upload audio, type, show replies, DE / FR / IT | HTML custom element (`lang`, `api-base`, event `dismiss`); HTTP to the API | `frontend/` |
+| Chat widget `<css-voicebot>` | Chat UI: record or upload audio, type, show replies, DE / FR / IT; past chats saved in the browser only (`ChatStore`, `localStorage`, AD12) | HTML custom element (`lang`, `api-base`, `save-chats`, event `dismiss`); HTTP to the API | `frontend/` |
 | HTTP API | Entry point for the widget; CORS; serves the widget at `/widget/` | `POST /api/stt`, `GET /health` | `src/api/` |
 | Speech to text | Audio to the stage-1 JSON (transcript, amounts, personal-data flag) | `SttService.transcribe(bytes)` | `src/stt/` |
 | **Router** | One Apertus call sorts a turn into `answer`, `clarify`, `decline`, `emergency`, with probabilities and a fallback to `clarify` when unsure. Self-contained, configured by environment variables, model switch 8B / 70B by `ROUTER_MODEL` | Python `route(text, history) -> RouterResult`; stand-alone HTTP `POST /api/route` and demo page `GET /router` (`src/router/app.py`, port 8001) | `src/router/` ([router.md](../router.md)) |

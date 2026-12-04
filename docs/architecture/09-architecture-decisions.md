@@ -17,6 +17,7 @@
 | AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged. Measured: 70B judge +1.6 s mean, 0 flagged; 8B judge +0.4 s, 2 false positives; recommendation: keep it eval only (70B if ever live) |
 | AD10 | Data storage (CSS-30): the server stores **no personal data and no conversation**. The chat lives only in the browser; logs keep route, check results and latency per turn, nothing the caller said | accepted | 2026-12-04 | Nothing to secure, retain or delete on the server; no transcripts for debugging or quality review of real calls; eval runs use the test sets instead |
 | AD11 | Retrieval by default (CSS-51/53): a hybrid search (BM25 + bge-m3, `src/retrieval/`) passes the top 5 pieces plus the always-sources and the main page of the caller's language into the answer prompt; `RETRIEVAL=off`, a missing index or no hit falls back to the full context | accepted | 2026-12-04 | Shorter 70B prompt; text set 73/80 instead of 68/80, T1–T10 still 10/10 (`docs/eval.md`); needs the `search` group and a built index, else it silently uses the full context |
+| AD12 | Saved chats (CSS-66): past chats are kept **in the user's browser only** (`localStorage`, key `css-voicebot:chats:v1`), after consent, at most 20 chats and 30 days, with delete one / delete all; questions flagged as personal data are saved as a placeholder. **Partly supersedes AD10** (chat memory no longer gone when the page closes); the server side of AD10 is unchanged | accepted | 2026-12-04 | Users can reopen and continue a chat; nothing new reaches the server (no cookie, no endpoint, logs unchanged); the chat sits in plain text on the device, so it is readable by anyone using that browser profile until deleted |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -269,6 +270,46 @@
 - **Consequences:** the index (`.search_index/`, not committed) and the `search` dependency group
   must be present where the bot runs; without them it falls back silently and only logs a warning.
   The Docker image has neither yet (open decision, CSS-55).
+
+## AD12 — Past chats saved in the browser only
+
+- **Context:** users want to see their past chats, reopen one and continue it, like the chat list
+  in Claude Desktop (CSS-66, asked by Alperen). AD10 keeps the chat only in browser memory, so it is
+  gone when the page closes. The server must still store and see no conversation (AD10, hard
+  rule 4). CSS-18 (Swiss law on storing conversations) is still open.
+- **Options considered:**
+  - *Cookies (first idea):* the browser sends every cookie to our server with each request, so
+    saved chats would reach the backend and any proxy log on every call, which breaks AD10. A
+    cookie holds about 4 KB, and one answer with sources is often larger.
+  - *Server-side storage per user:* needs login, a Swiss data store, retention, encryption and a
+    deletion process (the "new decision" AD10 names for logged-in myCSS users). Too much for the
+    prototype and against AD10.
+  - *`IndexedDB`:* stays in the browser and holds more, but needs an async API or a library for a
+    few kB of JSON.
+  - *`localStorage`:* chosen. Stays in the browser, is never sent to the server, holds several MB
+    per origin, synchronous and dependency-free.
+- **Decision (Alperen, 4 Dec, CSS-66):**
+  - The widget saves each chat after every finished answer, in `localStorage` under the key
+    `css-voicebot:chats:v1` (prefix so it does not collide with the host app, e.g. myCSS on the same
+    origin). Behind one interface, `ChatStore` (`frontend/src/app/chat-store.ts`), so the storage can
+    be swapped; the attribute `save-chats="off"` turns it off (memory only, as under AD10).
+  - Saving starts only after "Accept" in the consent banner (CSS-38), whose text now says that chats
+    are saved on this device. With "Decline" nothing is saved and no saved chat is shown.
+  - What is saved: finished exchanges (question and answer with sources, calculation, factors and
+    the summary to take along). Pending and failed turns are left out. A question the bot flagged as
+    personal data (STT flag or the G6 handover) is saved as a placeholder
+    (`[entfernt: persönliche Daten]`), never in its original wording.
+  - Limits: at most 20 chats, none older than 30 days; older ones are removed when the list is read
+    or a chat is saved. If the storage is full, the oldest chats are dropped.
+  - The user can delete one chat or all chats (second click confirms) in the chat list, where a note
+    says that chats are saved only on this device.
+  - Continuing an old chat sends only the last 5 exchanges with each question, as before (AD8).
+- **Consequences:** nothing changes on the server: no new endpoint, no cookie, `turn_log()`
+  unchanged. The summary to take along (G9) is now saved in the browser as part of the chat
+  (it holds no personal data, C-PII). The chats are plain text on the device: anyone with access to
+  that browser profile can read them until they are deleted or expire. That is the reason for the
+  consent text, the 30-day limit and the delete buttons. To be revisited when CSS-18 reports on the
+  law, and for myCSS (logged-in users on shared devices may need it off: `save-chats="off"`).
 
 ---
 

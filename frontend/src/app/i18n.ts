@@ -69,7 +69,7 @@ const TEXTS = {
     privacy: 'Datenschutzerklärung',
     termsPlaceholder: 'Platzhalter: Hier stehen später die Nutzungsbedingungen der CSS für den Assistenten.',
     privacyPlaceholder:
-      'Platzhalter: Hier steht später die Datenschutzerklärung der CSS. Der Assistent speichert keine Gesprächsinhalte.',
+      'Platzhalter: Hier steht später die Datenschutzerklärung der CSS. Der Server speichert keine Gesprächsinhalte.',
     about: 'So arbeitet der Assistent',
     aboutIntro: 'Sie sprechen Mundart, der Assistent antwortet in Text. Jede Antwort mit Fakten zeigt ihre Quelle.',
     aboutStepTitles: ['Sprache erkennen', 'Antwort mit Quelle', 'Rechnen ohne KI', 'Grenzen'],
@@ -83,8 +83,22 @@ const TEXTS = {
     aboutSovText:
       'Nur Apertus und offene Hilfsmodelle, kein geschlossener KI-Dienst. Ihre Aufnahme wird auf unserem Server in Text umgewandelt, an Apertus (CSCS, Schweiz) geht nur der Text.',
     aboutPrivacy: 'Das Gespräch wird nicht gespeichert. Der Verlauf bleibt nur in diesem Fenster.',
+    aboutPrivacySaved:
+      'Der Server speichert kein Gespräch. Ihre Gespräche bleiben nur auf diesem Gerät gespeichert, bis Sie sie löschen.',
     aboutBack: 'Zurück zum Gespräch',
     newChat: 'Neues Gespräch',
+    chats: 'Meine Gespräche',
+    backToChat: 'Zurück zum Gespräch',
+    chatsEmpty: 'Noch keine gespeicherten Gespräche.',
+    chatsNote:
+      'Ihre Gespräche werden nur auf diesem Gerät in diesem Browser gespeichert, nicht auf dem Server. Nach 30 Tagen oder ab 20 Gesprächen werden die ältesten gelöscht. Sie können sie hier jederzeit löschen.',
+    openChat: 'Gespräch öffnen',
+    deleteChat: 'Gespräch löschen',
+    deleteAll: 'Alle Gespräche löschen',
+    deleteAllConfirm: 'Wirklich alle löschen?',
+    removedPersonalData: '[entfernt: persönliche Daten]',
+    consentSaving:
+      'Ihre Gespräche werden nur auf diesem Gerät gespeichert, damit Sie sie später fortsetzen können. Sie können sie jederzeit löschen.',
   },
   fr: {
     calcTitle: 'Calcul (CHF)',
@@ -152,7 +166,7 @@ const TEXTS = {
     privacy: 'Protection des données',
     termsPlaceholder: 'Texte provisoire : les conditions d’utilisation de la CSS pour l’assistant figureront ici.',
     privacyPlaceholder:
-      'Texte provisoire : la déclaration de protection des données de la CSS figurera ici. L’assistant n’enregistre pas le contenu des conversations.',
+      'Texte provisoire : la déclaration de protection des données de la CSS figurera ici. Le serveur n’enregistre pas le contenu des conversations.',
     about: 'Comment fonctionne l’assistant',
     aboutIntro: 'Vous parlez, l’assistant répond par écrit. Chaque réponse factuelle indique sa source.',
     aboutStepTitles: ['Reconnaître la parole', 'Réponse avec source', 'Calcul sans IA', 'Limites'],
@@ -166,8 +180,22 @@ const TEXTS = {
     aboutSovText:
       'Seulement Apertus et des modèles ouverts, aucun service d’IA fermé. Votre enregistrement est transcrit sur notre serveur, seul le texte va à Apertus (CSCS, Suisse).',
     aboutPrivacy: 'La conversation n’est pas enregistrée. L’historique reste uniquement dans cette fenêtre.',
+    aboutPrivacySaved:
+      'Le serveur n’enregistre aucune conversation. Vos conversations restent seulement sur cet appareil, jusqu’à ce que vous les supprimiez.',
     aboutBack: 'Retour à la conversation',
     newChat: 'Nouvelle conversation',
+    chats: 'Mes conversations',
+    backToChat: 'Retour à la conversation',
+    chatsEmpty: 'Aucune conversation enregistrée.',
+    chatsNote:
+      'Vos conversations sont enregistrées uniquement sur cet appareil, dans ce navigateur, et non sur le serveur. Après 30 jours ou au-delà de 20 conversations, les plus anciennes sont supprimées. Vous pouvez les supprimer ici à tout moment.',
+    openChat: 'Ouvrir la conversation',
+    deleteChat: 'Supprimer la conversation',
+    deleteAll: 'Supprimer toutes les conversations',
+    deleteAllConfirm: 'Vraiment tout supprimer ?',
+    removedPersonalData: '[supprimé : données personnelles]',
+    consentSaving:
+      'Vos conversations sont enregistrées uniquement sur cet appareil, pour que vous puissiez les reprendre plus tard. Vous pouvez les supprimer à tout moment.',
   },
   it: {
     calcTitle: 'Calcolo (CHF)',
@@ -234,7 +262,7 @@ const TEXTS = {
     privacy: 'Protezione dei dati',
     termsPlaceholder: 'Testo provvisorio: qui figureranno le condizioni d’uso della CSS per l’assistente.',
     privacyPlaceholder:
-      'Testo provvisorio: qui figurerà l’informativa sulla protezione dei dati della CSS. L’assistente non salva il contenuto delle conversazioni.',
+      'Testo provvisorio: qui figurerà l’informativa sulla protezione dei dati della CSS. Il server non salva il contenuto delle conversazioni.',
     about: 'Come funziona l’assistente',
     aboutIntro: 'Lei parla, l’assistente risponde per iscritto. Ogni risposta con fatti indica la sua fonte.',
     aboutStepTitles: ['Riconoscere la voce', 'Risposta con fonte', 'Calcolo senza IA', 'Limiti'],
@@ -248,8 +276,22 @@ const TEXTS = {
     aboutSovText:
       'Solo Apertus e modelli aperti, nessun servizio di IA chiuso. La registrazione viene trascritta sul nostro server, ad Apertus (CSCS, Svizzera) va solo il testo.',
     aboutPrivacy: 'La conversazione non viene salvata. La cronologia resta solo in questa finestra.',
+    aboutPrivacySaved:
+      'Il server non salva alcuna conversazione. Le sue conversazioni restano solo su questo dispositivo, finché non le elimina.',
     aboutBack: 'Torna alla conversazione',
     newChat: 'Nuova conversazione',
+    chats: 'Le mie conversazioni',
+    backToChat: 'Torna alla conversazione',
+    chatsEmpty: 'Ancora nessuna conversazione salvata.',
+    chatsNote:
+      'Le sue conversazioni sono salvate solo su questo dispositivo, in questo browser, non sul server. Dopo 30 giorni o oltre 20 conversazioni, le più vecchie vengono eliminate. Può eliminarle qui in qualsiasi momento.',
+    openChat: 'Apri la conversazione',
+    deleteChat: 'Elimina la conversazione',
+    deleteAll: 'Elimina tutte le conversazioni',
+    deleteAllConfirm: 'Eliminare davvero tutto?',
+    removedPersonalData: '[rimosso: dati personali]',
+    consentSaving:
+      'Le sue conversazioni sono salvate solo su questo dispositivo, così può riprenderle più tardi. Può eliminarle in qualsiasi momento.',
   },
 } satisfies Record<Lang, Record<string, string | string[]>>;
 

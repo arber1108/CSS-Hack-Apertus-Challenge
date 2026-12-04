@@ -67,10 +67,15 @@ conversation**.
   transcript goes back to the browser and is not kept.
 - The chat history stays in the browser; each request carries the last 5 exchanges (AD8), the
   server forgets them after the answer.
+- Past chats are saved **in the browser only** (`localStorage`, CSS-66,
+  [AD12](09-architecture-decisions.md#ad12--past-chats-saved-in-the-browser-only)): only after
+  consent, at most 20 chats and 30 days, delete one or all in the widget, questions with personal
+  data saved as a placeholder. No cookie, so nothing of it reaches the server.
 - Logs: one line per turn with route, router label and confidence, triggered rules, check
   results, cited source IDs and latency (`turn_log()` in `src/api/main.py`, tested in
   `tests/test_api.py`). No transcript, no answer text; errors log only their type.
-- The summary to take along is shown on screen only. No uploads for now (CSS-38).
+- The summary to take along is not saved on the server; in the browser it is part of a saved chat
+  (AD12). No uploads for now (CSS-38).
 - Everything sent leaves the machine only to Apertus on the Keera Gateway (Switzerland).
 
 ## 8.5 Multilingualism and dialect

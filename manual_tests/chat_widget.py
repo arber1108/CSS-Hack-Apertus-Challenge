@@ -13,6 +13,13 @@ Try:
   - Paperclip: upload a file from data/ (e.g. 02_basel_frage02.wav: amounts CHF 300 and CHF 1'000;
     10_innerschweiz_frage10.wav: personal-data note).
   - DE / FR / IT switch, a suggested question (text answers come with the answer stage).
+  - Saved chats (CSS-66): after "Akzeptieren" ask two questions, reload the page, accept again,
+    press the list button in the header: the chat is there with title and date. Open it, ask a
+    follow-up (it continues with context). "Neues Gespräch" starts a second entry. Delete one with
+    the bin; "Alle Gespräche löschen" needs a second click. A question with an AHV number
+    (756.1234.5678.97) shows in the list only as "[entfernt: persönliche Daten]". "Ablehnen": no
+    list button, nothing saved. DevTools > Application > Local Storage shows the one key
+    `css-voicebot:chats:v1`; no cookie is set and the /api/answer request carries no saved chats.
 
 Env: PORT (default 8000; stop any other backend on that port first), REBUILD=1 to force a build (it also rebuilds by itself when frontend/src changed).
 For live reload while editing the UI instead: keep the backend running and use
