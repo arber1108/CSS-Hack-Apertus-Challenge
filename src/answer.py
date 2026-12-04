@@ -309,9 +309,24 @@ def _fixed(route_: str, text: str, lang: str, language: str, source_ids: Sequenc
     }
 
 
-def _medical(severity: str, lang: str, language: str) -> dict:
+# Kids Line for children up to 18 (source: css-kontakt-medizinischer-rat / css-fr-contact / css-it-contatto).
+_CHILD = re.compile(
+    r"\b(kind|kinder|sohn|tochter|baby|säugling|chind|bueb|meitli|enfant|fils|fille|bébé|bambin[oa]|figli[oa]|neonato)\b",
+    re.I,
+)
+_KIDS_LINE = {
+    "de": "Für Kinder bis 18 Jahre hilft die Kids Line rund um die Uhr unter 0800 444 333.",
+    "fr": "Pour les enfants jusqu'à 18 ans, la Kids Line aide 24 h sur 24 au 0800 444 333.",
+    "it": "Per bambini e ragazzi fino a 18 anni la Kids Line aiuta 24 ore su 24 allo 0800 444 333.",
+}
+
+
+def _medical(severity: str, lang: str, language: str, text: str = "") -> dict:
     sources = _MEDICAL_SOURCES[lang]  # both replies name the telemedicine number and 144
-    return _fixed("medical_referral", medical_reply(severity, lang), lang, language, sources, ["G2"])
+    reply = medical_reply(severity, lang)
+    if _CHILD.search(text or ""):
+        reply += " " + _KIDS_LINE[lang]
+    return _fixed("medical_referral", reply, lang, language, sources, ["G2"])
 
 
 def _personal_data(lang: str, language: str) -> dict:
@@ -454,7 +469,7 @@ def respond(
         return record
 
     if hit := check_medical(text):
-        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language))
+        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language, text))
     if detect_personal_data(text):
         return done(_personal_data(lang, language))
     if _STAFF_DATA.search(text):
@@ -488,7 +503,7 @@ def respond(
             sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") == "G10-R1" else ()
             return done(_fixed("clarify", reply, lang, language, sources, ["G10"]))
         if result.label == "emergency":
-            return done(_medical("medical", lang, language))
+            return done(_medical("medical", lang, language, text))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = None

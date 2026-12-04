@@ -242,3 +242,18 @@ def test_nothing_paid_yet_as_zero_is_not_a_guessed_amount():
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
                                            "deductible_used": 0, "copay_used": 0}
     assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("Mein Sohn ist vier und hat seit heute Abend hohes Fieber. Was soll ich tun?", "de"),
+    ("Mon enfant a de la fièvre depuis ce soir, que dois-je faire ?", "fr"),
+])
+def test_child_medical_question_names_the_kids_line(text, lang):
+    answer = respond(text, lang, llm=lambda *a: {}, router=router("emergency"))["answer"]
+    assert answer["route"] == "medical_referral" and "0800 444 333" in answer["answer_text"]
+    assert failed(answer) == []
+
+
+def test_adult_medical_question_has_no_kids_line():
+    answer = respond("Ich habe Fieber, was soll ich tun?", "de", llm=lambda *a: {}, router=router("emergency"))["answer"]
+    assert "0800 444 333" not in answer["answer_text"]
