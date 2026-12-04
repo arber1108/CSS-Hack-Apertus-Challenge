@@ -19,6 +19,7 @@
 | AD11 | Retrieval by default (CSS-51/53): a hybrid search (BM25 + bge-m3, `src/retrieval/`) passes the top 5 pieces plus the always-sources and the main page of the caller's language into the answer prompt; `RETRIEVAL=off`, a missing index or no hit falls back to the full context | accepted | 2026-12-04 | Shorter 70B prompt; text set 73/80 instead of 68/80, T1–T10 still 10/10 (`docs/eval.md`); needs the `search` group and a built index, else it silently uses the full context |
 | AD12 | Spoken answers with Qwen3-TTS 0.6B CustomVoice (open weights, Apache-2.0, self-hosted): MLX on the Mac, PyTorch in Docker; Standard German, French and Italian only, **no dialect voice** (Samuel, 4 Dec); numbers to words before TTS; the voice is an add-on behind `TTS_ENABLED` (CSS-70) | accepted | 2026-12-04 | First audio after ~0.3 s on the Mac, about 2x faster than real time; all amounts in the 21 test answers survive TTS -> STT (§10); Docker image grows by the weights and PyTorch; CPU-only TTS is slow |
 | AD14 | Context bar (CSS-71): the widget lets the caller pick adult/child, the Franchise (fixed steps) and the amount already paid this year; it is sent as `profile` with each question and kept in browser memory only. The pipeline reads it like the caller's own words (router input rules, calculator inputs, answer prompt); what the caller says in the current turn wins, and the widget fills the bar from what the caller says. The Selbstbehalt is not selectable (fixed by law) | accepted | 2026-12-04 | Saves the clarifying question for the Franchise (G10-R4) and makes multi-turn calculations stable. Not stored or logged (AD10); `turn_log` stays a whitelist |
+| AD15 | UI design standards (CSS-72): one token set (`--vb-*`) in the style of the public css.ch look; font **Nunito Sans** (OFL 1.1) inlined in the widget bundle instead of CSS's Museo Sans, whose licence does not allow bundling | accepted | 2026-12-04 | One consistent look that agents can follow from `docs/design-standards.md`; no CDN or font request at runtime; bundle +41 kB; the look is close to CSS but not identical |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -310,6 +311,24 @@
 - **Consequences:** 0 ms and no model in CI; deterministic and testable. Misses subtle tone and
   irony; audio tone is not used. No new model, so nothing new in §8.6. The state lives only in a
   local variable during the request (AD10).
+
+## AD15 — Design standards and a bundled open font (CSS-72)
+
+- **Context:** every screen was styled on its own, with Inter named in the CSS but never shipped, so
+  the font depended on the device. The widget must look like it belongs to myCSS, load nothing from a
+  CDN (hard rule 1) and the repo is public (hard rule 7).
+- **Options considered:** *Museo Sans, the font of css.ch:* closest look, but the exljbris licence
+  forbids passing the files to third parties and embedding them in software, so it cannot be in a
+  public repo or the bundle. *System fonts only:* nothing to ship, but a different look on every
+  device. *Nunito Sans:* SIL Open Font License 1.1, similar rounded humanist shapes, weights 300 to 700
+  in one variable file. *Mulish:* also free, a bit lighter and less close.
+- **Decision (Alperen, 4 Dec):** Nunito Sans, one variable woff2 (latin subset, 31 kB) inlined as a data
+  URL in `main.js` and registered by `frontend/src/app/font.ts`. Colours, spacing, radii, shadows,
+  components and accessibility rules are fixed as tokens in `docs/design-standards.md`, mirrored as
+  Figma variables and as `--vb-*` custom properties in `voicebot.css`.
+- **Consequences:** same look on every device, still one script tag to embed and no extra font
+  request. The bundle grows by about 41 kB. A host with a strict `font-src` policy must allow `data:`.
+  CSS can swap in Museo Sans with its own licence by overriding `--vb-font`.
 
 ---
 
