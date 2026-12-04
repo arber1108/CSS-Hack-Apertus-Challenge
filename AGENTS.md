@@ -61,6 +61,14 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Fri 14:00 end-to-end with text input · Fri evening audio + first eval run
 - **Sat 11:30 feature freeze** · Sat 14:30 submission (hard deadline)
 
+## Git workflow: trunk-based
+
+- `main` is the trunk and must always run. Commit to `main` directly, or use a short-lived
+  branch (hours, not days) that is merged back the same day.
+- `git pull --rebase` before every push; push small changes often instead of large ones late.
+- Run `uv run pytest` before pushing. If `main` breaks, fixing it comes first.
+- Unfinished features go in behind a flag or stay unwired; no long-running feature branches.
+
 ## Working rules for agents
 
 - Read arc42 §9 before larger changes; record new decisions there.
