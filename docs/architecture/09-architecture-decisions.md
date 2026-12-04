@@ -14,7 +14,8 @@
 | AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch; **router model: Apertus 8B** (decided 4 Dec, 70B one switch away), deterministic medical and recommendation pre-checks before the model | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; thresholds are first guesses until tuned (CSS-21); the rule lists need extending with real wordings |
 | AD7 | CI/CD: GitHub Actions, one environment (`main`), one Docker image in GHCR, no Kubernetes, no deploy target | accepted | 2026-12-04 | Every push is tested and every commit on `main` gives a pullable image; nothing is hosted, the demo runs on a Mac |
 | AD8 | Conversation context (CSS-27): the widget keeps the chat in the browser and sends the **last 5 exchanges** with each question; the answer pipeline puts them into the answer prompt and the calculator-input prompt as context; the server stores nothing (CSS-30) | accepted | 2026-12-04 | Follow-up questions work ("und mindestens?"). Measured: the history adds ~3.4k characters to a ~43k-character answer prompt (~8 %, at most 6k with turns cut at 600 characters). Earlier bot answers are not sources; amounts count only if the caller said them; caller turns with personal data are replaced before the model call. A summary instead of raw turns is left for later |
-| AD9 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged; the eval shows what a runtime check would catch and cost (70B vs 8B) before anyone moves it into the live path |
+| AD10 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -189,7 +190,28 @@
   once by hand. A docs-only change publishes no new image, so `latest` can lag behind `main` by
   docs commits.
 
-## AD8 — **TODO**
+## AD9 — Fact-check call in the eval only
+
+- **Context:** CSS-33 wants every answer 100 % correct; the post-checks (CSS-44) are regexes and
+  cannot tell whether a sentence is supported by its source. CSS-35 asked whether separate Apertus
+  calls (answer, fact checker, guardrail checks) are feasible. One answer turn already takes
+  10–15 s (router 8B, calculator input 8B, answer 70B), above the 8 s goal (A8).
+- **Options considered:** (1) fact check live on every answer: catches unsupported sentences, but
+  adds one more 70B call per answer; (2) fact check in the eval only; (3) separate guardrail calls
+  for "no recommendation" / "no medical advice": dropped, the deterministic pre-checks and C-REC /
+  C-MED already cover them without a model call.
+- **Decision:** option 2 (Piri, 4 Dec). `src/fact_check.py` runs after `src.answer.respond`, only on
+  generated texts (`explain`, `calculate`, `recommendation_redirect`), with the cited sources, the
+  calculator result and the caller's words (prompt `src/prompts/fact_check.md`). A disagreement
+  replaces the answer with the handover template (`certainty` reason `fact_check_disagrees`), so
+  the eval scores the gated pipeline; the draft stays in the record. Model by `FACT_CHECK_MODEL`
+  (`70b` default, `8b`).
+- **Consequences:** no live latency cost. The run reports flagged cases and the extra latency per
+  call (`uv run python -m src.fact_check <run.json>`). Measured: **TODO** after the first run
+  (cases flagged, mean latency 70B / 8B). Moving it live is one call in `src/answer.py` if the
+  numbers justify it before the Sat 11:30 freeze.
+
+## AD10 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.

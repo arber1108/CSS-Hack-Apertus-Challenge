@@ -28,7 +28,7 @@ that is code, not the model.
 | **L2 Prompt** | system prompt of the generation step | States the rules, the allowed sources and the calculator output; asks for the JSON answer format of stage 2 §6 |
 | **L3 Pre-generation code** | code | No retrieved source → no `answer`. Missing calculator inputs → `clarify`. The calculator is the only place amounts are computed |
 | **L4 Post-check** | code, `src/guardrails.py` (CSS-44) | Runs the machine checks C-xx on the draft. One failure → regenerate once with the failure named; second failure → safe template (section 6) |
-| **L5 Judge** | Apertus as judge, eval only for now | Semantic checks that regexes cannot do (is this a recommendation? is each sentence supported?). Not at runtime, to stay under the 8 s latency goal (A8). CSS-35 evaluates moving a fact-check call and guardrail calls into the runtime pipeline |
+| **L5 Judge** | Apertus as judge, eval only for now | Semantic checks that regexes cannot do (is this a recommendation? is each sentence supported?). Not at runtime, to stay under the 8 s latency goal (A8). Fact-check call (CSS-35, `src/fact_check.py`): eval only, decided 4 Dec (arc42 AD9) |
 
 Every answer JSON carries `guardrails_triggered` (rules that changed the route, e.g. `G6`) and
 `checks` (each check ID with pass/fail). The eval reads these per rule ID (section 7).
@@ -43,7 +43,7 @@ gives no factual answer, when **any** of these holds:
 2. **Low router confidence** (logprobs below the threshold from CSS-21). → `clarify` (G10)
 3. **Missing or invalid calculator input** (calculator error). → `clarify` (G10)
 4. **Post-check fails twice** (C-SRC, C-NUM, C-REC, C-MED …). → safe template (section 6)
-5. **Fact-check call disagrees**, if CSS-35 adds one at runtime. → safe template
+5. **Fact-check call disagrees** (CSS-35: eval only for now, `src/fact_check.py`). → safe template
 
 So "no source" and "fact check" both count (answer to the open question in CSS-32/33).
 
