@@ -91,7 +91,7 @@
 - **Options considered:**
   - *Router model before and a second model call after Apertus as judge:* more checks, but
     slower, harder to test and harder to explain.
-  - *Only Apertus with a long prompt:* fewest parts, but the rules (no recommendation, no
+  - *Only Apertus with a long prompt:* fewest parts, but the rules (no medical advice, no
     recommendation) would depend on the model following them.
 - **Decision:** (1) a deterministic rule catches medical emergencies before any model and points
   to the CSS medical advice line, a doctor or 144; (2) Laya runs once up front as router
