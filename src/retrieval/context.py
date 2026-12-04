@@ -21,8 +21,8 @@ LANGS = ("de", "fr", "it")
 
 
 def enabled() -> bool:
-    """`RETRIEVAL=on` switches the answer step from the full context to retrieval (default off until CSS-53 passes)."""
-    return os.environ.get("RETRIEVAL", "off").lower() in ("on", "1", "true", "yes")
+    """Retrieval is the default (CSS-53 passed: official 10/10, text set 73/80). `RETRIEVAL=off` is the full-context escape hatch."""
+    return os.environ.get("RETRIEVAL", "on").lower() not in ("off", "0", "false", "no")
 
 
 @lru_cache(maxsize=1)

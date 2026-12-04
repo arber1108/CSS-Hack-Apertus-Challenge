@@ -17,8 +17,8 @@ def index(tmp_path, monkeypatch):
     return idx
 
 
-def test_off_by_default_keeps_full_context(monkeypatch, index):
-    monkeypatch.delenv("RETRIEVAL", raising=False)
+def test_off_keeps_full_context(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "off")
     ids, pieces = answer.select_context("Was ist die Franchise?", "de")
     assert pieces == () and ids == answer.select_sources("Was ist die Franchise?", "de")
 
@@ -51,6 +51,12 @@ def test_missing_index_falls_back_to_full_context(monkeypatch):
     monkeypatch.setattr(context, "_index", lambda: None)
     ids, pieces = answer.select_context("Was ist die Franchise?", "de")
     assert pieces == () and ids == answer.select_sources("Was ist die Franchise?", "de")
+
+
+def test_on_by_default(monkeypatch, index):
+    monkeypatch.delenv("RETRIEVAL", raising=False)
+    _, pieces = answer.select_context("Was ist die Franchise?", "de")
+    assert pieces
 
 
 def test_core_page_and_short_pages_go_in_whole(monkeypatch, index):
