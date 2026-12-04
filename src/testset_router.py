@@ -4,8 +4,7 @@
     uv run python -m src.testset_router --model apertus-v1-5-70b
     uv run python -m src.testset_router --lang fr --limit 10
 
-Needs the router package `src/router/` (branch arber1108/css-20-apertus-router) and
-LLM_BASE_URL, LLM_API_KEY and ROUTER_MODEL or LLM_NAME_FAST in `.env` (docs/setup-inference.md).
+Needs LLM_BASE_URL, LLM_API_KEY and ROUTER_MODEL or LLM_NAME_FAST in `.env` (docs/setup-inference.md).
 Cases with `expected_route: null` are skipped: code decides them before the router.
 
 Prints a Markdown report (one row per case, accuracy per label and language, confusion matrix,
@@ -144,13 +143,9 @@ def to_markdown(records: Sequence[dict[str, Any]], summary: dict[str, Any], mode
 
 def apertus_route_fn(model: str | None = None) -> tuple[RouteFn, str]:
     """The real router from src/router (CSS-20)."""
-    try:
-        from src.router import RouterConfig, route
-    except ImportError as error:
-        raise SystemExit(
-            "src/router is missing. It is on branch arber1108/css-20-apertus-router; merge it first."
-        ) from error
     from dotenv import load_dotenv
+
+    from src.router import RouterConfig, route
 
     load_dotenv()
     config = RouterConfig.from_env()

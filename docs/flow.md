@@ -101,6 +101,8 @@ flowchart TD
 
 ## Router call (tested on the gateway, 4 Dec 2026)
 
+Implemented in `src/router/`; usage and integration in [router.md](router.md).
+
 The Keera Gateway runs vLLM 0.23. `apertus-v1-5-8b` accepts constrained output and returns logprobs:
 
 ```json

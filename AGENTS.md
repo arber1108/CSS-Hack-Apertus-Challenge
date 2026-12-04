@@ -54,6 +54,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/scope.md` | Agreed scope: must-haves per test case, extras, out of scope, CSS rules |
 | `docs/flow.md` | Input flow of one turn: guardrails, router, RAG, calculator, output check (diagram in `docs/diagrams/`) |
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
+| `docs/router.md` | Router module: Python and HTTP interface, config (8B / 70B switch), how to run the demo page; evaluation in `docs/router-evaluation.md` |
 | `docs/guardrails.md` | Rules every answer must follow (G1 to G14), checks and test cases |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |

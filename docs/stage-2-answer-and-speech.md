@@ -70,7 +70,7 @@ Checks against provided material:
 | Sample bill v1 | bill 1200, Franchise 500 | 500 + 70 = **570** | 630 |
 | Sample bill v2 (Lea) | bill 1200, Franchise 2500 | **1200** (all Franchise) | 0, CHF 1300 Franchise left |
 
-Out of scope for the calculator, and the answer must say so when relevant: children (different cap and Franchise), the 20 % Selbstbehalt on some medicines, the hospital daily contribution, maternity exemptions, alternative insurance models, supplementary insurance (VVG). If the question touches these, route to `explain` with a source or to `out_of_scope_handover`.
+Out of scope for the calculator, and the answer must say so when relevant: children (different cap and Franchise), the 40 % Selbstbehalt on some medicines, the hospital daily contribution, maternity exemptions, alternative insurance models, supplementary insurance (VVG). If the question touches these, route to `explain` with a source or to `out_of_scope_handover`.
 
 ## 6. Answer format
 

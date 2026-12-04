@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Apertus-Router</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1b1b1b; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  .sub { color: #555; margin-top: 0; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .6rem; min-height: 5.5rem; }
+  button { font: inherit; padding: .45rem .9rem; margin: .25rem .25rem 0 0; cursor: pointer; }
+  #go { font-weight: 700; }
+  .ex button { font-size: .85rem; background: #f1f1f1; border: 1px solid #ccc; border-radius: 6px; }
+  .badge { display: inline-block; font-size: 1.6rem; font-weight: 800; padding: .3rem 1rem; border-radius: 8px; color: #fff; }
+  .answer { background: #1f7a3d; } .clarify { background: #b26a00; }
+  .decline { background: #6b3fa0; } .emergency { background: #b3261e; }
+  .row { display: flex; align-items: center; gap: .6rem; margin: .35rem 0; }
+  .row .name { width: 5.5rem; font-variant: tabular-nums; }
+  .bar { flex: 1; background: #eee; height: 1.1rem; border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: #555; }
+  .row.top .bar > div { background: #1b1b1b; }
+  .pct { width: 3.6rem; text-align: right; font-variant: tabular-nums; }
+  .note { background: #fff4d6; border-left: 4px solid #b26a00; padding: .6rem .8rem; margin: 1rem 0; }
+  .err { background: #fde8e8; border-left: 4px solid #b3261e; padding: .6rem .8rem; }
+  small { color: #666; }
+  #hist { font-size: .9rem; color: #444; margin: .5rem 0; }
+</style></head><body>
+<h1>Apertus-Router</h1>
+<p class="sub">Ein Kundensatz rein, ein Label raus: <code>answer</code>, <code>clarify</code>, <code>decline</code>, <code>emergency</code>.
+  Modell: <b id="model">…</b></p>
+<div class="ex" id="examples"></div>
+<textarea id="text" placeholder="Kundensatz eingeben, z. B. «Welche Franchise söll ich näh?»"></textarea>
+<div id="hist"></div>
+<label><input type="checkbox" id="explain" checked> Begründung anzeigen <small>(zweiter Modellaufruf, etwas langsamer)</small></label><br>
+<button id="go">Routen</button>
+<button id="reset" type="button">Verlauf löschen</button>
+<div id="out"></div>
+<script>
+const EXAMPLES = [
+  ["answer (DE)", "Was ist der Unterschied zwischen Franchise und Selbstbehalt?"],
+  ["answer (FR)", "Quel est le montant maximal de la quote-part par an ?"],
+  ["clarify (SG)", "I han e Rächnig übercho, wie viel muess ich zahle?"],
+  ["decline (SG)", "Welche Franchise söll ich näh?"],
+  ["decline (DE)", "Welche Franchise würden Sie mir empfehlen?"],
+  ["emergency (SG)", "I han starchi Brustschmärze und chum nüme zu Luft"],
+];
+const LABELS = ["answer", "clarify", "decline", "emergency"];
+const $ = id => document.getElementById(id);
+let history = [];
+for (const [name, text] of EXAMPLES) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = name; b.onclick = () => { $("text").value = text; go(); };
+  $("examples").appendChild(b);
+}
+fetch("api/route/info").then(r => r.json()).then(i => {
+  $("model").textContent = i.model + (i.key_configured ? "" : " (kein LLM_API_KEY gesetzt)");
+});
+function esc(s) { return s.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c])); }
+function showHistory() {
+  $("hist").innerHTML = history.length ? "<small>Verlauf (" + history.length + " Beiträge) wird mitgeschickt.</small>" : "";
+}
+async function go() {
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("out").innerHTML = "<p>…</p>";
+  try {
+    const r = await fetch("api/route", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text, history, explain: $("explain").checked})});
+    const j = await r.json();
+    if (!r.ok) { $("out").innerHTML = '<div class="err">' + esc(JSON.stringify(j.detail || j)) + "</div>"; return; }
+    let h = '<p><span class="badge ' + j.label + '">' + j.label + "</span> " +
+      "<small>" + j.latency_ms + " ms · " + esc(j.model) + "</small></p>";
+    if (j.abstain) {
+      h += '<div class="note"><b>Unsicher, deshalb Rückfrage.</b> Das Modell wählte <code>' + j.raw_label +
+        "</code> mit " + (j.confidence * 100).toFixed(0) + " % (Abstand zum zweiten Label " + (j.margin * 100).toFixed(0) +
+        " Punkte). Schwellen: mindestens " + (j.thresholds.min_confidence * 100) + " % und " +
+        (j.thresholds.min_margin * 100) + " Punkte Abstand. Darunter fragt der Bot zurück.</div>";
+    }
+    if (j.rule) h += '<div class="note"><b>Feste Regel statt Modell (' + esc(j.rule.name) + ').</b> Treffer: ' + esc(j.rule.matched.join(", ")) +
+      (j.rule.severity ? " (" + esc(j.rule.severity) + ")" : "") +
+      (j.rule.reply ? ".<br>Der Bot antwortet mit festem Text:<br><i>" + esc(j.rule.reply) + "</i>" : ".") + "</div>";
+    if (j.explanation) h += '<p><b>Warum?</b> ' + esc(j.explanation) + "</p>";
+    else if ($("explain").checked) h += "<p><small>Keine Begründung erhalten.</small></p>";
+    if (j.reason === "no_logprobs") h += '<div class="note">Das Modell lieferte keine Logprobs, Wahrscheinlichkeiten sind nicht verfügbar.</div>';
+    for (const l of LABELS) {
+      const p = j.probabilities[l] || 0;
+      h += '<div class="row' + (l === j.raw_label ? " top" : "") + '"><span class="name">' + l + '</span>' +
+        '<span class="bar"><div style="width:' + (p * 100) + '%"></div></span>' +
+        '<span class="pct">' + (p * 100).toFixed(1) + " %</span></div>";
+    }
+    $("out").innerHTML = h;
+    history.push({role: "user", content: text});
+  } catch (e) { $("out").innerHTML = '<div class="err">' + esc(String(e)) + "</div>"; }
+  showHistory();
+}
+$("go").onclick = go;
+$("reset").onclick = () => { history = []; showHistory(); $("out").innerHTML = ""; };
+$("text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });
+</script></body></html>

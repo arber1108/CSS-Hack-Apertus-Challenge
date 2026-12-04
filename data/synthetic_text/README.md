@@ -51,11 +51,11 @@ Router, automatic: `uv run python -m src.testset_router` (options `--model`, `--
 sends every case with a router label to the router, compares expected and actual label and prints
 a table per case, accuracy per label and language, the confusion matrix and the costly misses
 (`decline`/`emergency` routed to `answer`). The full JSON report goes to `results/` (git-ignored).
-Needs `src/router/` (branch `arber1108/css-20-apertus-router`) and the `.env` of `docs/setup-inference.md`.
+Needs the `.env` of `docs/setup-inference.md`.
 
 - Router: `router_examples()` returns the cases in the row format of `data/router/examples.jsonl`
   (all `heldout`, `source: synthetic`), so `src.router.evaluation.run_examples(router_examples(), config)`
-  scores them once the router branch is merged. Never use these texts as few-shots.
+  scores them too. Never use these texts as few-shots.
 - Answer stage: compare the final behaviour with `expected_behaviour`, the calculator output with
   `expected_amounts`, the cited source IDs with `sources`, and run `check_answer(case, text)` for
   `must_include` / `must_not_include`. Report per guardrail ID as in `docs/guardrails.md` section 7.
