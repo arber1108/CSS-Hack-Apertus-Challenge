@@ -88,6 +88,15 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
 | 2026-12-04 17:00 | router + CSS-47 | text (no STT) | apertus-v1-5-8b | | | | | | | | | | 121 ms median | synthetic text, router only: 68/72 (94 %); answer 98 %, clarify 75 %, decline 100 %, emergency 100 %; no costly miss. Fails: t031 what-if → decline (rule), t036/t037 invalid Franchise / contradiction → answer, t077 FR missing bill → answer |
 
+## End-to-end run of the answer step (CSS-54)
+
+`uv run python -m src.answer_eval [--url http://localhost:8000] [--set official|synthetic] [--out results/answer-run.json]`
+runs T1–T10 and the 80 synthetic cases through `src.answer` (or `POST /api/answer`) and prints the
+pass rate per expected behaviour and per guardrail rule G1–G14, plus the failed cases. A case passes
+when the behaviour is right, `must_include` / `must_not_include` hold on the text the caller sees, an
+expected source is cited and the calculator amounts match. Needs `.env`. Add a row to the results
+table above after each run.
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,
