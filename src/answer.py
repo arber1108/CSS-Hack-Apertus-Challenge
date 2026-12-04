@@ -255,6 +255,8 @@ def calculator_inputs(text: str, llm: JsonCall) -> dict | None:
         value = data.get(key)
         if value is None:
             continue
+        if key in ("deductible_used", "copay_used") and Decimal(str(value)) == 0:
+            continue  # "noch nichts bezahlt" -> 0 is the calculator default, not an amount the caller said
         if Decimal(str(value)).normalize() not in said:
             return {"error": f"{key} {value} was not said by the caller"}
         args[key] = value

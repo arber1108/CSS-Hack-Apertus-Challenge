@@ -147,3 +147,10 @@ def test_bill_and_franchise_said_calculates_even_if_8b_says_no():
     text = "Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise dreihundert Franken ist, was zahle ich zuerst?"
     fake = lambda messages, schema, fast: {"needs_calculation": False, "bill": 1000, "deductible": 300}
     assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}
+
+
+def test_nothing_paid_yet_as_zero_is_not_a_guessed_amount():
+    text = "Meine Franchise ist 300 Franken und ich habe eine Arztrechnung über 1000 Franken. Dieses Jahr habe ich noch nichts bezahlt."
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
+                                           "deductible_used": 0, "copay_used": 0}
+    assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}
