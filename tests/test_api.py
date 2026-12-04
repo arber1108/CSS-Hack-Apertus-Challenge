@@ -115,7 +115,7 @@ def test_answer_endpoint(monkeypatch, settings):
 
     seen = {}
 
-    def fake(text, lang=None, history=None):
+    def fake(text, lang=None, history=None, **kw):
         seen.update(text=text, lang=lang)
         return {"answer": {"route": "explain", "answer_text": "ok", "sources": [], "checks": []}}
 
@@ -143,7 +143,7 @@ def test_answer_log_has_no_personal_data(monkeypatch, settings, caplog):
 
     secret = "Lea Muster 756.1234.5678.97"
 
-    def fake(text, lang=None, history=None):
+    def fake(text, lang=None, history=None, **kw):
         return {
             "router": {"label": "answer", "abstain": False, "confidence": 0.93},
             "answer": {"route": "explain", "answer_text": f"Hallo {text}", "sources": [{"id": "bag-franchise"}],

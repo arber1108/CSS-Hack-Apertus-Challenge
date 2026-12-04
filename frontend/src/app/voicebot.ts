@@ -15,6 +15,7 @@ import {
 
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
+import { EMPTY_PROFILE, Profile, cap, detect, franchises, maxPaid, PAID_STEP, split, toRequest, withFranchise } from './context-bar';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
@@ -92,6 +93,23 @@ export class Voicebot implements OnDestroy {
   protected readonly chf = chf;
   protected readonly link = safeLink;
 
+  /**
+   * Context bar (CSS-71): Franchise and amount already paid, sent with every question as `profile`.
+   * Filled by hand or from what the caller says; kept in memory only (CSS-30).
+   */
+  protected readonly profile = signal<Profile>(EMPTY_PROFILE);
+  protected readonly barOpen = signal(false);
+  /** Which chip opened the card (highlighted). */
+  protected readonly barFocus = signal<'who' | 'franchise'>('franchise');
+  /** Short highlight when the chat filled the bar. */
+  protected readonly barFlash = signal(false);
+  protected readonly franchiseOptions = computed(() => franchises(this.profile().child));
+  protected readonly paidMax = computed(() => maxPaid(this.profile()));
+  protected readonly paidSplit = computed(() => split(this.profile()));
+  protected readonly copayCap = computed(() => cap(this.profile().child));
+  protected readonly PAID_STEP = PAID_STEP;
+  private flashTimer?: ReturnType<typeof setTimeout>;
+
   /** Seconds the current answer has been loading; drives the changing status line (CSS-69). */
   protected readonly waited = signal(0);
   /** Level bars and timer while recording (CSS-69). */
@@ -120,6 +138,7 @@ export class Voicebot implements OnDestroy {
     this.stopAudio();
     this.stopMeter();
     clearInterval(this.waitTimer);
+    clearTimeout(this.flashTimer);
   }
 
   /** Stops the answer that is being read aloud, at once. For barge-in (CSS-64). */
@@ -304,6 +323,84 @@ export class Voicebot implements OnDestroy {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
+  protected toggleBar(): void {
+    this.barOpen.update((open) => !open);
+  }
+
+  /** A chip opens the card; the same chip again closes it (Figma CSS-71, variant B). */
+  protected openBar(focus: 'who' | 'franchise'): void {
+    if (this.barOpen() && this.barFocus() === focus) {
+      this.barOpen.set(false);
+      return;
+    }
+    this.barFocus.set(focus);
+    this.barOpen.set(true);
+  }
+
+  /** Swiss number without "CHF", e.g. 2'500. */
+  protected amount(value: number): string {
+    return chf(value).replace('CHF ', '');
+  }
+
+  /**
+   * Ring of the card: the circle is Franchise + Selbstbehalt cap. Two light tracks (Franchise,
+   * Selbstbehalt), the paid part drawn over them. Values are stroke-dasharray strings (r = 40).
+   */
+  protected readonly donut = computed(() => {
+    const p = this.profile();
+    const c = 2 * Math.PI * 40;
+    const total = Math.max(1, maxPaid(p));
+    const gap = 2;
+    const fLen = (c * (p.franchise ?? 0)) / total;
+    const cLen = c - fLen;
+    const { franchisePaid, copayPaid } = this.paidSplit();
+    const dash = (len: number) => `${Math.max(0, len)} ${c}`;
+    return {
+      offset: c / 4,
+      copayOffset: c / 4 - fLen,
+      franchise: dash(fLen - gap),
+      copay: dash(cLen - gap),
+      paidF: dash(Math.min(fLen - gap, (c * franchisePaid) / total)),
+      paidC: dash(Math.min(cLen - gap, (c * copayPaid) / total)),
+    };
+  });
+
+  protected pickChild(child: boolean): void {
+    const p = this.profile();
+    if (p.child === child) return;
+    const keep = p.franchise !== null && franchises(child).includes(p.franchise) ? p.franchise : null;
+    this.profile.set(withFranchise(p, keep, child));
+  }
+
+  protected pickFranchise(value: number): void {
+    const p = this.profile();
+    this.profile.set(withFranchise(p, p.franchise === value ? null : value));
+  }
+
+  protected setPaid(event: Event): void {
+    const paid = Number((event.target as HTMLInputElement).value);
+    this.profile.update((p) => ({ ...p, paid: Math.min(Math.max(0, paid), maxPaid(p)), origin: 'picked' }));
+  }
+
+  protected clearProfile(): void {
+    this.profile.set(EMPTY_PROFILE);
+  }
+
+  /** Share of the bar segment that is filled, 0 to 100. */
+  protected percent(part: number, whole: number): number {
+    return whole > 0 ? Math.round((100 * Math.min(part, whole)) / whole) : 0;
+  }
+
+  /** What the caller said can fill the bar ("Franchise 2'500, schon 500 bezahlt"). */
+  private learnFrom(text: string): void {
+    const next = detect(text, this.profile());
+    if (!next) return;
+    this.profile.set(next);
+    this.barFlash.set(true);
+    clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => this.barFlash.set(false), 1600);
+  }
+
   protected reset(): void {
     this.stopAudio();
     this.messages.set([]);
@@ -322,7 +419,12 @@ export class Voicebot implements OnDestroy {
     this.waitTimer = setInterval(() => this.waited.update((s) => s + 1), 1000);
     let reply: BotReply;
     try {
-      reply = await this.backend.send(input, { lang: this.activeLang(), apiBase: this.apiBase(), history });
+      reply = await this.backend.send(input, {
+        lang: this.activeLang(),
+        apiBase: this.apiBase(),
+        history,
+        profile: toRequest(this.profile()),
+      });
     } catch {
       reply = { text: this.t().offline, error: true };
     } finally {
@@ -336,6 +438,7 @@ export class Voicebot implements OnDestroy {
         return m;
       }),
     );
+    if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
     this.mode.set('idle');
     // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.
     const answered = this.messages().find((m) => m.id === bot.id);
