@@ -79,6 +79,27 @@ The submission must:
 
 1. Click **Use this template** to create your own repository.
 
+### Run the backend (speech to text)
+
+Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and ffmpeg. From the repo root:
+
+```bash
+uv sync
+uv run uvicorn src.api.main:app --port 8000
+```
+
+Open http://localhost:8000 for the record page (click to record, or upload an audio file).
+`GET /health` shows the active speech model, `POST /api/stt` returns the transcript JSON.
+
+- The speech model (`gcoli/whisper-large-v3-swiss-german-mit`, MIT) downloads on the first start.
+  To use a local copy: `STT_MODEL=/path/to/model uv run uvicorn src.api.main:app --port 8000`.
+  All settings: `src/stt/config.py`.
+- Apple Silicon runs it on the GPU with MLX (about 2 s per question). Other machines use
+  faster-whisper; on CPU that takes about 15 s, so use an NVIDIA GPU for live use.
+- Docker: `docker build -t css-voicebot . && docker run -p 8000:8000 css-voicebot` (CPU or
+  NVIDIA GPU; Docker on macOS cannot use the Apple GPU, so run natively there).
+- Tests: `uv run pytest`; on the 10 test audios: `uv run pytest -m model -s`.
+
 ## License
 
 All Hack Apertus projects are open-sourced. Please check our Terms & Conditions for specific licensing details (6. What you build is open source): https://hackapertus.ch/terms-and-conditions
