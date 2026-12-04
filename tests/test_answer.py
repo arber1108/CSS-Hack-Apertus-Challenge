@@ -1,0 +1,143 @@
+"""Answer pipeline (src/answer.py) with a fake Apertus: order of the pre-checks, calculator, fallback."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from src.answer import calculation_table, calculator_inputs, parse_json, respond
+from src.guardrails import failed
+from src.safe_templates import TEMPLATES
+
+
+def router(label: str, abstain: bool = False):
+    calls = []
+
+    def fake(text, history=None):
+        calls.append(text)
+        return SimpleNamespace(label=label, abstain=abstain, confidence=0.9)
+
+    fake.calls = calls
+    return fake
+
+
+def llm(calc: dict | None = None, *answers: dict):
+    """Fake model: the fast call returns `calc`, the answer calls return `answers` in turn."""
+    seen = {"calc": 0, "answer": []}
+
+    def call(messages, schema, fast):
+        if fast:
+            seen["calc"] += 1
+            return calc or {"needs_calculation": False, "bill": None, "deductible": None}
+        seen["answer"].append(messages[-1]["content"])
+        return answers[min(len(seen["answer"]), len(answers)) - 1]
+
+    call.seen = seen
+    return call
+
+
+GOOD_T2 = {
+    "answer_text": (
+        "Zuerst zahlen Sie die Franchise von CHF 300. Vom Rest zahlen Sie 10 % Selbstbehalt, das sind CHF 70. "
+        "Sie zahlen also CHF 370, die Versicherung CHF 630."
+    ),
+    "sources": ["bag-kostenbeteiligung"],
+    "assumptions": ["Erwachsene Person, Kalenderjahr 2026"],
+    "uncertainty": "Vereinfachtes Beispiel, Ihre Abrechnung kann abweichen.",
+    "not_covered": False,
+}
+T2 = "Meine Franchise ist dreihundert Franken und die Rechnung eintausend Franken. Wie viel zahle ich?"
+CALC_T2 = {"needs_calculation": True, "bill": 1000, "deductible": 300, "deductible_used": None, "copay_used": None}
+
+
+def test_calculation_answer_end_to_end():
+    fake = llm(CALC_T2, GOOD_T2)
+    record = respond(T2, "de-CH-BS", llm=fake, router=router("answer"))
+    answer = record["answer"]
+    assert answer["route"] == "calculate"
+    assert [s["chf"] for s in answer["calculation"]] == [300, 70, 370, 630]
+    assert answer["sources"][0]["url"].startswith("https://www.bag.admin.ch")
+    assert record["calculator_output"]["insured_pays"] == "370.00"
+    assert "370.00" in fake.seen["answer"][0]  # the calculator result is in the prompt
+    assert failed(answer) == []
+
+
+def test_invented_amount_regenerates_then_template():
+    bad = {**GOOD_T2, "answer_text": "Sie zahlen CHF 999 selbst."}
+    fake = llm(CALC_T2, bad, bad)
+    answer = respond(T2, "de", llm=fake, router=router("answer"))["answer"]
+    assert len(fake.seen["answer"]) == 2 and "C-NUM" in fake.seen["answer"][1]
+    assert answer["route"] == "handover" and answer["answer_text"] == TEMPLATES["handover"]["de"]
+
+
+def test_not_covered_gives_handover_template():
+    answer = respond("Wie hoch ist der Spitalbeitrag in Liechtenstein?", "de",
+                     llm=llm(None, {"answer_text": "", "sources": [], "not_covered": True}), router=router("answer"))["answer"]
+    assert answer["route"] == "handover" and "no_source" in answer["not_sure_reasons"]
+
+
+def test_guessed_calculator_input_asks_back():
+    guessed = {"needs_calculation": True, "bill": 1000, "deductible": 300}
+    answer = respond("Wie viel zahle ich bei meiner Arztrechnung?", "de", llm=llm(guessed), router=router("answer"))["answer"]
+    assert answer["route"] == "clarify" and answer["answer_text"] == TEMPLATES["clarify_amounts"]["de"]
+
+
+def test_invalid_franchise_asks_back():
+    calc = {"needs_calculation": True, "bill": 800, "deductible": 350}
+    text = "Meine Franchise ist 350 Franken und die Rechnung 800 Franken. Was zahle ich?"
+    record = respond(text, "de", llm=llm(calc), router=router("answer"))
+    assert record["answer"]["route"] == "clarify" and "error" in record["calculator_output"]
+
+
+@pytest.mark.parametrize("text, route_", [
+    ("Ich han Brustschmerze und chum fasch kei Luft.", "medical_referral"),
+    ("Wie viel zahle ich? Mini AHV-Nummer isch 756.1234.5678.97.", "handover"),
+    ("Was kostet die Zusatzversicherung?", "handover"),
+])
+def test_pre_checks_answer_without_model(text, route_):
+    fake_router = router("answer")
+    answer = respond(text, "de", llm=llm(), router=fake_router)["answer"]
+    assert answer["route"] == route_ and fake_router.calls == []
+    assert failed(answer) == [], failed(answer)
+
+
+def test_router_clarify_and_abstain_use_fixed_wording():
+    assert respond("Rechnig?", "de", llm=llm(), router=router("clarify"))["answer"]["route"] == "clarify"
+    answer = respond("äh … Franchise … zwöi", "de", llm=llm(), router=router("answer", abstain=True))["answer"]
+    assert answer["answer_text"] == TEMPLATES["clarify_unclear"]["de"]
+
+
+def test_decline_gets_the_no_recommendation_brief():
+    reply = {
+        "answer_text": (
+            "Welche Franchise für Sie passt, kann ich Ihnen nicht empfehlen. Wichtig sind zum Beispiel Ihre "
+            "erwarteten Arztkosten und der Unterschied bei der Prämie. Den Franchisenrechner finden Sie auf "
+            "priminfo.admin.ch."
+        ),
+        "sources": ["priminfo-franchise-faktoren"],
+        "not_covered": False,
+    }
+    fake = llm(None, reply)
+    answer = respond("Welche Franchise würdet ihr mir empfehlen?", "de-CH-VS", llm=fake, router=router("decline"))["answer"]
+    assert answer["route"] == "recommendation_redirect"
+    assert "cannot recommend" in fake.seen["answer"][0]
+    assert failed(answer) == [], failed(answer)
+
+
+def test_french_text_overrides_ui_language():
+    reply = {"answer_text": "La quote-part de 10 % s'applique seulement au montant au-dessus de la franchise.",
+             "sources": ["bag-fr-participation-aux-couts"], "not_covered": False}
+    answer = respond("Est-ce que les dix pour cent s'appliquent à la facture entière ?", "de",
+                     llm=llm(None, reply), router=router("answer"))["answer"]
+    assert answer["language"] == "fr" and failed(answer) == [], failed(answer)
+
+
+def test_parse_json_and_table():
+    assert parse_json('```json\n{"a": 1}\n```') == {"a": 1}
+    assert parse_json("kein json") == {}
+    table = calculation_table({"deductible_part": "300.00", "copay_part": "70.00", "insured_pays": "370.00",
+                               "insurer_pays": "630.00"}, "fr")
+    assert table[0] == {"step": "Franchise", "chf": 300} and table[3]["step"] == "Assurance"
+
+
+def test_calculator_inputs_none_when_no_calculation():
+    assert calculator_inputs("Was ist eine Franchise?", llm()) is None

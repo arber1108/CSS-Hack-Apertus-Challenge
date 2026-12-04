@@ -33,6 +33,7 @@ from enum import Enum
 from pathlib import Path
 
 from src.safe_templates import CONTACT_SOURCES, HANDOVER_CONTACT, HANDOVER_SUMMARY, base_language, template
+from src.sources import cite
 
 INDEX_FILE = Path(__file__).parent / "knowledge" / "index.json"
 CORRECTNESS_PROMPT_FILE = Path(__file__).parent / "prompts" / "answer_correctness.md"
@@ -154,5 +155,4 @@ def safe_reply(verdict: Verdict, language: str | None) -> dict:
 
 def _contact_source(lang: str) -> dict:
     wanted = dict(zip(("de", "fr", "it"), CONTACT_SOURCES))[lang]
-    entry = next(e for e in json.loads(INDEX_FILE.read_text(encoding="utf-8")) if e["id"] == wanted)
-    return {"id": entry["id"], "title": entry["title"], "url": entry["url"]}
+    return cite([wanted], INDEX_FILE)[0]

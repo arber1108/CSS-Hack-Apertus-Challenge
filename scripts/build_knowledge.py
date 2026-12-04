@@ -173,6 +173,28 @@ CURATED: list[dict[str, str]] = [
         "topic": "CSS contatto e consulenza medica (Frage 10)",
         "curated": True,
     },
+    # CSS-28: emergency number 144, when to call it (guardrail G2)
+    {
+        "id": "notfall-144",
+        "url": "https://www.ch.ch/de/sicherheit-und-recht/gefahren-und-notfalle/",
+        "lang": "de",
+        "topic": "Notfall: Sanitätsnotruf 144, wann anrufen (G2)",
+        "curated": True,
+    },
+    {
+        "id": "notfall-fr-144",
+        "url": "https://www.ch.ch/fr/securite-et-droit/dangers-et-urgences/",
+        "lang": "fr",
+        "topic": "Urgence : ambulance 144, quand appeler (G2)",
+        "curated": True,
+    },
+    {
+        "id": "notfall-it-144",
+        "url": "https://www.ch.ch/it/sicurezza-e-diritto/pericoli-in-svizzera/",
+        "lang": "it",
+        "topic": "Emergenza: ambulanza 144 (G2)",
+        "curated": True,
+    },
 ]
 
 

@@ -22,13 +22,22 @@ export interface SttResult {
   latency_ms: number;
 }
 
-/** What the bot shows for one turn. Stage 2 will add sources, calculation and behaviour. */
+/** One source under an answer (CSS-37, guardrails G3). `url` is null for repo-file sources. */
+export interface SourceRef {
+  id?: string;
+  title: string;
+  url: string | null;
+}
+
+/** What the bot shows for one turn. Stage 2 will add calculation and behaviour. */
 export interface BotReply {
   /** Text of the bot bubble. */
   text: string;
   /** What the bot understood the user said (shown in the user's bubble for voice input). */
   transcript?: string;
   amountsChf?: number[];
+  /** Sources of the answer, shown small under the bubble (CSS-37). */
+  sources?: SourceRef[];
   personalDataDetected?: boolean;
   needsRepeat?: boolean;
   /** Small technical line under the bubble, e.g. model and latency. */

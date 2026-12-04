@@ -86,7 +86,7 @@ Out of scope for the calculator, and the answer must say so when relevant: child
     { "step": "Versicherung", "chf": 630 }
   ],
   "assumptions": ["Erwachsene Person", "Franchise noch nicht ausgeschöpft", "Leistung gedeckt"],
-  "sources": [{ "title": "BAG: Kostenbeteiligung", "url": "https://..." }],
+  "sources": [{ "id": "bag-kostenbeteiligung", "title": "BAG: Kostenbeteiligung", "url": "https://...", "retrieved_at": "2026-12-04" }],
   "uncertainty": "Vereinfachtes Beispiel, Ihre Abrechnung kann abweichen.",
   "handover": null,
   "guardrails_triggered": []

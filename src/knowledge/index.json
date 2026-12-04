@@ -246,5 +246,38 @@
     "format": "browser",
     "note": "Curated from three official CSS pages in French, checked on 2026-12-04: contact (url above), question sur des factures (https://www.css.ch/fr/clients-prives/vite-regle/demander-aide/question-facture.html) and conseil médical (https://www.css.ch/fr/clients-prives/ma-sante/conseil/conseil-medical-24h.html). Numbers are identical to the German pages. Teasers and app store links left out.",
     "file": "css-fr-contact.md"
+  },
+  {
+    "id": "notfall-144",
+    "title": "Notfall: Sanitätsnotruf 144 und weitere Notfallnummern der Schweiz",
+    "url": "https://www.ch.ch/de/sicherheit-und-recht/gefahren-und-notfalle/",
+    "lang": "de",
+    "topic": "Medizinischer Notfall: Sanitätsnotruf 144, wann anrufen, was sagen (G2, medical_referral)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated from three official public pages, checked on 2026-12-04: federal portal ch.ch (url above, list of Swiss emergency numbers), City of Zurich (https://www.stadt-zuerich.ch/de/stadtleben/notfall/notrufe/notruf-144.html, when to call 144) and Canton of Basel-Stadt (https://www.bs.ch/themen/sicherheit-und-demokratie/im-notfall/notruf-117-notruf-118-notruf-144, what to say). Short quotes, the rest summarised close to the original. The CSS telemedicine line is in css-kontakt-medizinischer-rat.",
+    "file": "notfall-144.md"
+  },
+  {
+    "id": "notfall-fr-144",
+    "title": "Urgence : ambulance 144 et autres numéros d'urgence en Suisse",
+    "url": "https://www.ch.ch/fr/securite-et-droit/dangers-et-urgences/",
+    "lang": "fr",
+    "topic": "Urgence médicale : ambulance 144, quand appeler, ce qu'on vous demande (G2, medical_referral)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated from two official public pages, checked on 2026-12-04: federal portal ch.ch (url above, list of Swiss emergency numbers) and CHUV, Centre hospitalier universitaire vaudois (https://www.chuv.ch/fr/144/appeler-le-144, when to call 144 and what is asked). Short quotes, the rest summarised close to the original. The CSS telemedicine line is in css-fr-contact.",
+    "file": "notfall-fr-144.md"
+  },
+  {
+    "id": "notfall-it-144",
+    "title": "Emergenza: ambulanza 144 e altri numeri d'emergenza in Svizzera",
+    "url": "https://www.ch.ch/it/sicurezza-e-diritto/pericoli-in-svizzera/",
+    "lang": "it",
+    "topic": "Emergenza medica: ambulanza 144, cosa dire (G2, medical_referral)",
+    "retrieved_at": "2026-12-04",
+    "format": "browser",
+    "note": "Curated from two official public pages, checked on 2026-12-04: federal portal ch.ch (url above, list of Swiss emergency numbers) and Canton of Basel-Stadt in Italian (https://www.bs.ch/it/node/13887, what to say). Summarised close to the original. The CSS telemedicine line is in css-it-contatto.",
+    "file": "notfall-it-144.md"
   }
 ]

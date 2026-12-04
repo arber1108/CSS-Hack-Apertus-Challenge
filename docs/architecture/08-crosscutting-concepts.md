@@ -33,6 +33,9 @@ of failed post-checks and an optional fact-check verdict, and returns either the
 template from `src/safe_templates.py`. The answer prompt (`src/prompts/answer_correctness.md`)
 ranks correctness over completeness over friendliness and lets the model return
 `not_covered` instead of guessing. The eval reports correctness per test case (`docs/eval.md`).
+Out-of-scope topics (supplementary and accident insurance, premiums, coverage of a single
+treatment, own bill status, contract, legal and tax) are caught by a keyword check in
+`src/out_of_scope.py` (CSS-34), because the router has no out-of-scope label.
 
 ## 8.3 Safety measures
 
@@ -74,7 +77,7 @@ and the mentor's answer on test case 10.
 
 | Asset | Version | Role (dev / runtime) | Licence | Where it runs |
 | --- | --- | --- | --- | --- |
-| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4) and fast option | **TODO** | CSCS, through the Keera Gateway |
+| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option | **TODO** | CSCS, through the Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
 | **TODO** | | | | |
@@ -149,7 +152,18 @@ location are fixed when it is, and recorded here.
 > the expected behaviour is one of answer / clarify / refuse / refer. Record the
 > numbers in the technical report and the method here.
 
-**TODO**
+**TODO:** method for the 10 audio cases (V1–V6, see [eval.md](../eval.md)).
+
+**Guardrail checks and per-rule scoring (CSS-44).** Every draft answer runs through twelve
+machine checks in `src/guardrails.py` before it is shown (output check, flow step 7): C-REC
+(recommendation), C-MED (medical advice, emergency wording), C-SRC (cited IDs exist, were
+retrieved, URL matches), C-NUM (every amount from the calculator, a cited source or the caller),
+C-ASM (assumptions on calculations), C-PII (no personal data or caller name), C-BIND (no binding
+promise), C-NEXT (refusals give a next step), C-HAND (referral with contact and summary, nothing
+"forwarded"), C-CLAR (exactly one targeted question), C-LANG (answer language = caller language),
+C-LEN (≤ 6 sentences, ≤ 120 words). One failure → one regeneration with the failed checks named;
+a second failure → fixed template via the certainty gate. The eval (`src/guardrail_eval.py`) scores
+each case of T1–T10 and A1–A25 per rule ID and reports a pass rate for G1 to G14 next to V1–V6.
 
 ---
 

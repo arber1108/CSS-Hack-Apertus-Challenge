@@ -23,6 +23,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from pydantic import BaseModel, Field
+
+from src import answer as answer_pipeline
+from src.router import RouterError
 from src.stt import AudioError, Settings, SttResult, SttService
 from src.stt.backends import load_backend
 
@@ -109,3 +113,26 @@ def speech_to_text(request: Request, audio: UploadFile = File(...)) -> SttResult
     except Exception:
         log.exception("STT failed")  # no audio or transcript in logs
         raise _error(503, "stt_unavailable") from None
+
+
+class AnswerRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    lang: str | None = None  # UI language or detected dialect; the text's own language wins
+    history: list[dict[str, str]] | None = None  # earlier turns, [{"role": "user"|"assistant", "content": ...}]
+
+
+@app.post("/api/answer")
+def answer(body: AnswerRequest) -> dict:
+    """Stage 2 for one text turn (src/answer.py): answer JSON of stage-2 §6 with sources and checks.
+
+    No transcript in the logs (guardrails.md G6, until CSS-30 decides).
+    """
+    try:
+        record = answer_pipeline.respond(body.text, body.lang, body.history)
+    except RouterError:
+        log.exception("answer failed")
+        raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
+    result = record["answer"]
+    log.info("answer route=%s checks_failed=%s", result.get("route"),
+             [c["id"] for c in result.get("checks", []) if not c["passed"]])
+    return result

@@ -74,7 +74,9 @@ deployed. The live demo runs natively on a Mac with MLX (AD3), not from the imag
 
 `test` and the image jobs run in parallel. The smoke test (`.github/smoke-test.sh`) starts the
 container with the `compose.yaml` hardening, checks it is not root and waits up to 120 s for
-`GET /health` to return `status: ok`; no `LLM_*` values, no transcription.
+`GET /health` to return `status: ok`; no `LLM_*` values, no transcription. CI needs no secrets
+besides `GITHUB_TOKEN` and calls no model service: tests marked `model` are skipped, and no
+test calls Apertus. `test` installs ffmpeg from apt, as the `Dockerfile` does.
 
 **Security.** Workflow default permission `contents: read`; only `publish` gets
 `packages: write`, and it runs only on a push to `main`, so pull requests (and forks) never
