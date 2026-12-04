@@ -52,6 +52,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   (preview first: `uv run --with httpx --with trafilatura --with pypdf python -m manual_tests.knowledge_sources`)
 - Rebuild the knowledge base: `uv run scripts/build_knowledge.py`
 - Inspect it: `python src/knowledge_base.py`
+- Hybrid search index (BM25 + bge-m3, CSS-50): `uv run --group search python -m src.retrieval build`, then `... search "<question>"`; index goes to `.search_index/` (not committed); `--bm25-only` skips the model download
 
 ## Where things are
 

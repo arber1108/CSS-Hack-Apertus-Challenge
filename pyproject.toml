@@ -29,6 +29,11 @@ dev = [
     "pypdf>=4",
 ]
 
+# Hybrid search (CSS-50): only needed to build the index and to embed queries (bge-m3, open weights).
+search = [
+    "sentence-transformers>=3",
+]
+
 [tool.uv]
 package = false
 
