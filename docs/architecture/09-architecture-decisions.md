@@ -11,6 +11,7 @@
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
 | AD4 | Input flow: one deterministic guardrail (medical emergency), Apertus 8B once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | accepted | 2026-12-04 | Fast and testable, only Apertus at runtime; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor) |
 | AD5 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch (8B or 70B) | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; the 8B / 70B choice is made by measurement (CSS-26, open); thresholds are first guesses until tuned (CSS-21) |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -117,6 +118,24 @@
   accuracy is not enough, so few-shot examples are needed. The decision to
   allow personal data conflicts with hard rule 4 in `AGENTS.md` and with test case 10, which
   expects a handover; this is an open point in [flow.md](../flow.md) to confirm with the CSS mentor.
+
+## AD6 — Router as a self-contained module with a config switch
+
+- **Context:** the router (AD4) must be easy to add to the main app (Angular SPA, Java backend,
+  Python for ML) and its model must be comparable: the 8B is fast but weaker, the 70B better with
+  nuance but slower ([CSS-26](https://linear.app/css-hack-apertus-challange/issue/CSS-26)).
+- **Options considered:** *router logic inside the answer pipeline* (hard to test, hard to move);
+  *Python function only* (the Java backend cannot call it); *separate microservice only* (extra
+  deployment for a hackathon). 
+- **Decision:** a Python package `src/router/` with the function `route(text, history)` returning
+  label, probabilities, confidence and an abstain flag, plus a thin FastAPI `APIRouter` for the Java
+  backend (`POST /api/route`). Prompt and few-shots in `prompt.json`, settings from environment
+  variables, HTTP call injectable for tests. Probabilities come from the first-token logprobs
+  (labels split into tokens); below `ROUTER_MIN_CONFIDENCE` or `ROUTER_MIN_MARGIN` the label becomes
+  `clarify`, except `emergency`, which is never downgraded. The demo page only consumes the endpoint.
+- **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
+  the model needs `ROUTER_MODEL` only. Router accuracy and latency of 8B and 70B are to be measured
+  ([router-evaluation.md](../router-evaluation.md)); until then the 8B stays the router as in AD4.
 
 ## AD5 — **TODO**
 

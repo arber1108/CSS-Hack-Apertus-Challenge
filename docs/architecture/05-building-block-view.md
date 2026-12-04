@@ -12,6 +12,7 @@
 
 | Building block | Responsibility | Interfaces | Source |
 | --- | --- | --- | --- |
+| **Router** | One Apertus call sorts a turn into `answer`, `clarify`, `decline`, `emergency`, with probabilities and a fallback to `clarify` when unsure. Self-contained, configured by environment variables, model switch 8B / 70B by `ROUTER_MODEL` | Python `route(text, history) -> RouterResult`; HTTP `POST /api/route` (for the Java backend); demo page `GET /router` | `src/router/` ([router.md](../router.md)) |
 | **TODO** | | | `src/...` |
 
 ## 5.2 Level 2

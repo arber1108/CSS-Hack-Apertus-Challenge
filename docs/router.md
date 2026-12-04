@@ -1,0 +1,128 @@
+# Router: how to use and integrate it
+
+The router sorts one customer turn into `answer`, `clarify`, `decline` or `emergency` with one
+call to Apertus. It is a self-contained package (`src/router/`) with no dependency on the rest of
+the app, so the main app only calls `route(...)` or the HTTP endpoint. Why and where it sits in the
+flow: [flow.md](flow.md#router-call-tested-on-the-gateway-4-dec-2026), [arc42 AD4 and AD6](architecture/09-architecture-decisions.md).
+Measurements: [router-evaluation.md](router-evaluation.md).
+
+| Label | Meaning | Next step in the flow |
+|---|---|---|
+| `answer` | Clear question, can be answered or calculated with sources | RAG, calculator, Apertus 70B |
+| `clarify` | Information is missing, or the router was unsure (`abstain`) | Apertus phrases a clarifying question |
+| `decline` | Wants a personal recommendation (deductible, model, insurer) | Neutral factors and a next step, no recommendation |
+| `emergency` | Medical emergency or medical question | Pointer to CSS medical advice, doctor, 144 |
+
+The deterministic medical-emergency rule (input guardrail) runs **before** the router; the router
+label `emergency` is the safety net behind it.
+
+## Python interface
+
+```python
+from src.router import route
+
+result = route("Welche Franchise söll ich näh?", history=[
+    {"role": "user", "content": "..."}, {"role": "assistant", "content": "..."},   # optional
+])
+result.label          # "decline"   final label; "clarify" when the router abstained
+result.raw_label      # what the model chose before the confidence check
+result.probabilities  # {"answer": 0.01, "clarify": 0.02, "decline": 0.96, "emergency": 0.01}
+result.confidence     # probability of raw_label
+result.margin         # gap to the second most likely label
+result.abstain        # True: unsure, label is "clarify"
+result.reason         # None | "low_confidence" | "small_margin" | "no_logprobs"
+result.to_dict()      # the same as JSON
+```
+
+`route` raises `RouterError` when the model cannot be reached or is misconfigured; the caller
+decides how to degrade (suggestion: treat as `clarify`). `ValueError` for empty text.
+`emergency` is never downgraded to `clarify`, because a wrong medical pointer is cheap and a
+missed emergency is not.
+
+## HTTP interface (for the Java backend)
+
+```
+POST /api/route
+{"text": "Welche Franchise söll ich näh?", "history": [{"role": "user", "content": "..."}]}
+```
+
+```json
+{"label": "decline", "raw_label": "decline",
+ "probabilities": {"answer": 0.0, "clarify": 0.051, "decline": 0.949, "emergency": 0.0},
+ "confidence": 0.949, "margin": 0.898, "abstain": false, "reason": null,
+ "model": "apertus-v1-5-8b", "latency_ms": 156,
+ "thresholds": {"min_confidence": 0.6, "min_margin": 0.3}}
+```
+
+`history` is optional (roles `user` and `assistant`, at most 40 turns, the last
+`ROUTER_HISTORY_TURNS` are used). Errors: `422` invalid input, `502` model unreachable or
+misconfigured (`detail.code` = `router_unavailable`). `GET /api/route/info` returns labels, model
+and thresholds (never the key). The OpenAPI schema is at `/docs`.
+
+Java (11+, no library needed besides a JSON mapper):
+
+```java
+var request = HttpRequest.newBuilder(URI.create("http://localhost:8001/api/route"))
+    .header("Content-Type", "application/json")
+    .POST(HttpRequest.BodyPublishers.ofString(
+        mapper.writeValueAsString(Map.of("text", customerText))))
+    .build();
+var body = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).body();
+String label = mapper.readTree(body).get("label").asText();
+```
+
+## Add it to the main app
+
+Two lines in `src/api/main.py` (not done here, so the STT owner's file stays untouched):
+
+```python
+from src.router.api import router_api
+app.include_router(router_api)
+```
+
+or run it as its own small service (starts instantly, no STT model):
+`uv run uvicorn src.router.app:app --port 8001`.
+
+## Configuration (environment variables, `.env`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LLM_BASE_URL` | none, required | Gateway endpoint, shared with the app |
+| `LLM_API_KEY` | none | Team key |
+| `ROUTER_MODEL` | `LLM_NAME_FAST` | **Switch between 8B and 70B here**, e.g. `ROUTER_MODEL=apertus-v1-5-70b`; no code change |
+| `ROUTER_MIN_CONFIDENCE` | `0.6` | Top label below this probability: ask back |
+| `ROUTER_MIN_MARGIN` | `0.3` | Top two labels closer than this: ask back |
+| `ROUTER_TIMEOUT_S` | `20` | Timeout of one call |
+| `ROUTER_HISTORY_TURNS` | `6` | Turns of history shown to the router |
+
+The thresholds are first guesses until [router-evaluation.md](router-evaluation.md) has a tuned
+value. The prompt (label descriptions, rules, few-shots) is in `src/router/prompt.json`, not in code.
+
+## How it works
+
+One chat completion per turn: system prompt with the label descriptions, few-shot turns, then the
+customer text (with the last turns of history). `temperature` 0, `max_tokens` 5,
+`structured_outputs: {"choice": [...]}` (the gateway runs vLLM 0.23; `guided_choice` is ignored),
+`logprobs` on. The labels split into several tokens, so the probability per label is read from the
+first generated token (`clar` vs `dec`) and renormalised over the four labels. If the top label is
+below `ROUTER_MIN_CONFIDENCE` or too close to the second, the label becomes `clarify` and `abstain`
+is true.
+
+## Try it
+
+- Demo page (CSS-22): `uv run uvicorn src.router.app:app --port 8001`, open http://localhost:8001/router.
+  Example buttons per label, probability bars, a note when the fallback fired. Plain HTML/JS that
+  only calls `/api/route`. Needs `LLM_BASE_URL` and `LLM_API_KEY` in `.env`.
+- Manual test page: `uv run python -m manual_tests.router`.
+- Tests (no network): `uv run pytest tests/test_router.py tests/test_router_data.py`.
+- Measure: `uv run python -m src.router.evaluation --split heldout --models apertus-v1-5-8b,apertus-v1-5-70b`.
+
+## Open points
+
+- **Case 10 label.** Linear CSS-20 lists test case 10 (insurance number and bill lookup) as
+  `emergency`. The team decision is that people are involved only in a medical emergency, and the
+  flow routes `emergency` to the medical pointer, which does not fit case 10. The example file keeps
+  the ticket's label (marked in `note`), case 10 is held out of the prompt. Decide with the CSS
+  mentor, then change one label in `data/router/examples.jsonl` (or add a fifth label).
+- `emergency` also covers medical questions (what to take for fever), because the flow answers
+  those with the same pointer and gives no medical advice.

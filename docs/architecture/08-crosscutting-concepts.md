@@ -70,6 +70,9 @@ read from a `.env` file in the repo root.
 | `LLM_API_KEY` | secret, never in the repo | template | Team key for the gateway |
 | `LLM_NAME` | `apertus-v1-5-70b` | template | Default model |
 | `LLM_NAME_FAST` | `apertus-v1-5-8b` | added by us | Fast model, for the 8B / 70B comparison in the evaluation |
+| `ROUTER_MODEL` | falls back to `LLM_NAME_FAST` | added by us | Router model; set `apertus-v1-5-70b` to switch (AD6) |
+| `ROUTER_MIN_CONFIDENCE`, `ROUTER_MIN_MARGIN` | `0.6`, `0.3` | added by us | Below these the router asks back; first guesses until tuned ([router-evaluation.md](../router-evaluation.md)) |
+| `ROUTER_TIMEOUT_S`, `ROUTER_HISTORY_TURNS` | `20`, `6` | added by us | Timeout of one router call; turns of history shown to it |
 
 - **Loading.** A Python process calls `load_dotenv()` (python-dotenv) once at
   startup. A container gets the same file through `env_file: .env`. A variable
