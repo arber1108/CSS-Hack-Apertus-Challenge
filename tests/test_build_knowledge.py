@@ -1,0 +1,181 @@
+"""scripts/build_knowledge.py and scripts/knowledge_urls.txt, without network access."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts import build_knowledge as bk
+
+KNOWLEDGE = Path("src/knowledge")
+
+ARTICLE = (
+    "Die Franchise ist der feste Betrag, den Versicherte pro Kalenderjahr selbst bezahlen. "
+    "Danach zahlen sie zehn Prozent Selbstbehalt bis zum Höchstbetrag von 700 Franken. "
+) * 6
+HTML = f"""<html><head><title>Testseite Franchise</title></head><body>
+<nav>Menu Home Kontakt</nav><main><article><h1>Testseite Franchise</h1><p>{ARTICLE}</p></article></main>
+<footer>Footer Impressum</footer></body></html>"""
+
+
+class FakeResponse:
+    def __init__(self, text: str) -> None:
+        self.text, self.content = text, text.encode()
+        self.headers = {"content-type": "text/html; charset=utf-8"}
+
+    def raise_for_status(self) -> None:
+        pass
+
+
+class FakeClient:
+    def __init__(self) -> None:
+        self.urls: list[str] = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        pass
+
+    def get(self, url: str) -> FakeResponse:
+        self.urls.append(url)
+        return FakeResponse(HTML)
+
+
+def read_front_matter(path: Path) -> tuple[dict, str]:
+    raw = path.read_text(encoding="utf-8")
+    head, body = raw.removeprefix("---\n").split("\n---\n", 1)
+    fields = {k: json.loads(v) for k, _, v in (line.partition(": ") for line in head.splitlines())}
+    return fields, body
+
+
+# --- the real list ----------------------------------------------------------------------
+
+def test_url_list_parses_and_is_consistent():
+    sources = bk.load_url_list()
+    ids = [s["id"] for s in sources]
+    assert len(ids) == len(set(ids)), "duplicate id in knowledge_urls.txt"
+    assert not set(ids) & {c["id"] for c in bk.CURATED}, "a hand-curated id is in knowledge_urls.txt"
+    for s in sources:
+        assert s["lang"] in {"de", "fr", "it"} and s["url"].startswith("https://") and s["topic"]
+
+
+def test_every_fetched_file_is_listed_and_curated_files_exist():
+    listed = {s["id"] for s in bk.load_url_list()}
+    for path in KNOWLEDGE.glob("*.md"):
+        fields, _ = read_front_matter(path)
+        if fields.get("format") in {"html", "pdf"}:
+            assert path.stem in listed, f"{path.name} was fetched by the script but is not in knowledge_urls.txt"
+    for c in bk.CURATED:
+        assert (KNOWLEDGE / f"{c['id']}.md").exists(), f"curated file {c['id']}.md missing"
+
+
+@pytest.mark.parametrize(
+    "path", [p for p in sorted(KNOWLEDGE.glob("*.md")) if read_front_matter(p)[0].get("format") in {"html", "pdf"}],
+    ids=lambda p: p.stem,
+)
+def test_render_reproduces_existing_files(path):
+    """Same front matter and layout as the files already in src/knowledge/."""
+    fields, body = read_front_matter(path)
+    text = body.removeprefix("\n")
+    heading = f"# {fields['title']}\n\n"
+    if text.startswith(heading) and not text[len(heading):].startswith("# "):
+        text = text[len(heading):]
+    assert bk.render(fields, text.removesuffix("\n")) == path.read_text(encoding="utf-8")
+
+
+# --- parsing ------------------------------------------------------------------------------
+
+def test_load_url_list_format(tmp_path):
+    f = tmp_path / "urls.txt"
+    f.write_text("# comment\n\nnew-page  fr  https://example.org/a  Sujet avec espaces (Frage 3)\n"
+                 "no-topic de https://example.org/b\n", encoding="utf-8")
+    assert bk.load_url_list(f) == [
+        {"id": "new-page", "lang": "fr", "url": "https://example.org/a", "topic": "Sujet avec espaces (Frage 3)"},
+        {"id": "no-topic", "lang": "de", "url": "https://example.org/b", "topic": ""},
+    ]
+
+
+@pytest.mark.parametrize("line", ["x en https://example.org/a t", "x de example.org t", "just-an-id"])
+def test_load_url_list_rejects_bad_lines(tmp_path, line):
+    f = tmp_path / "urls.txt"
+    f.write_text(line + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="urls.txt:1"):
+        bk.load_url_list(f)
+
+
+# --- the build run ----------------------------------------------------------------------
+
+@pytest.fixture
+def sandbox(tmp_path, monkeypatch):
+    """Empty knowledge folder with one curated file, a URL list and a fake HTTP client."""
+    out = tmp_path / "knowledge"
+    out.mkdir()
+    curated = out / "hand-made.md"
+    curated.write_text('---\nid: "hand-made"\nurl: "https://example.org/c"\nlang: "de"\n'
+                       'format: "manual"\n---\n\n# Hand made\n', encoding="utf-8")
+    urls = tmp_path / "urls.txt"
+    urls.write_text("page-one de https://example.org/1 Thema eins\n", encoding="utf-8")
+    fake = FakeClient()
+    monkeypatch.setattr(bk, "OUT_DIR", out)
+    monkeypatch.setattr(bk, "URLS_FILE", urls)
+    monkeypatch.setattr(bk, "CURATED", [{"id": "hand-made", "url": "https://example.org/c", "lang": "de", "topic": "x"}])
+    monkeypatch.setattr(bk, "client", lambda: fake)
+    return out, urls, curated, fake
+
+
+def run(monkeypatch, *args: str) -> int:
+    monkeypatch.setattr(sys, "argv", ["build_knowledge.py", *args])
+    return bk.main()
+
+
+def test_new_fetches_only_new_sources_and_updates_index(sandbox, monkeypatch):
+    out, urls, curated, fake = sandbox
+    before = curated.read_text(encoding="utf-8")
+
+    assert run(monkeypatch, "--new") == 0
+    assert fake.urls == ["https://example.org/1"]
+    fields, body = read_front_matter(out / "page-one.md")
+    assert list(fields) == ["id", "title", "url", "lang", "topic", "retrieved_at", "format", "sha256"]
+    assert fields["url"] == "https://example.org/1" and fields["lang"] == "de" and fields["topic"] == "Thema eins"
+    assert "Selbstbehalt" in body and "Footer" not in body and "Menu" not in body
+    index = {e["id"]: e for e in json.loads((out / "index.json").read_text())}
+    assert index["page-one"]["file"] == "page-one.md"
+    assert set(index) == {"page-one"}  # --new does not touch the curated entry
+
+    # second source added: only that one is fetched, the first stays as it is
+    urls.write_text(urls.read_text() + "page-two fr https://example.org/2 Thème deux\n", encoding="utf-8")
+    first = (out / "page-one.md").read_text(encoding="utf-8")
+    assert run(monkeypatch, "--new") == 0
+    assert fake.urls == ["https://example.org/1", "https://example.org/2"]
+    assert (out / "page-one.md").read_text(encoding="utf-8") == first
+    assert set(json.loads((out / "index.json").read_text())[i]["id"] for i in range(2)) == {"page-one", "page-two"}
+    assert curated.read_text(encoding="utf-8") == before
+
+
+def test_full_run_keeps_curated_files(sandbox, monkeypatch):
+    out, _, curated, fake = sandbox
+    before = curated.read_text(encoding="utf-8")
+    assert run(monkeypatch) == 0
+    assert "https://example.org/c" not in fake.urls
+    assert curated.read_text(encoding="utf-8") == before
+    index = {e["id"]: e for e in json.loads((out / "index.json").read_text())}
+    assert index["hand-made"]["format"] == "manual"
+
+
+def test_curated_id_in_list_is_refused(sandbox, monkeypatch):
+    _, urls, curated, fake = sandbox
+    urls.write_text("hand-made de https://example.org/c Thema\n", encoding="utf-8")
+    before = curated.read_text(encoding="utf-8")
+    assert run(monkeypatch, "--new") == 2
+    assert fake.urls == [] and curated.read_text(encoding="utf-8") == before
+
+
+def test_too_little_text_fails(sandbox, monkeypatch):
+    out, _, _, fake = sandbox
+    monkeypatch.setattr(fake, "get", lambda url: FakeResponse("<html><body><p>kurz</p></body></html>"))
+    assert run(monkeypatch, "--new") == 1
+    assert not (out / "page-one.md").exists()

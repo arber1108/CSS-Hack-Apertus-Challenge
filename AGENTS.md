@@ -38,6 +38,8 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Run the backend: `uv run uvicorn src.api.main:app --port 8000`, record page at http://localhost:8000
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
+- Add a knowledge source: one line in `scripts/knowledge_urls.txt`, then `uv run scripts/build_knowledge.py --new`
+  (preview first: `uv run --with httpx --with trafilatura --with pypdf python -m manual_tests.knowledge_sources`)
 - Rebuild the knowledge base: `uv run scripts/build_knowledge.py`
 - Inspect it: `python src/knowledge_base.py`
 
@@ -51,7 +53,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
-| `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from the source list |
+| `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
 | `manual_tests/` | One quick manual test page per feature: `uv run python -m manual_tests.<feature>` |
 | `data/` | CSS test audio, expected behaviour, synthetic bill |
 

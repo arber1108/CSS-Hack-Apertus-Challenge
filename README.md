@@ -126,6 +126,29 @@ Open http://localhost:8000 for the record page (click to record, or upload an au
   NVIDIA GPU; Docker on macOS cannot use the Apple GPU, so run natively there).
 - Tests: `uv run pytest`; on the 10 test audios: `uv run pytest -m model -s`.
 
+### Add a knowledge source
+
+The bot answers only from the Markdown files in `src/knowledge/`, each with its source URL.
+To add a page (one line `id lang url topic` in `scripts/knowledge_urls.txt`):
+
+```bash
+# 1. Optional: preview what a URL gives (opens a page in the browser, saves nothing)
+uv run --with httpx --with trafilatura --with pypdf python -m manual_tests.knowledge_sources
+
+# 2. Add the line to scripts/knowledge_urls.txt, for example:
+#    bag-wahlfranchisen-fr  fr  https://www.bag.admin.ch/fr/...  Franchises à option (Frage 7)
+
+# 3. Fetch only the new sources
+uv run scripts/build_knowledge.py --new
+
+# Other options: one source again, or all sources (refreshes retrieved_at)
+uv run scripts/build_knowledge.py --only bag-wahlfranchisen
+uv run scripts/build_knowledge.py
+```
+
+It writes `src/knowledge/<id>.md` in the same format as the existing files and updates
+`index.json`. Files cleaned by hand are never overwritten. Check the new file, then commit it.
+
 ## License
 
 All Hack Apertus projects are open-sourced. Please check our Terms & Conditions for specific licensing details (6. What you build is open source): https://hackapertus.ch/terms-and-conditions
