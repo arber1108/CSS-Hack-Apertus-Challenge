@@ -82,3 +82,15 @@ def test_sweep_reapplies_abstain_rule():
     assert _apply(records[0], 0.4, 0.0) == ("answer", False)
     rows = {(r["min_confidence"], r["min_margin"]): r for r in sweep_thresholds(records)}
     assert rows[(0.6, 0.0)]["accuracy"] == 1.0 and rows[(0.4, 0.0)]["accuracy"] == 0.0
+
+
+def test_case_4_french_regression():
+    """Reported 4 Dec: the French case 4 text (200 CHF bill, unknown remaining Franchise) came back as
+    `answer`. Expected `clarify`. Both versions are labelled, the clean one is a few-shot, and the
+    prompt names the rule. (The live check needs the gateway: eval --split tune.)"""
+    case4 = [r for r in ROWS if r["group"] == "case04"]
+    assert len(case4) == 2 and {r["label"] for r in case4} == {"clarify"}
+    assert any("Dois-je payer ces 200 francs" in r["text"] for r in case4)
+    prompt = load_prompt()
+    assert any(s["label"] == "clarify" and "200 francs" in s["text"] for s in prompt["few_shots"])
+    assert "noch offen" in prompt["system"] and "auch wenn ein Rechnungsbetrag genannt wird" in prompt["system"]
