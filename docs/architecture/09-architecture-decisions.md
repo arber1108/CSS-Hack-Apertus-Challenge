@@ -273,7 +273,8 @@
   The caller's text is only a query and is never indexed (CSS-52).
 - **Consequences:** the index (`.search_index/`, not committed) and the `search` dependency group
   must be present where the bot runs; without them it falls back silently and only logs a warning.
-  The Docker image has neither yet (open decision, CSS-55).
+  The Docker image downloads bge-m3 in its own stage and builds the index at image build time (offline);
+  the image grows by ~2.3 GB and each knowledge change needs a new image.
 
 ## AD12 — Spoken answers with Qwen3-TTS, Standard German / French / Italian only
 
