@@ -17,7 +17,8 @@ and hands over to a human when it cannot answer reliably.
    allowed (confirmed 4 Dec): Whisper for speech-to-text is fine (`docs/resources.md`, CSS clarifications).
 2. **No recommendations** on deductible, insurance model or insurer. Give the factors and a next step.
 3. **No medical advice.** Refer to the 24/7 medical advice line.
-4. **No personal data** accepted or stored (insurance number, bill details).
+4. **No personal data** accepted or stored (insurance number, bill details). The server stores no
+   conversation; logs keep only route, check results and latency (CSS-30, arc42 AD10).
 5. **All arithmetic in the Python calculator**, never in the LLM.
 6. **Every factual statement needs a source** from `src/knowledge/`. No source: say so and hand over.
 7. **The repo is public:** no keys, no internal CSS information, no real customer data.

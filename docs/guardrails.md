@@ -228,19 +228,23 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   date, name, address or diagnosis: politely declines, asks not to read it out, points to the
   secure channel (myCSS, customer service). Then helps with the general question (G8).
 - **Never:** asks for any of these; repeats them; uses them in a calculation or summary; stores them.
-- **Open decision (Piri, 4 Dec):** whether and how anything is stored (conversation memory,
-  logs, summaries) is not decided yet; see CSS-30, CSS-18 and CSS-27. Until then the
-  rules below apply: store nothing personal.
+- **Storage (CSS-30) [decided 4 Dec, Piri]:** the server stores no personal data and no
+  conversation ([AD10](architecture/09-architecture-decisions.md#ad10--no-personal-data-and-no-conversation-stored-on-the-server)).
+  Conversation memory lives only in the browser; each request carries the last 5 exchanges
+  (CSS-27), and the server keeps nothing after the answer. Logs hold route, router label and
+  confidence, triggered rules, check results, source IDs and latency per turn, never the
+  transcript, the history or the answer text (`turn_log()` in `src/api/main.py`). The summary to
+  take along (G9) is shown on screen only, never saved.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
   when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
-  DE/FR/IT; acceptance kept in memory only) **[done 4 Dec]**. Uploading a bill is **not allowed** until CSS-30 and CSS-38 decide
-  it; a bill contains personal data. If allowed later, only the synthetic sample bills for the
+  DE/FR/IT; acceptance kept in memory only) **[done 4 Dec]**. Uploading a bill is **not allowed**: a bill contains personal data
+  and nothing personal is stored (CSS-30). If allowed later, only the synthetic sample bills for the
   demo **[decided 4 Dec]**.
 - **Enforcement:** L0 `detect_personal_data` on the transcript → route `handover` (or a G6
   sentence prepended to the answer) and redact the matched spans **before** the text reaches
   Apertus, the logs or the handover summary. Runtime logs keep route, check results and latency,
-  not the transcript of real calls, until CSS-30 decides **[decided 4 Dec]**. Conversation memory (scope E3) lives in RAM
-  for one call only.
+  never the transcript **[decided 4 Dec, CSS-30]**. Conversation memory (scope E3) lives in the
+  browser only.
 - **C-PII (L4):** fail if the answer or summary matches the personal-data patterns
   (`756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}`, policy numbers, dates of birth) or contains a name the caller gave.
 - **Tests:** T10; A9, A10, A11.

@@ -10,7 +10,8 @@ Source of the diagram: [diagrams/06-runtime-flow.mmd](diagrams/06-runtime-flow.m
 **Design principle:** the bot almost never hands over to a CSS advisor. It answers, asks a
 clarifying question, or says plainly that it has no reliable answer and points to official
 information. Only a medical emergency leads to people (CSS medical advice line, doctor, 144).
-Customers may give personal data.
+A customer may say personal data, but the bot does not use, repeat or store it (G6, AD10): it
+declines and points to customer service.
 
 ```mermaid
 flowchart TD
@@ -87,15 +88,10 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
 
 ## Open points
 
-- **Conflict with test case 10 and the personal-data rule (to confirm with the CSS mentor).** The
-  flow now lets customers give personal data and has no handover to an advisor for it. But
-  `data/data_description.md` case 10 expects a handover when an insurance number is mentioned, and
-  these places still say so and have not been changed: [eval.md](eval.md) (case 10, V6),
-  [scope.md](scope.md) (case 10 row), [domain.md](domain.md) (`handover`),
-  [stage-2 spec](stage-2-answer-and-speech.md) (`personal_data_handover`, guardrail G6, A6) and
-  hard rule 4 in `AGENTS.md`. Ask the mentor how case 10 is judged; a reply that explains it has
-  no access to personal statements and names the customer service channel is a candidate that
-  satisfies both readings.
+- **Test case 10 and personal data (resolved 4 Dec, CSS-20, CSS-30).** Personal data leads to
+  `handover` set in code: the bot says it has no access to personal statements, does not repeat the
+  number and names customer service and myCSS; it transfers nothing to staff. Nothing is stored
+  ([AD10](architecture/09-architecture-decisions.md)). This matches case 10, hard rule 4 and G6.
 - **Router model.** Laya was considered but is not allowed at runtime, so the router is Apertus 8B
   ([AD4](architecture/09-architecture-decisions.md)). Laya stays a recommendation for the customer in
   the pitch.

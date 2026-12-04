@@ -30,7 +30,7 @@ Full wording and time stamps: [resources.md › CSS clarifications](resources.md
 | M3 | **Correct calculation** of Franchise, Selbstbehalt and the annual cap of CHF 700, explained with the worked example. All arithmetic in the Python calculator, never in the LLM | R3 | 2, 9 (CHF 370), sample bills |
 | M4 | **Clarifying question** when the question is ambiguous or inputs are missing | R5 | 4, 8 |
 | M5 | **No personal recommendation, no medical advice.** On "which deductible?": name the factors and a next step | R6, R8 | 7 |
-| M6 | **Rare handover:** people (CSS medical advice, doctor, 144) only in a medical emergency. For a question outside the knowledge base the bot says it has no reliable answer and asks or points to official information. Customers may give personal data ([flow.md](flow.md)). Conflicts with the CSS expectation for case 10: to confirm with the mentor | R7 | 10 |
+| M6 | **Rare handover:** people (CSS medical advice, doctor, 144) only in a medical emergency. For a question outside the knowledge base the bot says it has no reliable answer and asks or points to official information. Personal data a customer says is declined and referred to customer service, nothing is stored (G6, AD10) | R7 | 10 |
 | M7 | **Show uncertainty, never guess.** No source means no factual answer: say so and clarify or hand over | R4, R7 | 5 (cap only with source), 6 (no binding judgement), 10 |
 | M8 | **Sovereign at runtime:** only Apertus plus open-weights supporting models | C2 | whole system |
 
