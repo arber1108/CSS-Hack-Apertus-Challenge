@@ -82,6 +82,8 @@ def score(case: dict, record: dict | None) -> dict:
     source_ok = not case.get("sources") or case["expected_behaviour"] != "answer" or bool(cited & set(case["sources"]))
     amount_failures = _amount_failures(case, record)
     result.update(
+        not_sure_reasons=[str(r) for r in answer.get("not_sure_reasons") or []],
+        text=answer.get("answer_text"),
         text_failures=text_failures,
         source_ok=source_ok,
         amount_failures=amount_failures,
@@ -123,6 +125,8 @@ def to_markdown_report(scored: Sequence[dict]) -> str:
             reasons = [*s["text_failures"], *s["amount_failures"], *s["failed_checks"]]
             if not s["source_ok"]:
                 reasons.append("no expected source cited")
+            if not s["behaviour_ok"]:
+                reasons.append(f"not sure: {s.get('not_sure_reasons') or 'none'}")
             lines.append(f"- {s['id']} (expected {s['expected_behaviour']}, got {s['behaviour']}): "
                          + "; ".join(reasons[:4]))
     return "\n".join(lines)
