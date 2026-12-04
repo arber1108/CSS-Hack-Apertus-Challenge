@@ -70,8 +70,10 @@ flowchart TD
 
 ## Open points
 
-- **Laya must be an open-weights model** to be allowed at runtime (TC1a). Confirm its licence and
-  weights, and list it in [arc42 §8.6](architecture/08-crosscutting-concepts.md) before it is used.
+- **Laya** is open-weights (Apache-2.0, weights on Hugging Face, self-hostable) and listed in
+  [arc42 §8.6](architecture/08-crosscutting-concepts.md#86-models-datasets-and-licences). Open: the
+  mentor must confirm (CSS-20) that a router counts as a supporting task under the runtime rule, and
+  which reader model it uses (we prefer Apertus 8B over the default Qwen3.5-0.8B).
 - Handover content (contact channel, summary) comes from `src/knowledge/css-kontakt-medizinischer-rat.md`;
   check the numbers against the official CSS page.
 - Latency of the extra router call is to be measured in the evaluation.
