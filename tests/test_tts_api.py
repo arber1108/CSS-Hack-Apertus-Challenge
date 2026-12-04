@@ -6,6 +6,7 @@ import io
 import time
 import wave
 
+import anyio
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -162,3 +163,29 @@ def test_speed_makes_the_audio_shorter():
     fast = TtsService(FakeTts(), settings(speed=1.2)).synthesize_wav("Ihre Franchise beträgt CHF 300.", "de")
     assert (len(normal) - 44) / 2 == 2400
     assert (len(fast) - 44) / 2 == round(2400 / 1.2)
+
+
+def test_disconnect_stops_synthesis_without_waiting_for_the_current_chunk():
+    """Barge-in (CSS-64): the user presses the mic while the answer is read aloud. The browser
+    drops the request; the endpoint must stop synthesis at once, not after the sentence the
+    model is making right now (which can take seconds on a real model)."""
+    from unittest.mock import MagicMock
+
+    from src.api.main import TtsRequest, text_to_speech
+
+    fake = FakeTts(delay=1.0)  # one slow chunk, like a long sentence on a real model
+    request = MagicMock()
+    request.app.state.tts = TtsService(fake, settings())
+    response = text_to_speech(TtsRequest(text="Ein langer Satz.", lang="de"), request)
+
+    async def run() -> float:
+        body = response.body_iterator
+        assert (await anext(body))[:4] == b"RIFF"
+        async with anyio.create_task_group() as tg:  # how Starlette streams and listens for disconnect
+            tg.start_soon(anext, body)  # waits for the slow first chunk
+            await anyio.sleep(0.05)
+            started = time.perf_counter()
+            tg.cancel_scope.cancel()  # the client disconnected
+        return time.perf_counter() - started
+
+    assert anyio.run(run) < 0.3
