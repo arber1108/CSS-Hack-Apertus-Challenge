@@ -77,6 +77,11 @@
   `gsw` cannot be reported separately from `de`. Amounts sometimes come as number words,
   so `src/stt/amounts.py` parses them. WER per dialect is still open until reference
   transcripts exist. Image size grows by ~3 GB for the weights.
+  Speed depends on the runtime: on the M2 Pro, MLX (GPU) takes 2.0 to 2.6 s per question,
+  faster-whisper on CPU (int8, 4 to 5 cores busy) about 15 s, which fails S6. The container
+  therefore needs an NVIDIA GPU for live use; on a Mac, run natively with MLX (Docker on
+  macOS cannot use the Apple GPU). CPU-only fallback to evaluate:
+  `gcoli/whisper-large-v3-turbo-swiss-german-mit` (4 decoder layers instead of 32).
 
 ## AD4 — **TODO**
 

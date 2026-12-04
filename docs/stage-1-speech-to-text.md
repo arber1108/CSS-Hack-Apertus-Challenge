@@ -106,6 +106,10 @@ docker build -t css-voicebot . && docker run -p 8000:8000 css-voicebot
 
 The model test stops itself if the machine throttles, reports a thermal warning or runs short of memory.
 
+Measured latency per question (M2 Pro, 2026-12-04): MLX 2.0 to 2.6 s (meets S6); faster-whisper
+on CPU int8 about 15 s (fails S6, same transcripts). For live use run MLX on a Mac or the
+container on an NVIDIA GPU; see arc42 AD3.
+
 ## 8. Failure handling
 
 | Situation | What the user sees |
