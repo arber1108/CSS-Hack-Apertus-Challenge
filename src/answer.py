@@ -107,15 +107,6 @@ _STEP_LABELS = {
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
 }
-# G5: fixed assumptions and "your statement can differ" note for every calculation (C-ASM).
-_CALC_NOTES = {
-    "de": (["Erwachsene Person, Kalenderjahr 2026, die Leistung ist von der Grundversicherung gedeckt."],
-           "Ihre Abrechnung kann abweichen."),
-    "fr": (["Personne adulte, année civile 2026, la prestation est couverte par l'assurance de base."],
-           "Votre décompte peut différer."),
-    "it": (["Persona adulta, anno civile 2026, la prestazione è coperta dall'assicurazione di base."],
-           "Il suo conteggio può differire."),
-}
 _DECLINE_BRIEF = (
     "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. Exactly this "
     "shape: one first sentence that you cannot recommend which one fits; then 3 or 4 neutral factors "
