@@ -109,12 +109,16 @@ Open http://localhost:8000 for the record page (click to record, or upload an au
   for f in config.json weights.safetensors; do
     curl -LO https://huggingface.co/gcoli/whisper-large-v3-swiss-german-mit-mlx-q8/resolve/main/$f
   done
-  cd - && STT_MODEL=~/models/whisper-sg-mit-mlx-q8 uv run uvicorn src.api.main:app --port 8000
+  cd -
+  echo "STT_MODEL=~/models/whisper-sg-mit-mlx-q8" >> .env
+  uv run uvicorn src.api.main:app --port 8000
   ```
+
+  `.env` is git-ignored; the backend reads it on start (see `.env.example`).
 
   On other laptops the same with `gcoli/whisper-large-v3-swiss-german-mit` and the files
   `ct2/config.json ct2/model.bin ct2/preprocessor_config.json ct2/tokenizer.json ct2/vocabulary.json`
-  into `~/models/whisper-sg-mit/ct2/`, then `STT_MODEL=~/models/whisper-sg-mit`.
+  into `~/models/whisper-sg-mit/ct2/`, then `STT_MODEL=~/models/whisper-sg-mit` in `.env`.
   All settings: `src/stt/config.py`.
 - Apple Silicon runs it on the GPU with MLX (about 2 s per question). Other machines use
   faster-whisper; on CPU that takes about 15 s, so use an NVIDIA GPU for live use.

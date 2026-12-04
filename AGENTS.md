@@ -36,7 +36,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: TBD (arc42 §9)
 - `uv sync` · `uv run pytest` · `uv run python -m src.eval` (eval over all audio files, TBD)
 - Run the backend: `uv run uvicorn src.api.main:app --port 8000`, record page at http://localhost:8000
-  (STT model downloads on first start; `STT_MODEL=<local path>` to use a local copy, settings in `src/stt/config.py`)
+  (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
 - Rebuild the knowledge base: `uv run scripts/build_knowledge.py`
 - Inspect it: `python src/knowledge_base.py`

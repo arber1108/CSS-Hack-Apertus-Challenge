@@ -1,4 +1,5 @@
-"""STT settings, read once from environment variables.
+"""STT settings, read once from environment variables and the git-ignored .env file
+(see .env.example). Real environment variables win over .env.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -19,6 +20,8 @@ import os
 import platform
 import sys
 from dataclasses import dataclass
+
+from dotenv import load_dotenv
 
 # Same weights (gcoli/whisper-large-v3-swiss-german-mit, MIT) in two formats. See arc42 8.6.
 MLX_MODEL = "gcoli/whisper-large-v3-swiss-german-mit-mlx-q8"
@@ -45,6 +48,7 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
+        load_dotenv(override=False)
         env = os.environ.get
         backend = env("STT_BACKEND", "auto").lower()
         if backend == "auto":
