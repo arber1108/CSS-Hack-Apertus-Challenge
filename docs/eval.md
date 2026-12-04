@@ -319,3 +319,9 @@ others stay `neutral`. The live effect on T9 and A2 (with Apertus) still needs a
 
 | File | Source | Dialect / language | Expected | Result |
 |---|---|---|---|---|
+
+Run with `uv run python -m src.audio_eval` (`--stt-only` needs no Apertus key; `--manifest <json>` adds
+files such as dialect and Italian audio, format in the module docstring). It transcribes with the
+project's Whisper STT, reports WER and whether the CHF amounts survived, then runs the transcript
+through the answer step and checks the behaviour. ElevenLabs is only used to make this test audio,
+never at runtime. Results of the first run: still to be filled in.
