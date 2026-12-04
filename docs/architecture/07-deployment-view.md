@@ -26,7 +26,7 @@
 | Application host (developer laptop, or one container) | Backend, ASR, calculator, knowledge base | **TODO** | Gets its configuration from `.env`; see [§8.7](08-crosscutting-concepts.md#87-configuration) |
 | Keera Gateway (`gateway.keera.ch`) | OpenAI-compatible API in front of the model | Outbound HTTPS from the application host | Shared by about 150 hackathon participants |
 | CSCS | Apertus v1.5, 8B and 70B | None on our side | Operated by CSCS; we have no access beyond the API |
-| Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), one uvicorn worker | CPU: ~2 GB RAM for STT, ~3.5 GB disk for weights; optional NVIDIA GPU (float16) | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
+| Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), one uvicorn worker | CPU: ~2 GB RAM for STT; image 3.2 GB to download, 4.2 GB on disk (3.1 GB of it weights); optional NVIDIA GPU (float16) | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
 | Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit) | ~2 GB RAM, Metal GPU | `uv run uvicorn src.api.main:app` |
 | **TODO** | | GPU / RAM / disk | |
 
@@ -91,7 +91,9 @@ stage depends only on that revision, so a dependency or code change never downlo
 again; a `widget` stage builds the chat widget with Node (pinned by digest) and only its
 `dist/` is copied. The final stage holds Python, ffmpeg, the weights, the virtualenv, `src` and
 the widget (in that order, rarely changed first), owned by root and run as UID 10001. uv and its caches stay in the
-build stages. The build cache lives in GHCR (`:buildcache`, `mode=max`), because the weights
+build stages. Measured on the image of 4 Dec 2026 (`linux/amd64`): 3.2 GB compressed in the
+registry, 4.2 GB unpacked, made up of weights 3.1 GB, virtualenv 0.5 GB, ffmpeg 0.5 GB and the
+Python base 0.1 GB. The build cache lives in GHCR (`:buildcache`, `mode=max`), because the weights
 layer would fill the 10 GB GitHub Actions cache.
 
 **Run locally:** `docker compose up --build` (one service, port on `127.0.0.1` only,
