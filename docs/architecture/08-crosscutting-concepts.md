@@ -56,11 +56,22 @@ adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md
 > what is logged. OC1 and OC2 make this load-bearing: no real customer data, no
 > personal health data. If anything leaves the machine, say what and to where.
 
-Current rule (G6 in [guardrails.md](../guardrails.md)): the bot does not ask for, repeat or
-store personal data; detected personal data is redacted before Apertus and the logs. Logs keep
-route, check results and latency, no transcript. Bill uploads are not allowed for now. Open:
-AD4 allows customers to give personal data; the final decision is CSS-30 (with CSS-18, CSS-38)
-and the mentor's answer on test case 10.
+Decided in CSS-30 ([AD10](09-architecture-decisions.md#ad10--no-personal-data-and-no-conversation-stored-on-the-server),
+G6 in [guardrails.md](../guardrails.md)): the server stores **no personal data and no
+conversation**.
+
+- The bot does not ask for, repeat or use personal data; detected personal data is replaced
+  before Apertus and never reaches the logs. A caller who says it gets a referral to customer
+  service (test case 10).
+- Audio is decoded in memory (a temporary file only if ffmpeg needs one, deleted at once); the
+  transcript goes back to the browser and is not kept.
+- The chat history stays in the browser; each request carries the last 5 exchanges (AD8), the
+  server forgets them after the answer.
+- Logs: one line per turn with route, router label and confidence, triggered rules, check
+  results, cited source IDs and latency (`turn_log()` in `src/api/main.py`, tested in
+  `tests/test_api.py`). No transcript, no answer text; errors log only their type.
+- The summary to take along is shown on screen only. No uploads for now (CSS-38).
+- Everything sent leaves the machine only to Apertus on the Keera Gateway (Switzerland).
 
 ## 8.5 Multilingualism and dialect
 
@@ -77,7 +88,7 @@ and the mentor's answer on test case 10.
 
 | Asset | Version | Role (dev / runtime) | Licence | Where it runs |
 | --- | --- | --- | --- | --- |
-| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option | **TODO** | CSCS, through the Keera Gateway |
+| Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option; eval only: fact-check judge, 70B or 8B (`src/fact_check.py`, AD9) | **TODO** | CSCS, through the Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
 | `BAAI/bge-m3` | not built yet (CSS-48 to CSS-53) | planned runtime, embeddings for RAG | MIT | local, in the container |

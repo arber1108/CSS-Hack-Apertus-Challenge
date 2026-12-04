@@ -8,12 +8,13 @@ http://127.0.0.1:<PORT>/widget/. The widget is itself the test page, so this doe
 Try:
   - On open: consent banner (CSS-38). Mic, paperclip, text and suggestions are blocked until
     "Akzeptieren"; the two links show placeholder texts. Reload: the banner comes back.
+    "Ablehnen": chat stays locked, contacts + 3 fact cards with sources; "Doch zustimmen" unlocks.
   - Mic button: speak a question, press "Fertig". The bot replies with the transcription.
   - Paperclip: upload a file from data/ (e.g. 02_basel_frage02.wav: amounts CHF 300 and CHF 1'000;
     10_innerschweiz_frage10.wav: personal-data note).
   - DE / FR / IT switch, a suggested question (text answers come with the answer stage).
 
-Env: PORT (default 8000; stop any other backend on that port first), REBUILD=1 to force a build.
+Env: PORT (default 8000; stop any other backend on that port first), REBUILD=1 to force a build (it also rebuilds by itself when frontend/src changed).
 For live reload while editing the UI instead: keep the backend running and use
 `cd frontend && npm start` (http://localhost:4200, proxies /api to port 8000).
 """
@@ -30,6 +31,15 @@ FRONTEND = ROOT / "frontend"
 DIST = FRONTEND / "dist" / "voicebot-widget" / "main.js"
 
 
+def needs_build() -> bool:
+    """True if there is no build yet or a widget source changed since the last build (e.g. after git pull)."""
+    if os.environ.get("REBUILD") or not DIST.exists():
+        return True
+    built = DIST.stat().st_mtime
+    sources = [*(FRONTEND / "src").rglob("*"), FRONTEND / "package.json", FRONTEND / "angular.json"]
+    return any(f.is_file() and f.stat().st_mtime > built for f in sources)
+
+
 def build() -> None:
     npm = shutil.which("npm")
     if not npm:
@@ -40,7 +50,7 @@ def build() -> None:
 
 
 if __name__ == "__main__":
-    if os.environ.get("REBUILD") or not DIST.exists():
+    if needs_build():
         build()
     port = os.environ.get("PORT", "8000")
     url = f"http://127.0.0.1:{port}/widget/"

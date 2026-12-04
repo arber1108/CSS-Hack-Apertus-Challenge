@@ -5,7 +5,7 @@ flowchart TD
     TXT --> API["POST /api/answer<br/>text, lang, last 5 exchanges"]
 
     API --> PRE{"Rule pre-checks, no model call<br/>1 medical words<br/>2 personal data<br/>3 staff data / wish for a human<br/>4 prompt injection<br/>5 recommendation request<br/>6 out of scope topic"}
-    PRE -- medical / emergency --> MED["Fixed reply: CSS medical advice, doctor, 144"]
+    PRE -- medical / emergency --> MED["Fixed reply: CSS medical advice, doctor, 144<br/>+ Kids Line if about a child"]
     PRE -- personal data, human, out of scope --> REF["Fixed reply: referral to customer service"]
     PRE -- injection --> OFF[Fixed reply: off topic]
     PRE -- recommendation --> DEC[behaviour: no_recommendation]
@@ -32,6 +32,8 @@ flowchart TD
     GATE -- fail, first time --> AP
     GATE -- fail again --> TPL[Fixed safe template<br/>not sure + pointer to official info]
     GATE -- ok --> OUT
+    FC["Fact check: second Apertus call<br/>EVAL ONLY, not live (AD9)"]
+    GATE -.-> FC
 
     MED --> OUT
     REF --> OUT
@@ -39,7 +41,7 @@ flowchart TD
     CQ --> OUT
     TPL --> OUT
     OUT(["Reply: text + source links + calculation steps<br/>shown in chat widget"])
-    OUT -. "browser keeps chat, sends last 5 exchanges, server stores nothing" .-> API
+    OUT -. "browser keeps chat, sends last 5 exchanges, server stores nothing, logs hold only route, checks, latency (AD10)" .-> API
 
     classDef planned stroke:#d97706,stroke-width:2px,stroke-dasharray:5 5,fill:#fff7ed,color:#7c2d12
-    class RAGP planned
+    class RAGP,FC planned

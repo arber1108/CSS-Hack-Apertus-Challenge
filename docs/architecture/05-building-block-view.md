@@ -51,6 +51,8 @@ flowchart LR
     PIPE -- "answer call: sources + calc values" --> A70
     PIPE -- "answer, sources, calculation" --> W
 
+    LOG["Logs: route, check results, latency only<br/>no transcript, no conversation (AD10)"]:::note
+    PIPE -.-> LOG
     KB -. "planned: index + vector search" .-> EMB
     ELD["ElevenLabs: only for synthetic test audio, never at runtime"]:::note
 

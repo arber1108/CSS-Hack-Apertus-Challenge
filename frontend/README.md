@@ -36,7 +36,8 @@ The backend serves the built widget at `http://localhost:8000/widget/`
 
 The element fills its parent's height, so give the container a height (e.g. a full-screen Ionic page).
 On open, a consent banner asks the user to accept the terms of use and privacy policy (CSS-38);
-nothing can be sent before "Accept". Acceptance is kept in memory only (no cookie, no localStorage),
+nothing can be sent before "Accept". "Decline" keeps the chat locked and shows contact channels
+and three static facts with sources instead (`src/app/offline-info.ts`, nothing is sent). Acceptance is kept in memory only (no cookie, no localStorage),
 so it is asked again every time the widget opens.
 
 Theme colours via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`
@@ -56,8 +57,9 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 | `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, upload, text input |
 | `src/app/chat-backend.ts` | `ChatBackend` interface: the one seam to the server |
 | `src/app/stt-backend.ts` | Current implementation: `POST /api/stt`, transcription as reply |
-| `src/app/answer-backend.ts` | Stage-2 answer JSON -> reply with sources (CSS-37); behind the `?answer-api` flag, manual test `uv run python -m manual_tests.sources` |
+| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript), answer JSON -> reply with sources (CSS-37); behind the `?answer-api` flag, manual test `uv run python -m manual_tests.sources` |
 | `src/app/recorder.ts` | MediaRecorder wrapper; audio stays in memory |
+| `src/app/offline-info.ts` | Contacts and static facts shown after "Decline" in the consent banner (CSS-38) |
 | `src/app/i18n.ts` | DE / FR / IT texts, CHF formatting |
 
 To switch to Apertus answers: write a class implementing `ChatBackend` (e.g. STT first, then the answer

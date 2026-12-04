@@ -23,7 +23,7 @@ Sie haben jedes Jahr die Möglichkeit, Ihre Franchise zu ändern, unabhängig vo
 
 ## 10% Selbstbehalt
 
-Wenn die Franchise ausgeschöpft ist, kommt die CSS für den grössten Teil der Gesundheitskosten auf. Sie bezahlen 10% Selbstbehalt, aber maximal CHF 700 pro Kalenderjahr. Mit Multimed profitieren Sie von einem reduzierten Selbstbehalt von max. CHF 400. Für Kinder ist der maximale Betrag immer CHF 350.
+Wenn die Franchise ausgeschöpft ist, kommt die CSS für den grössten Teil der Gesundheitskosten auf. Der ordentliche Selbstbehalt beträgt 10 %, höchstens CHF 700 pro Kalenderjahr für Erwachsene und CHF 350 für Kinder. Im Modell Multimed nennt die spezifische CSS-Kundeninformation CHF 400 für Erwachsene und CHF 200 für Kinder; siehe `css-multimed-kostenbeteiligung`. Arzneimittel- und Familienbedingungen sind gesondert zu prüfen.
 
 Gut zu wissen: Auf jeder Leistungsabrechnung zeigt die CSS transparent die Aufteilung der Kosten auf. Und dank myCSS sehen Sie alle Abrechnungen in Ihrer Jahresübersicht und wie hoch Ihr Selbstbehalt ist.
 
@@ -39,7 +39,7 @@ Gut zu wissen: Auf jeder Leistungsabrechnung zeigt die CSS transparent die Aufte
 
 ## Spitalbeitrag – Beitrag pro Tag bei Spitalaufenthalt
 
-Der Spitalbeitrag ist der Selbstbehalt, den Sie bei einem Spitalaufenthalt bezahlen. Er beträgt CHF 15 pro Spitaltag. Kinder bis 18 Jahre und Erwachsene in Ausbildung bis 25 Jahre bezahlen keinen Spitalbeitrag. Es gibt keine Obergrenze pro Aufenthalt oder Kalenderjahr. Der Spitalbeitrag wird nicht an die Franchise und den Selbstbehalt angerechnet.
+Der Spitalbeitrag ist ein eigener Beitrag zusätzlich zu Franchise und Selbstbehalt. Er beträgt CHF 15 pro beitragspflichtigem Spitaltag. Kinder bis 18 Jahre und junge Erwachsene bis 25 Jahre in Ausbildung bezahlen keinen Spitalbeitrag; auch die Mutterschaftsausnahme gilt. Für Austritts- und Urlaubstage gilt die Ausnahme nach `law-kvv-art-93-103-104` (Art. 104 Abs. 1bis), bestätigt im [BAG-Informationsschreiben vom 17.12.2021, Ziff. 1.1](https://www.bag.admin.ch/dam/de/sd-web/D-L20HZEm-hT/infoschreiben-kassen-022.pdf). Es gibt keine Obergrenze pro Aufenthalt oder Kalenderjahr. Der Spitalbeitrag wird nicht an die Franchise und den Selbstbehalt angerechnet.
 
 Grundsätzlich haben Sie freie Spitalwahl. Die Grundversicherung deckt die Kosten eines Spitalaufenthaltes innerhalb der Spitalliste Ihres Wohnkantons.
 

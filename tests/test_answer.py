@@ -235,3 +235,80 @@ def test_bill_and_franchise_said_calculates_even_if_8b_says_no():
     text = "Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise dreihundert Franken ist, was zahle ich zuerst?"
     fake = lambda messages, schema, fast: {"needs_calculation": False, "bill": 1000, "deductible": 300}
     assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}
+
+
+def test_nothing_paid_yet_as_zero_is_not_a_guessed_amount():
+    text = "Meine Franchise ist 300 Franken und ich habe eine Arztrechnung über 1000 Franken. Dieses Jahr habe ich noch nichts bezahlt."
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
+                                           "deductible_used": 0, "copay_used": 0}
+    assert calculator_inputs(text, fake) == {"bill": 1000, "deductible": 300}
+
+
+# --- Kids Line (CSS-34) --------------------------------------------------------------------------
+def test_child_medical_question_gets_the_kids_line():
+    answer = respond("Mein Kind hat hohes Fieber, was soll ich tun?", "de", llm=llm(), router=router("answer"))["answer"]
+    assert answer["route"] == "medical_referral" and "0800 444 333" in answer["answer_text"]
+    assert failed(answer) == [], failed(answer)
+
+
+def test_child_named_in_an_earlier_turn_gets_the_kids_line():
+    history = [{"role": "user", "content": "Mein Sohn ist 4 Jahre alt."}, {"role": "assistant", "content": "Wie kann ich helfen?"}]
+    answer = respond("Er hat hohes Fieber, was soll ich tun?", "de", history=history, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" in answer["answer_text"]
+    adult = respond("Ich habe hohes Fieber, was soll ich tun?", "de", llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" not in adult["answer_text"]
+
+
+def test_router_emergency_fallback_adds_the_kids_line():
+    # No keyword fires (number word, no symptom word), the router says emergency.
+    text = "Mein Bub ist ganz blau im Gesicht"
+    answer = respond(text, "de", llm=llm(), router=router("emergency"))["answer"]
+    assert answer["route"] == "medical_referral" and "0800 444 333" in answer["answer_text"]
+
+
+def test_history_child_flag_respects_adult_age_and_the_callers_own_complaint():
+    adult_son = [{"role": "user", "content": "Mein Sohn ist 30 und wohnt noch bei uns."}]
+    answer = respond("Er hat hohes Fieber, was soll ich tun?", "de", history=adult_son, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" not in answer["answer_text"]
+    cost_child = [{"role": "user", "content": "Hat mein Kind eigentlich auch eine Franchise?"}]
+    own = respond("Ich habe Brustschmerzen und kriege kaum Luft", "de", history=cost_child, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" not in own["answer_text"]
+
+
+def test_italian_follow_up_without_subject_uses_history():
+    history = [{"role": "user", "content": "Mio figlio ha 3 anni."}]
+    answer = respond("Ha la febbre a 40, cosa devo fare?", "it", history=history, llm=llm(), router=router("answer"))["answer"]
+    assert "0800 444 333" in answer["answer_text"]
+
+
+@pytest.mark.parametrize("text, bill, deductible", [
+    ("Meine Tochter ist 8 und hat die Franchise 0. Sie hatte eine Rechnung über 500 Franken. Wie viel müssen wir bezahlen?", 500, 0),
+    ("Mon fils de 12 ans a une franchise de 0 franc et une facture de 5000 francs cette année. Combien est-ce qu'on paie ?", 5000, 0),
+    ("Mein Sohn ist 10, Franchise 300, Rechnung 1000 Franken. Was zahlen wir?", 1000, 300),
+])
+def test_child_bill_is_detected_when_the_8b_misses_it(text, bill, deductible):
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": bill, "deductible": deductible, "is_child": False}
+    assert calculator_inputs(text, fake)["is_child"] is True
+
+
+def test_adult_son_or_adult_franchise_is_not_a_child():
+    text = "Mein Sohn ist 25 und hat eine Rechnung über 1000 Franken, Franchise 300. Was zahlt er?"
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300, "is_child": False}
+    assert "is_child" not in calculator_inputs(text, fake)
+
+
+@pytest.mark.parametrize("text", [
+    "Mini Franchise isch 300 Stutz, und jetzt han i e Rächnig vo 1000 Franke übercho. Wie vill muess i säuber zahle?",
+    "Franchise 300, Rächnig 700 Franke, s erschte Mal das Jahr. Was blibt a mir hange?",
+])
+def test_franchise_copied_into_paid_without_a_paid_word_is_dropped(text):
+    bill = 1000 if "1000" in text else 700
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": bill, "deductible": 300, "deductible_used": 300}
+    assert calculator_inputs(text, fake) == {"bill": bill, "deductible": 300}
+
+
+def test_paid_franchise_is_kept_when_the_caller_says_it():
+    text = "Franchise 300 ist bezahlt, und ich habe dieses Jahr schon 680 Franken Selbstbehalt bezahlt. Jetzt kommt noch eine Rechnung von 400 Franken."
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 400, "deductible": 300,
+                                           "deductible_used": 300, "copay_used": 680}
+    assert calculator_inputs(text, fake)["deductible_used"] == 300

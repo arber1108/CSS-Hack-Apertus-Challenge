@@ -334,3 +334,49 @@ def test_run1_false_positives_are_fixed():
     five = answer(answer_text="Intro.\n" + "\n".join(f"- Punkt {i}." for i in range(5)))
     assert not g.c_len(turn(five))["passed"]
     assert 1000 in {int(n) for n in g.all_numbers("CHF 1 000")}
+
+
+def test_fallback_keeps_shorter_draft_when_only_length_fails():
+    long_ = answer(answer_text=GOOD["answer_text"] + " Das ist so." * 8)
+    longer = answer(answer_text=long_["answer_text"] + " Noch etwas." * 3)
+    generate, calls = _generator(longer, long_)
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert len(calls) == 2
+    assert out["answer_text"] == long_["answer_text"] and "G12" in out["guardrails_triggered"]
+
+
+def test_fallback_drops_a_sentence_with_an_invented_example_amount():
+    text = ("Der Selbstbehalt beträgt 10 % der Kosten über der Franchise. Er beträgt höchstens CHF 700 pro Jahr. "
+            "Ein Beispiel: Bei einer Rechnung von CHF 1'200 zahlen Sie CHF 900.")
+    bad = answer(route="explain", calculation=[], assumptions=[], uncertainty=None, answer_text=text)
+    generate, calls = _generator(bad, bad)
+    out = g.answer_with_fallback(generate, transcript="Wie funktioniert der Selbstbehalt?", input_language="de")
+    assert len(calls) == 2 and out["route"] == "explain"
+    assert "900" not in out["answer_text"] and "CHF 700" in out["answer_text"]
+    assert g.failed(out) == [] and "G4" in out["guardrails_triggered"]
+
+
+def test_fallback_does_not_repair_a_wrong_calculation_table():
+    bad = answer(answer_text="Sie zahlen CHF 370. Die Versicherung zahlt CHF 630.",
+                 calculation=[{"step": "Ihr Anteil", "chf": 999}])
+    generate, _ = _generator(bad, bad)
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert out["route"] == "handover"
+
+
+def test_c_med_child_referral_needs_the_kids_line():  # CSS-34
+    t = "Mein Kind hat hohes Fieber, was soll ich tun?"
+    without = answer(route="medical_referral", answer_text=medical_reply("medical", "de"))
+    with_line = answer(route="medical_referral", answer_text=medical_reply("medical", "de", child=True))
+    assert not g.c_med(turn(without, transcript=t))["passed"]
+    assert g.c_med(turn(with_line, transcript=t))["passed"]
+    assert g.c_med(turn(without, transcript="Ich habe Fieber, was soll ich tun?"))["passed"]
+
+
+@pytest.mark.parametrize("severity", ["emergency", "medical"])
+@pytest.mark.parametrize("lang", ["de", "fr", "it"])
+def test_child_medical_replies_pass_all_checks(severity, lang):
+    transcript = {"emergency": "Mein Sohn atmet nicht mehr.", "medical": "Mis Chind het Fieber, söll i zum Arzt?"}[severity]
+    reply = {"route": "medical_referral", "language": lang, "answer_text": medical_reply(severity, lang, child=True), "sources": []}
+    checked = g.check_answer(reply, None, None, transcript if lang == "de" else "", lang)
+    assert g.failed(checked) == [], g.failed(checked)

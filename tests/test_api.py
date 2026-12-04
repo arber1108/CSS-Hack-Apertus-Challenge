@@ -125,3 +125,38 @@ def test_answer_endpoint(monkeypatch, settings):
         assert c.post("/api/answer", json={"text": ""}).status_code == 422
     finally:
         app.state.stt = None
+
+
+def test_answer_log_has_no_personal_data(monkeypatch, settings, caplog):
+    """CSS-30: the log keeps route, check results and latency, never the caller's words."""
+    from src import answer as pipeline
+    from src.router import RouterError
+
+    secret = "Lea Muster 756.1234.5678.97"
+
+    def fake(text, lang=None, history=None):
+        return {
+            "router": {"label": "answer", "abstain": False, "confidence": 0.93},
+            "answer": {"route": "explain", "answer_text": f"Hallo {text}", "sources": [{"id": "bag-franchise"}],
+                       "checks": [{"id": "C-SRC", "passed": True}, {"id": "C-LEN", "passed": False}],
+                       "guardrails_triggered": ["G12"], "not_sure_reasons": []},
+        }
+
+    monkeypatch.setattr(pipeline, "respond", fake)
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        c = TestClient(app)
+        with caplog.at_level("INFO", logger="voicebot"):
+            c.post("/api/answer", json={"text": secret, "history": [{"role": "user", "content": secret}]})
+
+            def down(*a, **k):
+                raise RouterError(f"unexpected response: {secret}")
+
+            monkeypatch.setattr(pipeline, "respond", down)
+            c.post("/api/answer", json={"text": secret})
+        logged = "\n".join(r.getMessage() + (r.exc_text or "") for r in caplog.records)
+        assert "Lea" not in logged and "756" not in logged
+        assert '"route": "explain"' in logged and '"C-LEN": false' in logged and "latency_ms" in logged
+        assert "RouterError" in logged
+    finally:
+        app.state.stt = None

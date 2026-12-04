@@ -42,6 +42,15 @@ const TEXTS = {
     consentText:
       'Der Assistent beantwortet allgemeine Fragen zur Kostenbeteiligung. Bitte nennen Sie keine persönlichen Daten. Mit «Akzeptieren» stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu.',
     consentAccept: 'Akzeptieren',
+    consentDecline: 'Ablehnen',
+    declinedTitle: 'Kein Problem.',
+    declinedText:
+      'Ohne Ihre Zustimmung verarbeite ich keine Fragen, auch nicht per Sprache. Hier finden Sie das Wichtigste trotzdem, ganz ohne Chat:',
+    declinedFacts: 'Kurz erklärt',
+    declinedContacts: 'Persönlich weiter',
+    declinedSource: 'Quelle',
+    declinedHint: 'Der Chat ist gesperrt, bis Sie zustimmen.',
+    consentAgain: 'Doch zustimmen und chatten',
     terms: 'Nutzungsbedingungen',
     privacy: 'Datenschutzerklärung',
     termsPlaceholder: 'Platzhalter: Hier stehen später die Nutzungsbedingungen der CSS für den Assistenten.',
@@ -88,6 +97,15 @@ const TEXTS = {
     consentText:
       'L’assistant répond à des questions générales sur la participation aux coûts. Veuillez ne pas indiquer de données personnelles. En cliquant sur «Accepter», vous acceptez les conditions d’utilisation et la déclaration de protection des données.',
     consentAccept: 'Accepter',
+    consentDecline: 'Refuser',
+    declinedTitle: 'Pas de problème.',
+    declinedText:
+      'Sans votre accord, je ne traite aucune question, ni écrite ni vocale. Voici quand même l’essentiel, sans chat :',
+    declinedFacts: 'En bref',
+    declinedContacts: 'Contact personnel',
+    declinedSource: 'Source',
+    declinedHint: 'Le chat reste bloqué tant que vous n’avez pas accepté.',
+    consentAgain: 'Accepter et discuter',
     terms: 'Conditions d’utilisation',
     privacy: 'Protection des données',
     termsPlaceholder: 'Texte provisoire : les conditions d’utilisation de la CSS pour l’assistant figureront ici.',
@@ -133,6 +151,15 @@ const TEXTS = {
     consentText:
       'L’assistente risponde a domande generali sulla partecipazione ai costi. Per favore non indichi dati personali. Con «Accetto» accetta le condizioni d’uso e l’informativa sulla protezione dei dati.',
     consentAccept: 'Accetto',
+    consentDecline: 'Rifiuto',
+    declinedTitle: 'Nessun problema.',
+    declinedText:
+      'Senza il suo consenso non elaboro domande, né scritte né vocali. Ecco comunque l’essenziale, senza chat:',
+    declinedFacts: 'In breve',
+    declinedContacts: 'Contatto personale',
+    declinedSource: 'Fonte',
+    declinedHint: 'La chat resta bloccata finché non accetta.',
+    consentAgain: 'Accetto e inizio la chat',
     terms: 'Condizioni d’uso',
     privacy: 'Protezione dei dati',
     termsPlaceholder: 'Testo provvisorio: qui figureranno le condizioni d’uso della CSS per l’assistente.',

@@ -13,8 +13,10 @@ from another origin. Default: the Angular dev server.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -123,18 +125,39 @@ class AnswerRequest(BaseModel):
     history: list[dict[str, str]] | None = Field(default=None, max_length=40)
 
 
+def turn_log(record: dict, latency_ms: int) -> dict:
+    """The only thing logged per answer turn (CSS-30, guardrails.md G6): route, check results, latency.
+
+    Built from a whitelist, so no transcript, history, answer text, amount or name can reach the logs.
+    """
+    result = record.get("answer") or {}
+    router = record.get("router") or {}
+    return {
+        "route": result.get("route"),
+        "router_label": router.get("label"),
+        "router_confidence": router.get("confidence"),
+        "guardrails_triggered": list(result.get("guardrails_triggered") or []),
+        "not_sure_reasons": list(result.get("not_sure_reasons") or []),
+        "checks": {c["id"]: bool(c["passed"]) for c in result.get("checks") or [] if "id" in c},
+        "source_ids": [s["id"] for s in result.get("sources") or [] if isinstance(s, dict) and "id" in s],
+        "latency_ms": latency_ms,
+    }
+
+
 @app.post("/api/answer")
 def answer(body: AnswerRequest) -> dict:
     """Stage 2 for one text turn (src/answer.py): answer JSON of stage-2 §6 with sources and checks.
 
-    No transcript in the logs (guardrails.md G6, until CSS-30 decides).
+    The server stores nothing of the conversation (CSS-30): the history comes from the browser with
+    each request, and the log line holds only turn_log().
     """
+    start = time.perf_counter()
     try:
         record = answer_pipeline.respond(body.text, body.lang, body.history)
-    except RouterError:
-        log.exception("answer failed")
+    except RouterError as error:
+        # Only the error type: a model error message can echo the caller's words (CSS-30).
+        log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
         raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
-    result = record["answer"]
-    log.info("answer route=%s checks_failed=%s", result.get("route"),
-             [c["id"] for c in result.get("checks", []) if not c["passed"]])
-    return result
+    latency_ms = round((time.perf_counter() - start) * 1000)
+    log.info("answer %s", json.dumps(turn_log(record, latency_ms), ensure_ascii=False))
+    return record["answer"]

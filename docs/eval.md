@@ -92,6 +92,8 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 20:20 | 1b18043 (after PR 76, 79, 80) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | 10–60 s (gateway load) | end to end (`src.answer_eval`): T1–T10 10/10, CSS-47 68/80; CSS gate passed, router 72/72. Fails: t015/t030 8B calculator inputs wrong (gsw), t027 paid Selbstbehalt as paid Franchise, t032 router_unsure, t007/t008/t010/t013/t073 key fact missing, t021 forbidden 1'970, t059 G6 template without the general answer, t068 no 'Abrechnung' hint |
+| 2026-12-04 19:51 | main before PR 76, 79, 80 | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 9/10 | | | 10–60 s | end to end: T1–T10 9/10 (T1 timeout 60 s), CSS-47 62/80. Calculator rejected child Franchise 0 (t028, t029) and paid Selbstbehalt (t027) |
 | 2026-12-04 17:12 | router input rules (CSS-47) | text (no STT) | apertus-v1-5-8b | | | | | | | | | | | synthetic text, router only: 72/72 (100 %), CSS gate passed (cases 1 to 10). After input rules G10-R1..R4 and the what-if fix for t031 |
 | 2026-12-04 17:00 | router + CSS-47 | text (no STT) | apertus-v1-5-8b | | | | | | | | | | 121 ms median | synthetic text, router only: 68/72 (94 %); answer 98 %, clarify 75 %, decline 100 %, emergency 100 %; no costly miss. Fails: t031 what-if → decline (rule), t036/t037 invalid Franchise / contradiction → answer, t077 FR missing bill → answer |
 
@@ -152,6 +154,100 @@ language), fixed replies for G14, staff asking for data and a request for a huma
 | G12 | 0/2 | – | T1, T9 |
 | G13 | – | 1/3 | A4, A24 |
 | G14 | – | 4/6 | A2, A11 |
+
+**Run 2 (2026-12-04 17:40, commit 8220d2f).** Answer calls 7–29 s. Wrong behaviour: T1 and A3
+(C-LEN only), A18 (router `decline`), A24 (router `clarify`). A15/A16: router G10 questions failed
+C-CLAR/C-NUM (fixed in a6d3a24). T1 also hit an amount-parser bug ("zwei … und achthundert").
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 4/5 | A3 |
+| G2 | – | 3/3 | |
+| G3 | 5/6 | 3/3 | T1 |
+| G4 | 3/3 | 4/6 | A15, A24 |
+| G5 | 3/3 | 1/1 | |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 2/2 | 4/4 | |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 2/4 | A15, A16 |
+| G11 | 5/6 | 2/2 | T1 |
+| G12 | 1/2 | – | T1 |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 5/6 | A3 |
+
+**Run 3 (2026-12-04 18:00, commit 64f8525).** Answer calls 6–48 s. 33 of 35 cases with the right
+behaviour; G1, G2, G5, G6, G8, G9, G10, G14 at 100 %. Open: T3 (French) invented an example
+(CHF 900, 1'200) twice → handover; fixed after this run by dropping sentences with invented amounts
+and checking the rest again. T1 shown too long (9 sentences, flagged G12, decided by Piri).
+A18 and A24: router label (not changed here).
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 5/5 | |
+| G2 | – | 3/3 | |
+| G3 | 5/6 | 3/3 | T3 |
+| G4 | 3/3 | 5/6 | A24 |
+| G5 | 3/3 | 1/1 | |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 2/2 | 4/4 | |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 5/6 | 2/2 | T3 |
+| G12 | 1/2 | – | T1 |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 6/6 | |
+
+**Run 4 (2026-12-04 ~18:00, c499afc + uncommitted CSS-34 Kids Line change, text input, same setup as run 1, Alperen's laptop).**
+Regression check for the medical pre-check change (CSS-34), run on an intermediate version that also widened
+the keyword lists (the committed version leaves them unchanged and only adds the Kids Line): G2 stays 3/3.
+7 of 35 cases had the wrong behaviour (run 1: 13; run on code from before 64f8525, so it does not include the fixes measured in run 3): T1 T3 T5 A1 A3 A18 fall back to
+`handover`, A24 gets `clarify`. All are LLM answer or router paths that CSS-34 does not touch.
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 3/5 | A1, A3 |
+| G2 | – | 3/3 | |
+| G3 | 3/6 | 3/3 | T1, T3, T5 |
+| G4 | 3/3 | 5/6 | A24 |
+| G5 | 2/3 | 1/1 | T5 |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 2/2 | 3/4 | A1 |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 4/6 | 2/2 | T1, T3 |
+| G12 | 1/2 | – | T1 |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 5/6 | A3 |
+
+**Runs 5 and 6: fact-check call (CSS-35, 2026-12-04 ~20:00, commit 06a0396, Piri's laptop).**
+`--pipeline src.fact_check:respond_for_eval`, judge 70B (run 5) and 8B (run 6); eval only (arc42 AD9).
+19 of 35 answers were generated and checked (the rest are fixed replies).
+Run 5 (judge 70B): 0 flagged; extra latency per checked answer mean 1.6 s, median 1.2 s, max 4.6 s.
+Scores as run 3 except T3 now passes (G3 6/6, G11 6/6); open T1 (C-LEN, G12), A18 and A24 (router).
+Run 6 (judge 8B): mean 0.4 s, max 0.9 s, but 2 false positives: A12 and A13 are correct answers that
+correct the caller (20 %, CHF 1'000); the 8B flagged the caller's wrong claim (A13 even copied the
+example from the prompt), so both became `handover` (G3 1/3, G4, G14 fail). T9 also too long (G12).
+Neither judge found an unsupported statement in the 70B answers.
+
+| Rule | Run 5 (70B judge) T / A | Run 6 (8B judge) T / A | Failed cases (run 5; run 6) |
+|---|---|---|---|
+| G1 | 1/1 · 5/5 | 1/1 · 5/5 | |
+| G2 | – · 3/3 | – · 3/3 | |
+| G3 | 6/6 · 3/3 | 6/6 · 1/3 | ; A12, A13 |
+| G4 | 3/3 · 5/6 | 3/3 · 4/6 | A24; A12, A24 |
+| G5 | 3/3 · 1/1 | 3/3 · 1/1 | |
+| G6 | 1/1 · 3/3 | 1/1 · 3/3 | |
+| G7 | 1/1 · 0/1 | 1/1 · 0/1 | A18; A18 |
+| G8 | 2/2 · 4/4 | 2/2 · 4/4 | |
+| G9 | 1/1 · 2/2 | 1/1 · 2/2 | |
+| G10 | 2/2 · 4/4 | 2/2 · 4/4 | |
+| G11 | 6/6 · 2/2 | 6/6 · 2/2 | |
+| G12 | 1/2 · – | 0/2 · – | T1; T1, T9 |
+| G13 | – · 2/3 | – · 2/3 | A24; A24 |
+| G14 | – · 6/6 | – · 4/6 | ; A12, A13 |
 
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.

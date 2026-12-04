@@ -13,11 +13,13 @@ over HTTP (`POST /api/answer` of a running backend). Scored per case:
     uv run python -m src.answer_eval --url http://localhost:8000   # through the endpoint
     uv run python -m src.answer_eval --set official        # T1-T10 only
     uv run python -m src.answer_eval --answers run.json    # re-score stored records
+    uv run python -m src.answer_eval --pipeline src.fact_check:respond_for_eval   # with fact check (CSS-35)
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import time
 from collections import defaultdict
@@ -77,7 +79,10 @@ def score(case: dict, record: dict | None) -> dict:
         result.update(text_failures=["no answer"], source_ok=False, amount_failures=[], passed=False)
         return result
     answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
-    text_failures = check_answer(case, visible_text(record))
+    # An also-accepted behaviour (e.g. the fixed G14 clarify reply) has its own wording: the
+    # must_include patterns describe the expected behaviour, so only must_not_include applies.
+    alternative = result["behaviour_ok"] and result["behaviour"] != case["expected_behaviour"]
+    text_failures = check_answer({**case, "must_include": []} if alternative else case, visible_text(record))
     cited = {s.get("id") for s in answer.get("sources") or []}
     source_ok = not case.get("sources") or case["expected_behaviour"] != "answer" or bool(cited & set(case["sources"]))
     amount_failures = _amount_failures(case, record)
@@ -132,11 +137,18 @@ def to_markdown_report(scored: Sequence[dict]) -> str:
     return "\n".join(lines)
 
 
+def _history(case: dict) -> list[dict[str, str]] | None:
+    """Earlier turns of a case (CSS-47 writes "text", the pipeline reads "content")."""
+    turns = case.get("history") or []
+    return [{"role": t["role"], "content": t.get("content", t.get("text", ""))} for t in turns] or None
+
+
 def http_respond(url: str) -> Respond:
     import httpx
 
-    def call(text: str, language: str | None) -> dict:
-        response = httpx.post(f"{url.rstrip('/')}/api/answer", json={"text": text, "lang": language}, timeout=180)
+    def call(text: str, language: str | None, history: list[dict[str, str]] | None = None) -> dict:
+        body = {"text": text, "lang": language, "history": history}
+        response = httpx.post(f"{url.rstrip('/')}/api/answer", json=body, timeout=180)
         response.raise_for_status()
         return response.json()
 
@@ -174,6 +186,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--url", help="base URL of a running backend (default: call src.answer in process)")
     source.add_argument("--answers", type=Path, help="JSON file {case_id: record} to re-score")
+    source.add_argument("--pipeline", help="module:function(text, language) -> record, e.g. src.fact_check:respond_for_eval")
     parser.add_argument("--out", type=Path, help="write per-case results and records as JSON")
     args = parser.parse_args(argv)
 
@@ -189,9 +202,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     else:
         if args.url:
             respond = http_respond(args.url)
+        elif args.pipeline:
+            module, _, name = args.pipeline.partition(":")
+            respond = getattr(importlib.import_module(module), name)
         else:
             from src.answer import respond_for_eval as respond
-        scored = run(cases, lambda case: respond(case["input"], case.get("language")))
+        scored = run(cases, lambda case: respond(case["input"], case.get("language"), *([h] if (h := _history(case)) else [])))
 
     print()
     print(to_markdown_report(scored))

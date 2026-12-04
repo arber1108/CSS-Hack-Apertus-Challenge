@@ -41,7 +41,7 @@ from src.guardrails import all_numbers, answer_with_fallback, check_answer, dete
 from src.knowledge_base import build_context, load_sources
 from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
 from src.router import RouterError, route
-from src.router.medical import check_medical, medical_reply
+from src.router.medical import check_medical, is_about_child, medical_reply
 from src.router.recommendation import check_recommendation
 from src.safe_templates import HANDOVER_CONTACT, base_language, template
 from src.sources import cite
@@ -146,7 +146,9 @@ _CALC_PROMPT = (
     "und meine Franchise dreihundert Franken ist, was zahle ich zuerst und was nimmt die Versicherung?' "
     "→ true, bill 1000, deductible 300). Amounts written in words count ('dreihundert' = 300). Copy only amounts the caller said (in CHF, as numbers); use null for anything "
     "not said. Never guess. bill = the bill amount, deductible = the chosen Franchise, "
-    "deductible_used = Franchise already paid this year, copay_used = Selbstbehalt already paid. "
+    "deductible_used = Franchise already paid this year (\'Franchise 300 ist bezahlt\' → deductible 300, "
+    "deductible_used 300), copay_used = Selbstbehalt already paid; never put a Selbstbehalt amount in "
+    "deductible_used. "
     "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
     "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
     "Output only the JSON object."
@@ -309,9 +311,27 @@ def _fixed(route_: str, text: str, lang: str, language: str, source_ids: Sequenc
     }
 
 
-def _medical(severity: str, lang: str, language: str) -> dict:
-    sources = _MEDICAL_SOURCES[lang]  # both replies name the telemedicine number and 144
-    return _fixed("medical_referral", medical_reply(severity, lang), lang, language, sources, ["G2"])
+# The caller describes their own complaint ("Ich habe Fieber, es ist schlimm"): not about the child.
+_FIRST_PERSON = re.compile(r"\b(ich habe|ich hab|ich bin|i ha|i han|i bi|mir isch|j'ai|j’ai|je suis|ho|sono|mi fa)\b",
+                           re.IGNORECASE)
+
+
+def _child_from_history(text: str, history: Sequence[Message] | None) -> bool:
+    """A follow-up about someone named earlier ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
+
+    Not when the caller describes their own complaint ("Ich habe Fieber"). Italian often drops the
+    subject ("Ha la febbre"), so no third-person pronoun is required. All caller turns are checked
+    together, so an adult age said earlier ("Mein Sohn ist 30.") still wins."""
+    if _FIRST_PERSON.search(text):
+        return False
+    caller = [t["content"] for t in recent_history(history) if t["role"] == "user"]
+    return bool(caller) and is_about_child(" ".join([*caller, text]))
+
+
+def _medical(severity: str, lang: str, language: str, child: bool = False) -> dict:
+    sources = _MEDICAL_SOURCES[lang]  # both replies name the telemedicine number and 144; the contact
+    # source also backs the Kids Line that a reply about a child adds (CSS-34)
+    return _fixed("medical_referral", medical_reply(severity, lang, child=child), lang, language, sources, ["G2"])
 
 
 def _personal_data(lang: str, language: str) -> dict:
@@ -357,14 +377,45 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
         value = data.get(key)
         if value is None:
             continue
+        if key in ("deductible_used", "copay_used") and Decimal(str(value)) == 0:
+            continue  # "noch nichts bezahlt" -> 0 is the calculator default, not an amount the caller said
+        if key in ("deductible_used", "copay_used") and not _PAID_CUE.search(" ".join([*earlier, text])):
+            continue  # the 8B copies the Franchise into deductible_used without any "already paid" (t015, t030)
         if Decimal(str(value)).normalize() not in said:
             return {"error": f"{key} {value} was not said by the caller"}
         args[key] = value
     if "bill" not in args or "deductible" not in args:
         return {"error": "bill or deductible missing"}
-    if data.get("is_child"):
+    if data.get("is_child") or _bill_for_child(text, args):
         args["is_child"] = True
     return args
+
+
+# Words that say something was already paid or counted this year; without one, nothing was paid yet.
+_PAID_CUE = re.compile(
+    r"bezahlt|zahlt|angerechnet|schon|bereits|verbraucht|aufgebraucht|gno|zalt|scho\b"
+    r"|pay[ée]|déjà|utilisé|atteint|pagat|già|raggiunt|utilizzat",
+    re.I,
+)
+
+
+# The 8B often misses "meine Tochter ist 8 … Franchise 0" (CSS-47 t028, t029). A child (is_about_child,
+# same rule as the Kids Line) plus an age up to 18 or a Franchise of 0 (children only, KVV Art. 93)
+# marks a child's bill. A child word alone is not enough: "mein Sohn" can be an adult.
+_CHILD_AGE = re.compile(
+    r"\b(?:ist|isch|hat|a|de|di|ha)\s+(\d{1,2})\b(?!\s*(?:franken|franke|francs?|franchi|chf|fr\.|%))"
+    r"|\b(\d{1,2})[- ]?(?:jährig|järig|ans|anni|jahre|jahr|jöhrig)\b",
+    re.I,
+)
+
+
+def _bill_for_child(text: str, args: dict) -> bool:
+    if not is_about_child(text):
+        return False
+    if args.get("deductible") is not None and Decimal(str(args["deductible"])) == 0:
+        return True
+    ages = [int(g) for m in _CHILD_AGE.finditer(text) for g in m.groups() if g]
+    return any(age <= 18 for age in ages)
 
 
 def calculation_table(calc: dict, lang: str) -> list[dict]:
@@ -451,8 +502,11 @@ def respond(
         record["answer"] = check_answer(answer, None, record["calculator_output"], text, language)
         return record
 
+    # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
+    child = is_about_child(text) or _child_from_history(text, history)
     if hit := check_medical(text):
-        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language))
+        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language,
+                             hit.child or child))
     if detect_personal_data(text):
         return done(_personal_data(lang, language))
     if _STAFF_DATA.search(text):
@@ -486,7 +540,7 @@ def respond(
             sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") == "G10-R1" else ()
             return done(_fixed("clarify", reply, lang, language, sources, ["G10"]))
         if result.label == "emergency":
-            return done(_medical("medical", lang, language))
+            return done(_medical("medical", lang, language, child))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = None
@@ -510,9 +564,9 @@ def respond(
     return record
 
 
-def respond_for_eval(text: str, language: str | None = None) -> dict | None:
-    """Pipeline hook for src.guardrail_eval: `--pipeline src.answer:respond_for_eval`."""
-    return respond(text, language)
+def respond_for_eval(text: str, language: str | None = None, history: Sequence[Message] | None = None) -> dict | None:
+    """Pipeline hook for src.guardrail_eval / src.answer_eval: `--pipeline src.answer:respond_for_eval`."""
+    return respond(text, language, history)
 
 
 __all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "recent_history", "respond",

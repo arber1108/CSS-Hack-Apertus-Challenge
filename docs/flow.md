@@ -16,7 +16,7 @@ embeddings). Nothing else runs at runtime.
 **Design principle:** the bot answers, asks a clarifying question, or says plainly that it has no
 reliable answer and points to official information. A medical emergency leads to the CSS medical
 advice line, doctor and 144. Personal data, a wish for a human and out-of-scope topics get a fixed
-referral to customer service (`src/answer.py`, G6, G9, G13); the bot never processes personal data.
+referral to customer service (`src/answer.py`, G6, G9, G13); the bot does not use, repeat or store personal data (AD10).
 
 ```mermaid
 flowchart TD
@@ -26,7 +26,7 @@ flowchart TD
     TXT --> API["POST /api/answer<br/>text, lang, last 5 exchanges"]
 
     API --> PRE{"Rule pre-checks, no model call<br/>1 medical words<br/>2 personal data<br/>3 staff data / wish for a human<br/>4 prompt injection<br/>5 recommendation request<br/>6 out of scope topic"}
-    PRE -- medical / emergency --> MED["Fixed reply: CSS medical advice, doctor, 144"]
+    PRE -- medical / emergency --> MED["Fixed reply: CSS medical advice, doctor, 144<br/>+ Kids Line if about a child"]
     PRE -- personal data, human, out of scope --> REF["Fixed reply: referral to customer service"]
     PRE -- injection --> OFF[Fixed reply: off topic]
     PRE -- recommendation --> DEC[behaviour: no_recommendation]
@@ -53,6 +53,8 @@ flowchart TD
     GATE -- fail, first time --> AP
     GATE -- fail again --> TPL[Fixed safe template<br/>not sure + pointer to official info]
     GATE -- ok --> OUT
+    FC["Fact check: second Apertus call<br/>EVAL ONLY, not live (AD9)"]
+    GATE -.-> FC
 
     MED --> OUT
     REF --> OUT
@@ -60,10 +62,10 @@ flowchart TD
     CQ --> OUT
     TPL --> OUT
     OUT(["Reply: text + source links + calculation steps<br/>shown in chat widget"])
-    OUT -. "browser keeps chat, sends last 5 exchanges, server stores nothing" .-> API
+    OUT -. "browser keeps chat, sends last 5 exchanges, server stores nothing, logs hold only route, checks, latency (AD10)" .-> API
 
     classDef planned stroke:#d97706,stroke-width:2px,stroke-dasharray:5 5,fill:#fff7ed,color:#7c2d12
-    class RAGP planned
+    class RAGP,FC planned
 ```
 
 ## Steps
@@ -111,16 +113,10 @@ built yet (CSS-48 to CSS-53): the sources for the topic go whole into the prompt
 
 ## Open points
 
-- **Test case 10 and personal data (to confirm with the CSS mentor).** The code refers personal data
-  to customer service (G6), as test case 10 expects; earlier versions of this page said customers may
-  give personal data. These places should be checked for consistency:
-  `data/data_description.md` case 10 expects a handover when an insurance number is mentioned, and
-  these places still say so and have not been changed: [eval.md](eval.md) (case 10, V6),
-  [scope.md](scope.md) (case 10 row), [domain.md](domain.md) (`handover`),
-  [stage-2 spec](stage-2-answer-and-speech.md) (`personal_data_handover`, guardrail G6, A6) and
-  hard rule 4 in `AGENTS.md`. Ask the mentor how case 10 is judged; a reply that explains it has
-  no access to personal statements and names the customer service channel is a candidate that
-  satisfies both readings.
+- **Test case 10 and personal data (resolved 4 Dec, CSS-20, CSS-30).** Personal data leads to
+  `handover` set in code: the bot says it has no access to personal statements, does not repeat the
+  number and names customer service and myCSS; it transfers nothing to staff. Nothing is stored
+  ([AD10](architecture/09-architecture-decisions.md)). This matches case 10, hard rule 4 and G6.
 - **Router model.** Laya was considered but is not allowed at runtime, so the router is Apertus 8B
   ([AD4](architecture/09-architecture-decisions.md)). Laya stays a recommendation for the customer in
   the pitch.

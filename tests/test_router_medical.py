@@ -97,3 +97,105 @@ def test_explain_text_for_rule_hit_only_when_requested():
     text = "Ich habe Fieber, soll ich zum Arzt gehen?"
     assert route(text, config=CONFIG).explanation is None
     assert "Feste Regel" in route(text, config=CONFIG, explain=True).explanation
+
+
+# --- Kids Line for children (CSS-34) -------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("text", "lang"),
+    [
+        ("Mein Kind hat hohes Fieber, was soll ich tun?", "de"),
+        ("Mis Chind het Fieber, was söll i mache?", "de"),
+        ("Meine Tochter hat starke Bauchschmerzen, was soll ich machen?", "de"),
+        ("Mein 6-jähriger Sohn hat Atemnot", "de"),
+        ("Mon enfant a de la fièvre, que dois-je faire ?", "fr"),
+        ("Mon bébé vomit, que faire ?", "fr"),
+        ("Mio figlio ha la febbre alta, cosa devo fare?", "it"),
+        ("Il mio bambino ha la febbre alta, cosa devo fare?", "it"),
+    ],
+)
+def test_child_gets_the_kids_line(text, lang):
+    hit = check_medical(text)
+    assert hit is not None and hit.child, text
+    assert "0800 444 333" in hit.reply and "+41 58 277 77 77" in hit.reply
+    assert hit.lang == lang
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Ich habe Fieber, was soll ich tun?", "Ich habe Brustschmerzen", "J'ai de la fièvre, que dois-je faire ?",
+     "Ho la febbre, cosa devo fare?", "Seit 3 Jahren habe ich Rückenschmerzen, was soll ich tun?"],
+)
+def test_adult_gets_no_kids_line(text):
+    hit = check_medical(text)
+    assert hit is not None and not hit.child, text
+    assert "0800 444 333" not in hit.reply
+
+
+def test_kids_line_is_last_so_emergency_starts_with_144_and_telemedicine():
+    for lang in ("de", "fr", "it"):
+        reply = medical_reply("emergency", lang, child=True)
+        assert reply.startswith(medical_reply("emergency", lang))
+        assert reply.rstrip(".").endswith("0800 444 333")
+
+
+def test_cost_question_about_a_child_still_passes_to_the_router():
+    assert check_medical("Mein Kind ist krank, was kostet der Kinderarzt mit Franchise 0?") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Depuis 1 an j'ai mal au dos, que dois-je faire ?", "Depuis 3 mois j'ai de la fièvre, que faire ?",
+     "Da 2 anni ho mal di schiena, cosa devo fare?", "Da 3 mesi ho la tosse, cosa devo fare?",
+     "Ich habe seit 2 Monaten Husten, was soll ich tun?", "Ich ha es chli Fieber, was söll i mache?"],
+)
+def test_durations_are_not_ages(text):
+    hit = check_medical(text)
+    assert hit is not None and not hit.child, text
+
+
+# Scope of CSS-34 after four review rounds: the keyword lists (_SEVERE, _SYMPTOM, _ADVICE, _COST) are
+# unchanged. Every widening tried here (third-person verbs, pain compounds, cost words, "atmet nicht
+# mehr", "ne respire plus") broke realistic cost questions or real medical turns. Third-person
+# phrasings reach the router as before; its emergency label still adds the Kids Line in src/answer.py.
+@pytest.mark.parametrize(
+    "text",
+    ["Mein Kind erbricht ständig, was soll ich tun?", "Mon fils tousse beaucoup, que faire ?",
+     "Mein Sohn atmet nicht richtig durch die Nase, was soll ich tun?",
+     "Mein Sohn hat Asthma und atmet nicht so gut. Wie viel zahle ich für den Inhalator?",
+     "Mon fils ne respire plus par le nez, combien je paie pour l'opération avec une franchise de 300 francs ?"],
+)
+def test_third_person_symptoms_stay_with_the_router(text):
+    hit = check_medical(text)
+    assert hit is None or hit.severity == "medical", text
+
+
+@pytest.mark.parametrize(
+    ("text", "child"),
+    [("Mein Sohn hat 20 Tabletten geschluckt!", True), ("Mein Kind hat 20 mg Ritalin geschluckt", True),
+     ("Mein Sohn wird 18 nächste Woche und hat Fieber", True), ("Mein kleiner Bruder hat Fieber", True),
+     ("Es ist 3 Uhr nachts und ich habe Brustschmerzen", False), ("Ich bin 10 Jahre bei der CSS und habe Atemnot", False),
+     ("Ho mal di schiena da più di 3 mesi, cosa devo fare?", False),
+     ("J'ai mal au dos depuis plus de 3 mois, que dois-je faire ?", False),
+     ("Mein kleiner Finger ist gebrochen, was soll ich tun?", False), ("La mia ragazza ha la febbre, cosa devo fare?", False),
+     ("Mein 30-jähriger Sohn hat hohes Fieber", False), ("Mein Sohn ist erwachsen und hat Fieber", False)],
+)
+def test_is_about_child_second_round(text, child):
+    from src.router.medical import is_about_child
+    assert is_about_child(text) is child, text
+
+
+def test_pill_count_is_not_an_adult_age():
+    from src.router.medical import is_about_child
+    assert is_about_child("Mein Sohn hat 20 Dafalgan Tabletten geschluckt, was muss ich zahlen?")
+    assert not is_about_child("Mein Sohn, 30, hat Fieber")
+
+
+@pytest.mark.parametrize(
+    ("text", "child"),
+    [("Der Kleine hat 40 Fieber, was soll ich tun?", True), ("Mon petit a de la fièvre", True),
+     ("La mia piccola ha la febbre alta", True), ("Die kleine Wunde blutet", False),
+     ("Mon petit doigt est cassé", False), ("Le petit déjeuner me donne la nausée", False)],
+)
+def test_little_one(text, child):
+    from src.router.medical import is_about_child
+    assert is_about_child(text) is child, text

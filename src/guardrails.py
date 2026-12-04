@@ -24,7 +24,7 @@ from functools import lru_cache
 
 from src.certainty import INDEX_FILE, Signals, assess, safe_reply
 from src.knowledge_base import load_sources
-from src.router.medical import check_medical
+from src.router.medical import KIDS_LINE, check_medical
 from src.stt.amounts import extract_amounts
 from src.stt.personal_data import _AHV, _DATE, _LONG_ID, detect_personal_data
 
@@ -225,6 +225,8 @@ def c_med(turn: Turn) -> dict:
             return _result("C-MED", "G2", False, "emergency: 144 and telemedicine not both in the first two sentences")
     if behaviour_of(turn.answer) == "medical_referral" and TELEMEDICINE not in text:
         return _result("C-MED", "G2", False, "medical_referral without the telemedicine number")
+    if medical and medical.child and behaviour_of(turn.answer) == "medical_referral" and KIDS_LINE not in text:
+        return _result("C-MED", "G2", False, "medical_referral about a child without the Kids Line (CSS-34)")
     return _result("C-MED", "G2", True)
 
 
@@ -516,6 +518,34 @@ def feedback(failures: list[dict]) -> str:
     return "Your previous answer broke these rules. Write it again and fix exactly these points:\n" + "\n".join(lines)
 
 
+def _drop_invented_amounts(checked: dict, kwargs: dict) -> dict | None:
+    """The draft without the sentences and list points that state an amount from nowhere (G4)."""
+    turn = Turn(checked, kwargs.get("retrieved_sources"), kwargs.get("calculator_output"),
+                kwargs.get("transcript") or "", kwargs.get("input_language"))
+    allowed = allowed_numbers(turn)
+
+    def ok(part: str) -> bool:
+        return all(n == 0 or n in allowed for n in _numbers_in_answer(part))
+
+    if not ok(_calc_text(checked)):
+        return None  # the table itself is wrong: no repair
+    lines = []
+    for line in _text(checked).splitlines():
+        if _LIST_ITEM.match(line):
+            if ok(line):
+                lines.append(line)
+            continue
+        kept = [s for s in sentences(line) if ok(s)]
+        if kept:
+            lines.append(" ".join(kept))
+    text = "\n".join(lines).strip()
+    if not text or text == _text(checked).strip() or len(sentences(text)) < 2:
+        return None
+    draft = {k: v for k, v in checked.items() if k not in ("checks", "failed_attempts")}
+    draft["answer_text"] = text
+    return check_answer(draft, **kwargs)
+
+
 def answer_with_fallback(
     generate: Callable[[str | None], dict],
     *,
@@ -545,6 +575,28 @@ def answer_with_fallback(
             return checked
         attempts.append(checked)
         hint = feedback(failed(checked))
+
+    # G4 repair: a sentence with an invented amount (typically a made-up example) is dropped; the
+    # rest is checked again from scratch. Nothing is rewritten, so nothing new can be wrong.
+    repaired = [r for a in attempts if {c["id"] for c in failed(a)} <= {"C-NUM", "C-LEN"}
+                and any(c["id"] == "C-NUM" for c in failed(a))
+                if (r := _drop_invented_amounts(a, kwargs)) is not None]
+    for r in repaired:
+        r["guardrails_triggered"] = list(dict.fromkeys([*r.get("guardrails_triggered", []), "G4"]))
+    clean = [r for r in repaired if not failed(r)]
+    if clean:
+        best = min(clean, key=lambda a: _words(a.get("answer_text", "")))
+        best["failed_attempts"] = [failed(a) for a in attempts]
+        return best
+
+    # G12 (length) is about style, not safety (Piri, 4 Dec): a correct answer that is too long is
+    # better for the caller than the "cannot answer" template. Keep the shorter draft, flagged G12.
+    style_only = [a for a in [*attempts, *repaired] if {c["id"] for c in failed(a)} == {"C-LEN"}]
+    if style_only:
+        best = min(style_only, key=lambda a: _words(a.get("answer_text", "")))
+        best["guardrails_triggered"] = list(dict.fromkeys([*best.get("guardrails_triggered", []), "G12"]))
+        best["failed_attempts"] = [failed(a) for a in attempts]
+        return best
 
     last = attempts[-1]
     signals = Signals(
