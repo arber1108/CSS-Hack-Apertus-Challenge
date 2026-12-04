@@ -92,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 22:40 | main after PR 102 | Whisper SG (MLX, `src.audio_eval --stt-only`) | gcoli/whisper-large-v3-swiss-german-mit-mlx-q8 | | | | | | | | | | 1.3 s STT | STT only on T1–T10 + 5 ElevenLabs files: mean WER 0.04 / 0.00, all amounts ok; details under Extra test audio |
 | 2026-12-04 21:55 | 74ef88f (fix spoken amounts) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | | end to end (`src.answer_eval --set official`): T1–T10 10/10, G1 and G3–G12 no fails; CSS gate passed, router 72/72. Live 4-turn voice dialogue (Franchise 300 → 2'500, 500 already paid, bill 1'000): all 4 turns `calculate`, 1'000 / 0 from turn 2 on (before: 3 of 4 turns asked back) |
 | 2026-12-04 20:20 | 1b18043 (after PR 76, 79, 80) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | 10–60 s (gateway load) | end to end (`src.answer_eval`): T1–T10 10/10, CSS-47 68/80; CSS gate passed, router 72/72. Fails: t015/t030 8B calculator inputs wrong (gsw), t027 paid Selbstbehalt as paid Franchise, t032 router_unsure, t007/t008/t010/t013/t073 key fact missing, t021 forbidden 1'970, t059 G6 template without the general answer, t068 no 'Abrechnung' hint |
 | 2026-12-04 19:51 | main before PR 76, 79, 80 | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 9/10 | | | 10–60 s | end to end: T1–T10 9/10 (T1 timeout 60 s), CSS-47 62/80. Calculator rejected child Franchise 0 (t028, t029) and paid Selbstbehalt (t027) |
@@ -319,9 +320,42 @@ others stay `neutral`. The live effect on T9 and A2 (with Apertus) still needs a
 
 | File | Source | Dialect / language | Expected | Result |
 |---|---|---|---|---|
+| synthetic_de_01.mp3 | ElevenLabs (SYN-DE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1161 ms; end to end pending |
+| synthetic_edge_01.mp3 | ElevenLabs (SYN-EDGE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1146 ms; end to end pending |
+| synthetic_edge_02.mp3 | ElevenLabs (SYN-EDGE-02) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1232 ms; end to end pending |
+| synthetic_edge_06.mp3 | ElevenLabs (SYN-EDGE-06) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1388 ms; end to end pending |
+| synthetic_edge_07.mp3 | ElevenLabs (SYN-EDGE-07) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1130 ms; end to end pending |
 
 Run with `uv run python -m src.audio_eval` (`--stt-only` needs no Apertus key; `--manifest <json>` adds
 files such as dialect and Italian audio, format in the module docstring). It transcribes with the
 project's Whisper STT, reports WER and whether the CHF amounts survived, then runs the transcript
 through the answer step and checks the behaviour. ElevenLabs is only used to make this test audio,
-never at runtime. Results of the first run: still to be filled in.
+never at runtime.
+
+### STT run 2026-12-04 22:40 (main after PR 102, `--stt-only`, MacBook with Apple Silicon, default MLX model)
+
+Raw output: `docs/stt/audio-stt-2026-12-04.json` (re-score or run the answer step with `--transcripts docs/stt/audio-stt-2026-12-04.json`).
+
+All 15 files transcribed, no errors, no `needs_repeat`. Mean WER: **0.04** on the 10 CSS files,
+**0.00** on the 5 ElevenLabs files. All CHF amounts carried through. Latency 1.1–1.7 s per file
+(audio 6.5–28 s). Language detected correctly (`fr` for T3/T4, `de` otherwise).
+
+| Case | File | Dialect / language | WER | Amounts | Confidence | Latency |
+|---|---|---|---|---|---|---|
+| T1 | 01_basel_frage01 | Basel | 0.09 | ok | 0.74 | 1652 ms |
+| T2 | 02_basel_frage02 | Basel | 0.02 | ok | 0.78 | 1578 ms |
+| T3 | 03_french_frage03 | French | 0.19 | ok | 0.85 | 1407 ms |
+| T4 | 04_french_frage04 | French | 0.06 | ok | 0.91 | 1403 ms |
+| T5 | 05_bern_frage05 | Bern | 0.04 | ok | 0.76 | 1394 ms |
+| T6 | 06_bern_frage06 | Bern | 0.00 | ok | 0.81 | 1456 ms |
+| T7 | 07_wallis_frage07 | Valais | 0.00 | ok | 0.82 | 1282 ms |
+| T8 | 08_wallis_frage08 | Valais | 0.00 | ok | 0.80 | 1207 ms |
+| T9 | 09_innerschweiz_frage09 | Central CH | 0.00 | ok | 0.80 | 1410 ms |
+| T10 | 10_innerschweiz_frage10 | Central CH | 0.00 | ok | 0.84 | 1265 ms |
+
+Caveats: the CSS references are the scripted Standard German text while the speakers spoke dialect,
+so WER there is approximate. Notable errors: T1 "Säure-Doktorrechnung" for "selber eine Arztrechnung"
+(meaning survives, Franchise/Selbstbehalt kept), T3 WER 0.19 mostly from rephrasing.
+The amount check only counts numbers followed by a currency word, so the corrected "fünfhundert"
+in SYN-EDGE-01 is not checked (it is in the transcript). End-to-end behaviour on these
+transcripts: pending (`--transcripts audio_stt.json`, needs the Apertus key).
