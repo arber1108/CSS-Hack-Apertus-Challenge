@@ -1,0 +1,133 @@
+# Design standards (CSS-72)
+
+One look for the widget `<css-voicebot>`, the chat history `<css-voicebot-history>` and the demo page. **Every UI change follows this file.**
+It is the written summary of the Figma board, so nobody has to open Figma to follow it.
+
+- Figma, standards board: <https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd> (variables, text styles, 39 components)
+- Figma, screens: <https://www.figma.com/design/UENbv5HfrsezBQmFrNfgmh> ("myCSS Voicebot – Mobile Board")
+- Code: tokens are CSS custom properties in the `:host` block of `frontend/src/app/tokens.css` (shared by both elements)
+
+The style leans on the public look of css.ch (navy text, warm white surfaces, pill buttons, light
+headings). It is a concept in that style, not a copy of CSS screens, and uses public material only.
+
+## Rules for people and agents
+
+1. Use only the tokens below. No raw colours, no sizes outside the scales, no other font.
+2. Build new UI from the existing components. If one is missing, add it to the Figma board and this
+   file first, then build it.
+3. Keep the screen skeleton and the answer order (section "UX rules").
+4. Check the accessibility rules before you call a UI change done.
+5. No CDN and no external font at runtime (hard rule 1): the font is bundled.
+
+## Colours
+
+Light mode only. Token name in Figma is `color/<name>`, in CSS `--vb-<name>`.
+
+| Token | Value | Use | Contrast |
+|---|---|---|---|
+| `--vb-primary` | `#00327D` | Buttons, user bubble, active states | 12.0:1 on white |
+| `--vb-primary-hover` | `#002660` | Hover and pressed of primary | |
+| `--vb-primary-tint` | `#E6ECF4` | Selected chip, badges, bot avatar, result row | navy on it 10.1:1 |
+| `--vb-on-primary` | `#FFFFFF` | Text and icons on primary | |
+| `--vb-accent` | `#006BA8` | Links, source chips | 5.7:1 on white, 5.3:1 on background |
+| `--vb-text` | `#00327D` | All body text and headings | 12.0:1 |
+| `--vb-text-muted` | `#4D70A4` | Secondary text. Not on `surface-alt` | 5.0:1 on white, 4.7:1 on background |
+| `--vb-background` | `#F7F7F4` | Page and chat background | |
+| `--vb-surface` | `#FFFFFF` | Cards, bubbles, header, input | |
+| `--vb-surface-alt` | `#F2F2ED` | Quiet areas, pressed list row | |
+| `--vb-border` | `#E0E0D8` | Dividers, card outlines (decorative) | |
+| `--vb-border-strong` | `#7D8FAD` | Input outline | 3.3:1 |
+| `--vb-focus` | `#006BA8` | Focus ring | |
+| `--vb-error` / `--vb-error-tint` | `#B3261E` / `#FBEAE8` | Errors, recording | 6.5:1 |
+| `--vb-warning` / `--vb-warning-tint` | `#8A5A00` / `#FFF4E0` | "Not sure" card, personal-data hint | 5.9:1 |
+| `--vb-success` / `--vb-success-tint` | `#1E7A3D` / `#E7F4EC` | Positive feedback | 5.4:1 |
+
+Navy, the muted blue and the warm whites are read from the public css.ch pages. CSS shows no state
+colours publicly, so error, warning and success are our own. The accent is a slightly darker version
+of the css.ch link blue (`#0078BB`), because that one only reaches 4.4:1 on the background.
+
+## Typography
+
+**Nunito Sans** (SIL Open Font License 1.1), bundled as one variable woff2
+(`frontend/src/assets/fonts/`, licence text next to it) and inlined into `main.js` by the build.
+`frontend/src/app/font.ts` registers it once in the page. Fallback: `system-ui, sans-serif`.
+
+css.ch uses Museo Sans (exljbris). Its licence forbids giving the files to third parties and embedding
+them in software, so it cannot be in a public repo or in the widget bundle. Nunito Sans is the closest
+free font (arc42 AD15).
+
+Weights: 300 (headings), 400 (body), 600 (emphasis, buttons), 700 (result numbers). Nothing else.
+
+| Style | Weight | Size / line height | Use |
+|---|---|---|---|
+| Display/28 | 300 | 28 / 36 | Large page titles (boards, landing) |
+| Title/22 | 300 | 22 / 28 | Screen titles |
+| Heading/17 | 600 | 17 / 24 | Header title, card titles |
+| Body/15 | 400 | 15 / 22 | Default text, bubbles |
+| Body Strong/15 | 600 | 15 / 22 | Emphasis, chips, list row titles |
+| Body Small/13 | 400 | 13 / 18 | Hints, sub-lines |
+| Caption/12 | 400 | 12 / 16 | Notes, meta. Smallest size allowed |
+| Caption Strong/12 | 600 | 12 / 16 | Card labels, "Quellen" |
+| Button/15 | 600 | 15 / 20 | Buttons |
+| Number/15 | 700 | 15 / 22 | Result amounts, with `font-variant-numeric: tabular-nums` |
+
+## Spacing, radii, shadows
+
+| Scale | Tokens |
+|---|---|
+| Spacing (4 px base) | `--vb-space-4`, `-8`, `-12`, `-16`, `-24`, `-32` |
+| Radius | `--vb-radius-sm` 8 (table rows, tags) · `-md` 12 (list rows, panels) · `-lg` 16 (cards, bubbles) · `-pill` 999 (buttons, chips, input) |
+| Tap size | `--vb-size-tap` 44 px |
+| Shadow | `--vb-shadow-card` `0 1px 4px` navy 8 % · `--vb-shadow-floating` `0 8px 24px` navy 16 % (mic, sheets) |
+
+Screen padding 16, gap between chat rows 12, padding inside cards 16.
+
+## Components
+
+| Component | Spec | States |
+|---|---|---|
+| Button | Pill, 48 px high, Button/15. Primary filled (one per view), secondary outlined 1.5 px, link in accent with 44 px tap height | default, hover/pressed, disabled (50 % opacity) |
+| Icon button | 44 × 44, 24 px icon (20 px in the composer), no background | default, pressed (primary-tint), disabled |
+| Mic | 64 px round, primary, floating shadow. Small version 44 px in the composer | idle, recording (error red, stop action, label "Ich höre zu"), disabled |
+| Quick reply | Pill, 44 px, 1.5 px primary outline, Body Strong | default, hover/selected (primary-tint), disabled |
+| Source chip | 32 px high, border, accent text with external-link icon, 44 px tap area | link, plain (no URL, muted) |
+| Language switch | Segmented pill, 36 × 32 segments | active segment filled primary |
+| Input / composer | White bar. Text field: pill, 48 px, border-strong; then audio-file button; then mic (field empty) or send (text typed) | empty, focus (focus colour, 2 px), filled, disabled |
+| Bubble | Radius 16, one 4 px corner towards the speaker. User: primary, right. Bot: white with border, left, 32 px avatar on primary-tint | user, bot, pending (dots + step text), error (error-tint, error border and text), live transcript |
+| Card | White, radius 16, border, padding 16, card shadow, Caption Strong label | calculation (result row on primary-tint, tabular numbers), factors (numbered), summary (primary-tint, primary border), not sure (warning-tint, warning border, icon) |
+| List row | White, radius 12, border, min 56 px, title + optional sub-line, chevron | default, hover, pressed. Used for suggestions and handover options |
+| Chat row (CSS-66) | A list row for one past chat: white, radius 12, border, min 64 px. Title Body Strong/15 on at most 2 lines, sub-line Caption/12 muted (date, or date · snippet on one line with the search word in Caption Strong). Trailing: chevron (opens the chat) or a 44 px delete button in error red | Trailing = Chevron, Trailing = Delete; hover (background), pressed (surface-alt) |
+| Search field (CSS-66) | Pill, 48 px, border-strong, 20 px search icon, Body/15, placeholder muted; a clear button (×) when filled | empty, focus / filled (focus colour, 2 px) |
+| Consent banner | White sheet at the bottom, Heading/17, secondary + primary button | |
+| Header | White, 56 px: back (44 px), title + subtitle, info button, language switch | |
+
+## Icons
+
+One own outline set: 24 px grid, stroke 1.75, round caps and joins, no fill, inline SVG with
+`stroke="currentColor"`. 24 px in the header, 20 px in buttons and rows. Decorative icons get
+`aria-hidden="true"`, icon-only buttons get an `aria-label`. No icon font, no icon CDN.
+
+## Accessibility rules
+
+1. Text contrast at least 4.5:1 (WCAG AA); large text and UI outlines at least 3:1. Use the pairs from the colour table.
+2. Every tap target at least 44 × 44 px. Small visuals get an invisible 44 px hit area.
+3. Visible focus everywhere: 2 px `--vb-focus` ring, 2 px offset, via `:focus-visible`.
+4. Colour is never the only signal: errors and warnings also have an icon and text.
+5. Respect `prefers-reduced-motion`: no animation.
+6. Text can grow to 200 %; no fixed heights on text containers.
+7. `lang` set on the root; new answers announced with `aria-live="polite"`.
+
+## UX rules
+
+1. **Screen skeleton**, top to bottom: header, optional context bar (CSS-71), conversation (the only part
+   that scrolls), composer (pinned). A new feature goes into one of these slots.
+2. **Header:** back, title, info button (opens "So arbeitet der Assistent"), language switch. At most one more icon button.
+3. **Answer order:** text bubble, then cards (calculation, factors, summary, not sure), then sources, then
+   next steps: one kind per answer, either list rows, at most 2 buttons (one primary) or at most 3 quick
+   replies. A new answer type is a new card.
+4. **Composer** always visible in the chat. Only the listening panel replaces it while recording.
+5. **Voice first:** the start screen shows the large mic. After the first message the mic sits in the composer.
+6. **Past chats (CSS-66)** live on the page that opens the assistant, not in the assistant: a card "Letzte Gespräche" with the
+   3 newest chat rows and "Alle anzeigen". Unfolded, the card fills the screen under the start button: search field, rows grouped
+   by Heute / Diese Woche / Älter (only this part scrolls), and a foot line with the device note and "Alle löschen" (second tap confirms).
+7. **Honest states:** pending, error and not sure each have their own component; facts never appear without sources.

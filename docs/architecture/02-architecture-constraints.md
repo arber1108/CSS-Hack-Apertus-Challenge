@@ -15,7 +15,7 @@
 | TC4 | Must be deployable on-premise, air-gapped, or in a sovereign Swiss cloud | Every runtime dependency must be self-hostable; see §7 |
 | TC5 | Local components preferred; external services only with public or synthetic data, and must be documented | Each outbound call needs a justification in §8 |
 | TC6 | Model weights must stay out of the repository (`.gitignore`) | Weights are fetched or mounted, never committed |
-| TC7 | **TODO** — ASR / TTS model choice and its licence | Must be open-weights and self-hostable (TC1a) |
+| TC7 | Speech models are open weights: ASR `gcoli/whisper-large-v3-swiss-german-mit` (MIT, AD3), TTS `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` (Apache-2.0, AD12) | Self-hostable and baked into the image (TC1a); no dialect voice, because the only open Swiss German TTS is non-commercial (AD12) |
 
 ## 2.2 Organisational and legal constraints
 

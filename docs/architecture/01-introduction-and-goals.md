@@ -22,6 +22,7 @@
 | R6 | Answers a recommendation request with the relevant factors and a next step, never a personal recommendation | Challenge, "Ethical Guidelines" | planned: M5 · case 7 |
 | R7 | Hands over to a human advisor when it cannot answer reliably | Challenge, "Context and Background" | planned: M6, M7 · case 10 |
 | R8 | Gives no individual legal, medical or insurance advice | Challenge, "Ethical Guidelines" | planned: M5 · case 7 |
+| R10 | *Extra:* reads the answer aloud (Standard German, French, Italian; no dialect voice) | Challenge "voicebot", CSS clarification 4 Dec (text is enough) | done: E4, CSS-70 · round trip on all 10 cases (§10) |
 | R9 | *Bonus:* answers in the caller's own dialect (Valais German in, Valais German out; not Bernese, not standard German) | CSS clarification, 4 Dec 2026 ("Max Pro") | planned: E1 · dialect cases 1, 2, 5–10 |
 
 Status column: M = must-have, E = extra, as defined in [scope.md](../scope.md); case numbers refer to

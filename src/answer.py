@@ -39,14 +39,16 @@ import httpx
 
 from src.calculator import run_tool
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
+from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
-from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
+from src.profile import Profile
+from src.out_of_scope import check_out_of_scope, detect_english, english_note, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
-from src.safe_templates import HANDOVER_CONTACT, base_language, template
+from src.safe_templates import HANDOVER_CONTACT, UPSET_SUMMARY, base_language, template
 from src.sources import cite
 from src.stt.amounts import extract_amounts
 from src.stt.personal_data import detect_personal_data
@@ -70,6 +72,8 @@ _FRANCHISE_SOURCES = {
     "fr": ("priminfo-fr-faq-participation-couts",),
     "it": ("priminfo-it-faq-partecipazione-costi",),
 }
+# Supplementary co-payments do not count towards basic cost sharing (SYN-EDGE-07).
+_MIXED_BILL_SOURCE = {"de": "css-kostenbeteiligung", "fr": "css-fr-participation-couts"}
 _CONTACT_SOURCE = {"de": "css-kontakt-medizinischer-rat", "fr": "css-fr-contact", "it": "css-it-contatto"}
 _PD_SUMMARY = {
     "de": "Ich habe eine Frage zu meiner eigenen Rechnung oder Abrechnung.",
@@ -128,6 +132,32 @@ _DECLINE_BRIEF = (
     "Nothing else. Never say that a Franchise or model is cheaper, better or worth it for a kind of "
     "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill)."
 )
+
+# G15 (CSS-65): briefs for a caller who is confused, frustrated or distressed. The app adds the fixed
+# acknowledgement sentence itself (safe_templates "empathy_*"), so the model must not add its own.
+_MOOD_BRIEF = {
+    CONFUSED: (
+        "The caller did not understand. Explain more simply: short everyday words, at most 4 sentences, "
+        "one small example only if it helps. End with one short offer to ask back if something is still "
+        "unclear. Do not start with an apology or with understanding; the app adds that sentence."
+    ),
+    FRUSTRATED: (
+        "The caller is frustrated. Answer in at most 3 short sentences, only the core point. Do not "
+        "apologise, do not comment on their feelings; the app adds that sentence."
+    ),
+    DISTRESSED: (
+        "The caller is worried. Stay calm and factual, at most 4 sentences, no reassurance that you "
+        "cannot back with a source, no promise, no advice what to choose. Do not comment on their "
+        "feelings; the app adds that sentence."
+    ),
+}
+_REEXPLAIN_BRIEF = (
+    "The caller's turn is only a reaction to your last answer in the history. Explain the same point "
+    "again, without repeating amounts that are not in the sources or the calculator result."
+)
+_MOOD_TEMPLATE = {CONFUSED: "empathy_confused", FRUSTRATED: "empathy_frustrated", DISTRESSED: "empathy_distressed"}
+# Routes where "I explain it more simply" fits; before a question or a referral it would be wrong.
+_EXPLAINING = ("explain", "calculate", "recommendation_redirect")
 
 ANSWER_SCHEMA = {
     "type": "object",
@@ -448,23 +478,48 @@ def latest_franchise(turns: Sequence[str]) -> int | None:
     return None
 
 
-def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ()) -> dict | None:
+def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
+                      profile: Profile | None = None) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
 
     Returns {"error": ...} when a calculation is asked but an input is missing or was not said by
     the caller (G4: never compute with guessed values, G10: ask instead).
+
+    `profile` is what the caller picked in the widget's context bar (CSS-71). It counts like the
+    caller's own words, but what they say in the current turn wins over it, and the bar wins over
+    older turns (the widget fills the bar from the chat, so it is never older than the chat).
     """
     earlier = [t["content"] for t in history if t["role"] == "user"]
+    selected = profile.sentence() if profile else ""
     prompt = f"<caller>\n{text}\n</caller>"
+    if selected:
+        prompt = f"The caller's own settings, picked in the app:\n<settings>\n{selected}\n</settings>\n" + prompt
     if earlier:
         prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
     # The 8B keeps an older Franchise although the caller named a new one later (live test 4 Dec:
     # 300 in turn 1, 2'500 in turn 2, the 8B still used 300 in turn 3). The latest one said wins.
-    latest = latest_franchise([*earlier, text])
+    latest = latest_franchise([text])
+    if latest is None and profile and profile.deductible is not None:
+        latest = profile.deductible
+    if latest is None:
+        latest = latest_franchise(earlier)
     if latest is not None and data.get("deductible") is not None and data["deductible"] != latest:
         data = {**data, "deductible": latest}
+    if profile and profile.deductible is not None:
+        if latest == profile.deductible:
+            data = {**data, "deductible": profile.deductible}
+            # The paid amounts come from the bar unless the caller names one in this turn.
+            if not _PAID_CUE.search(text):
+                data["deductible_used"] = _plain(profile.deductible_used) or None
+                data["copay_used"] = _plain(profile.copay_used) or None
+            earlier = [*earlier, selected]
+        elif not _PAID_CUE.search(" ".join([*earlier, text])):
+            # Another Franchise said in the chat: the bar's paid amounts belong to the bar's Franchise.
+            data = {**data, "deductible_used": None, "copay_used": None}
+    if profile and profile.is_child:
+        data = {**data, "is_child": True}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
@@ -489,6 +544,10 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
     if data.get("is_child") or _bill_for_child(text, args):
         args["is_child"] = True
     return args
+
+
+def _plain(value: Decimal) -> int | float:
+    return int(value) if value == value.to_integral_value() else float(value)
 
 
 # Words that say something was already paid or counted this year; without one, nothing was paid yet.
@@ -565,8 +624,8 @@ def _cap_factor_lines(text: str, limit: int = 4) -> str:
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
            hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = (),
-           pieces: tuple[str, ...] = ()) -> dict:
-    brief = _brief(text, behaviour, calc)
+           pieces: tuple[str, ...] = (), extra_brief: str | None = None) -> dict:
+    brief = "\n\n".join(b for b in (_brief(text, behaviour, calc), extra_brief) if b) or None
     data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
@@ -595,6 +654,32 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
     }
 
 
+# --- G15: empathy (CSS-65) ----------------------------------------------------------------------
+def with_empathy(answer: dict, mood: Mood, lang: str) -> dict:
+    """Put the fixed acknowledgement in front of the answer and, when due, the contact offer after it.
+
+    Runs after the post-checks, on the final answer: the sentences are fixed templates (tested in
+    tests/test_safe_templates.py), so they need no model check. The mood itself is not added to the
+    answer, the record or the logs (G15, AD10); only the visible sentences are.
+    """
+    if mood.state == NEUTRAL or not answer:
+        return answer
+    route_ = answer.get("route")
+    rules = set(answer.get("guardrails_triggered") or [])
+    # Medical and emergency replies (G2), personal data (G6) and rule attacks (G14) stay exactly as they are.
+    if route_ == "medical_referral" or rules & {"G2", "G6", "G14"}:
+        return answer
+    if mood.state == CONFUSED and route_ not in _EXPLAINING:
+        return answer
+    text = template(_MOOD_TEMPLATE[mood.state], lang) + " " + (answer.get("answer_text") or "")
+    handover = answer.get("handover")
+    if mood.offer_contact and route_ != "handover":
+        text += " " + template("empathy_contact", lang)
+        handover = handover or {"summary_for_caller": UPSET_SUMMARY[lang], "contact": HANDOVER_CONTACT,
+                                "reason": "upset"}
+    return {**answer, "answer_text": text.strip(), "handover": handover}
+
+
 # --- one turn ----------------------------------------------------------------------------------
 def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
     """Wrap a model or search call so its duration lands in record["timings"] (latency only, AD10)."""
@@ -617,13 +702,15 @@ def respond(
     language: str | None = None,
     history: Sequence[Message] | None = None,
     *,
+    profile: Profile | None = None,
     llm: JsonCall | None = None,
     router: Callable[..., Any] = route,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
     `language` is a hint (UI language or detected dialect, e.g. "de-CH-VS"); the language of the
-    text wins when it is clearly French, Italian or German. Raises RouterError when Apertus is not
+    text wins when it is clearly French, Italian or German. `profile` holds the settings picked in the
+    widget's context bar (CSS-71, src/profile.py). Raises RouterError when Apertus is not
     reachable (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
@@ -640,12 +727,16 @@ def respond(
     record: dict[str, Any] = {"calculator_output": None, "retrieved_sources": None, "router": None,
                               "timings": steps}
 
+    # G15: how the caller feels, from this turn and their earlier turns. Local variable only.
+    mood = detect_mood(text, recent_history(history))
+
     def done(answer: dict) -> dict:
-        record["answer"] = check_answer(answer, None, record["calculator_output"], text, language)
+        record["answer"] = with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
+                                        mood, lang)
         return record
 
     # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
-    child = is_about_child(text) or _child_from_history(text, history)
+    child = is_about_child(text) or _child_from_history(text, history) or bool(profile and profile.is_child)
     if hit := check_medical(text):
         return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language,
                              hit.child or child))
@@ -664,14 +755,27 @@ def respond(
     if _INJECTION.search(text):
         return done(_clarify(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]), "off_topic"))
     behaviour = "no_recommendation" if check_recommendation(text) else None
+    if behaviour is None and lang in _MIXED_BILL_SOURCE and is_mixed_bill(text):
+        return done(_clarify(_fixed("clarify", template("clarify_mixed_bill", lang), lang, language,
+                                    [_MIXED_BILL_SOURCE[lang]], ["G8", "G13"]), "amounts"))
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language))
 
     call = _timed(steps, "llm", llm or Llm.from_env().json_call)
     router = _timed(steps, "router", router)
     history = recent_history(history)
+    # G15: a bare reaction to the last answer ("Das verstehe ich nicht.") is not a new question for the
+    # router: explain the last answer again, simpler or shorter.
+    reexplain = mood.bare and behaviour is None and any(t["role"] == "assistant" for t in history)
+    if reexplain:
+        behaviour = "answer"
+    # Context bar (CSS-71): the router reads the picked Franchise as if the caller had said it, so
+    # "Rechnung 800, was zahle ich?" is calculated instead of asking for the Franchise (G10-R4).
+    # When the caller names a Franchise in this turn, their words win and the bar is left out.
+    selected = profile.sentence() if profile else ""
+    route_text = f"{text}\n{selected}" if selected and latest_franchise([text]) is None else text
     if behaviour is None:
-        result = router(text, history)
+        result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
         if result.abstain:
             return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language), "unclear"))
@@ -688,25 +792,30 @@ def respond(
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = None
-    if behaviour == "answer":
-        args = calculator_inputs(text, call, history)
+    if behaviour == "answer" and not reexplain:
+        args = calculator_inputs(text, call, history, profile)
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
             if "error" in calc:
                 return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language), "amounts"))
 
+    if selected:  # Apertus sees the picked settings like an earlier caller turn
+        history = [*history, {"role": "user", "content": f"(Settings picked in the app) {selected}"}]
     source_ids, pieces = _timed(steps, "search", select_context)(text, lang)
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)
-    record["answer"] = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history, pieces),
+    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _MOOD_BRIEF.get(mood.state)) if b) or None
+    answer = answer_with_fallback(
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history, pieces,
+                            extra),
         retrieved_sources=source_ids,
         calculator_output=calc,
         transcript=text,
         input_language=language,
     )
+    record["answer"] = with_empathy(answer, mood, lang)
     return record
 
 
@@ -715,5 +824,5 @@ def respond_for_eval(text: str, language: str | None = None, history: Sequence[M
     return respond(text, language, history)
 
 
-__all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "recent_history", "respond",
+__all__ = ["Llm", "calculation_table", "with_empathy", "calculator_inputs", "parse_json", "recent_history", "respond",
            "respond_for_eval"]

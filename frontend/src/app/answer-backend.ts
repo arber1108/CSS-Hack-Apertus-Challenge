@@ -16,8 +16,8 @@ export interface AnswerResult {
 }
 
 /**
- * Questions go to `POST {apiBase}/api/answer` as `{text, lang, history}` (history only when
- * there is one, CSS-27). Voice and audio files go to speech to text first (`POST /api/stt`);
+ * Questions go to `POST {apiBase}/api/answer` as `{text, lang, history, profile}` (history only when
+ * there is one, CSS-27; profile only when the context bar is set, CSS-71). Voice and audio files go to speech to text first (`POST /api/stt`);
  * the transcript is then sent to /api/answer like a typed question. Behind the `?answer-api`
  * the default in main.ts (`?stt-only` switches back to transcripts only).
  */
@@ -44,7 +44,12 @@ export class AnswerChatBackend implements ChatBackend {
       const res = await this.fetchFn(`${ctx.apiBase}/api/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, lang: ctx.lang, ...(ctx.history?.length ? { history: ctx.history } : {}) }),
+        body: JSON.stringify({
+          text,
+          lang: ctx.lang,
+          ...(ctx.history?.length ? { history: ctx.history } : {}),
+          ...(ctx.profile ? { profile: ctx.profile } : {}),
+        }),
       });
       if (!res.ok) return { text: t.offline, error: true };
       return toAnswerReply((await res.json()) as AnswerResult);
@@ -73,6 +78,8 @@ export function toAnswerReply(r: AnswerResult): BotReply {
       : null,
     notSure: r.not_sure_reasons ?? [],
     clarifyKind: r.clarify_kind ?? null,
+    speech: r.answer_text?.trim() || undefined,
+    lang: r.language,
   };
 }
 

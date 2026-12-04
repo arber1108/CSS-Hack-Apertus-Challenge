@@ -24,7 +24,7 @@ export interface SavedChat {
 }
 
 /**
- * Where past chats are kept (CSS-66, arc42 AD12). Only in the user's browser, never on the server.
+ * Where past chats are kept (CSS-66, arc42 AD16). Only in the user's browser, never on the server.
  * Behind one interface so the storage can be swapped or turned off (`save-chats="off"`).
  */
 export interface ChatStore {
@@ -50,6 +50,8 @@ export const STORE_KEY = 'css-voicebot:chats:v1';
 export const MAX_CHATS = 20;
 /** Chats not touched for this long are removed. */
 export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Fired on `window` after every change, so the chat history on the page can refresh. */
+export const CHATS_CHANGED = 'css-voicebot:chats-changed';
 /** Length of a chat title in the list. */
 export const TITLE_LENGTH = 60;
 
@@ -97,6 +99,7 @@ export class LocalChatStore implements ChatStore {
     } catch {
       /* storage blocked: nothing to delete */
     }
+    changed();
   }
 
   private read(): SavedChat[] {
@@ -114,6 +117,7 @@ export class LocalChatStore implements ChatStore {
     for (let list = chats; list.length; list = list.slice(0, -1)) {
       try {
         this.storage!.setItem(STORE_KEY, JSON.stringify(list));
+        changed();
         return;
       } catch {
         /* quota: try with one chat fewer */
@@ -184,6 +188,14 @@ export function toSaved(messages: LiveMessage[], placeholder: string): SavedMess
 export function newChatId(): string {
   const c = globalThis.crypto;
   return c?.randomUUID ? c.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function changed(): void {
+  try {
+    globalThis.dispatchEvent?.(new Event(CHATS_CHANGED));
+  } catch {
+    /* no window (tests on the server): nobody to tell */
+  }
 }
 
 function canWrite(storage: Storage): boolean {

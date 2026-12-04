@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend, ChatContext } from './chat-backend';
-import { CHAT_STORE, LocalChatStore, STORE_KEY } from './chat-store';
+import { CHAT_STORE, ChatStore, LocalChatStore, SavedChat } from './chat-store';
 import { MemoryStorage } from './memory-storage.testing';
+import { Recorder } from './recorder';
+import { TtsPlayer } from './tts-player';
 import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
@@ -16,14 +18,18 @@ class FakeBackend implements ChatBackend {
   }
 }
 
-async function setup(lang = 'de', accept = true, inputs: Record<string, string> = {}, storage = new MemoryStorage()) {
+async function setup(
+  lang = 'de',
+  accept = true,
+  inputs: Record<string, string> = {},
+  store: ChatStore = new LocalChatStore(new MemoryStorage()),
+) {
   const backend = new FakeBackend();
   TestBed.configureTestingModule({
     imports: [Voicebot],
     providers: [
       { provide: CHAT_BACKEND, useValue: backend },
-      // Each test gets its own browser storage, so saved chats never leak between tests (CSS-66).
-      { provide: CHAT_STORE, useValue: new LocalChatStore(storage) },
+      { provide: CHAT_STORE, useValue: store },
     ],
   });
   const fixture = TestBed.createComponent(Voicebot);
@@ -36,7 +42,7 @@ async function setup(lang = 'de', accept = true, inputs: Record<string, string> 
     root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
     await fixture.whenStable();
   }
-  return { fixture, backend, root, storage };
+  return { fixture, backend, root, store };
 }
 
 async function askSuggestion(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
@@ -87,6 +93,54 @@ describe('Voicebot', () => {
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
     await fixture.whenStable();
     expect(backend.calls[0]).toEqual({ kind: 'text', text: 'Was ist der Unterschied zwischen Franchise und Selbstbehalt?' });
+  });
+
+  it('reads the answer aloud by itself as soon as it arrives (CSS-70)', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Die Franchise ist 300 Franken.', speech: 'Die Franchise ist 300 Franken.', lang: 'de' };
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledWith('Die Franchise ist 300 Franken.', 'de', expect.any(String));
+    play.mockRestore();
+  });
+
+  it('stops reading aloud the moment the user presses the mic, and keeps the conversation (CSS-64)', async () => {
+    const order: string[] = [];
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockReturnValue(new Promise(() => {})); // still speaking
+    const stop = vi.spyOn(TtsPlayer.prototype, 'stop').mockImplementation(() => void order.push('stop'));
+    const start = vi.spyOn(Recorder.prototype, 'start').mockImplementation(async () => void order.push('mic'));
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Die Franchise ist 300 Franken.', speech: 'Die Franchise ist 300 Franken.', lang: 'de' };
+    await askSuggestion(fixture, root);
+    const bot = fixture.componentInstance as unknown as {
+      playingId(): number | null;
+      messages(): ChatMessage[];
+      startRecording(): Promise<void>;
+      mode(): string;
+    };
+    expect(bot.playingId()).not.toBeNull(); // the answer is being read aloud
+    const before = bot.messages();
+    order.length = 0;
+
+    await bot.startRecording();
+
+    expect(order).toEqual(['stop', 'mic']); // silence first, before the browser even asks for the mic
+    expect(bot.playingId()).toBeNull();
+    expect(bot.mode()).toBe('listening');
+    expect(bot.messages()).toEqual(before); // question and answer stay, and go out as history next turn
+    expect(recentHistory(bot.messages())).toHaveLength(2);
+    [play, stop, start].forEach((s) => s.mockRestore());
+  });
+
+  it('does not read errors aloud', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Server down', speech: 'Server down', error: true };
+    root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+    await fixture.whenStable();
+    expect(play).not.toHaveBeenCalled();
+    play.mockRestore();
   });
 
   it('marks backend errors', async () => {
@@ -306,14 +360,14 @@ describe('Voicebot consent banner (CSS-38)', () => {
 });
 
 describe('Voicebot transparency screen (CSS-59, Figma screen 9)', () => {
-  it('opens from the chat footer and goes back to the conversation', async () => {
+  it('opens from the header info button and goes back to the conversation', async () => {
     const { fixture, root } = await setup();
-    root().querySelector<HTMLButtonElement>('.footer .about-link')!.click();
+    root().querySelector<HTMLButtonElement>('.header .about-link')!.click();
     await fixture.whenStable();
     expect(root().querySelector('.about-title')?.textContent).toContain('So arbeitet der Assistent');
     expect(root().querySelectorAll('.about .factor').length).toBe(4);
     expect(root().textContent).toContain('Apertus');
-    expect(root().textContent).toContain('nur auf diesem Gerät gespeichert');
+    expect(root().textContent).toContain('Der Server speichert kein Gespräch');
     expect(root().querySelector('.footer')).toBeNull();
     root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
     await fixture.whenStable();
@@ -389,126 +443,195 @@ describe('recentHistory (CSS-27)', () => {
   });
 });
 
+describe('Voicebot interaction polish (CSS-69)', () => {
+  it('greets by time of day', async () => {
+    expect([dayPart(7), dayPart(14), dayPart(21)]).toEqual([0, 1, 2]);
+    const { root } = await setup();
+    expect(root().querySelector('.greeting strong')?.textContent).toMatch(/^Guten (Morgen|Tag|Abend)!$/);
+  });
+
+  it('shows a changing status line and a skeleton while the answer loads (CSS-69)', async () => {
+    const { fixture, backend, root } = await setup();
+    let answer!: (r: BotReply) => void;
+    backend.send = () => new Promise<BotReply>((r) => (answer = r));
+    await askSuggestion(fixture, root);
+    expect(root().querySelector('.step')?.textContent).toContain('Quellen');
+    expect(root().querySelector('.skeleton')).not.toBeNull();
+    const vb = fixture.componentInstance as unknown as { waited: { set(n: number): void } };
+    vb.waited.set(7);
+    await fixture.whenStable();
+    expect(root().querySelector('.step')?.textContent).toContain('formuliere');
+    vb.waited.set(60);
+    await fixture.whenStable();
+    expect(root().querySelector('.step')?.textContent).toContain('Gleich fertig');
+    answer({ text: 'Fertig.' });
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(root().querySelector('.skeleton')).toBeNull();
+    expect(root().querySelector('.step')).toBeNull();
+  });
+
+  it('asks for feedback under the last answer and thanks without sending anything', async () => {
+    const { fixture, backend, root } = await setup();
+    await askSuggestion(fixture, root);
+    const thumbs = root().querySelectorAll<HTMLButtonElement>('.thumb');
+    expect(thumbs.length).toBe(2);
+    thumbs[0].click();
+    await fixture.whenStable();
+    expect(root().querySelector('.feedback')?.textContent).toContain('Danke');
+    expect(root().querySelectorAll('.thumb').length).toBe(0);
+    expect(backend.calls.length).toBe(1);
+  });
+
+  it('shows no feedback buttons under an error', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'kaputt', error: true };
+    await askSuggestion(fixture, root);
+    expect(root().querySelectorAll('.thumb').length).toBe(0);
+  });
+
+  describe('context bar (CSS-71)', () => {
+    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
+
+    it('is hidden until consent', async () => {
+      const { root } = await setup('de', false);
+      expect(root().querySelector('.ctx')).toBeNull();
+    });
+
+    it('starts empty', async () => {
+      const { root } = await setup();
+      expect(pill(root).textContent).toContain('–');
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
+    });
+
+    it('sends the picked Franchise and paid amount with the question', async () => {
+      const { fixture, backend, root } = await setup();
+      pill(root).click();
+      await fixture.whenStable();
+      const chip = [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.includes('2’500'))!;
+      chip.click();
+      await fixture.whenStable();
+      const range = root().querySelector<HTMLInputElement>('.ctx-range')!;
+      expect(range.max).toBe('3200');
+      range.value = '500';
+      range.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(root().querySelector('.ctx-sums')?.textContent).toContain('500 / 2’500');
+      expect(root().querySelector('.donut-label')?.textContent).toContain('von 3’200');
+      await askSuggestion(fixture, root);
+      expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
+      expect(pill(root).textContent).toContain('2’500');
+    });
+
+    it('offers the children Franchises and the fixed Selbstbehalt note', async () => {
+      const { fixture, root } = await setup();
+      pill(root).click();
+      await fixture.whenStable();
+      root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
+      await fixture.whenStable();
+      const chips = [...root().querySelectorAll('.ctx-tile')].map((b) => b.textContent?.trim());
+      expect(chips).toEqual(['0', '100', '200', '300', '400', '500', '600']);
+      expect(root().querySelector('.ctx-note')?.textContent).toContain('max. CHF 350');
+    });
+
+    it('fills itself from what the caller says, without a profile before', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = { text: 'ok' };
+      await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> })
+        .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
+      await fixture.whenStable();
+      expect(backend.contexts[0].profile).toBeUndefined();
+      expect(bar(root).textContent).toContain('2’500');
+      expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
+    });
+  });
+});
+
 describe('Voicebot saved chats (CSS-66)', () => {
-  async function ask(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot, text: string) {
-    const input = root().querySelector<HTMLInputElement>('.input-row input[type=text]')!;
-    input.value = text;
-    input.dispatchEvent(new Event('input'));
-    root().querySelector<HTMLFormElement>('.input-row')!.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
-  }
+  const saved: SavedChat = {
+    id: 'old',
+    title: 'Was ist die Franchise?',
+    lang: 'de',
+    createdAt: 5,
+    updatedAt: Date.now(),
+    messages: [
+      { id: 1, from: 'user', text: 'Was ist die Franchise?' },
+      { id: 2, from: 'bot', text: 'Der Betrag, den Sie zuerst selber zahlen.', reply: { text: 'Der Betrag, den Sie zuerst selber zahlen.' } },
+    ],
+  };
 
-  async function openList(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
-    root().querySelector<HTMLButtonElement>('.chats-btn')!.click();
-    await fixture.whenStable();
-  }
-
-  it('saves nothing before consent and none after decline', async () => {
-    const { fixture, root, storage } = await setup('de', false);
-    expect(root().querySelector('.chats-btn')).toBeNull();
-    root().querySelector<HTMLButtonElement>('.decline-btn')!.click();
-    await fixture.whenStable();
-    expect(root().querySelector('.chats-btn')).toBeNull();
-    expect(storage.getItem(STORE_KEY)).toBeNull();
-  });
-
-  it('says in the consent banner that chats are saved on this device', async () => {
-    const { root } = await setup('de', false);
+  it('saves the chat in the browser after a finished answer and says so in the consent text', async () => {
+    const { fixture, backend, root, store } = await setup('de', false);
     expect(root().querySelector('#consent-text')?.textContent).toContain('nur auf diesem Gerät gespeichert');
-  });
-
-  it('saves a chat after the answer and lists it with its first question as title', async () => {
-    const { fixture, backend, root, storage } = await setup();
-    backend.reply = { text: 'Die Franchise ist …', sources: [{ title: 'BAG', url: 'https://www.bag.admin.ch' }] };
-    await ask(fixture, root, 'Was ist die Franchise?');
-    const saved = JSON.parse(storage.getItem(STORE_KEY)!);
-    expect(saved.length).toBe(1);
-    expect(saved[0].title).toBe('Was ist die Franchise?');
-    expect(saved[0].messages.map((m: { text: string }) => m.text)).toEqual(['Was ist die Franchise?', 'Die Franchise ist …']);
-    expect(saved[0].messages[1].reply.sources[0].title).toBe('BAG');
-
-    await openList(fixture, root);
-    expect(root().querySelectorAll('.chats li').length).toBe(1);
-    expect(root().querySelector('.chat-title')?.textContent).toContain('Was ist die Franchise?');
-    expect(root().querySelector('.chats-note')?.textContent).toContain('nur auf diesem Gerät');
-  });
-
-  it('reopens a saved chat after a reload and continues it with its history', async () => {
-    const first = await setup();
-    first.backend.reply = { text: 'Antwort 1', calculation: [{ step: 'Franchise', chf: 300 }] };
-    await ask(first.fixture, first.root, 'Frage 1');
-    TestBed.resetTestingModule();
-
-    // "Reload": a new widget on the same browser storage.
-    const { fixture, backend, root } = await setup('de', true, {}, first.storage);
-    expect(root().querySelectorAll('.user .bubble').length).toBe(0);
-    await openList(fixture, root);
-    root().querySelector<HTMLButtonElement>('.chat-open')!.click();
+    root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
     await fixture.whenStable();
-    expect(root().querySelector('.user .bubble')?.textContent).toContain('Frage 1');
-    expect(root().querySelector('.calc-row')?.textContent).toContain('Franchise');
+    backend.reply = { text: 'Antwort' };
+    await askSuggestion(fixture, root);
 
-    backend.reply = { text: 'Antwort 2' };
-    await ask(fixture, root, 'Frage 2');
+    const chats = store.list();
+    expect(chats.length).toBe(1);
+    expect(chats[0].messages.map((m) => m.from)).toEqual(['user', 'bot']);
+    expect(chats[0].title).toBe(chats[0].messages[0].text);
+
+    await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> }).submitText('Und dann?');
+    await fixture.whenStable();
+    expect(store.list().length).toBe(1);
+    expect(store.list()[0].messages.length).toBe(4);
+  });
+
+  it('saves nothing with save-chats="off" and does not mention saving', async () => {
+    const { fixture, backend, root, store } = await setup('de', false, { saveChats: 'off' });
+    expect(root().querySelector('#consent-text')?.textContent).not.toContain('gespeichert');
+    root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
+    await fixture.whenStable();
+    backend.reply = { text: 'Antwort' };
+    await askSuggestion(fixture, root);
+    expect(store.list()).toEqual([]);
+  });
+
+  it('saves a question flagged as personal data only as a placeholder', async () => {
+    const { fixture, backend, root, store } = await setup();
+    backend.reply = { text: 'Bitte keine persönlichen Daten.', personalDataDetected: true };
+    await askSuggestion(fixture, root);
+    expect(store.list()[0].messages[0].text).toBe('[entfernt: persönliche Daten]');
+  });
+
+  it('does not save a failed answer', async () => {
+    const { fixture, backend, root, store } = await setup();
+    backend.reply = { text: 'Fehler', error: true };
+    await askSuggestion(fixture, root);
+    expect(store.list()).toEqual([]);
+  });
+
+  it('opens a saved chat by chat-id, continues it with its history and saves under the same id', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save(saved);
+    const { fixture, backend, root } = await setup('de', true, { chatId: 'old' }, store);
+    expect(root().querySelector('.user .bubble')?.textContent).toContain('Was ist die Franchise?');
+    expect(root().querySelectorAll('.suggestion').length).toBe(0);
+
+    backend.reply = { text: 'Zweite Antwort' };
+    await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> }).submitText('Und der Selbstbehalt?');
+    await fixture.whenStable();
+
     expect(backend.contexts[0].history).toEqual([
-      { role: 'user', content: 'Frage 1' },
-      { role: 'assistant', content: 'Antwort 1' },
+      { role: 'user', content: 'Was ist die Franchise?' },
+      { role: 'assistant', content: 'Der Betrag, den Sie zuerst selber zahlen.' },
     ]);
-    const saved = JSON.parse(first.storage.getItem(STORE_KEY)!);
-    expect(saved.length).toBe(1);
-    expect(saved[0].messages.length).toBe(4);
+    const chats = store.list();
+    expect(chats.map((c) => c.id)).toEqual(['old']);
+    expect(chats[0].createdAt).toBe(5);
+    expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
   });
 
-  it('starts a new chat as a second entry, newest first', async () => {
-    const { fixture, backend, root, storage } = await setup();
+  it('starts a new chat for an unknown chat-id, and "Neues Gespräch" saves under a new id', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save(saved);
+    const { fixture, backend, root } = await setup('de', true, { chatId: 'gone' }, store);
+    expect(root().querySelectorAll('.suggestion').length).toBe(3);
     backend.reply = { text: 'Antwort' };
-    await ask(fixture, root, 'Alte Frage');
-    root().querySelector<HTMLButtonElement>('.new-chat-link')!.click(); // "Neues Gespräch"
-    await fixture.whenStable();
-    await ask(fixture, root, 'Neue Frage');
-    const saved = JSON.parse(storage.getItem(STORE_KEY)!);
-    expect(saved.map((c: { title: string }) => c.title)).toEqual(['Neue Frage', 'Alte Frage']);
-  });
-
-  it('deletes one chat, and all chats after a confirming second click', async () => {
-    const { fixture, backend, root, storage } = await setup();
-    backend.reply = { text: 'Antwort' };
-    await ask(fixture, root, 'Eins');
-    root().querySelector<HTMLButtonElement>('.new-chat-link')!.click();
-    await fixture.whenStable();
-    await ask(fixture, root, 'Zwei');
-    await openList(fixture, root);
-    expect(root().querySelectorAll('.chats li').length).toBe(2);
-
-    root().querySelector<HTMLButtonElement>('.chat-delete')!.click();
-    await fixture.whenStable();
-    expect(root().querySelectorAll('.chats li').length).toBe(1);
-    expect(root().querySelector('.chat-title')?.textContent).toContain('Eins');
-
-    const all = root().querySelector<HTMLButtonElement>('.delete-all')!;
-    all.click();
-    await fixture.whenStable();
-    expect(all.textContent).toContain('Wirklich');
-    expect(JSON.parse(storage.getItem(STORE_KEY)!).length).toBe(1);
-    all.click();
-    await fixture.whenStable();
-    expect(storage.getItem(STORE_KEY)).toBeNull();
-    expect(root().querySelector('.chats-empty')).not.toBeNull();
-  });
-
-  it('saves a question with personal data only as a placeholder (G6)', async () => {
-    const { fixture, backend, root, storage } = await setup();
-    backend.reply = { text: 'Bitte keine persönlichen Daten.', handover: { summary: 's', contact: 'c', reason: 'personal_data' } };
-    await ask(fixture, root, 'Meine Versichertennummer ist 123.456.789');
-    const raw = storage.getItem(STORE_KEY)!;
-    expect(raw).not.toContain('123.456.789');
-    expect(JSON.parse(raw)[0].title).toBe('[entfernt: persönliche Daten]');
-  });
-
-  it('saves nothing with save-chats="off"', async () => {
-    const { fixture, root, storage } = await setup('de', true, { saveChats: 'off' });
-    await ask(fixture, root, 'Frage');
-    expect(root().querySelector('.chats-btn')).toBeNull();
-    expect(storage.getItem(STORE_KEY)).toBeNull();
+    await askSuggestion(fixture, root);
+    expect(store.list().length).toBe(2);
   });
 });

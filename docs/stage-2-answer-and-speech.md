@@ -99,14 +99,18 @@ Answers are short: at most about 6 sentences before the calculation table. Plain
 
 > Source: CSS on Discord, 4 Dec 12:34. Measure dialect quality per dialect in the eval (V1/V2), because Apertus' written dialect may vary. See [resources.md](resources.md#css-clarifications-on-discord-4-dec-2026).
 
-## 7. Text to speech (optional stretch goal)
+## 7. Text to speech (extra E4, built in CSS-70)
 
 > **CSS clarification (4 Dec, 12:34):** text answers are enough; talking back is not required. Talking back in the caller's dialect with Apertus would be "Max Pro". An open-weights TTS model (e.g. Piper) is allowed as a supporting model (decision 4 Dec), but it speaks standard German, not the caller's dialect. ElevenLabs for talking back is not sovereign: if we show it, the pitch must recommend how CSS could do it sovereignly.
 
-- **Model:** open-weights only, self-hosted. Candidate: Piper (MIT runtime). Check each voice's own licence and record it in [arc42 §8.6](architecture/08-crosscutting-concepts.md#86-models-datasets-and-licences). ElevenLabs is not allowed at runtime.
+- **Model:** `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` (Apache-2.0, open weights, self-hosted), MLX build on the Mac, PyTorch in Docker; preset voice per language (`TTS_VOICE_DE/FR/IT`). Listed in [arc42 §8.6](architecture/08-crosscutting-concepts.md#86-models-datasets-and-licences), decision AD12. ElevenLabs is not allowed at runtime.
+- **No dialect voice** (Samuel, 4 Dec): Standard German, French and Italian only. No open dialect TTS has a usable licence (Piper SwissDial is CC BY-NC).
+- **Interface:** `POST /api/tts {"text", "lang"}` streams a WAV (mono 16-bit, 24 kHz) sentence by sentence; the widget reads each answer aloud as soon as it is on screen (Samuel, 4 Dec), every bot answer has an "Anhören"/"Stopp" button to replay or stop it, and `stopAudio()` for barge-in (CSS-64). Stop cancels the synthesis on the server, so the next play starts at once. Code: `src/tts/`, `frontend/src/app/tts-player.ts`.
 - **What is spoken:** `answer_text` only, plus the handover sentence. Sources and the calculation table stay on screen.
-- **Numbers:** convert to speakable words first ("CHF 1'000" to "tausend Franken"), otherwise TTS mispronounces them.
-- **Language:** German voice for German and Swiss German input, French voice for French.
+- **Numbers:** converted to words first (`src/tts/normalize.py`: "CHF 1'000" to "tausend Franken", "10 %" to "zehn Prozent", dates, years, phone numbers digit by digit); links and markdown are not read. Loan words are respelled so the German voice says them the German way ("Franchise" to "Franschiese", picked by Samuel 4 Dec). Checked by a round trip TTS -> STT on `data/synthetic_tts/answers.json`.
+- **Language:** the language the answer is written in (German voice for German and Swiss German answers), French and Italian voices for French and Italian.
+- **Same voice on every play:** sampling with a fixed seed (`TTS_SEED`, 42) and temperature 0.3 (`TTS_TEMPERATURE`); at the model default 0.9 each play sounded like another speaker.
+- **Tempo:** 1.15 times the model pace (`TTS_SPEED`), pitch unchanged (WSOLA time stretch, `src/tts/stretch.py`, streamed). The model ignores "speak faster" instructions (same length with and without, tested 4 Dec).
 - **Guardrails apply before TTS:** only text that passed the guardrails ([guardrails.md](guardrails.md)) is spoken.
 
 ## 8. Acceptance criteria

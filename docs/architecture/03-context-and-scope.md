@@ -13,8 +13,7 @@
 | Customer advisor | — | Handover with the question and what was already established |
 | **TODO** | | |
 
-> Replace with or add a context diagram at `../diagrams/03-context.*` and
-> reference it here.
+Diagram: [overview §1 Context](overview.md#1-context-who-talks-to-what).
 
 ## 3.2 Technical context
 
@@ -24,7 +23,7 @@
 | System → ASR | **TODO** | Audio → transcript | Local process or service |
 | System → Apertus | HTTPS, OpenAI-compatible API at `LLM_BASE_URL` (now `https://gateway.keera.ch/api/v1`) | Prompt → completion (chat completions, tool calls) | Auth via `LLM_API_KEY`, one key for the team. Models: see [AD1](09-architecture-decisions.md) |
 | System → source index | **TODO** | Query → passages | Retrieval store |
-| System → TTS *(optional stretch goal)* | **TODO** | Text → audio | Open-weights model |
+| System → TTS *(optional, CSS-70)* | Local, in process: widget calls `POST /api/tts`, WAV streamed back, request aborted on barge-in (CSS-64) | Checked answer text → audio (Standard German, French, Italian) | Qwen3-TTS 0.6B CustomVoice, voice Serena, tempo 1.15; MLX on the Mac, PyTorch CPU in Docker; off with `TTS_ENABLED=0` (AD12) |
 
 The Keera Gateway is the system's only external interface at runtime. Every
 other row in this table is meant to stay on the machine that runs the system.

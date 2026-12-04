@@ -1,16 +1,20 @@
 # syntax=docker/dockerfile:1
-# CSS voicebot backend: FastAPI + Swiss German speech to text (faster-whisper, CPU or CUDA).
+# CSS voicebot backend: FastAPI + Swiss German speech to text (faster-whisper, CPU or CUDA)
+# + text to speech (Qwen3-TTS 0.6B on PyTorch, CPU wheels; CSS-70).
 #
 #   docker compose up --build                       # then open http://localhost:8000
 #                                                   # chat widget: http://localhost:8000/widget/
 #   docker build -t css-voicebot . && docker run --rm -p 127.0.0.1:8000:8000 css-voicebot
 #
-# The STT weights (gcoli/whisper-large-v3-swiss-german-mit, MIT, CTranslate2 copy, ~3 GB) are
-# downloaded at build time from a pinned revision. At runtime the container needs no internet.
+# The STT weights (gcoli/whisper-large-v3-swiss-german-mit, MIT, CTranslate2 copy, ~3 GB) and the
+# TTS weights (Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, Apache-2.0, ~2.5 GB) are downloaded at build
+# time from pinned revisions. At runtime the container needs no internet.
 #
 # Stages (arc42 7.4):
-#   weights  downloads the weights; depends only on the revision below, so a dependency or code
-#            change never invalidates the 3 GB layer.
+#   weights  downloads the STT weights; depends only on the revision below, so a dependency or
+#            code change never invalidates the 3 GB layer.
+#   tts-weights  the same for the TTS weights (own stage, so the two revisions change independently).
+#   embed-weights  the same for bge-m3 (hybrid search, AD11); the index is built in the final stage.
 #   deps     builds the virtualenv with uv from uv.lock.
 #   widget   builds the chat widget <css-voicebot> (Angular Element); only dist/ is kept.
 #   final    python + ffmpeg + weights + virtualenv + src + widget, runs as non-root UID 10001.
@@ -35,6 +39,32 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         --revision "$STT_MODEL_REVISION" --include "ct2/*" --local-dir /models/stt \
     && rm -rf /models/stt/.cache
 
+# --- tts-weights ---------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS tts-weights
+COPY --from=uv /uv /uvx /usr/local/bin/
+ENV UV_PYTHON_DOWNLOADS=never
+# Same revision as src/tts/config.py and arc42 8.6.
+ARG TTS_MODEL_REPO=Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+ARG TTS_MODEL_REVISION=85e237c12c027371202489a0ec509ded67b5e4b5
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uvx --from "huggingface-hub==2.5.0" hf download "$TTS_MODEL_REPO" \
+        --revision "$TTS_MODEL_REVISION" --local-dir /models/tts \
+    && rm -rf /models/tts/.cache
+
+# --- embed-weights -------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS embed-weights
+COPY --from=uv /uv /uvx /usr/local/bin/
+ENV UV_PYTHON_DOWNLOADS=never
+# bge-m3 for the hybrid search (AD11, arc42 8.6). Dense model only: the ONNX copy, the ColBERT and
+# sparse heads and the images are not needed. TODO: pin the revision to a commit like the others.
+ARG EMBED_MODEL_REPO=BAAI/bge-m3
+ARG EMBED_MODEL_REVISION=main
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uvx --from "huggingface-hub==2.5.0" hf download "$EMBED_MODEL_REPO" \
+        --revision "$EMBED_MODEL_REVISION" --local-dir /models/embed \
+        --exclude "onnx/*" "imgs/*" "colbert_linear.pt" "sparse_linear.pt" "*.onnx" \
+    && rm -rf /models/embed/.cache
+
 # --- deps ----------------------------------------------------------------------------------
 FROM ${PYTHON_IMAGE} AS deps
 COPY --from=uv /uv /usr/local/bin/uv
@@ -44,7 +74,7 @@ WORKDIR /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=uv.lock,target=uv.lock \
-    uv sync --frozen --no-dev --no-install-project
+    uv sync --frozen --no-dev --no-install-project --group tts --group search
 
 # --- widget --------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS widget
@@ -66,13 +96,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 # Rarely changed first: weights (only on a new revision), then dependencies, then code and widget.
 # Files stay owned by root, so UID 10001 can read /app and /models but not write them.
 COPY --from=weights /models/stt /models/stt
+COPY --from=tts-weights /models/tts /models/tts
+COPY --from=embed-weights /models/embed /models/embed
 COPY --from=deps /app/.venv /app/.venv
 WORKDIR /app
 COPY src ./src
+# The search index (AD11) is built from src/knowledge/ at image build time, offline, with the bge-m3
+# copy above. The caller's text never reaches it (CSS-52); a rebuild comes with every knowledge change.
+RUN EMBED_MODEL=/models/embed SEARCH_INDEX_DIR=/app/.search_index HF_HUB_OFFLINE=1 HF_HOME=/tmp/huggingface \
+    /app/.venv/bin/python -m src.retrieval build && rm -rf /tmp/huggingface
 COPY --from=widget /frontend/dist/voicebot-widget ./frontend/dist/voicebot-widget
 
 ENV STT_BACKEND=faster-whisper \
     STT_MODEL=/models/stt \
+    TTS_BACKEND=transformers \
+    TTS_MODEL=/models/tts \
+    EMBED_MODEL=/models/embed \
+    SEARCH_INDEX_DIR=/app/.search_index \
+    NUMBA_CACHE_DIR=/tmp/numba \
+    MPLCONFIGDIR=/tmp/matplotlib \
     HF_HUB_OFFLINE=1 \
     HF_HOME=/tmp/huggingface \
     PYTHONUNBUFFERED=1 \
@@ -82,5 +124,5 @@ ENV STT_BACKEND=faster-whisper \
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --start-period=120s CMD ["python", "-c", "import urllib.request,json,sys; sys.exit(0 if json.load(urllib.request.urlopen('http://localhost:8000/health'))['status']=='ok' else 1)"]
-# One worker: each extra worker loads its own copy of the STT model (~2 GB RAM).
+# One worker: each extra worker loads its own copy of the STT model (~2 GB RAM), the TTS model and bge-m3 (~2 GB).
 CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

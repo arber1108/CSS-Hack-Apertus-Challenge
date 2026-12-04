@@ -1,0 +1,82 @@
+@if (enabled) {
+<section class="card" [class.expanded]="expanded()" [attr.lang]="activeLang()" aria-labelledby="history-title">
+  <div class="head">
+    <h2 id="history-title">{{ t().historyTitle }}</h2>
+    @if (chats().length) {
+      <button type="button" class="toggle" (click)="toggle()" [attr.aria-expanded]="expanded()" aria-controls="history-list">
+        {{ expanded() ? t().showLess : t().showAll }}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="expanded() ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'" /></svg>
+      </button>
+    }
+  </div>
+
+  @if (!chats().length) {
+    <p class="empty">{{ t().chatsEmpty }}</p>
+  } @else if (!expanded()) {
+    <ul class="rows" id="history-list">
+      @for (r of recent(); track r.chat.id) {
+        <li class="row">
+          <button type="button" class="open" (click)="open(r.chat)" [attr.aria-label]="t().openChat + ': ' + r.chat.title">
+            <span class="title">{{ r.chat.title }}</span>
+            <span class="meta">{{ r.meta }}</span>
+          </button>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </li>
+      }
+    </ul>
+    <p class="note">{{ t().chatsNote }}</p>
+  } @else {
+    <div class="search" [class.filled]="query()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></svg>
+      <input #search type="search" [value]="query()" (input)="onQuery($event)" (keydown.escape)="clearQuery()"
+             [placeholder]="t().searchChats" [attr.aria-label]="t().searchChats" autocomplete="off" enterkeyhint="search" />
+      @if (query()) {
+        <button type="button" class="clear" (click)="clearQuery()" [attr.aria-label]="t().clearSearch">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      }
+    </div>
+
+    <div class="list" id="history-list">
+      @if (searching()) {
+        <p class="group" role="status">{{ hitsLine() }}</p>
+        <ul class="rows">
+          @for (r of hits(); track r.chat.id) {
+            <ng-container *ngTemplateOutlet="item; context: { $implicit: r }" />
+          }
+        </ul>
+      } @else {
+        @for (g of groups(); track g.label) {
+          <p class="group">{{ g.label }}</p>
+          <ul class="rows">
+            @for (r of g.rows; track r.chat.id) {
+              <ng-container *ngTemplateOutlet="item; context: { $implicit: r }" />
+            }
+          </ul>
+        }
+      }
+    </div>
+
+    <div class="foot">
+      <p class="note">{{ t().chatsNote }}</p>
+      <button type="button" class="delete-all" (click)="removeAll()">
+        {{ confirmAll() ? t().deleteAllConfirm : t().deleteAll }}
+      </button>
+    </div>
+  }
+</section>
+}
+
+<ng-template #item let-r>
+  <li class="row">
+    <button type="button" class="open" (click)="open(r.chat)" [attr.aria-label]="t().openChat + ': ' + r.chat.title">
+      <span class="title">{{ r.chat.title }}</span>
+      <span class="meta" [class.one-line]="r.snippet.length">
+        {{ r.meta }}@if (r.snippet.length) {<span aria-hidden="true"> · </span>@for (p of r.snippet; track $index) {@if (p.hit) {<strong>{{ p.text }}</strong>} @else {{{ p.text }}}}}
+      </span>
+    </button>
+    <button type="button" class="delete" (click)="remove(r.chat)" [attr.aria-label]="t().deleteChat + ': ' + r.chat.title" [title]="t().deleteChat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+    </button>
+  </li>
+</ng-template>

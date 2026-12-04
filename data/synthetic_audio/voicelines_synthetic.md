@@ -76,7 +76,7 @@ Diese zusätzlichen, realistisch formulierten Fälle prüfen ungewöhnliche Eing
 
 **Sprechtext:** Ich habe meine Franchise bereits erreicht und laut meiner Übersicht fehlen mir nur noch fünf Franken bis zur jährlichen Grenze beim Selbstbehalt. Was passiert bei der nächsten Rechnung über zweihundert Franken?
 
-### SYN-EDGE-06 · Kind statt erwachsene Person · `clarify`
+### SYN-EDGE-06 · Kind statt erwachsene Person · `answer`
 
 **Sprechtext:** Ich frage für mein Kind. Die Franchise ist bereits erreicht. Gilt jetzt derselbe maximale Selbstbehalt wie bei mir?
 

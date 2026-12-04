@@ -63,7 +63,7 @@ In order of value for the jury:
 | E1 | **Answer in the caller's dialect** | "Max Pro" for CSS (C4) | Text answer in the dialect. Measure quality per dialect in the eval; fallback to standard German when the dialect is not recognised. |
 | E2 | **French** end to end | Cases 3 and 4 are French, so this is close to a must | Answer language follows the question. |
 | E3 | **Conversation memory** for follow-up questions | Clarify → answer flow (cases 4, 8) feels natural | Session only, nothing stored after the call. |
-| E4 | **Speech output** with an open-weights TTS model | Voice in, voice out | Self-hosted only (e.g. Piper). No ElevenLabs at runtime (C5). Speaks standard German, not dialect. |
+| E4 | **Speech output** with an open-weights TTS model | Voice in, voice out | Built (CSS-70): Qwen3-TTS 0.6B, self-hosted, Standard German / French / Italian, no dialect voice (Samuel, 4 Dec). No ElevenLabs at runtime (C5). |
 | E5 | **Mockup of the myCSS integration** | Shows where the bot would live for CSS | Mockup only, no real login. |
 
 ## 4. Out of scope

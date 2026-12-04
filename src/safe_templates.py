@@ -70,6 +70,31 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "quest'anno? Altrimenti posso mostrarle anche un esempio generale."
         ),
     },
+    # SYN-EDGE-07: bill with basic and supplementary items. DE/FR only (sourced in css-kostenbeteiligung,
+    # css-fr-participation-couts); IT stays with the out-of-scope handover.
+    "clarify_mixed_bill": {
+        "de": (
+            "Franchise und Selbstbehalt gelten nur für die Leistungen aus der Grundversicherung; die "
+            "Selbstbehalte der Zusatzversicherung stehen in Ihrem Vertrag und zählen nicht dazu. Wie hoch ist "
+            "der Betrag aus der Grundversicherung auf Ihrer Rechnung, wie hoch ist Ihre Franchise und wie viel "
+            "davon ist dieses Jahr schon angerechnet? Zur Zusatzversicherung hilft Ihnen der CSS-Kundenservice "
+            "unter 0844 277 277."
+        ),
+        "fr": (
+            "La franchise et la quote-part ne concernent que les prestations de l'assurance de base ; la "
+            "participation aux coûts des assurances complémentaires figure dans votre contrat et n'en fait pas "
+            "partie. Quel est le montant de l'assurance de base sur votre facture, quel est le montant de votre "
+            "franchise et combien en avez-vous déjà payé cette année ? Pour l'assurance complémentaire, le "
+            "service clientèle de la CSS vous aide au 0844 277 277."
+        ),
+        # Not used yet: no IT source (src.answer keeps the out-of-scope handover for IT).
+        "it": (
+            "La franchigia e l'aliquota percentuale valgono solo per le prestazioni dell'assicurazione di base. "
+            "Quanto ammonta l'importo dell'assicurazione di base sulla sua fattura, a quanto ammonta la sua "
+            "franchigia e quanto ne ha già pagato quest'anno? Per l'assicurazione complementare la aiuta il "
+            "servizio clienti della CSS al numero 0844 277 277."
+        ),
+    },
     # G6: the caller offers or reads out personal data (guardrails.md section 6; IT translated, needs a check).
     "personal_data": {
         "de": (
@@ -121,6 +146,38 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "di base. Che cosa vuole sapere sulla franchigia o sull'aliquota percentuale?"
         ),
     },
+    # G15 (CSS-65): one honest sentence before the answer when the caller is confused, frustrated or
+    # distressed. Decided by Piri (4 Dec): fixed wording, not written by Apertus. No promises, no therapy.
+    "empathy_confused": {
+        "de": "Kein Problem, ich erkläre es Ihnen einfacher.",
+        "fr": "Pas de souci, je vous l'explique plus simplement.",
+        "it": "Nessun problema, glielo spiego in modo più semplice.",
+    },
+    "empathy_frustrated": {
+        "de": "Ich verstehe, dass das ärgerlich ist, darum mache ich es kurz.",
+        "fr": "Je comprends que ce soit agaçant, alors je fais court.",
+        "it": "Capisco che sia frustrante, quindi sarò breve.",
+    },
+    "empathy_distressed": {
+        "de": "Ich verstehe, dass Sie das beschäftigt, darum hier die Fakten in Ruhe.",
+        "fr": "Je comprends que cela vous préoccupe, voici donc les faits, calmement.",
+        "it": "Capisco che la cosa la preoccupi, quindi ecco i fatti con calma.",
+    },
+    # G15 + G9: contact offer from the second frustrated turn in a row, or at once when distressed.
+    "empathy_contact": {
+        "de": (
+            "Wenn Sie lieber mit einer Person sprechen möchten: Der CSS-Kundenservice ist unter "
+            "0844 277 277 erreichbar (Montag bis Freitag, 8 bis 18 Uhr), oder Sie schreiben in der myCSS-App."
+        ),
+        "fr": (
+            "Si vous préférez parler à une personne : le service clientèle de la CSS est joignable au "
+            "0844 277 277 (du lundi au vendredi, de 8 h à 18 h), ou écrivez-nous dans l'app myCSS."
+        ),
+        "it": (
+            "Se preferisce parlare con una persona: il servizio clienti CSS è raggiungibile allo "
+            "0844 277 277 (dal lunedì al venerdì, dalle 8 alle 18), oppure scriva nell'app myCSS."
+        ),
+    },
 }
 
 # Summary the caller can take along to customer service (G9). Generic on purpose: no personal
@@ -132,6 +189,13 @@ HANDOVER_SUMMARY: dict[str, str] = {
 }
 
 HANDOVER_CONTACT = "Kundenservice 0844 277 277"
+
+# G15: summary when the bot offers a contact because the caller is upset (no personal data).
+UPSET_SUMMARY: dict[str, str] = {
+    "de": "Ich habe eine Frage zur Kostenbeteiligung in der Grundversicherung, die mir der CSS-Assistent nicht ausreichend erklären konnte.",
+    "fr": "J'ai une question sur la participation aux coûts de l'assurance de base que l'assistant CSS n'a pas pu m'expliquer suffisamment.",
+    "it": "Ho una domanda sulla partecipazione ai costi dell'assicurazione di base che l'assistente CSS non ha potuto spiegarmi abbastanza.",
+}
 
 
 def base_language(language: str | None) -> str:

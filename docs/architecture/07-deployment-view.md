@@ -18,16 +18,15 @@
 
 ## 7.2 Infrastructure
 
-> *Diagram:* add the deployment view as `../diagrams/07-deployment.png` and
-> embed it here with `![Deployment view](../diagrams/07-deployment.png)`.
+Diagram: [overview §5 Deployment](overview.md#5-deployment).
 
 | Node | Runs | Requirements | Notes |
 | --- | --- | --- | --- |
 | Application host (developer laptop, or one container) | Backend, ASR, calculator, knowledge base | **TODO** | Gets its configuration from `.env`; see [§8.7](08-crosscutting-concepts.md#87-configuration) |
 | Keera Gateway (`gateway.keera.ch`) | OpenAI-compatible API in front of the model | Outbound HTTPS from the application host | Shared by about 150 hackathon participants |
 | CSCS | Apertus v1.5, 8B and 70B | None on our side | Operated by CSCS; we have no access beyond the API |
-| Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), one uvicorn worker | CPU: ~2 GB RAM for STT; image 3.2 GB to download, 4.2 GB on disk (3.1 GB of it weights); optional NVIDIA GPU (float16) | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
-| Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit) | ~2 GB RAM, Metal GPU | `uv run uvicorn src.api.main:app` |
+| Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), TTS (`src/tts`, Qwen3-TTS on PyTorch CPU wheels), one uvicorn worker | CPU: ~2 GB RAM for STT plus ~3 GB for TTS (float32); image before TTS 3.2 GB to download, 4.2 GB on disk (3.1 GB of it weights), TTS adds ~2.5 GB weights and PyTorch (**TODO** measure after the first CI build); optional NVIDIA GPU. TTS on CPU is much slower than real time: working, but for the demo use the Mac | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
+| Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit), TTS via mlx-audio (bf16) | ~2 GB RAM for STT, ~2.5 GB for TTS, Metal GPU | `uv run uvicorn src.api.main:app` |
 | **TODO** | | GPU / RAM / disk | |
 
 **Where Apertus runs now.** During the hackathon the model runs at CSCS and we
@@ -52,6 +51,8 @@ yet, and the GPU requirements for 70B are still **TODO**.
 | --- | --- | --- | --- | --- |
 | Apertus v1.5 weights / endpoint | | ✅ | ✅ | **TODO** |
 | ASR model `gcoli/whisper-large-v3-swiss-german-mit` (CTranslate2 copy in `ct2/`, MLX 8-bit build on Mac) | ✅ download from Hugging Face during `docker build` | ✅ read from local disk only | ✅ | MIT |
+| TTS model `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` (PyTorch in Docker; MLX build `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` on Mac) | ✅ download from Hugging Face during `docker build` (pinned revision) | ✅ read from local disk only | ✅ | Apache-2.0 |
+| PyTorch CPU wheels, `qwen-tts` (dependency group `tts`, Linux only) | ✅ `uv sync --group tts` during `docker build` | ✅ local | ✅ | BSD-3, Apache-2.0 |
 | ffmpeg (audio decoding) | ✅ apt package | ✅ local binary | ✅ | LGPL/GPL |
 | Base images `python:3.12-slim`, `ghcr.io/astral-sh/uv` (pinned by digest) | ✅ pulled during `docker build` | ✅ python only, uv not in the final image | ✅ | PSF / MIT, Apache-2.0 |
 | Source corpus / index | | | | **TODO** |

@@ -25,7 +25,9 @@ and hands over to a human when it cannot answer reliably.
 8. **Every model used** (development and runtime) is listed in arc42 §8.6.
 9. **Answer in the caller's own dialect** ("talking the customer language", decided 4 Dec):
    Valais German in, Valais German out; not Bernese German, not standard German. Applies to the text answer.
-   Text answers are enough; no ElevenLabs at runtime (only for synthetic test audio).
+   **Spoken answers** (CSS-70, Samuel 4 Dec): read aloud with the open-weights Qwen3-TTS, in Standard German,
+   French or Italian only; no dialect voice (no open dialect TTS with a usable licence). Text stays the answer;
+   the voice is an add-on that may be off. No ElevenLabs at runtime (only for synthetic test audio).
 10. **The 10 CSS cases in `data/data_description.md` are the ground truth** (Samuel, 4 Dec): never edit
    that file, and every change must keep all 10 correct. `uv run python -m src.testset_router` runs them
    first as a gate and exits with code 1 if one breaks. If a synthetic or own label disagrees with
@@ -40,9 +42,13 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router`
-- Run the backend: `uv run uvicorn src.api.main:app --port 8000`, the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
-  text answers: `POST /api/answer {"text", "lang", "history"}` (`src/answer.py`, history = last 5 exchanges, CSS-27)
+- Run the backend: `uv run --group search uvicorn src.api.main:app --port 8000` (`--group search` + a built index for retrieval, else silent fallback to the full context; README "Answer with retrieval"), the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
+  text answers: `POST /api/answer {"text", "lang", "history", "profile"}` (`src/answer.py`, history = last 5 exchanges, CSS-27; profile = context bar Franchise/paid, CSS-71)
+- Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
+  numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
+  Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
 - End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`
+- Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
 - Guardrail eval (T1–T10, A1–A25, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
 - Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
@@ -66,6 +72,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/router.md` | Router module: Python and HTTP interface, config (8B / 70B switch), how to run the demo page; evaluation in `docs/router-evaluation.md` |
 | `docs/guardrails.md` | Rules every answer must follow (G1 to G14), checks and test cases |
+| `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72). Order for UI work: standards, then Figma frames, then code (see below) |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
@@ -129,6 +136,24 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Small commits, messages in the Conventional Commits format (see Git workflow). Do not rename
   or move template files.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
+
+## UI changes: standards first, Figma second, code third (mandatory)
+
+Every new frontend/UI/UX feature, and every change to what the user sees, goes through these
+three steps strictly in this order. Do not start a step before the one before is done.
+
+1. **Follow the design standards.** Read `docs/design-standards.md` and the Figma standards board
+   (<https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd/Apertus-CSS?node-id=18-7>). Use only its
+   tokens (`--vb-*`), font, components, icons, accessibility and UX rules. If something is missing,
+   add it to the standards board and to `docs/design-standards.md` first.
+2. **Create the Figma frames.** Design the feature as frames in the board file "myCSS Voicebot –
+   Mobile Board" (<https://www.figma.com/design/UENbv5HfrsezBQmFrNfgmh>), built from the standards'
+   variables, text styles and components. Add to the file; do not delete or copy existing frames.
+3. **Only then implement** the change in `frontend/`, matching those frames.
+
+No Figma access (the tool or the login is missing): stop and tell the user. Do not skip step 2 and
+do not write frontend code first. A pure bug fix that changes no layout, component or visual value
+needs no new frame, but it still follows step 1.
 
 ## Manual test by hand for UI/frontend features (mandatory)
 

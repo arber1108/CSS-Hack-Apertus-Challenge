@@ -1,4 +1,4 @@
-# Technical report: CSS Voicebot, `TODO team name`
+# Technical report: CSS Voicebot, RemontadAI
 
 A spoken-question assistant that explains cost sharing in Swiss basic health insurance
 (Franchise, Selbstbehalt, annual cap) in the caller's own language, with sources, on Apertus v1.5.
@@ -6,7 +6,7 @@ A spoken-question assistant that explains cost sharing in Swiss basic health ins
 - **Challenge partner:** CSS
 - **Challenge:** Voicebot for Swiss Health Insurance Customers
 - **Event:** On-site Basel, Hack Apertus, 4 to 5 December 2026
-- **Team:** `TODO team name`: Alperen Yilmaz, Arber Ademaj, Marc Kühn, Piriyan Vijayanantha, Samuel Gutmans `(TODO: confirm names and spelling)`
+- **Team:** RemontadAI: Alperen Yilmaz, Arber Ademaj, Marc Kühn, Piriyan Vijayanantha, Samuel Gutmans `(TODO: confirm names and spelling)`
 - **Demo:** `TODO link to video`
 - **Repository:** <https://github.com/arber1108/CSS-Hack-Apertus-Challenge>, commit `TODO final commit SHA`
 
@@ -20,11 +20,12 @@ Young insured people often learn how the deductible (Franchise) and the co-payme
 in Swiss German, French or Italian, transcribes it with an open-weights Swiss German Whisper
 model, and lets **Apertus v1.5** decide how to respond and write the answer. Every answer is
 text, cites official sources from a curated public corpus, and takes all amounts from a
-deterministic Python calculator. Every turn ends in one of five behaviours: `answer`, `clarify`,
+deterministic Python calculator. The checked answer can also be read aloud by the open-weights
+**Qwen3-TTS** in Standard German, French or Italian; the caller can interrupt it at any time. Every turn ends in one of five behaviours: `answer`, `clarify`,
 `no_recommendation`, `handover` or `medical_referral` ([docs/domain.md](docs/domain.md)).
 
 **Headline result:** on the 10 CSS test cases (text input), the full pipeline gives the expected
-behaviour and a correct answer in **10 of 10** cases, including the CHF 370 calculation, the
+behaviour and a correct answer in **10 of 10** cases (also from the 10 audio files), including the CHF 370 calculation, the
 clarifying questions (cases 4 and 8), the recommendation request (case 7) and the personal-data
 handover (case 10). On 80 synthetic text cases it passes **68 to 73 of 80**, depending on the
 retrieval mode (section 9).
@@ -51,7 +52,7 @@ network call at runtime is to the Apertus endpoint (during the hackathon: CSCS, 
 Gateway in Switzerland). What crosses it is the transcribed question, the last five exchanges and
 the retrieved source passages; detected personal data is replaced before the call.
 Out of scope: choosing a deductible or insurer, medical or legal advice, access to the caller's
-own bills or policy, login, and speech output ([arc42 §3](docs/architecture/03-context-and-scope.md),
+own bills or policy, login, and a spoken answer in dialect ([arc42 §3](docs/architecture/03-context-and-scope.md),
 [docs/scope.md](docs/scope.md)).
 
 ## 3. Solution strategy and building blocks (arc42 §4, §5)
@@ -62,8 +63,8 @@ personal data, no invented amount) are enforced in deterministic code before and
 
 | Building block | Responsibility | Source |
 | --- | --- | --- |
-| Chat widget `<css-voicebot>` | Records or uploads audio, takes text, shows answer cards with source chips; keeps the chat in the browser. Angular Elements Web Component, embeddable in myCSS with one tag (AD5) | `frontend/` |
-| HTTP API | `POST /api/stt`, `POST /api/answer {text, lang, history}`, `GET /health`, serves the widget | `src/api/` |
+| Chat widget `<css-voicebot>` | Records or uploads audio, takes text, shows answer cards with source chips, plays the spoken answer ("Anhören" / "Stopp", barge-in on the microphone); keeps the chat in the browser. Angular Elements Web Component, embeddable in myCSS with one tag (AD5) | `frontend/` |
+| HTTP API | `POST /api/stt`, `POST /api/answer {text, lang, history}`, `POST /api/tts {text, lang}`, `GET /health`, serves the widget | `src/api/` |
 | Speech to text | Audio to transcript plus detected amounts and a personal-data flag; mlx-whisper on Apple Silicon, faster-whisper elsewhere (AD3) | `src/stt/` |
 | Input pre-checks | Deterministic medical, personal-data, recommendation and out-of-scope rules before any model call | `src/router/`, `src/out_of_scope.py` |
 | Router | One Apertus 8B call with constrained output (`answer`, `clarify`, `decline`, `emergency`), confidence from first-token logprobs; low confidence becomes `clarify` (AD4, AD6) | `src/router/` |
@@ -71,6 +72,7 @@ personal data, no invented amount) are enforced in deterministic code before and
 | Calculator | All arithmetic: Franchise, 10 % Selbstbehalt, cap CHF 700 / 350, with steps and assumptions. Apertus 8B only extracts the inputs | `src/calculator.py` |
 | Answer generation | Apertus 70B writes the answer from the brief, sources and calculator result, in the caller's language and dialect | `src/answer.py`, `src/prompts/` |
 | Certainty gate and post-checks | Twelve machine checks on every draft (source, numbers, recommendation, medical, PII, length, language, ...); one regeneration, then a fixed safe template | `src/guardrails.py`, `src/certainty.py` |
+| Text to speech (optional) | Reads only the checked answer aloud with Qwen3-TTS 0.6B CustomVoice, voice Serena, tempo 1.15 (pitch kept); numbers, dates and phone numbers to words first, links not read; streams a WAV sentence by sentence; off with `TTS_ENABLED=0` (AD12) | `src/tts/` |
 
 Full table and interfaces: [arc42 §5](docs/architecture/05-building-block-view.md).
 
@@ -78,7 +80,7 @@ Full table and interfaces: [arc42 §5](docs/architecture/05-building-block-view.
 
 One turn ([docs/flow.md](docs/flow.md)): audio → Whisper → input pre-checks → Apertus 8B router →
 retrieval + calculator → Apertus 70B answer → post-checks → answer with sources, or a fixed
-template when the bot is not sure.
+template when the bot is not sure → optionally read aloud by Qwen3-TTS.
 
 - **Sourced answer about the sample bill** (cases 2, 9): the 8B extracts Franchise 300, bill 1'000,
   nothing used yet; `calculate()` returns 300 + 10 % × 700 = **CHF 370** for the insured and
@@ -96,6 +98,14 @@ template when the bot is not sure.
   The bot accepts no insurance number, names customer service and myCSS, and shows a summary to take
   along on screen. It forwards nothing. Medical emergencies get the CSS medical line and 144.
 
+**Spoken answer and barge-in** (CSS-70, CSS-64). Once the text is on screen, the widget sends the same
+checked text to `/api/tts`; the WAV streams back and the first sentence plays after about 0.3 s on the
+Mac while the rest is still made. The voice is in the language of the answer (Standard German, French
+or Italian; a Swiss German answer is read with the German voice). When the caller presses the microphone,
+in the same click the widget silences the audio and aborts the request; the server sees the disconnect and
+stops synthesising, so the next question never waits behind the old answer. The answer text stays on
+screen and in the history. If TTS is off or fails, the widget stays silent and the text is unaffected.
+
 ## 5. Deployment and target architecture (arc42 §7)
 
 **Target: a) on-premise and b) air-gapped, and therefore also c) sovereign Swiss cloud.**
@@ -104,14 +114,15 @@ The application knows the model only as an OpenAI-compatible endpoint. During th
 that is Apertus at CSCS through the Keera Gateway (Swiss infrastructure). For on-premise or
 air-gapped operation, Apertus v1.5 is served with vLLM (swiss-ai image
 `ghcr.io/swiss-ai/vllm_apertus_1.5_release`) inside the organisation, and only `LLM_BASE_URL`
-changes; no code changes. Everything else runs in one container: FastAPI backend, Whisper weights
-baked into the image from a pinned Hugging Face revision with `HF_HUB_OFFLINE=1`, calculator,
+changes; no code changes. Everything else runs in one container: FastAPI backend, Whisper and
+Qwen3-TTS weights baked into the image from a pinned Hugging Face revision with `HF_HUB_OFFLINE=1`, calculator,
 knowledge base and widget. No CDN, no external fonts, no telemetry, no cloud AI API.
 
 | Dependency | Build time | Runtime | Self-hostable |
 | --- | --- | --- | --- |
 | Apertus v1.5 8B / 70B | | endpoint (`LLM_BASE_URL`) | yes (vLLM, open weights) |
 | `gcoli/whisper-large-v3-swiss-german-mit` | download from Hugging Face during `docker build` | local disk only | yes |
+| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` (spoken answers) | download from Hugging Face during `docker build` (pinned revision) | local disk only | yes |
 | `BAAI/bge-m3` (only when the search index is used) | download, build index | local disk only | yes |
 | Python packages, base images, Node (widget) | pulled/pinned during build | Python and ffmpeg in image | yes |
 | Knowledge base `src/knowledge/` | fetched by `scripts/build_knowledge.py` | files in the image | yes |
@@ -120,7 +131,9 @@ knowledge base and widget. No CDN, no external fonts, no telemetry, no cloud AI 
 container (4 vCPU) transcribes about 5 questions per minute (12 s per question); the answer step
 handled 10 simultaneous callers with 0 errors and a median of 12.8 s. The server is stateless,
 so it scales out behind a load balancer. CI builds and smoke-tests the image on every pull request
-and publishes it to GHCR from `main` (AD7). The live demo runs natively on a Mac with MLX.
+and publishes it to GHCR from `main` (AD7). The live demo runs natively on a Mac with MLX (STT and TTS
+on the Metal GPU). In the container TTS runs on PyTorch CPU: it works, but far slower than real time, so
+a CPU-only host should run with `TTS_ENABLED=0` or get a GPU.
 `TODO: GPU sizing for a self-hosted Apertus 70B was not measured.`
 
 ## 6. Use of Apertus (arc42 §8.6, AD1, AD4, AD6)
@@ -173,6 +186,8 @@ The rules G1 to G14 and their checks are in [docs/guardrails.md](docs/guardrails
 | Apertus v1.5 8B | `apertus-v1-5-8b` (gateway) | **runtime:** router, calculator-input extraction; eval: fact-check comparison | Apache-2.0 + AUP | CSCS via Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF revision `c27284d` | **runtime:** speech to text (CTranslate2, faster-whisper) | MIT | local, in the container |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` | HF repo as of 2026-12-04 | **runtime (Mac demo) and development:** speech to text, STT test CSS-9 | MIT | local, Apple Silicon |
+| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF revision `85e237c` | **runtime:** reads the checked answer aloud (Standard German, French, Italian; no dialect voice), voice Serena, tempo 1.15, PyTorch on CPU in the container | Apache-2.0 | local, in the container |
+| `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` | HF revision `6415d95` | **runtime (Mac demo) and development:** text to speech, bake-off and round-trip test (CSS-70) | Apache-2.0 | local, Apple Silicon |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` | **runtime (optional):** embeddings for the hybrid search | MIT | local |
 | ElevenLabs text to speech | `TODO model/version` | **development only:** synthetic test audio (`data/synthetic_audio/`) | proprietary | ElevenLabs cloud, synthetic text only |
 | Claude (Anthropic), via Claude Code | `TODO exact model versions` | **development only:** coding assistant, docs and tests | proprietary | Anthropic cloud, public repo content only |
@@ -194,10 +209,12 @@ No human-subject data was collected and no real customer data was used.
 
 ## 9. Key decisions and evaluation (arc42 §9, §10)
 
-Eleven decisions are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
+The decisions (AD1 to AD14) are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
 that shape the system: 70B answers, 8B routes (AD1, AD6); a deterministic flow around one router call
 (AD4); text answers in the caller's dialect, no closed TTS (AD2); Swiss German Whisper (AD3); nothing
-stored on the server (AD10).
+stored on the server (AD10); spoken answers with the open-weights Qwen3-TTS in Standard German, French
+and Italian, because the only open Swiss German voice is non-commercial and would need a second
+dialect rewrite that could change amounts (AD12).
 
 **Method.** The 10 CSS cases are the ground truth and a gate: `src.testset_router` fails if one breaks.
 We score with CSS's own criteria V1 to V6 plus correctness and calculation
@@ -207,12 +224,14 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
 | --- | --- | --- |
 | Speech to text, 10 CSS audios (V1) | key terms, amounts and the personal-data request kept in all 10; one negation lost (case 1); 1.3 to 1.7 s per question on an M2 Pro (MLX) | [CSS-9](docs/stt/css-9-whisper-swiss-german.md) |
 | End to end, T1 to T10 (text input) | **10/10** correct and right behaviour, no guardrail failures | eval.md, 4 Dec 21:55 |
+| End to end from audio (Whisper → answer), T1 to T10 + 5 ElevenLabs files | **15/15** right behaviour; answer 6 to 16 s | eval.md, 4 Dec 22:47 and 22:56 |
+| Spoken answers, round trip Qwen3-TTS → our STT on 21 answers (DE/FR/IT) | every amount heard back in 20/21; first audio 0.33 s median, 0.63 s max (M2 Pro) | eval.md, CSS-70 |
 | End to end, 80 synthetic text cases | 68/80 full context; 73/80 with hybrid search (one run; an A/B on a later commit gave 63 to 72) | eval.md, 4 Dec |
 | Router, 64 held-out examples | 96.9 % (8B and 70B); 72/72 on the synthetic set with the input rules | router-evaluation.md |
 | Guardrails, T1–T10 + A1–A25 | 34/35 right behaviour; only A24 open (router) | eval.md, run 8 |
 | Latency | router ~0.13 s; full answer turn 4 to 60 s, dominated by the shared gateway | eval.md, §7.5 |
 
-`TODO: one end-to-end run from the 10 audio files (STT + answer) with V1 to V6 filled in, before submission.`
+`TODO: V1 to V6 filled in per case for the audio run, before submission.`
 
 ## 10. Limitations and risks (arc42 §11)
 
@@ -229,7 +248,8 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
   insurer-specific models are explained from sources but not calculated.
 - **Retrieval:** the hybrid search is built and tested but off by default in code (`RETRIEVAL=off`,
   full context), because results varied between commits `(TODO: align with arc42 AD11, which says on)`.
-- **Not tested:** real callers, background noise, more than 10 simultaneous users, a GPU host, speech output.
+- **Speech output (CSS-70):** 21 test answers (all 10 CSS cases, DE/FR/IT) read by Qwen3-TTS and transcribed again by our STT: every amount came back in 20 of 21; the miss is the French homophone "de cent" / "deux cents". First audio after 0.33 s (median) on an M2 Pro. The bot never speaks dialect: a Valais German text answer is read in Standard German. Interrupting while the text answer is still being made is not built yet (barge-in works while it speaks).
+- **Not tested:** real callers, background noise, more than 10 simultaneous users, a GPU host, TTS on a CPU-only host.
 
 ## 11. Reproducibility
 
@@ -261,6 +281,7 @@ All HackApertus projects are open-sourced.
 - Architecture (arc42): [docs/architecture/](docs/architecture/README.md); guardrails: [docs/guardrails.md](docs/guardrails.md); evaluation log: [docs/eval.md](docs/eval.md)
 - Apertus v1.5: <https://huggingface.co/swiss-ai/Apertus-v1.5-70B>, <https://huggingface.co/swiss-ai/Apertus-v1.5-8B>
 - Swiss German Whisper: <https://huggingface.co/gcoli/whisper-large-v3-swiss-german-mit>
+- Qwen3-TTS: <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice>
 - bge-m3: <https://huggingface.co/BAAI/bge-m3>
 - arc42 template, Hruschka and Starke, CC BY-SA 4.0: <https://arc42.org>
 - Swiss Federal Office of Public Health (BAG) and Priminfo: sources listed with URL and date in `src/knowledge/`

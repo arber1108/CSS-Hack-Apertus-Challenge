@@ -58,7 +58,7 @@ adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md
 
 Decided in CSS-30 ([AD10](09-architecture-decisions.md#ad10--no-personal-data-and-no-conversation-stored-on-the-server),
 G6 in [guardrails.md](../guardrails.md)): the server stores **no personal data and no
-conversation**.
+conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-privacy).
 
 - The bot does not ask for, repeat or use personal data; detected personal data is replaced
   before Apertus and never reaches the logs. A caller who says it gets a referral to customer
@@ -68,14 +68,14 @@ conversation**.
 - The chat history stays in the browser; each request carries the last 5 exchanges (AD8), the
   server forgets them after the answer.
 - Past chats are saved **in the browser only** (`localStorage`, CSS-66,
-  [AD12](09-architecture-decisions.md#ad12--past-chats-saved-in-the-browser-only)): only after
-  consent, at most 20 chats and 30 days, delete one or all in the widget, questions with personal
-  data saved as a placeholder. No cookie, so nothing of it reaches the server.
+  [AD16](09-architecture-decisions.md#ad16--past-chats-saved-in-the-browser-only)): only after
+  consent, at most 20 chats and 30 days, delete one or all in the chat history, questions with personal
+  data saved as a placeholder. The search in past chats also runs in the browser only. No cookie, so nothing of it reaches the server.
 - Logs: one line per turn with route, router label and confidence, triggered rules, check
   results, cited source IDs and latency (`turn_log()` in `src/api/main.py`, tested in
   `tests/test_api.py`). No transcript, no answer text; errors log only their type.
 - The summary to take along is not saved on the server; in the browser it is part of a saved chat
-  (AD12). No uploads for now (CSS-38).
+  (AD16). No uploads for now (CSS-38).
 - Everything sent leaves the machine only to Apertus on the Keera Gateway (Switzerland).
 
 ## 8.5 Multilingualism and dialect
@@ -96,7 +96,10 @@ conversation**.
 | Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option; eval only: fact-check judge, 70B or 8B (`src/fact_check.py`, AD9) | Apache-2.0 plus the Apertus Acceptable Use Policy (gated on Hugging Face) | CSCS, through the Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
-| `BAAI/bge-m3` | HF `BAAI/bge-m3` (dense embeddings, 1024 dim) | runtime, embeddings for the hybrid search (CSS-50, `src/retrieval/`); open weights, no external API | MIT | local, `sentence-transformers` on CPU/GPU in our own process |
+| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF rev `85e237c` | runtime, text to speech in Docker / Linux (AD12, CSS-70): reads the checked answer aloud in Standard German, French, Italian; preset voice `serena` (all languages, Samuel 4 Dec) | Apache-2.0 | local, `qwen-tts` on PyTorch (CPU float32 or CUDA bfloat16) in the container |
+| `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` (MLX conversion of the same weights) | HF rev `6415d95` | runtime (Mac demo) and development: text to speech; bake-off and round-trip test (CSS-70) | Apache-2.0 | local, Apple Silicon via mlx-audio |
+| `BAAI/bge-m3` | HF `BAAI/bge-m3` (dense embeddings, 1024 dim) | runtime, embeddings for the hybrid search (CSS-50, `src/retrieval/`); open weights, no external API | MIT | local, `sentence-transformers` on CPU/GPU in our own process; in Docker a copy in `/models/embed` (stage `embed-weights`), index built at image build time |
+| Nunito Sans (font, not a model) | variable woff2, latin subset, from `@fontsource-variable/nunito-sans` 5.3.0 | runtime: UI font of the widget and demo page, inlined in the bundle, no CDN (AD15, `docs/design-standards.md`) | SIL Open Font License 1.1 (`frontend/src/assets/fonts/OFL.txt`) | in the browser, from our own bundle |
 | ElevenLabs text to speech | **TODO** model/version | development only: synthetic test audio (`data/synthetic_audio/`, CSS-46); never at runtime (AD2) | proprietary | ElevenLabs cloud, invented text only |
 | Claude (Anthropic), via Claude Code | **TODO** exact model versions per team member | development only: coding assistant for code, docs and tests; never at runtime | proprietary | Anthropic cloud, public repo content only |
 | **TODO** other development assistants used by team members | | development only | | |
@@ -124,6 +127,13 @@ read from a `.env` file in the repo root.
 | `ROUTER_RECOMMENDATION_RULES` | `true` | added by us | Deterministic recommendation pre-check before the router model (G1) |
 | `ROUTER_MEDICAL_RULES` | `true` | added by us | Deterministic medical pre-check before the router model (G2) |
 | `ROUTER_EXPLAIN` | `false` | added by us | One-sentence reason for the label, second model call (demo, debugging) |
+| `TTS_ENABLED` | `1` | added by us | `0` = no voice, text only (CSS-70) |
+| `TTS_BACKEND`, `TTS_MODEL`, `TTS_DEVICE` | `auto` (MLX on Apple Silicon, else `transformers`), pinned Qwen3-TTS 0.6B CustomVoice, `auto` | added by us | TTS runtime and weights; Docker sets `transformers` and `/models/tts` |
+| `TTS_VOICE_DE`, `TTS_VOICE_FR`, `TTS_VOICE_IT` | `serena` | added by us | Preset speaker per language (female: vivian, serena; male: ryan, aiden, eric, dylan) |
+| `TTS_MAX_CHARS` | `3000` | added by us | Longer texts are rejected by `/api/tts` |
+| `TTS_TEMPERATURE` | `0.3` | added by us | Sampling temperature; the model default 0.9 makes each play sound like another voice |
+| `TTS_SEED` | `42` | added by us | Fixed seed per sentence, so the same text always sounds the same; empty = random |
+| `TTS_SPEED` | `1.15` | added by us | Speaking tempo (1.0 = model pace), pitch unchanged (WSOLA in `src/tts/stretch.py`) |
 
 - **Loading.** A Python process calls `load_dotenv()` (python-dotenv) once at
   startup. A container gets the same file through `env_file: .env`. A variable
