@@ -124,9 +124,36 @@ Open http://localhost:8000 for the record page (click to record, or upload an au
   All settings: `src/stt/config.py`.
 - Apple Silicon runs it on the GPU with MLX (about 2 s per question). Other machines use
   faster-whisper; on CPU that takes about 15 s, so use an NVIDIA GPU for live use.
-- Docker: `docker build -t css-voicebot . && docker run -p 8000:8000 css-voicebot` (CPU or
-  NVIDIA GPU; Docker on macOS cannot use the Apple GPU, so run natively there).
-- Tests: `uv run pytest`; on the 10 test audios: `uv run pytest -m model -s`.
+- Docker: see [Run with Docker](#run-with-docker) (CPU or NVIDIA GPU; Docker on macOS cannot
+  use the Apple GPU, so run natively there).
+- Tests: `uv run pytest`; on the 10 test audios: `uv run pytest -m model -s`. CI runs
+  `uv run pytest` on every push to `main` and every pull request (`.github/workflows/ci.yml`).
+
+### Run with Docker
+
+The image holds the backend and the STT weights (~3 GB, baked in, no internet needed at
+runtime). It is the portable build; the live demo runs natively on a Mac with MLX.
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:8000. `compose.yaml` reads `LLM_*` from `.env` (optional for the
+STT-only backend) and publishes the port on `127.0.0.1` only.
+
+Without a local build, pull the image that CI publishes for every commit on `main`:
+
+```bash
+docker pull ghcr.io/arber1108/css-hack-apertus-challenge:latest
+```
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/arber1108/css-hack-apertus-challenge:latest
+```
+
+Add `--env-file .env -e STT_MODEL=/models/stt` to pass the `LLM_*` values (the `-e` keeps a
+Mac `STT_MODEL` from `.env` out of the container). Each commit on `main` is also tagged with its
+full SHA.
 
 ### Add a knowledge source
 

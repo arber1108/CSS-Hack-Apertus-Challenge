@@ -26,7 +26,7 @@
 | Application host (developer laptop, or one container) | Backend, ASR, calculator, knowledge base | **TODO** | Gets its configuration from `.env`; see [§8.7](08-crosscutting-concepts.md#87-configuration) |
 | Keera Gateway (`gateway.keera.ch`) | OpenAI-compatible API in front of the model | Outbound HTTPS from the application host | Shared by about 150 hackathon participants |
 | CSCS | Apertus v1.5, 8B and 70B | None on our side | Operated by CSCS; we have no access beyond the API |
-| Backend container (`Dockerfile`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper) | CPU: ~2 GB RAM for STT, ~3.5 GB disk for weights; optional NVIDIA GPU (float16) | Weights baked into the image, `HF_HUB_OFFLINE=1` |
+| Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), one uvicorn worker | CPU: ~2 GB RAM for STT, ~3.5 GB disk for weights; optional NVIDIA GPU (float16) | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
 | Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit) | ~2 GB RAM, Metal GPU | `uv run uvicorn src.api.main:app` |
 | **TODO** | | GPU / RAM / disk | |
 
@@ -53,18 +53,55 @@ yet, and the GPU requirements for 70B are still **TODO**.
 | Apertus v1.5 weights / endpoint | | ✅ | ✅ | **TODO** |
 | ASR model `gcoli/whisper-large-v3-swiss-german-mit` (CTranslate2 copy in `ct2/`, MLX 8-bit build on Mac) | ✅ download from Hugging Face during `docker build` | ✅ read from local disk only | ✅ | MIT |
 | ffmpeg (audio decoding) | ✅ apt package | ✅ local binary | ✅ | LGPL/GPL |
+| Base images `python:3.12-slim`, `ghcr.io/astral-sh/uv` (pinned by digest) | ✅ pulled during `docker build` | ✅ python only, uv not in the final image | ✅ | PSF / MIT, Apache-2.0 |
 | Source corpus / index | | | | **TODO** |
 | **TODO** | | | | |
 
-## 7.4 Continuous integration
+## 7.4 Build and delivery (CI)
 
-One GitHub Actions job, `test` (`.github/workflows/ci.yml`), runs `uv sync --frozen` and
-`uv run pytest` on `ubuntu-latest` with Python 3.12, on every push to `main` and on every pull
-request. It installs ffmpeg from apt, as the `Dockerfile` does. It needs no secrets and calls no network service: tests that run the real STT model
-(marker `model`) are skipped, and no test calls Apertus. There is no deploy job and only one
-environment. Hardening: read-only `contents` permission, actions pinned to commit SHAs,
-no persisted checkout credentials, `pull_request` (never `pull_request_target`), 10-minute
-timeout. A new push to a pull request cancels its older run; runs on `main` are never cancelled.
+There is **one environment**: `main`, one image, no deploy target (AD7). No dev, staging or
+prod, no GitHub Environments, no Kubernetes. "CD" ends at a published image; nothing is
+deployed. The live demo runs natively on a Mac with MLX (AD3), not from the image.
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+
+| Job | When | What | Timeout |
+| --- | --- | --- | --- |
+| `test` | always | `uv sync --frozen`, `uv run pytest` (skips `-m model`: the real STT model never runs in CI, runners are CPU-only); uv cache keyed on `uv.lock` | 10 min |
+| `changes` | always | Decides whether the change touches anything but `docs/**` and `*.md`; if not, the image jobs are skipped | 5 min |
+| `docker` | pull requests | Builds the image (`linux/amd64`, no push), reads the registry build cache, smoke test | 20 min |
+| `publish` | push to `main` | Same build and smoke test, writes the registry cache, then pushes `:<commit SHA>` and `:latest` to GHCR | 30 min |
+
+`test` and the image jobs run in parallel. The smoke test (`.github/smoke-test.sh`) starts the
+container with the `compose.yaml` hardening, checks it is not root and waits up to 120 s for
+`GET /health` to return `status: ok`; no `LLM_*` values, no transcription. CI needs no secrets
+besides `GITHUB_TOKEN` and calls no model service: tests marked `model` are skipped, and no
+test calls Apertus. `test` installs ffmpeg from apt, as the `Dockerfile` does.
+
+**Security.** Workflow default permission `contents: read`; only `publish` gets
+`packages: write`, and it runs only on a push to `main`, so pull requests (and forks) never
+hold a token that can write packages. The registry login uses the built-in `GITHUB_TOKEN`, no
+other secrets. Every action is pinned to a commit SHA, checkout runs with
+`persist-credentials: false`, no `pull_request_target`. Pull requests cancel their superseded
+runs; runs on `main` are never cancelled. The image is pushed only after the smoke test passed.
+
+**Image** (`Dockerfile`, multi-stage). Base images (`python:3.12-slim`, `ghcr.io/astral-sh/uv`)
+pinned by digest; STT weights pinned to Hugging Face revision `c27284d` (§8.6). The `weights`
+stage depends only on that revision, so a dependency or code change never downloads the 3 GB
+again; a `widget` stage builds the chat widget with Node (pinned by digest) and only its
+`dist/` is copied. The final stage holds Python, ffmpeg, the weights, the virtualenv, `src` and
+the widget (in that order, rarely changed first), owned by root and run as UID 10001. uv and its caches stay in the
+build stages. The build cache lives in GHCR (`:buildcache`, `mode=max`), because the weights
+layer would fill the 10 GB GitHub Actions cache.
+
+**Run locally:** `docker compose up --build` (one service, port on `127.0.0.1` only,
+`read_only` with a `tmpfs` for `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`). Or pull the
+published image, see the README.
+
+**Not done:** build provenance and SBOM attestations (the image is pushed with `docker push`
+after the smoke test so a broken image is never published, and the docker exporter cannot carry
+attestations); image vulnerability scan. The GHCR package must be set to public once by the
+repository owner.
 
 ---
 
