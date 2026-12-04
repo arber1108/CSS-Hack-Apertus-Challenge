@@ -52,6 +52,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from the source list |
+| `manual_tests/` | One quick manual test page per feature: `uv run python -m manual_tests.<feature>` |
 | `data/` | CSS test audio, expected behaviour, synthetic bill |
 
 ## Team
@@ -96,3 +97,18 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - After every eval run, add a row to the results table in `docs/eval.md`.
 - Small commits with descriptive messages. Do not rename or move template files.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
+
+## Manual test page for every feature (mandatory)
+
+We want to try every new feature by hand right away. So the last task of every feature,
+**before any commit or push**, is always:
+
+1. Add `manual_tests/<feature>.py`: a quick-and-dirty page built with `serve(...)` from
+   `manual_tests/_serve.py` (input fields, a `run(inputs)` function that calls the feature's
+   real entry point, a few presets with known results). Copy `manual_tests/calculator.py`.
+   Standard library only, localhost only, no polish. If the feature changed, update its page.
+2. Start it once yourself to check that it works.
+3. Tell the user the command (`uv run python -m manual_tests.<feature>`) and ask them to try
+   it. Commit and push only after they have confirmed, or said to go ahead without testing.
+
+Pure docs or config changes need no page.
