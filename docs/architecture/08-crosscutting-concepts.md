@@ -53,6 +53,7 @@
 | Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime, answer generation | **TODO** | CSCS, through the Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
+| Laya (`convaiinnovations/laya`, `laya-multilingual` on Hugging Face; `pip install laya`, repo `NandhaKishorM/laya`) | to pin (default reader since 0.5.0: Qwen3.5-0.8B; alternatives 4B, gemma-3-1b, or own reader such as Apertus) | runtime, router (AD4), **proposed**, pending mentor confirmation (CSS-20); prefer Apertus 8B as reader | Apache-2.0 (reader model licence to check) | self-hosted |
 | **TODO** | | | | |
 
 ## 8.7 Configuration

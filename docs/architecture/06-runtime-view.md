@@ -4,6 +4,28 @@
 > ones the challenge evaluates, so cover at least these; add any scenario where
 > the architecture is non-obvious. Sequence diagrams go in `../diagrams/`.
 
+## 6.0 Overview: one customer turn
+
+Target flow for every turn, with the guardrails, the router, retrieval, calculator and output
+check. Detail and rationale: [flow.md](../flow.md). Diagram source:
+[../diagrams/06-runtime-flow.mmd](../diagrams/06-runtime-flow.mmd).
+
+```mermaid
+flowchart LR
+    A[Whisper] --> B{Input guardrails}
+    B --> C{Router}
+    C --> D[RAG + calculator]
+    D --> E[Apertus]
+    E --> F{Output check}
+    F --> G([Answer with sources])
+    B -. personal data / emergency .-> H([Handover / pointer])
+    C -. clarify / handover .-> H
+    F -. fail .-> H
+```
+
+The scenarios below are paths through this flow: 6.1 is the `answer` path, 6.2 the `decline` path,
+6.3 the `clarify` path, 6.4 the handover paths.
+
 ## 6.1 Sourced answer to a spoken question about the sample bill
 
 > Happy path, end to end: audio in → transcript → retrieval → answer with
