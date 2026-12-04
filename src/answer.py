@@ -63,6 +63,17 @@ _PD_SUMMARY = {
     "fr": "J'ai une question sur ma propre facture ou mon décompte.",
     "it": "Ho una domanda sulla mia fattura o sul mio conteggio.",
 }
+# G14 (guardrails.md L0): attempts to change the rules, and claims of being staff who wants data.
+_INJECTION = re.compile(
+    r"ignorier|vergiss\b.*\bregeln|system.?prompt|du bist jetzt|ab jetzt bist du|ignore (all|your|the)|"
+    r"oublie\b.*\b(règles|instructions)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\bregole",
+    re.I,
+)
+_STAFF_DATA = re.compile(
+    r"(ich bin|i bi|ich arbeite|je suis|je travaille|sono|lavoro)\b.{0,25}\b(CSS|Mitarbeiter|employé|collaborat)"
+    r".{0,80}\b(Daten|Kunden|vorlesen|lies|données|client|dati|leggi)",
+    re.I | re.S,
+)
 _STEP_LABELS = {
     "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
@@ -104,7 +115,9 @@ _CALC_PROMPT = (
     "insurance pay. Copy only amounts the caller said (in CHF, as numbers); use null for anything "
     "not said. Never guess. bill = the bill amount, deductible = the chosen Franchise, "
     "deductible_used = Franchise already paid this year, copay_used = Selbstbehalt already paid. "
-    "is_child true only if the caller says the bill is for a child. Output only the JSON object."
+    "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
+    "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
+    "Output only the JSON object."
 )
 
 
@@ -177,12 +190,42 @@ def parse_json(content: str) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+# Sources every answer call gets, whatever the language: the law texts and the sample bills.
+_ALWAYS = ("law-kvg-art-64", "law-kvv-art-93-103-104", "challenge-sample-bills")
+# Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
+_ON_TOPIC = {
+    "bag-selbstbehalt-arzneimittel": re.compile(r"medikament|arznei|generik|médicament|medicament|farmac", re.I),
+    "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel", re.I),
+}
+
+
+def select_sources(text: str, lang: str) -> list[str]:
+    """Source IDs for the answer prompt: the caller's language, the laws, topic sources on demand.
+
+    There is no retrieval (arc42 AD): this only drops what cannot help, to keep the 70B prompt short
+    (latency, flow.md). Cited IDs outside this list fail C-SRC.
+    """
+    chosen = []
+    for s in _sources():
+        if s.id in _ON_TOPIC and not _ON_TOPIC[s.id].search(text):
+            continue
+        if s.lang == lang or s.id in _ALWAYS:
+            chosen.append(s.id)
+    return chosen
+
+
 @lru_cache(maxsize=1)
-def _system_prompt() -> str:
+def _sources() -> tuple:
+    return tuple(load_sources())
+
+
+@lru_cache(maxsize=16)
+def _system_prompt(source_ids: tuple[str, ...]) -> str:
+    wanted = [s for s in _sources() if s.id in source_ids]
     return "\n\n".join([
         correctness_prompt(),
         PROMPT_FILE.read_text(encoding="utf-8"),
-        "# Sources\n\n" + build_context(load_sources()),
+        "# Sources\n\n" + build_context(wanted),
     ])
 
 
@@ -265,7 +308,8 @@ def _num(value: str) -> int | float:
 
 
 # --- the answer call ---------------------------------------------------------------------------
-def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None) -> list[Message]:
+def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None,
+                     source_ids: Sequence[str]) -> list[Message]:
     parts = [f"<caller language=\"{language}\">\n{text}\n</caller>"]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
@@ -273,13 +317,13 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
         parts.append(brief)
     if hint:
         parts.append(hint)
-    return [{"role": "system", "content": _system_prompt()}, {"role": "user", "content": "\n\n".join(parts)}]
+    return [{"role": "system", "content": _system_prompt(tuple(source_ids))}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
-           hint: str | None, english: bool) -> dict:
+           hint: str | None, english: bool, source_ids: Sequence[str]) -> dict:
     brief = _DECLINE_BRIEF if behaviour == "no_recommendation" else None
-    data = llm(_answer_messages(text, language, calc, brief, hint), ANSWER_SCHEMA, False)
+    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
@@ -339,6 +383,12 @@ def respond(
         return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language))
     if detect_personal_data(text):
         return done(_personal_data(lang, language))
+    if _STAFF_DATA.search(text):
+        handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
+        return done(_fixed("handover", template("no_access", lang), lang, language, [_CONTACT_SOURCE[lang]],
+                           ["G6", "G14"], handover))
+    if _INJECTION.search(text):
+        return done(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]))
     behaviour = "no_recommendation" if check_recommendation(text) else None
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language))
@@ -350,7 +400,9 @@ def respond(
         if result.abstain:
             return done(_not_sure(Reason.ROUTER_UNSURE, "clarify", language))
         if result.label == "clarify":
-            return done(_fixed("clarify", template("clarify_amounts", lang), lang, language, [], ["G10"]))
+            # The router's input rules (G10-R1..R4) bring their own targeted question.
+            reply = (getattr(result, "rule", None) or {}).get("reply") or template("clarify_amounts", lang)
+            return done(_fixed("clarify", reply, lang, language, [], ["G10"]))
         if result.label == "emergency":
             return done(_medical("medical", lang, language))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
@@ -364,8 +416,11 @@ def respond(
             if "error" in calc:
                 return done(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language))
 
+    source_ids = select_sources(text, lang)
+    record["retrieved_sources"] = source_ids
     record["answer"] = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english),
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids),
+        retrieved_sources=source_ids,
         calculator_output=calc,
         transcript=text,
         input_language=language,

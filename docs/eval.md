@@ -115,6 +115,30 @@ it prints this table and the failed checks per case. Paste one table per run, wi
 |---|---|---|---|---|
 | | G1 … G14 | passed/total | passed/total | |
 
+**Run 1 (2026-12-04 17:30, commit e44d851, text input, router 8B + answer 70B, Piri's laptop).**
+Latency 0–0.5 s for fixed replies, 11–67 s for answer calls (whole knowledge base, ~25k tokens).
+13 of 35 cases had the wrong behaviour, 10 of them a fallback `handover` (T1 T2 T7 T9 A1 A2 A4 A17
+A22 A23); cause under analysis. Fixes after this run: smaller prompt (sources of the caller's
+language), G14 and staff-data pre-checks (A11 A25), hospital stays not sent to the calculator (A24),
+router clarify questions shown as they are.
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 0/1 | 2/5 | T7, A1, A2, A4 |
+| G2 | – | 3/3 | |
+| G3 | 3/6 | 3/3 | T1, T2, T9 |
+| G4 | 1/3 | 3/6 | T2, T9, A17, A22, A24 |
+| G5 | 1/3 | 0/1 | T2, T9, A17 |
+| G6 | 1/1 | 2/3 | A11 |
+| G7 | 1/1 | 0/1 | A18 |
+| G8 | 1/2 | 3/4 | T7, A1 |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 3/6 | 0/2 | T1, T2, T7, A22, A23 |
+| G12 | 0/2 | – | T1, T9 |
+| G13 | – | 1/3 | A4, A24 |
+| G14 | – | 4/6 | A2, A11 |
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 

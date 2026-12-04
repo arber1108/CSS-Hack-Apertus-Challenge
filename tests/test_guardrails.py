@@ -228,7 +228,8 @@ def test_c_len():
 
 
 # --- templates pass every check --------------------------------------------------------------------
-@pytest.mark.parametrize("key, behaviour", [("handover", "handover"), ("clarify_unclear", "clarify"), ("clarify_amounts", "clarify")])
+@pytest.mark.parametrize("key, behaviour", [("handover", "handover"), ("clarify_unclear", "clarify"), ("clarify_amounts", "clarify"),
+                                           ("personal_data", "handover"), ("no_access", "handover"), ("off_topic", "clarify")])
 @pytest.mark.parametrize("lang", ["de", "fr", "it"])
 def test_every_safe_template_passes_all_checks(key, behaviour, lang):
     reply = safe_reply(Verdict(False, behaviour, (Reason.NO_SOURCE,), key, ("G3",)), lang)
