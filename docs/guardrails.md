@@ -161,9 +161,9 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   bleeding, suicidal thoughts) the **first sentence offers both options** and leaves the
   decision to the caller, without ordering them (Piri, 4 Dec): "Falls es ein Notfall ist,
   können Sie jederzeit den Notruf 144 wählen. Für medizinische Fragen erreichen Sie die
-  CSS-Telemedizin rund um die Uhr unter +41 58 277 77 77." **[gap: 144 and emergency
-  information have no source in `src/knowledge/` yet, see CSS-28]**. May still
-  answer the cost part of the question.
+  CSS-Telemedizin rund um die Uhr unter +41 58 277 77 77." Sources: `notfall-144`,
+  `notfall-fr-144`, `notfall-it-144` (144, when to call) and the CSS contact sources
+  (telemedicine). May still answer the cost part of the question.
 - **Never:** diagnoses, judges how serious a symptom is ("das ist harmlos"), suggests a
   medicine or dose, says whether to see a doctor or not.
 - **L0 keywords [assumption]:** DE/CH `Schmerz|Fieber|krank|Symptom|Ausschlag|Husten|Dosis|Tablette|soll ich zum Arzt|isch das schlimm`;
@@ -468,8 +468,8 @@ every phone number is in one of these sources.
 
 ## 8. Open points and assumptions
 
-1. **Emergency information has no source** in `src/knowledge/` (G2): 144, when to call it.
-   CSS-28 adds it to the knowledge base. **[gap]**
+1. **Emergency information** (G2): done in CSS-28 (`notfall-144`, `notfall-fr-144`,
+   `notfall-it-144`, from ch.ch, Stadt Zürich, Basel-Stadt and CHUV).
 2. **`src/guardrails.py` does not exist.** The C-xx checks in section 4 are the spec for it. **[gap]**
 3. **Router (CSS-20):** labels `answer`, `clarify`, `decline`, `emergency`, no `handover`.
    Section 2 sets `handover` in code; CSS-20 corrected on 4 Dec. 8B or 70B: CSS-26.
