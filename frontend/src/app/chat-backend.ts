@@ -94,6 +94,8 @@ export interface ChatContext {
    * browser; the server stores nothing (CSS-30).
    */
   history?: HistoryTurn[];
+  /** Context bar (CSS-71): Franchise and amount already paid, kept in this window only (CSS-30). */
+  profile?: { deductible: number | null; paid: number; is_child: boolean };
 }
 
 export interface HistoryTurn {

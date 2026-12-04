@@ -15,6 +15,73 @@
     </div>
   </header>
 
+  @if (view() === 'chat' && consented()) {
+  <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle">
+    <button type="button" class="ctx-pill" (click)="toggleBar()" [attr.aria-expanded]="barOpen()"
+            aria-controls="ctx-panel" [title]="t().barOpen">
+      <span class="ctx-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+      </span>
+      @if (profile().franchise !== null) {
+        <span class="ctx-summary">
+          @if (profile().child) { <span class="ctx-tag">{{ t().child }}</span> }
+          <span><small>{{ t().barFranchise }}</small> <strong>{{ chf(profile().franchise!) }}</strong></span>
+          <span class="ctx-dot" aria-hidden="true">·</span>
+          <span><small>{{ t().paidShort }}</small> <strong>{{ profile().paid ? chf(profile().paid) : t().paidNone }}</strong></span>
+          @if (profile().origin === 'chat') { <span class="ctx-tag chat">{{ t().fromChat }}</span> }
+        </span>
+      } @else {
+        <span class="ctx-summary empty"><strong>{{ t().barTitle }}</strong> {{ t().barEmpty }}</span>
+      }
+      <svg class="ctx-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+    @if (barOpen()) {
+      <div class="ctx-panel" id="ctx-panel">
+        <div class="segmented" role="radiogroup" [attr.aria-label]="t().barTitle">
+          <button type="button" role="radio" [attr.aria-checked]="!profile().child" [class.active]="!profile().child"
+                  (click)="pickChild(false)">{{ t().adult }}</button>
+          <button type="button" role="radio" [attr.aria-checked]="profile().child" [class.active]="profile().child"
+                  (click)="pickChild(true)">{{ t().child }}</button>
+        </div>
+        <p class="ctx-label" id="ctx-franchise">{{ t().franchiseLabel }}</p>
+        <div class="ctx-chips" role="radiogroup" aria-labelledby="ctx-franchise">
+          @for (f of franchiseOptions(); track f) {
+            <button type="button" role="radio" class="ctx-chip" [class.active]="profile().franchise === f"
+                    [attr.aria-checked]="profile().franchise === f" (click)="pickFranchise(f)">{{ chf(f).replace('CHF ', '') }}</button>
+          }
+        </div>
+        @if (profile().franchise !== null) {
+          <label class="ctx-label" for="ctx-paid">
+            {{ t().paidLabel }} <strong>{{ chf(profile().paid) }}</strong>
+          </label>
+          <input id="ctx-paid" class="ctx-range" type="range" min="0" [max]="paidMax()" [step]="PAID_STEP"
+                 [value]="profile().paid" (input)="setPaid($event)" />
+          <div class="ctx-meter" aria-hidden="true">
+            <div class="seg franchise" [style.flex-grow]="profile().franchise || 1" [class.zero]="!profile().franchise">
+              <i [style.width.%]="percent(paidSplit().franchisePaid, profile().franchise!)"></i>
+            </div>
+            <div class="seg copay" [style.flex-grow]="copayCap()">
+              <i [style.width.%]="percent(paidSplit().copayPaid, copayCap())"></i>
+            </div>
+          </div>
+          <div class="ctx-legend">
+            <span><b class="key franchise"></b>{{ t().barFranchise }} {{ chf(paidSplit().franchisePaid) }} {{ t().of }} {{ chf(profile().franchise!).replace('CHF ', '') }}</span>
+            <span><b class="key copay"></b>{{ t().barCopay }} {{ chf(paidSplit().copayPaid) }} {{ t().of }} {{ chf(copayCap()).replace('CHF ', '') }}</span>
+          </div>
+        }
+        <p class="note ctx-note">{{ t().copayFixed.replace('{cap}', chf(copayCap()).replace('CHF ', '')) }}</p>
+        <div class="ctx-actions">
+          <span class="note">{{ t().barPrivacy }}</span>
+          @if (profile().franchise !== null || profile().child) {
+            <button type="button" class="link-btn" (click)="clearProfile()">{{ t().barClear }}</button>
+          }
+          <button type="button" class="ctx-done" (click)="toggleBar()">{{ t().barDone }}</button>
+        </div>
+      </div>
+    }
+  </section>
+  }
+
   @if (view() === 'about') {
   <div class="scroller about" role="region" [attr.aria-label]="t().about">
     <h2 class="about-title">{{ t().about }}</h2>

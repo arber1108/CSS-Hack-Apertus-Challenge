@@ -41,6 +41,7 @@ from src.calculator import run_tool
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
+from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
 from src.router import RouterError, route
 from src.router.medical import check_medical, is_about_child, medical_reply
@@ -448,23 +449,48 @@ def latest_franchise(turns: Sequence[str]) -> int | None:
     return None
 
 
-def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ()) -> dict | None:
+def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
+                      profile: Profile | None = None) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
 
     Returns {"error": ...} when a calculation is asked but an input is missing or was not said by
     the caller (G4: never compute with guessed values, G10: ask instead).
+
+    `profile` is what the caller picked in the widget's context bar (CSS-71). It counts like the
+    caller's own words, but what they say in the current turn wins over it, and the bar wins over
+    older turns (the widget fills the bar from the chat, so it is never older than the chat).
     """
     earlier = [t["content"] for t in history if t["role"] == "user"]
+    selected = profile.sentence() if profile else ""
     prompt = f"<caller>\n{text}\n</caller>"
+    if selected:
+        prompt = f"The caller's own settings, picked in the app:\n<settings>\n{selected}\n</settings>\n" + prompt
     if earlier:
         prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
     # The 8B keeps an older Franchise although the caller named a new one later (live test 4 Dec:
     # 300 in turn 1, 2'500 in turn 2, the 8B still used 300 in turn 3). The latest one said wins.
-    latest = latest_franchise([*earlier, text])
+    latest = latest_franchise([text])
+    if latest is None and profile and profile.deductible is not None:
+        latest = profile.deductible
+    if latest is None:
+        latest = latest_franchise(earlier)
     if latest is not None and data.get("deductible") is not None and data["deductible"] != latest:
         data = {**data, "deductible": latest}
+    if profile and profile.deductible is not None:
+        if latest == profile.deductible:
+            data = {**data, "deductible": profile.deductible}
+            # The paid amounts come from the bar unless the caller names one in this turn.
+            if not _PAID_CUE.search(text):
+                data["deductible_used"] = _plain(profile.deductible_used) or None
+                data["copay_used"] = _plain(profile.copay_used) or None
+            earlier = [*earlier, selected]
+        elif not _PAID_CUE.search(" ".join([*earlier, text])):
+            # Another Franchise said in the chat: the bar's paid amounts belong to the bar's Franchise.
+            data = {**data, "deductible_used": None, "copay_used": None}
+    if profile and profile.is_child:
+        data = {**data, "is_child": True}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
@@ -489,6 +515,10 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
     if data.get("is_child") or _bill_for_child(text, args):
         args["is_child"] = True
     return args
+
+
+def _plain(value: Decimal) -> int | float:
+    return int(value) if value == value.to_integral_value() else float(value)
 
 
 # Words that say something was already paid or counted this year; without one, nothing was paid yet.
@@ -617,13 +647,15 @@ def respond(
     language: str | None = None,
     history: Sequence[Message] | None = None,
     *,
+    profile: Profile | None = None,
     llm: JsonCall | None = None,
     router: Callable[..., Any] = route,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
     `language` is a hint (UI language or detected dialect, e.g. "de-CH-VS"); the language of the
-    text wins when it is clearly French, Italian or German. Raises RouterError when Apertus is not
+    text wins when it is clearly French, Italian or German. `profile` holds the settings picked in the
+    widget's context bar (CSS-71, src/profile.py). Raises RouterError when Apertus is not
     reachable (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
@@ -645,7 +677,7 @@ def respond(
         return record
 
     # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
-    child = is_about_child(text) or _child_from_history(text, history)
+    child = is_about_child(text) or _child_from_history(text, history) or bool(profile and profile.is_child)
     if hit := check_medical(text):
         return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language,
                              hit.child or child))
@@ -670,8 +702,13 @@ def respond(
     call = _timed(steps, "llm", llm or Llm.from_env().json_call)
     router = _timed(steps, "router", router)
     history = recent_history(history)
+    # Context bar (CSS-71): the router reads the picked Franchise as if the caller had said it, so
+    # "Rechnung 800, was zahle ich?" is calculated instead of asking for the Franchise (G10-R4).
+    # When the caller names a Franchise in this turn, their words win and the bar is left out.
+    selected = profile.sentence() if profile else ""
+    route_text = f"{text}\n{selected}" if selected and latest_franchise([text]) is None else text
     if behaviour is None:
-        result = router(text, history)
+        result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
         if result.abstain:
             return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language), "unclear"))
@@ -689,13 +726,15 @@ def respond(
 
     calc = None
     if behaviour == "answer":
-        args = calculator_inputs(text, call, history)
+        args = calculator_inputs(text, call, history, profile)
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
             if "error" in calc:
                 return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language), "amounts"))
 
+    if selected:  # Apertus sees the picked settings like an earlier caller turn
+        history = [*history, {"role": "user", "content": f"(Settings picked in the app) {selected}"}]
     source_ids, pieces = _timed(steps, "search", select_context)(text, lang)
     record["retrieved_sources"] = source_ids
     if pieces:

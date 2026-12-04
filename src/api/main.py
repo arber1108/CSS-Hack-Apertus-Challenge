@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src import answer as answer_pipeline
+from src.profile import from_request
 from src.router import RouterError
 from src.stt import AudioError, Settings, SttResult, SttService
 from src.stt.backends import load_backend
@@ -126,12 +127,21 @@ def speech_to_text(request: Request, audio: UploadFile = File(...)) -> SttResult
         raise _error(503, "stt_unavailable") from None
 
 
+class ProfileIn(BaseModel):
+    deductible: int | None = Field(default=None, ge=0, le=2500)
+    paid: float = Field(default=0, ge=0, le=3200)
+    is_child: bool = False
+
+
 class AnswerRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     lang: str | None = None  # UI language or detected dialect; the text's own language wins
     # Earlier turns, [{"role": "user"|"assistant", "content": ...}], kept in the browser (CSS-27, CSS-30).
     # The pipeline uses the last 5 exchanges; the cap only bounds the request.
     history: list[dict[str, str]] | None = Field(default=None, max_length=40)
+    # Context bar of the widget (CSS-71): {"deductible", "paid", "is_child"}. Kept in the browser,
+    # never stored or logged here (CSS-30).
+    profile: ProfileIn | None = None
 
 
 def turn_log(record: dict, latency_ms: int) -> dict:
@@ -162,7 +172,11 @@ def answer(body: AnswerRequest) -> dict:
     """
     start = time.perf_counter()
     try:
-        record = answer_pipeline.respond(body.text, body.lang, body.history)
+        profile = from_request(body.profile.model_dump() if body.profile else None)
+    except ValueError:
+        raise HTTPException(422, detail={"code": "invalid_profile"}) from None
+    try:
+        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile)
     except RouterError as error:
         # Only the error type: a model error message can echo the caller's words (CSS-30).
         log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
