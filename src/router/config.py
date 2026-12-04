@@ -9,6 +9,7 @@
 | `ROUTER_MIN_MARGIN` | `0.3` | Gap between the top two labels below which the router asks back |
 | `ROUTER_TIMEOUT_S` | `20` | HTTP timeout of one router call |
 | `ROUTER_HISTORY_TURNS` | `6` | How many previous turns are shown to the router |
+| `ROUTER_MEDICAL_RULES` | `true` | Deterministic medical pre-check before the model (src/router/medical.py) |
 | `ROUTER_EXPLAIN` | `false` | Add a one-sentence reason (second model call, extra latency). Per request: `explain=` |
 """
 
@@ -35,6 +36,7 @@ class RouterConfig:
     timeout_s: float = 20.0
     history_turns: int = 6
     explain: bool = False
+    medical_rules: bool = True
 
     @classmethod
     def from_env(cls) -> RouterConfig:
@@ -60,6 +62,7 @@ class RouterConfig:
             min_margin=_float("ROUTER_MIN_MARGIN", cls.min_margin),
             timeout_s=_float("ROUTER_TIMEOUT_S", cls.timeout_s),
             history_turns=int(_float("ROUTER_HISTORY_TURNS", cls.history_turns)),
+            medical_rules=env.get("ROUTER_MEDICAL_RULES", "true").strip().lower() not in ("0", "false", "no", "off"),
             explain=env.get("ROUTER_EXPLAIN", "").strip().lower() in ("1", "true", "yes", "on"),
         )
 

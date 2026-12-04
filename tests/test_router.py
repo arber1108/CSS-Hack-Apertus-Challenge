@@ -231,7 +231,7 @@ def test_endpoint_contract(client):
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"label", "raw_label", "probabilities", "confidence", "margin", "abstain", "reason",
-                         "model", "latency_ms", "thresholds", "explanation"}
+                         "model", "latency_ms", "thresholds", "explanation", "rule"}
     assert body["label"] == "clarify" and body["abstain"] is False
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+from dataclasses import replace
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -153,10 +154,11 @@ def main() -> None:
     parser.add_argument("--split", choices=("tune", "heldout", "all"), default="heldout")
     parser.add_argument("--models", default="", help="comma-separated; default is ROUTER_MODEL")
     parser.add_argument("--sweep", action="store_true", help="threshold sweep (use --split tune)")
+    parser.add_argument("--rules", action="store_true", help="keep the medical pre-check on (default: off, so the model itself is measured)")
     parser.add_argument("--save", action="store_true", help=f"write raw records to {RESULTS_DIR}")
     args = parser.parse_args()
 
-    config = RouterConfig.from_env()
+    config = replace(RouterConfig.from_env(), medical_rules=args.rules)
     models = [m.strip() for m in args.models.split(",") if m.strip()] or [config.model]
     for model in models:
         records = evaluate(args.split, model, config)

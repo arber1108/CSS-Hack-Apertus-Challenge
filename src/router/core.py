@@ -5,6 +5,7 @@
     result.label        # "decline"
     result.probabilities  # {"answer": 0.01, "clarify": 0.02, "decline": 0.96, "emergency": 0.01}
     result.abstain      # True when the router was unsure and fell back to "clarify"
+    result.rule         # not None when the medical rule decided (fixed reply, no model call)
 
 No demo logic in here: the prompt lives in `prompt.json`, the settings come from
 `RouterConfig` (environment variables), the HTTP call is injectable for tests.
@@ -25,6 +26,7 @@ import httpx
 
 from src.router.config import RouterConfig
 from src.router.errors import RouterError
+from src.router.medical import check_medical
 
 LABELS: tuple[str, ...] = ("answer", "clarify", "decline", "emergency")
 FALLBACK_LABEL = "clarify"
@@ -53,6 +55,8 @@ class RouterResult:
     thresholds: dict[str, float] = field(default_factory=dict)
     # One sentence on why the model chose raw_label. None unless explain was requested (or it failed).
     explanation: str | None = None
+    # Set when a deterministic rule decided instead of the model: {"name", "severity", "matched", "reply"}.
+    rule: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -210,6 +214,8 @@ def route(
     """Sort one customer turn into answer | clarify | decline | emergency.
 
     `history` is the conversation so far as `[{"role": "user"|"assistant", "content": "..."}]`.
+    A deterministic medical check (`medical.py`) runs first and does not call the model: a hit
+    returns label `emergency`, `reason="medical_rule"` and the fixed reply in `result.rule`.
     `explain=True` adds a one-sentence reason (second model call, extra latency); default from
     `ROUTER_EXPLAIN`. Raises `RouterError` when the model cannot be reached; the caller decides how to degrade
     (the HTTP endpoint answers 502).
@@ -218,6 +224,25 @@ def route(
         raise ValueError("text must not be empty")
     config = config or RouterConfig.from_env()
     prompt = prompt or load_prompt()
+    if config.medical_rules and (hit := check_medical(text)):
+        want = config.explain if explain is None else explain
+        return RouterResult(
+            label="emergency",
+            raw_label="emergency",
+            probabilities={k: 1.0 if k == "emergency" else 0.0 for k in LABELS},
+            confidence=1.0,
+            margin=1.0,
+            abstain=False,
+            reason="medical_rule",
+            model="rule:medical",
+            latency_ms=0,
+            thresholds={"min_confidence": config.min_confidence, "min_margin": config.min_margin},
+            explanation=(
+                "Feste Regel vor dem Modell: «" + "», «".join(hit.matched) + "» deutet auf ein medizinisches "
+                "Anliegen hin, der Bot gibt keinen medizinischen Rat." if want else None
+            ),
+            rule={"name": "medical", "severity": hit.severity, "matched": list(hit.matched), "reply": hit.reply},
+        )
     messages = build_messages(text, history, prompt, config.history_turns)
     payload = build_payload(messages, config.model)
 
