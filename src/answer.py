@@ -288,9 +288,9 @@ def select_sources(text: str, lang: str) -> list[str]:
 def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
     """(source IDs, retrieved piece IDs) for the answer prompt.
 
-    By default (CSS-51; `RETRIEVAL=off` turns it off): the top pieces of the hybrid search plus the always-sources whole.
+    With `RETRIEVAL=on` (CSS-51, default off since the 4 Dec A/B): the top pieces of the hybrid search plus the always-sources whole.
     Otherwise, or when the search is unavailable or finds nothing: the full context of `select_sources`
-    and no pieces. Retrieval is the default since CSS-53 passed.
+    and no pieces. Retrieval stays off by default until an eval shows it is not worse than the full context.
     """
     if retrieval.enabled():
         pieces = retrieval.retrieve(text, lang)
@@ -312,10 +312,19 @@ def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) ->
         whole = [s for s in _sources() if s.id in source_ids
                  and (s.id in _ALWAYS or s.id in _CORE.values() or len(s.text) <= _WHOLE_PAGE_CHARS)]
         whole_ids = {s.id for s in whole}
-        rest = tuple(p for p in pieces if p.split("#")[0] not in whole_ids)
-        context = "\n\n".join(
-            b for b in (retrieval.build_piece_context(rest, {s.id: s for s in _sources()}), build_context(whole)) if b
-        )
+        # Same order as the full context (alphabetical by id: bag-… first), pieces in page order. In the eval
+        # (21:00) bag-kostenbeteiligung, then listed last, was not cited in 11 cases (63/80 with retrieval against
+        # 72/80 without). Probably the model prefers earlier sources; the order is the thing to rule out.
+        by_id = {s.id: s for s in _sources()}
+        blocks = []
+        for s in _sources():
+            if s.id in whole_ids:
+                blocks.append(build_context([s]))
+            else:
+                mine = sorted((p for p in pieces if p.startswith(s.id + "#")), key=lambda p: int(p.rsplit("#", 1)[1]))
+                if mine and (block := retrieval.build_piece_context(tuple(mine), by_id)):
+                    blocks.append(block)
+        context = "\n\n".join(blocks)
     else:
         context = build_context([s for s in _sources() if s.id in source_ids])
     return "\n\n".join([

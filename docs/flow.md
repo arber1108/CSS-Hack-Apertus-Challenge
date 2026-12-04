@@ -44,8 +44,8 @@ flowchart TD
 
 ## Steps
 
-Hybrid search for step 4 is built in `src/retrieval/` (CSS-50) and wired into `src/answer.py` (CSS-51; on by
-default since the eval CSS-53 passed, `RETRIEVAL=off` is the escape hatch). On: the top 5 pieces in the caller's
+Hybrid search for step 4 is built in `src/retrieval/` (CSS-50) and wired into `src/answer.py` (CSS-51; behind `RETRIEVAL=on`, off by
+default because the A/B of 4 Dec scored 63/80 against 72/80 for the full context, see `docs/eval.md`). On: the top 5 pieces in the caller's
 language (German if there are none) plus the always-sources (law, sample bills) and the main page of the caller's language (`_CORE`) go into the prompt; short pages with a hit (up to 3000 characters) go in whole; `off`, or if
 the index is missing or finds nothing: the full context as before. Caller text is only a query, never indexed (CSS-52). Pages are split into sections that keep source id, title,
 language and URL; BM25 (keyword, German first via `analyzers.py`) and bge-m3 (embeddings) rank them
