@@ -6,9 +6,8 @@
 > what each is responsible for. Keep this to one level; nest deeper levels
 > below only where a block is genuinely complex.
 
-> *Diagram:* add the overall building block view as
-> `../diagrams/05-building-blocks.png` and embed it here with
-> `![Building block view](../diagrams/05-building-blocks.png)`.
+Diagram: [overview §2 Building blocks](overview.md#2-building-blocks); one turn through the blocks:
+[overview §3](overview.md#3-one-turn-from-question-to-checked-answer).
 
 | Building block | Responsibility | Interfaces | Source |
 | --- | --- | --- | --- |

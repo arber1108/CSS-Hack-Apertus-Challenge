@@ -18,8 +18,7 @@
 
 ## 7.2 Infrastructure
 
-> *Diagram:* add the deployment view as `../diagrams/07-deployment.png` and
-> embed it here with `![Deployment view](../diagrams/07-deployment.png)`.
+Diagram: [overview §5 Deployment](overview.md#5-deployment).
 
 | Node | Runs | Requirements | Notes |
 | --- | --- | --- | --- |

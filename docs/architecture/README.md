@@ -20,6 +20,8 @@ Architecture of this project, following the [arc42](https://arc42.org) template.
 >
 > `build.sh` concatenates all twelve into one document, for PDF export.
 
+**Start here:** [Architecture at a glance](overview.md), six diagrams on one page.
+
 ## Sections
 
 | # | Section | What belongs there |

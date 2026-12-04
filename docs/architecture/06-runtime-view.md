@@ -7,7 +7,8 @@
 ## 6.0 Overview: one customer turn
 
 Target flow for every turn, with the guardrails, the router, retrieval, calculator and output
-check. Detail and rationale: [flow.md](../flow.md). Diagram source:
+check. Detail and rationale: [flow.md](../flow.md). Full pipeline with every exit and the voice
+sequence: [overview §3 and §4](overview.md#3-one-turn-from-question-to-checked-answer). Diagram source:
 [../diagrams/06-runtime-flow.mmd](../diagrams/06-runtime-flow.mmd).
 
 ```mermaid

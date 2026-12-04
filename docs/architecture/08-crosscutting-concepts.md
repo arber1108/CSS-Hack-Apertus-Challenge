@@ -58,7 +58,7 @@ adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md
 
 Decided in CSS-30 ([AD10](09-architecture-decisions.md#ad10--no-personal-data-and-no-conversation-stored-on-the-server),
 G6 in [guardrails.md](../guardrails.md)): the server stores **no personal data and no
-conversation**.
+conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-privacy).
 
 - The bot does not ask for, repeat or use personal data; detected personal data is replaced
   before Apertus and never reaches the logs. A caller who says it gets a referral to customer
