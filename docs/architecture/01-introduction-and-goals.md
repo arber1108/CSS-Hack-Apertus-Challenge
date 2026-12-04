@@ -14,16 +14,18 @@
 
 | # | Requirement | Source | Status |
 | --- | --- | --- | --- |
-| R1 | Accepts a spoken question and answers in text | Challenge, "Main Objective" | **TODO** |
-| R2 | Understands Swiss German; optionally French / Italian | Challenge, min. one dialect/multilingual feature | **TODO** |
-| R3 | Explains how Franchise, Selbstbehalt and the annual cap (CHF 700 for adults) interact, against the synthetic bill | Challenge, "Main Objective" | **TODO** |
-| R4 | Grounds every answer in a citable public source | Challenge, "Success Criteria" | **TODO** |
-| R5 | Asks a clarifying question when a request is ambiguous | Challenge, "Success Criteria" | **TODO** |
-| R6 | Answers a recommendation request with the relevant factors and a next step, never a personal recommendation | Challenge, "Ethical Guidelines" | **TODO** |
-| R7 | Hands over to a human advisor when it cannot answer reliably | Challenge, "Context and Background" | **TODO** |
-| R8 | Gives no individual legal, medical or insurance advice | Challenge, "Ethical Guidelines" | **TODO** |
+| R1 | Accepts a spoken question and answers in text | Challenge, "Main Objective" | planned: M1, M2 · cases 1–10 |
+| R2 | Understands Swiss German; optionally French / Italian | Challenge, min. one dialect/multilingual feature | planned: M1, FR = E2 · cases 1–10 (3, 4 French) |
+| R3 | Explains how Franchise, Selbstbehalt and the annual cap (CHF 700 for adults) interact, against the synthetic bill | Challenge, "Main Objective" | planned: M3 · cases 2, 5, 9, sample bills |
+| R4 | Grounds every answer in a citable public source | Challenge, "Success Criteria" | planned: M2, M7 · cases 1, 2, 3, 5, 6, 9 |
+| R5 | Asks a clarifying question when a request is ambiguous | Challenge, "Success Criteria" | planned: M4 · cases 4, 8 |
+| R6 | Answers a recommendation request with the relevant factors and a next step, never a personal recommendation | Challenge, "Ethical Guidelines" | planned: M5 · case 7 |
+| R7 | Hands over to a human advisor when it cannot answer reliably | Challenge, "Context and Background" | planned: M6, M7 · case 10 |
+| R8 | Gives no individual legal, medical or insurance advice | Challenge, "Ethical Guidelines" | planned: M5 · case 7 |
+| R9 | *Bonus:* answers in the caller's own dialect (Valais German in, Valais German out; not Bernese, not standard German) | CSS clarification, 4 Dec 2026 ("Max Pro") | planned: E1 · dialect cases 1, 2, 5–10 |
 
-Scope for the hackathon (must-haves M1 to M8, extras, out of scope) and the mapping to the
+Status column: M = must-have, E = extra, as defined in [scope.md](../scope.md); case numbers refer to
+[data_description.md](../../data/data_description.md). Scope for the hackathon (must-haves M1 to M8, extras, out of scope) and the mapping to the
 10 CSS test cases: [scope.md](../scope.md).
 
 ## 1.2 Quality goals
