@@ -53,10 +53,11 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/flow.md` | Input flow of one turn: guardrails, router, RAG, calculator, output check (diagram in `docs/diagrams/`) |
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/router.md` | Router module: Python and HTTP interface, config (8B / 70B switch), how to run the demo page; evaluation in `docs/router-evaluation.md` |
+| `docs/guardrails.md` | Rules every answer must follow (G1 to G14), checks and test cases |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
-| `manual_tests/` | One quick manual test page per feature: `uv run python -m manual_tests.<feature>` |
+| `manual_tests/` | Quick manual test pages (required for UI/frontend features, optional otherwise): `uv run python -m manual_tests.<feature>` |
 | `data/` | CSS test audio, expected behaviour, synthetic bill |
 
 ## Team
@@ -102,17 +103,19 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Small commits with descriptive messages. Do not rename or move template files.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
 
-## Manual test page for every feature (mandatory)
+## Manual test by hand for UI/frontend features (mandatory)
 
-We want to try every new feature by hand right away. So the last task of every feature,
-**before any commit or push**, is always:
+We want to try everything the user sees or clicks by hand right away. So the last task of
+every UI/frontend feature, **before any commit or push**, is always:
 
-1. Add `manual_tests/<feature>.py`: a quick-and-dirty page built with `serve(...)` from
-   `manual_tests/_serve.py` (input fields, a `run(inputs)` function that calls the feature's
-   real entry point, a few presets with known results). Copy `manual_tests/calculator.py`.
-   Standard library only, localhost only, no polish. If the feature changed, update its page.
+1. Make it reachable by hand: in the real page if it is wired in (`http://localhost:8000`),
+   otherwise add `manual_tests/<feature>.py`, a quick-and-dirty page built with `serve(...)`
+   from `manual_tests/_serve.py` (copy `manual_tests/calculator.py`; standard library only,
+   localhost only, no polish). If the feature changed, update its page.
 2. Start it once yourself to check that it works.
-3. Tell the user the command (`uv run python -m manual_tests.<feature>`) and ask them to try
-   it. Commit and push only after they have confirmed, or said to go ahead without testing.
+3. Tell the user the command or URL and ask them to try it. Commit and push only after they
+   have confirmed, or said to go ahead without testing.
 
-Pure docs or config changes need no page.
+Backend and logic changes (calculator, router, STT, knowledge base, API without UI) need no
+manual test: `uv run pytest` is enough. A `manual_tests/` page for them is optional. Pure docs
+or config changes need nothing.

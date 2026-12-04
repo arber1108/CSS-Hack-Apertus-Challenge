@@ -9,7 +9,11 @@
 > How a passage becomes a citation the user can open, and what happens when
 > retrieval returns nothing good enough. Tied to R4.
 
-**TODO**
+Every factual sentence needs a retrieved source from `src/knowledge/`; no source means no
+factual answer (clarify or point to the right contact). Every CHF amount comes from the
+calculator or a cited source. Enforced in code before generation (no source → no `answer`) and
+in the output check (cited IDs exist and were retrieved; numbers match the calculator).
+Rules G3 and G4 in [guardrails.md](../guardrails.md).
 
 ## 8.2 Uncertainty and scope boundaries
 
@@ -17,7 +21,11 @@
 > enforced — prompt, code, or both. "Answers must not imply unwarranted
 > certainty" is an explicit challenge requirement, so note how that is checked.
 
-**TODO**
+The bot counts as "not sure" when no source is found, the router confidence is low, calculator
+inputs are missing, the output check fails twice, or a fact-check call disagrees. It then asks
+or says it has no reliable answer. Every calculation states its assumptions. Out-of-scope topics
+get a fixed pointer to the right contact. Rules G5, G10, G13 and "When the bot counts as not
+sure" in [guardrails.md](../guardrails.md).
 
 ## 8.3 Safety measures
 
@@ -25,7 +33,12 @@
 > itself as an advisor, and how that was tested. Summarised in the technical
 > report's safety description.
 
-**TODO**
+No recommendation of a deductible, model or insurer (neutral factors only); no medical advice
+(offer 144 and the CSS telemedicine line, the caller decides); no binding statement about the
+caller's own bill; caller text cannot change the rules. The bot never forwards anything to CSS
+staff: it names the contact and gives the caller a summary to take along. Enforced by the input
+guardrail, the router, the prompt and the output check; tested with the 10 CSS cases and 25
+adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md).
 
 ## 8.4 Data protection and privacy
 
@@ -33,7 +46,11 @@
 > what is logged. OC1 and OC2 make this load-bearing: no real customer data, no
 > personal health data. If anything leaves the machine, say what and to where.
 
-**TODO**
+Current rule (G6 in [guardrails.md](../guardrails.md)): the bot does not ask for, repeat or
+store personal data; detected personal data is redacted before Apertus and the logs. Logs keep
+route, check results and latency, no transcript. Bill uploads are not allowed for now. Open:
+AD4 allows customers to give personal data; the final decision is CSS-30 (with CSS-18, CSS-38)
+and the mentor's answer on test case 10.
 
 ## 8.5 Multilingualism and dialect
 
