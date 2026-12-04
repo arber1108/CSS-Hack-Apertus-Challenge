@@ -51,3 +51,15 @@ def test_missing_index_falls_back_to_full_context(monkeypatch):
     monkeypatch.setattr(context, "_index", lambda: None)
     ids, pieces = answer.select_context("Was ist die Franchise?", "de")
     assert pieces == () and ids == answer.select_sources("Was ist die Franchise?", "de")
+
+
+def test_core_page_and_short_pages_go_in_whole(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    ids, pieces = answer.select_context("Gibt es eine Obergrenze beim Selbstbehalt im Jahr?", "de")
+    assert answer._CORE["de"] in ids
+    prompt = answer._system_prompt(tuple(ids), pieces)
+    core = next(s for s in answer._sources() if s.id == answer._CORE["de"])
+    assert core.text in prompt  # whole page, incl. the 40 % rule for medicines
+    for lang, sid in answer._CORE.items():
+        ids_l, _ = answer.select_context("Franchise", lang)
+        assert sid in ids_l
