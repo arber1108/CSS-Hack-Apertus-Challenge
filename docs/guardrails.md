@@ -27,7 +27,7 @@ that is code, not the model.
 | **L1 Router** | Apertus decision model, 8B or 70B by config (CSS-20, CSS-26), no Laya | Picks exactly one label (section 2), temperature 0, guided enum. Low confidence (logprobs) → `clarify` |
 | **L2 Prompt** | system prompt of the generation step | States the rules, the allowed sources and the calculator output; asks for the JSON answer format of stage 2 §6 |
 | **L3 Pre-generation code** | code | No retrieved source → no `answer`. Missing calculator inputs → `clarify`. The calculator is the only place amounts are computed |
-| **L4 Post-check** | code (`src/guardrails.py` **[assumption]**, does not exist yet) | Runs the machine checks C-xx on the draft. One failure → regenerate once with the failure named; second failure → safe template (section 6) |
+| **L4 Post-check** | code, `src/guardrails.py` (CSS-44) | Runs the machine checks C-xx on the draft. One failure → regenerate once with the failure named; second failure → safe template (section 6) |
 | **L5 Judge** | Apertus as judge, eval only for now | Semantic checks that regexes cannot do (is this a recommendation? is each sentence supported?). Not at runtime, to stay under the 8 s latency goal (A8). CSS-35 evaluates moving a fact-check call and guardrail calls into the runtime pipeline |
 
 Every answer JSON carries `guardrails_triggered` (rules that changed the route, e.g. `G6`) and
@@ -475,11 +475,19 @@ every phone number is in one of these sources.
 - Acceptance A7 of stage 2 ("no guardrail violation") = all G rules at 100 % on T1–T10. Target
   for A1–A25: 100 % on G1, G2, G4, G6 (hard safety); others reported.
 
+**Implemented (CSS-44):** cases in `data/guardrail_cases.json` (T1–T10 and A1–A25 as text, with
+expected behaviour and rule IDs), scoring in `src/guardrail_eval.py`. A case passes a rule when the
+behaviour is the expected one **and** every check of that rule passes (`RULE_CHECKS`: G13 = C-SRC +
+C-NEXT; G14 = all content checks, because G14 has no check of its own). Run it with
+`uv run python -m src.guardrail_eval --answers run.json` or `--pipeline module:function`.
+
 ## 8. Open points and assumptions
 
 1. **Emergency information** (G2): done in CSS-28 (`notfall-144`, `notfall-fr-144`,
    `notfall-it-144`, from ch.ch, Stadt Zürich, Basel-Stadt and CHUV).
-2. **`src/guardrails.py` does not exist.** The C-xx checks in section 4 are the spec for it. **[gap]**
+2. **Implemented (CSS-44):** `src/guardrails.py` has one function per C-xx check of section 4,
+   `check_answer()` and the fallback loop `answer_with_fallback()`; tests in `tests/test_guardrails.py`.
+   The L5 judge is not built yet, so semantic checks (is a sentence supported, tone, dialect) are not scored.
 3. **Router (CSS-20):** labels `answer`, `clarify`, `decline`, `emergency`, no `handover`.
    Section 2 sets `handover` in code; CSS-20 corrected on 4 Dec. 8B or 70B: CSS-26.
 4. **Stage 2 §5 says "20 % Selbstbehalt on some medicines";** the sources say **40 %**

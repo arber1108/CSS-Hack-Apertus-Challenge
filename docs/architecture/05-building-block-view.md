@@ -19,6 +19,7 @@
 | Certainty gate | Decides answer or no answer (CSS-33): five "not sure" conditions, fixed templates instead of a guess | `assess(Signals) -> Verdict`, `safe_reply(verdict, language)` | `src/certainty.py`, `src/safe_templates.py`, `src/prompts/answer_correctness.md` |
 | Out-of-scope check | Keyword pre-check after the medical, personal data and recommendation checks (CSS-34): other topics get a fixed referral to customer service with a summary to take along; English gets a German note with the number | `check_out_of_scope(text) -> ScopeHit`, `out_of_scope_reply(hit, language)`, `detect_english(text)`, `english_note()` | `src/out_of_scope.py` |
 | Source list | Turns the source IDs an answer cites into title + link for the UI (CSS-37, G3); unknown IDs are dropped | `cite(ids) -> [{id, title, url, retrieved_at}]` | `src/sources.py` |
+| Post-checks (L4) | Twelve machine checks C-xx on every draft; regenerate once, then fixed template (CSS-44) | `check_answer(answer, retrieved_sources, calculator_output, transcript)`, `answer_with_fallback(generate, ...)` | `src/guardrails.py`, eval `src/guardrail_eval.py` |
 | **TODO** | | | `src/...` |
 
 ## 5.2 Level 2

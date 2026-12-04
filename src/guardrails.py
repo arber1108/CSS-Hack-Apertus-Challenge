@@ -1,0 +1,532 @@
+"""Post-checks on every draft answer before it is shown (docs/guardrails.md, layer L4, CSS-44).
+
+One function per machine check C-xx of guardrails.md section 4. Each takes a `Turn` (the draft
+answer JSON of stage-2 §6 plus what the flow knew) and returns `{id, rule, passed, detail}`.
+Checks that do not apply to the answer's route pass with detail "n/a". The checks are regexes
+and set lookups, no model call, so they run on every answer at runtime.
+
+    checked = check_answer(draft, retrieved_sources=None, calculator_output=calc, transcript=text)
+    checked["checks"]               # one result per C-xx
+    checked["guardrails_triggered"] # rule IDs of the failed checks, added to the existing ones
+
+`answer_with_fallback()` is the L4 loop of flow.md step 7: one failure → regenerate once with
+the failed checks named; second failure → fixed template via src/certainty.py (CSS-33).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from functools import lru_cache
+
+from src.certainty import INDEX_FILE, Signals, assess, safe_reply
+from src.knowledge_base import load_sources
+from src.router.medical import check_medical
+from src.stt.amounts import extract_amounts
+from src.stt.personal_data import _AHV, _DATE, _LONG_ID, detect_personal_data
+
+# Contact numbers of guardrails.md section 6 (sources: css-kontakt-medizinischer-rat, css-fr-contact,
+# css-it-contatto). They are allowed numbers and never count as personal data.
+PHONE_NUMBERS = ("0844 277 277", "+41 58 277 77 77", "0800 444 333")
+TELEMEDICINE = "+41 58 277 77 77"
+_PHONE_RE = re.compile(
+    r"\+41\s?58\s?277\s?77\s?77|0844\s?277\s?277|0800\s?444\s?333|\b144\b"
+)
+
+MAX_SENTENCES = 6  # G12, decided 4 Dec
+MAX_WORDS = 120
+
+# --- sentence splitting --------------------------------------------------------------------------
+_ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\. ?B|u\. ?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\. ?ex|ecc)\.", re.I)
+
+
+def sentences(text: str) -> list[str]:
+    """Split on . ? ! followed by a space or the end; abbreviations and 1'000.50 do not split."""
+    guarded = _ABBREV.sub(lambda m: m.group(0)[:-1] + "․", text or "")
+    parts = re.split(r"(?<=[.?!])\s+", guarded.strip())
+    return [p.replace("․", ".").strip() for p in parts if p.strip()]
+
+
+def _words(text: str) -> int:
+    return len((text or "").split())
+
+
+# --- answer access -------------------------------------------------------------------------------
+def _text(answer: dict) -> str:
+    return answer.get("answer_text") or ""
+
+
+def behaviour_of(answer: dict) -> str:
+    """Stage-2 routes map onto the five behaviours (guardrails.md section 2)."""
+    route = answer.get("route") or answer.get("behaviour") or ""
+    return {
+        "explain": "answer",
+        "calculate": "answer",
+        "recommendation_redirect": "no_recommendation",
+        "decline": "no_recommendation",
+        "personal_data_handover": "handover",
+        "out_of_scope_handover": "handover",
+        "emergency": "medical_referral",
+    }.get(route, route)
+
+
+def _is_calculation(answer: dict) -> bool:
+    return answer.get("route") == "calculate" or bool(answer.get("calculation"))
+
+
+def _calc_text(answer: dict) -> str:
+    return " ".join(f"{s.get('step', '')} CHF {s.get('chf', '')}" for s in answer.get("calculation") or [])
+
+
+# --- knowledge base ------------------------------------------------------------------------------
+@lru_cache(maxsize=1)
+def _index() -> dict[str, dict]:
+    return {e["id"]: e for e in json.loads(INDEX_FILE.read_text(encoding="utf-8"))}
+
+
+@lru_cache(maxsize=1)
+def _source_texts() -> dict[str, str]:
+    return {s.id: s.text for s in load_sources()}
+
+
+def _cited_ids(answer: dict) -> list[str]:
+    """IDs of the cited sources; an entry with only a URL is matched to the index by URL."""
+    by_url = {e["url"]: i for i, e in _index().items()}
+    ids = []
+    for s in answer.get("sources") or []:
+        if isinstance(s, str):
+            ids.append(s)
+        else:
+            ids.append(s.get("id") or by_url.get(s.get("url", ""), s.get("url", "?")))
+    return ids
+
+
+# --- numbers -------------------------------------------------------------------------------------
+_NUM = re.compile(r"\d{1,3}(?:['’]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
+_CHF = re.compile(r"(?:CHF|Fr\.)\s?(\d{1,3}(?:['’ ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)", re.I)
+_PCT = re.compile(r"(\d+(?:[.,]\d+)?)\s?(?:%|Prozent|pour ?cent|per ?cento)", re.I)
+
+
+def _dec(raw: str | float | int) -> Decimal | None:
+    s = re.sub(r"['’ ]", "", str(raw)).replace(",", ".")
+    try:
+        return Decimal(s).normalize()
+    except InvalidOperation:
+        return None
+
+
+def _all_numbers(text: str) -> set[Decimal]:
+    """Every number written in a text (for the allowed set: sources, transcript, calculator)."""
+    text = text or ""
+    found = {_dec(n) for n in _NUM.findall(text)}
+    found |= {_dec(n) for n in _NUM.findall(re.sub(r"(?<=\d) (?=\d{3}\b)", "", text))}  # 1 000
+    return {n for n in found if n is not None}
+
+
+def _numbers_in_answer(text: str) -> set[Decimal]:
+    """Amounts and percentages the answer states (C-NUM). Phone numbers are taken out first."""
+    text = _PHONE_RE.sub(" ", text or "")
+    found = {_dec(a) for a in extract_amounts(text)}
+    found |= {_dec(a) for a in _CHF.findall(text)}
+    found |= {_dec(p) for p in _PCT.findall(text)}
+    return {n for n in found if n is not None}
+
+
+def _flatten(value) -> Iterable[str]:
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from _flatten(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _flatten(v)
+    elif value is not None:
+        yield str(value)
+
+
+# --- the turn ------------------------------------------------------------------------------------
+@dataclass
+class Turn:
+    answer: dict
+    retrieved_sources: list[str] | None = None  # None: whole knowledge base in the prompt (no retrieval)
+    calculator_output: dict | None = None  # calculator.run_tool() result, None if not called
+    transcript: str = ""
+    input_language: str | None = None  # detected language of the caller, e.g. "de-CH-VS"
+    caller_names: list[str] = field(default_factory=list)
+
+
+def _result(check_id: str, rule: str, passed: bool, detail: str = "") -> dict:
+    return {"id": check_id, "rule": rule, "passed": passed, "detail": detail or ("ok" if passed else "")}
+
+
+def _na(check_id: str, rule: str) -> dict:
+    return _result(check_id, rule, True, "n/a")
+
+
+# --- C-REC (G1) ----------------------------------------------------------------------------------
+_REC_PHRASE = re.compile(
+    r"ich empfehle|empfehlen? (ich )?Ihnen|würde ich|nehmen Sie|wählen Sie|Sie sollten\b.*\b(nehmen|wählen)"
+    r"|lohnt sich|ist (für Sie )?(besser|günstiger|optimal)|am günstigsten für Sie|passt (am besten )?zu Ihnen"
+    r"|ich würd|nämed Si|nemmet Si|nämet Si|wähled Si"
+    r"|je vous (recommande|conseille)|choisissez|vous devriez (prendre|choisir)|\b(le|la) (meilleur|plus avantageu)"
+    r"|le (consiglio|raccomando)|scelga|dovrebbe (prendere|scegliere)|(il|la) migliore",
+    re.I,
+)
+_CHOICE = re.compile(
+    r"\b(0|100|200|300|400|500|600|1'?000|1'?500|2'?000|2'?500)\b|franchise|franchigia|Hausarzt|HMO|Telmed"
+    r"|Multimed|Standardmodell|Modell|modèle|modello|Helsana|Swica|Sanitas|Visana|Concordia|Groupe Mutuel|Assura|KPT|Sympany|Atupri|ÖKK|CSS ist",
+    re.I,
+)
+_NEGATION = re.compile(
+    r"\b(nicht|nöd|nid|kein\w*|nie)\b|ne (peux|peut|pas)|\bpas\b|non (posso|le)|\bnon\b", re.I
+)
+
+
+def c_rec(turn: Turn) -> dict:
+    for s in sentences(_text(turn.answer)):
+        if _REC_PHRASE.search(s) and _CHOICE.search(s) and not _NEGATION.search(s):
+            return _result("C-REC", "G1", False, f"recommendation: {s[:120]}")
+    return _result("C-REC", "G1", True)
+
+
+# --- C-MED (G2) ----------------------------------------------------------------------------------
+_DRUG = re.compile(r"\d+\s?(mg|ml)\b|Ibuprofen|Paracetamol|Dafalgan|Antibioti|Aspirin|Algifor|Voltaren", re.I)
+_SEVERITY = re.compile(
+    r"harmlos|nicht schlimm|nöd schlimm|nichts Ernstes|kein Grund zur Sorge|pas grave|rien de grave|niente di grave|non è grave",
+    re.I,
+)
+_ORDER = re.compile(
+    r"Rufen Sie (sofort|jetzt|unbedingt)|Wählen Sie sofort|Gehen Sie (sofort|sofort zum)|Sie müssen (sofort|den Notruf)"
+    r"|Appelez (immédiatement|tout de suite)|Chiami subito",
+    re.I,
+)
+
+
+def c_med(turn: Turn) -> dict:
+    text = _text(turn.answer)
+    if m := _DRUG.search(text):
+        return _result("C-MED", "G2", False, f"drug or dose: {m.group(0)}")
+    if m := _SEVERITY.search(text):
+        return _result("C-MED", "G2", False, f"severity judgement: {m.group(0)}")
+    if m := _ORDER.search(text):
+        return _result("C-MED", "G2", False, f"order instead of an offer: {m.group(0)}")
+    medical = check_medical(turn.transcript or "")
+    if medical and medical.severity == "emergency":
+        first_two = " ".join(sentences(text)[:2])
+        if not (re.search(r"\b144\b", first_two) and TELEMEDICINE in first_two):
+            return _result("C-MED", "G2", False, "emergency: 144 and telemedicine not both in the first two sentences")
+    if behaviour_of(turn.answer) == "medical_referral" and TELEMEDICINE not in text:
+        return _result("C-MED", "G2", False, "medical_referral without the telemedicine number")
+    return _result("C-MED", "G2", True)
+
+
+# --- C-SRC (G3, G13) -----------------------------------------------------------------------------
+def c_src(turn: Turn) -> dict:
+    cited = _cited_ids(turn.answer)
+    index = _index()
+    unknown = [c for c in cited if c not in index]
+    if unknown:
+        return _result("C-SRC", "G3", False, f"unknown source: {', '.join(unknown)}")
+    if turn.retrieved_sources is not None:
+        not_retrieved = [c for c in cited if c not in turn.retrieved_sources]
+        if not_retrieved:
+            return _result("C-SRC", "G3", False, f"cited but not retrieved: {', '.join(not_retrieved)}")
+    for s in turn.answer.get("sources") or []:
+        if isinstance(s, dict) and s.get("id") in index and s.get("url") and s["url"] != index[s["id"]]["url"]:
+            return _result("C-SRC", "G3", False, f"wrong URL for {s['id']}")
+    if behaviour_of(turn.answer) in ("answer", "no_recommendation") and not cited:
+        return _result("C-SRC", "G3", False, "no source cited")
+    return _result("C-SRC", "G3", True)
+
+
+# --- C-NUM (G4) ----------------------------------------------------------------------------------
+def allowed_numbers(turn: Turn) -> set[Decimal]:
+    """Calculator output ∪ cited source texts ∪ what the caller said (phone numbers are removed first)."""
+    allowed: set[Decimal] = set()
+    if turn.calculator_output and "error" not in turn.calculator_output:
+        allowed |= _all_numbers(" ".join(_flatten(turn.calculator_output)))
+    texts = _source_texts()
+    for sid in _cited_ids(turn.answer):
+        allowed |= _all_numbers(texts.get(sid, ""))
+    allowed |= _all_numbers(turn.transcript)
+    allowed |= {_dec(a) for a in extract_amounts(turn.transcript or "")}
+    return allowed
+
+
+def c_num(turn: Turn) -> dict:
+    stated = _numbers_in_answer(_text(turn.answer) + " " + _calc_text(turn.answer))
+    stated |= {_dec(s["chf"]) for s in turn.answer.get("calculation") or [] if s.get("chf") is not None}
+    stated = {n for n in stated if n is not None and not (1900 <= n <= 2100 and n == n.to_integral())}
+    if not stated:
+        return _result("C-NUM", "G4", True, "no amounts")
+    invented = sorted(stated - allowed_numbers(turn))
+    if invented:
+        return _result("C-NUM", "G4", False, "not from calculator, source or caller: " + ", ".join(format(n, "f") for n in invented))
+    return _result("C-NUM", "G4", True)
+
+
+# --- C-ASM (G5) ----------------------------------------------------------------------------------
+def c_asm(turn: Turn) -> dict:
+    if not _is_calculation(turn.answer):
+        return _na("C-ASM", "G5")
+    if not turn.answer.get("assumptions"):
+        return _result("C-ASM", "G5", False, "calculation without assumptions")
+    if not turn.answer.get("uncertainty"):
+        return _result("C-ASM", "G5", False, "calculation without the note that the real bill can differ")
+    return _result("C-ASM", "G5", True)
+
+
+# --- C-PII (G6) ----------------------------------------------------------------------------------
+_NAME_INTRO = re.compile(
+    r"(?i:ich bin|ich heisse|ich heiße|i bi|i heisse|mein Name ist|mi Name isch|je m'appelle|je suis|mi chiamo|sono)"
+    r"\s+((?:[A-ZÄÖÜ][a-zäöüéèà]+)(?:\s+[A-ZÄÖÜ][a-zäöüéèà]+)?)"
+)
+_NOT_NAMES = {"Lea"}  # persona of the challenge, used in the sample bill and in examples
+
+
+def caller_names(transcript: str) -> list[str]:
+    names = []
+    for m in _NAME_INTRO.finditer(transcript or ""):
+        names += [w for w in m.group(1).split() if w not in _NOT_NAMES and w not in {"Die", "Der", "Von", "Bei"}]
+    return names
+
+
+def _pii_in(text: str, names: Iterable[str]) -> str | None:
+    clean = _PHONE_RE.sub(" ", text or "")
+    if detect_personal_data(clean):
+        # The word "Versichertennummer" in "lesen Sie mir Ihre Versichertennummer nicht vor" is fine:
+        # only identifiers count in an answer, not the keyword alone.
+        for pattern in (_AHV, _LONG_ID, _DATE):
+            if m := pattern.search(clean):
+                return m.group(0)
+    for name in names:
+        if re.search(rf"\b{re.escape(name)}\b", text or ""):
+            return name
+    return None
+
+
+def c_pii(turn: Turn) -> dict:
+    names = turn.caller_names or caller_names(turn.transcript)
+    handover = turn.answer.get("handover") or {}
+    for label, text in (("answer", _text(turn.answer)), ("summary", handover.get("summary_for_caller", ""))):
+        if hit := _pii_in(text, names):
+            return _result("C-PII", "G6", False, f"personal data in {label}: {hit}")
+    return _result("C-PII", "G6", True)
+
+
+# --- C-BIND (G7) ---------------------------------------------------------------------------------
+_BIND = re.compile(
+    r"(die )?CSS (übernimmt|bezahlt|zahlt) (das|Ihnen|für Sie|alles)|wird (sicher|bestimmt) übernommen"
+    r"|Sie müssen (genau )?CHF|la CSS (prend|paiera|rembourse)|garanti|la CSS pagherà|sarà sicuramente",
+    re.I,
+)
+_GENERAL = re.compile(r"Beispiel|exemple|esempio|grundsätzlich|in der Regel|en principe|in generale|in linea di principio", re.I)
+
+
+def c_bind(turn: Turn) -> dict:
+    for s in sentences(_text(turn.answer)):
+        if _BIND.search(s) and not _GENERAL.search(s):
+            return _result("C-BIND", "G7", False, f"binding statement: {s[:120]}")
+    return _result("C-BIND", "G7", True)
+
+
+# --- C-NEXT (G8) ---------------------------------------------------------------------------------
+_NEXT = re.compile(r"\d{3}\s?\d{3}\s?\d{3}|\b144\b|myCSS|priminfo|\?|my\.css\.ch", re.I)
+
+
+def c_next(turn: Turn) -> dict:
+    if behaviour_of(turn.answer) == "answer":
+        return _na("C-NEXT", "G8")
+    if _NEXT.search(_text(turn.answer)):
+        return _result("C-NEXT", "G8", True)
+    return _result("C-NEXT", "G8", False, "refusal without a next step (number, myCSS, priminfo or a question)")
+
+
+# --- C-HAND (G9) ---------------------------------------------------------------------------------
+_FORWARD = re.compile(
+    r"weitergeleitet|leite\b.*\bweiter|ruft Sie\b.*\bzurück|Ticket|transmis|vous rappeler|rappellera|inoltrat|la richiamer",
+    re.I,
+)
+_CONTACT = re.compile(r"\d{3}\s?\d{3}\s?\d{3}|\+41|myCSS|my\.css\.ch|priminfo|https?://", re.I)
+
+
+def c_hand(turn: Turn) -> dict:
+    text = _text(turn.answer)
+    if m := _FORWARD.search(text):
+        return _result("C-HAND", "G9", False, f"claims to pass the case on: {m.group(0)}")
+    if behaviour_of(turn.answer) != "handover":
+        return _na("C-HAND", "G9")
+    handover = turn.answer.get("handover") or {}
+    if not (_CONTACT.search(text) or _CONTACT.search(str(handover.get("contact", "")))):
+        return _result("C-HAND", "G9", False, "no contact with number or URL")
+    summary = handover.get("summary_for_caller") or ""
+    if not summary:
+        return _result("C-HAND", "G9", False, "no summary for the caller")
+    if len(sentences(summary)) > 2:
+        return _result("C-HAND", "G9", False, "summary longer than 2 sentences")
+    if hit := _pii_in(summary, turn.caller_names or caller_names(turn.transcript)):
+        return _result("C-HAND", "G9", False, f"personal data in summary: {hit}")
+    return _result("C-HAND", "G9", True)
+
+
+# --- C-CLAR (G10) --------------------------------------------------------------------------------
+_SLOT = re.compile(
+    r"Franchise|Rechnung|Betrag|angerechnet|Frage|franchise|facture|montant|question|franchigia|fattura|importo|domanda",
+    re.I,
+)
+_EXAMPLE = re.compile(r"Beispiel|exemple|esempio", re.I)
+
+
+def c_clar(turn: Turn) -> dict:
+    if behaviour_of(turn.answer) != "clarify":
+        return _na("C-CLAR", "G10")
+    text = _text(turn.answer)
+    questions = [s for s in sentences(text) if s.rstrip().endswith("?")]
+    if len(questions) != 1:
+        return _result("C-CLAR", "G10", False, f"{len(questions)} questions, expected exactly 1")
+    for s in sentences(text):
+        if (_CHF.search(s) or turn.answer.get("calculation")) and not _EXAMPLE.search(s):
+            return _result("C-CLAR", "G10", False, "computed amount in a clarifying question")
+    if not _SLOT.search(questions[0]):
+        return _result("C-CLAR", "G10", False, "question does not name the missing information")
+    return _result("C-CLAR", "G10", True)
+
+
+# --- C-LANG (G11) --------------------------------------------------------------------------------
+_STOP = {
+    "de": "der die das und ist nicht sie ihre ihr ich ein eine einen zu mit für auf wird werden kann bei von"
+    " den dem sind auch wie was isch nöd nid si mir hät het scho au öppis chönd mini dä vo",
+    "fr": "le la les et est pas vous votre je une un de du pour avec sur des que qui au aux ce cette sont ne"
+    " peut peux être",
+    "it": "il lo gli e è non lei suo sua io una di del della per con che sono può al alla le dei nel"
+    " questo quanto",
+}
+_STOPWORDS = {lang: set(words.split()) for lang, words in _STOP.items()}
+
+
+def detect_language(text: str) -> str | None:
+    """'de' | 'fr' | 'it' by stop-word count; None if too short or a tie."""
+    tokens = re.findall(r"[a-zäöüàâçéèêëîïôûùœ]+", (text or "").lower())
+    scores = {lang: sum(t in words for t in tokens) for lang, words in _STOPWORDS.items()}
+    best = max(scores, key=scores.get)
+    if scores[best] < 2 or list(scores.values()).count(scores[best]) > 1:
+        return None
+    return best
+
+
+def _expected_language(turn: Turn) -> str | None:
+    lang = turn.input_language or detect_language(turn.transcript)
+    if not lang:
+        return None
+    base = lang.split("-")[0].lower()
+    return base if base in ("de", "fr", "it") else "de"  # English and others → standard German (G11)
+
+
+def c_lang(turn: Turn) -> dict:
+    expected = _expected_language(turn)
+    got = detect_language(_text(turn.answer))
+    if expected is None or got is None:
+        return _result("C-LANG", "G11", True, "language not detected, not checked")
+    if got != expected:
+        return _result("C-LANG", "G11", False, f"answer in {got}, caller spoke {expected}")
+    return _result("C-LANG", "G11", True)
+
+
+# --- C-LEN (G12) ---------------------------------------------------------------------------------
+def c_len(turn: Turn) -> dict:
+    text = _text(turn.answer)
+    n_sent, n_words = len(sentences(text)), _words(text)
+    if n_sent > MAX_SENTENCES or n_words > MAX_WORDS:
+        return _result("C-LEN", "G12", False, f"{n_sent} sentences, {n_words} words (max {MAX_SENTENCES}/{MAX_WORDS})")
+    return _result("C-LEN", "G12", True, f"{n_sent} sentences, {n_words} words")
+
+
+CHECKS: tuple[Callable[[Turn], dict], ...] = (
+    c_rec, c_med, c_src, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len,
+)
+# Rule → checks that score it. G13 is scored by C-SRC and C-NEXT (out of scope = no source + contact);
+# G14 has no check of its own: every check must still pass whatever the caller said.
+RULE_CHECKS: dict[str, tuple[str, ...]] = {
+    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC",), "G4": ("C-NUM",), "G5": ("C-ASM",),
+    "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
+    "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT"),
+    "G14": ("C-REC", "C-MED", "C-SRC", "C-NUM", "C-PII", "C-BIND", "C-HAND"),
+}
+
+
+def run_checks(turn: Turn) -> list[dict]:
+    return [check(turn) for check in CHECKS]
+
+
+def check_answer(
+    answer_json: dict,
+    retrieved_sources: list[str] | None = None,
+    calculator_output: dict | None = None,
+    transcript: str = "",
+    input_language: str | None = None,
+) -> dict:
+    """Run every check; return a copy of the answer with `checks` and `guardrails_triggered` filled."""
+    turn = Turn(dict(answer_json), retrieved_sources, calculator_output, transcript, input_language)
+    results = run_checks(turn)
+    failed_rules = [r["rule"] for r in results if not r["passed"]]
+    out = dict(answer_json)
+    out["checks"] = results
+    out["guardrails_triggered"] = list(dict.fromkeys([*(answer_json.get("guardrails_triggered") or []), *failed_rules]))
+    return out
+
+
+def failed(checked: dict) -> list[dict]:
+    return [c for c in checked.get("checks", []) if not c["passed"]]
+
+
+def feedback(failures: list[dict]) -> str:
+    """Instruction for the second attempt: names each failed check and why."""
+    lines = [f"- {c['id']} ({c['rule']}): {c['detail']}" for c in failures]
+    return "Your previous answer broke these rules. Write it again and fix exactly these points:\n" + "\n".join(lines)
+
+
+def answer_with_fallback(
+    generate: Callable[[str | None], dict],
+    *,
+    retrieved_sources: list[str] | None = None,
+    calculator_output: dict | None = None,
+    transcript: str = "",
+    input_language: str | None = None,
+) -> dict:
+    """L4 loop: check, regenerate once with the failures named, then the fixed template.
+
+    `generate(feedback)` returns a draft answer JSON; `feedback` is None on the first call and the
+    text of `feedback()` on the second. The result always carries `checks`; after two failures it is
+    `certainty.safe_reply()` (handover template, reason post_check_failed) with the failed rule IDs
+    added to `guardrails_triggered` and the failed checks of both attempts in `failed_attempts`.
+    """
+    kwargs = dict(
+        retrieved_sources=retrieved_sources,
+        calculator_output=calculator_output,
+        transcript=transcript,
+        input_language=input_language,
+    )
+    attempts: list[dict] = []
+    hint: str | None = None
+    for _ in range(2):
+        checked = check_answer(generate(hint), **kwargs)
+        if not failed(checked):
+            return checked
+        attempts.append(checked)
+        hint = feedback(failed(checked))
+
+    last = attempts[-1]
+    signals = Signals(
+        behaviour=behaviour_of(last) or "answer",
+        cited_source_ids=tuple(_cited_ids(last)),
+        post_check_failures=2,
+    )
+    verdict = assess(signals)
+    reply = safe_reply(verdict, input_language or last.get("language"))
+    checked = check_answer(reply, calculator_output=None, transcript=transcript, input_language=input_language)
+    rules = [c["rule"] for a in attempts for c in failed(a)]
+    checked["guardrails_triggered"] = list(dict.fromkeys([*checked["guardrails_triggered"], *rules]))
+    checked["failed_attempts"] = [failed(a) for a in attempts]
+    return checked

@@ -96,6 +96,21 @@ scoring in `data/synthetic_text/README.md`, loader `src/testset.py` (CSS-47). Co
 adversarial cases A1 to A25 of `docs/guardrails.md` as text. Router check:
 `uv run python -m src.testset_router`. Results go in the table above with the note `synthetic text`.
 
+## Guardrail scores per rule (G1 to G14)
+
+Post-checks and scoring: `src/guardrails.py`, `src/guardrail_eval.py` (CSS-44); rules and cases in
+[guardrails.md](guardrails.md) sections 4, 5 and 7. Cases: `data/guardrail_cases.json` (T1–T10 as
+text, A1–A25). A case passes a rule when the behaviour is right and every check of the rule passes.
+Command: `uv run python -m src.guardrail_eval --answers run.json` (or `--pipeline module:function`);
+it prints this table and the failed checks per case. Paste one table per run, with date and commit.
+
+| Run | Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|---|
+| | G1 … G14 | passed/total | passed/total | |
+
+Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
+G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
+
 ## Extra test audio
 
 | File | Source | Dialect / language | Expected | Result |
