@@ -6,7 +6,7 @@ lang: "de"
 topic: "Änderungen ab 1.1.2027 (Bundesrat 25.11.2026): Kostenbeteiligung bei Mutterschaft (Frage 6)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "9883992b952de5b1"
+sha256: "ef7247b25532a9e6"
 ---
 
 # KVG-Änderung: Massnahmen zur Kostendämpfung – Paket 2

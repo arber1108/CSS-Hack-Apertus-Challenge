@@ -266,6 +266,7 @@ def extract(
         if is_pdf
         else extract_html(response.text, source["url"])
     )
+    text = text.replace("\r\n", "\n").replace("\r", "\n")  # same hash on every OS
     if len(text) < 200:
         raise ValueError(
             f"only {len(text)} characters extracted: check the page by hand"
@@ -340,7 +341,7 @@ def client() -> httpx.Client:
 def build(source: dict[str, str], http: httpx.Client, today: str) -> dict[str, str]:
     entry, text = extract(source, http, today)
     path = OUT_DIR / f"{source['id']}.md"
-    path.write_text(render(entry, text), encoding="utf-8")
+    path.write_text(render(entry, text), encoding="utf-8", newline="\n")
     entry["file"] = path.name
     entry["chars"] = str(len(text))
     return entry
@@ -379,7 +380,7 @@ def main() -> int:
     today = date.today().isoformat()
     index_path = OUT_DIR / "index.json"
     index = (
-        {e["id"]: e for e in json.loads(index_path.read_text())}
+        {e["id"]: e for e in json.loads(index_path.read_text(encoding="utf-8"))}
         if index_path.exists()
         else {}
     )
@@ -420,8 +421,11 @@ def main() -> int:
                 failed.append(source["id"])
                 print(f"FAIL  {source['id']:<34} {error}", file=sys.stderr)
 
+    # Explicit UTF-8 and LF: on Windows the default would be cp1252 and CRLF (CSS-49).
     index_path.write_text(
-        json.dumps(list(index.values()), ensure_ascii=False, indent=2) + "\n"
+        json.dumps(list(index.values()), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     print(f"\n{len(index)} sources in {OUT_DIR}/, {len(failed)} failed")
     return 1 if failed else 0

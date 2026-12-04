@@ -6,7 +6,7 @@ lang: "it"
 topic: "Franchigia, aliquota percentuale, importo massimo, contributo ospedaliero (IT, Fragen 1-5)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "5f86efa57ce19597"
+sha256: "a9b3b35c2acc9238"
 ---
 
 # Assicurazione malattie: Partecipazione ai costi per assicurati domiciliati in Svizzera

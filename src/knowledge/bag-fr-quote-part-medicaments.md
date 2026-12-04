@@ -6,7 +6,7 @@ lang: "fr"
 topic: "Quote-part 10 % / 40 % pour les médicaments (FR, Frage 5)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "342a2b164f6a488f"
+sha256: "b309329fae8a5ab0"
 ---
 
 # Quote-part différenciée pour les médicaments

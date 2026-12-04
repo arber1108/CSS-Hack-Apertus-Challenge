@@ -220,3 +220,13 @@ def test_every_new_list_entry_is_one_page_without_crawling():
     """CSS-49: only listed URLs; no wildcard, no index or sitemap pages."""
     for s in bk.load_url_list():
         assert "*" not in s["url"] and not s["url"].rstrip("/").endswith(("sitemap.xml", "robots.txt"))
+
+
+def test_index_is_written_as_utf8_and_lf(sandbox, monkeypatch):
+    """On Windows the default encoding is cp1252; index.json must still be UTF-8 (CSS-49)."""
+    out, urls, _, fake = sandbox
+    fake.page = HTML.replace("Testseite Franchise", "Quote-part médicaments")
+    assert run(monkeypatch, "--new") == 0
+    raw = (out / "index.json").read_bytes()
+    assert "médicaments".encode("utf-8") in raw and b"\r\n" not in raw
+    assert b"\r\n" not in (out / "page-one.md").read_bytes()

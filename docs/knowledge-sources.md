@@ -54,11 +54,11 @@ DE/FR/IT; CSS Kostenbeteiligung, Berechnungs-PDF, Multimed-PDF, Kontakt DE/FR/IT
 | Helsana, AXA, Comparis, santésuisse | ausserhalb | Keine amtlichen Quellen, teils Werbung |
 | Fedlex FR/IT (KVG/KVV) | später | Seiten sind JavaScript-lastig, Skript würde sie nicht lesen; wie DE von Hand kuratieren |
 
-## Nicht geprüft
+## Rohtext geprüft
 
-Ich konnte aus der Cloud-Umgebung nicht direkt auf die Seiten zugreifen. Die obigen
-Angaben stammen aus einer Zusammenfassung der Seiten, nicht aus dem Rohtext. Der Rohtext
-entsteht erst mit `uv run scripts/build_knowledge.py --new` auf einem Rechner mit Netz;
-danach Auszüge gegen die Seiten prüfen und die Zahlen in `docs/source-verification.md`
-eintragen. Robots.txt von bag.admin.ch erlaubt alles (`Disallow:` leer); die anderen
-Hosts sind nicht betroffen, weil nur BAG-Seiten aufgenommen sind.
+Die sechs Seiten wurden am 4. Dezember 2026 lokal mit dem Skript geholt (0 Fehler). Im Rohtext
+bestätigt: `bag-mutterschaft` nennt die Befreiung «ab dem ersten Tag der Schwangerschaft und bis
+8 Wochen (56 Tage) nach der Niederkunft» ab 1.1.2027 und «noch bis am 31. Dezember 2026 [...] erst
+ab der 13. Schwangerschaftswoche»; `bag-it-partecipazione-costi` nennt 10 % bis höchstens CHF 700
+(CHF 350 für Kinder). Keine Franchise-Empfehlung auf den sechs Seiten; das BAG «empfiehlt» dort nur,
+beim Arzneimittelkauf nach Generika zu fragen. Robots.txt von bag.admin.ch erlaubt alles.

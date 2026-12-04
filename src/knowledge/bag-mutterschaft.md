@@ -6,7 +6,7 @@ lang: "de"
 topic: "Mutterschaft: befreit ab 13. SSW bis 31.12.2026, ab 1.1.2027 ab erstem Tag der Schwangerschaft (Frage 3, 5, 6)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "f9f2ab9b01a5ec6e"
+sha256: "6ac2185a38fb17da"
 ---
 
 # Krankenversicherung: Leistungen bei Mutterschaft

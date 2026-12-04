@@ -6,7 +6,7 @@ lang: "it"
 topic: "Aliquota percentuale 10 % / 40 % sui medicamenti (IT, Frage 5)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "06ee2d949022fab9"
+sha256: "a1844c761b6c8175"
 ---
 
 # Aliquota percentuale differenziata sui medicamenti

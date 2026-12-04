@@ -6,7 +6,7 @@ lang: "fr"
 topic: "Maternité: exemption de la participation aux coûts, changement au 1.1.2027 (Frage 3)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "8fc94e1c1b02036e"
+sha256: "00451e4bdc62baf2"
 ---
 
 # Assurance maladie: prestations en cas de maternité
