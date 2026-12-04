@@ -18,13 +18,15 @@ flowchart LR
     D --> E[Apertus]
     E --> F{Output check}
     F --> G([Answer with sources])
-    B -. personal data / emergency .-> H([Handover / pointer])
-    C -. clarify / handover .-> H
-    F -. fail .-> H
+    B -. medical emergency .-> H([Pointer: medical advice / 144])
+    C -. clarify .-> Q([Clarifying question])
+    D -. no source .-> U([No reliable answer + pointer])
+    F -. fails twice .-> U
 ```
 
 The scenarios below are paths through this flow: 6.1 is the `answer` path, 6.2 the `decline` path,
-6.3 the `clarify` path, 6.4 the handover paths.
+6.3 the `clarify` path, 6.4 the paths without a reliable answer (rare; handover to people only in
+medical emergencies).
 
 ## 6.1 Sourced answer to a spoken question about the sample bill
 

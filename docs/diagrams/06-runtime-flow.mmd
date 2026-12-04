@@ -1,25 +1,25 @@
 flowchart TD
     U([🎙 Customer speaks]) --> STT[Whisper Swiss German<br/>transcript + dialect detection]
-    STT --> IG{Input guardrails<br/>deterministic rules}
-    IG -- insurance number / personal data --> HO
-    IG -- emergency / medical --> MED[Pointer: doctor / 144<br/>no advice]
-    IG -- ok --> R{Laya router<br/>answer · clarify · decline · handover}
+    STT --> IG{Input guardrail<br/>medical emergency?<br/>deterministic rules}
+    IG -- emergency / medical --> MED[Pointer: CSS 24h medical advice,<br/>doctor, 144 · no advice]
+    IG -- ok --> R{Laya router<br/>answer · clarify · decline}
 
     R -- clarify --> CQ[Apertus: phrase the clarifying question]
-    R -- handover --> HO[Handover to CSS advisor<br/>contact + summary]
     R -- abstain / unsure --> CQ
     R -- answer / decline --> RAG[RAG: find sources<br/>BAG / CSS, DE/FR/IT]
 
-    RAG -- no source --> HO
+    RAG -- no source --> UNS[Say: no reliable answer<br/>clarifying question or pointer to official info]
     RAG --> CALC{Calculation needed?}
     CALC -- yes --> RC[Calculator<br/>deductible / co-payment / max 700]
     CALC -- no --> AP
     RC --> AP[Apertus: answer in the caller's dialect<br/>only from sources + calculated values<br/>decline = factors + next step]
 
     AP --> OG{Output check<br/>source cited? numbers = calculator?<br/>no recommendation?}
-    OG -- fail --> HO
+    OG -- fail, first time --> AP
+    OG -- fail again --> UNC[Answer with explicit uncertainty<br/>+ pointer to official info]
     OG -- ok --> OUT([💬 Answer with sources<br/>+ calculation steps])
     CQ --> OUT
-    HO --> OUT
+    UNS --> OUT
+    UNC --> OUT
     MED --> OUT
     OUT -. follow-up question + conversation memory .-> STT

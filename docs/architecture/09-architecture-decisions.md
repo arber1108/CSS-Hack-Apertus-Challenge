@@ -9,7 +9,7 @@
 | AD1 | Apertus v1.5 70B is the default model, 8B the fast option; no thinking variants | accepted | 2026-12-04 | Slower answers than 8B alone; both models are run in the evaluation |
 | AD2 | The answer is text, in the caller's dialect; speech output only as an extra with a self-hosted open-weights TTS, never ElevenLabs | accepted | 2026-12-04 | No voice reply in the minimum scope; dialect quality must be measured per dialect |
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
-| AD4 | Input flow: deterministic guardrails first, Laya once as router, no source means handover, numbers only from the calculator, deterministic output check instead of a second model call | proposed | 2026-12-04 | Fast and testable; Laya is open-weights (Apache-2.0), pending mentor confirmation (CSS-20) that a router is a supporting task |
+| AD4 | Input flow: one deterministic guardrail (medical emergency), Laya once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | proposed | 2026-12-04 | Fast and testable; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor); Laya is open-weights (Apache-2.0), pending mentor confirmation (CSS-20) |
 | AD5 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
@@ -91,21 +91,26 @@
 - **Options considered:**
   - *Router model before and a second model call after Apertus as judge:* more checks, but
     slower, harder to test and harder to explain.
-  - *Only Apertus with a long prompt:* fewest parts, but the rules (no personal data, no
+  - *Only Apertus with a long prompt:* fewest parts, but the rules (no recommendation, no
     recommendation) would depend on the model following them.
-- **Decision:** (1) personal data and emergencies are caught by deterministic rules before any
-  model; (2) Laya runs once up front as router (`answer`, `clarify`, `decline`, `handover`, with
-  `abstain` leading to a question); (3) no retrieved source means handover; (4) all amounts come
-  from the Python calculator; (5) after Apertus a deterministic output check verifies that a
-  source is cited, the numbers equal the calculator's values and no recommendation is given, and
-  a failure leads to handover.
+- **Decision:** (1) a deterministic rule catches medical emergencies before any model and points
+  to the CSS medical advice line, a doctor or 144; (2) Laya runs once up front as router
+  (`answer`, `clarify`, `decline`, with `abstain` leading to a question); (3) no retrieved source
+  means the bot says it has no reliable answer and asks a clarifying question or points to
+  official information; (4) all amounts come from the Python calculator; (5) after Apertus a
+  deterministic output check verifies that a source is cited, the numbers equal the calculator's
+  values and no recommendation is given; on failure Apertus regenerates once, and a second failure
+  ends in an answer with explicit uncertainty and a pointer to official information. Handover to a
+  CSS advisor is not a routine path; people are involved only in medical emergencies. Customers may
+  give personal data.
 - **Consequences:** the rules can be unit-tested and are easy to explain. One extra model call
   adds latency, to be measured. Laya is open-weights (Apache-2.0, weights on Hugging Face,
   self-hostable) and is listed in [§8.6](08-crosscutting-concepts.md#86-models-datasets-and-licences).
   Its default reader is Qwen3.5-0.8B; we prefer Apertus 8B as the reader. The decision stays
   *proposed*, pending mentor confirmation (CSS-20) that a router counts as a supporting task under
-  the runtime rule. A false positive of the guardrails or the output check sends a customer to an
-  advisor, which is the safe direction.
+  the runtime rule. The decision to allow personal data conflicts with hard rule 4 in `AGENTS.md` and with test
+  case 10, which expects a handover; this is an open point in [flow.md](../flow.md) to confirm
+  with the CSS mentor.
 
 ## AD5 — **TODO**
 
