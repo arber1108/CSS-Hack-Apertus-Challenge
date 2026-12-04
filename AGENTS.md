@@ -39,6 +39,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | Path | Content |
 |---|---|
 | `docs/architecture/` | Architecture (arc42), one file per section; decisions in `09-architecture-decisions.md`. Source for the technical report |
+| `docs/setup-inference.md` | Fresh-clone setup of Apertus access: `.env`, hello-world test, troubleshooting |
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
