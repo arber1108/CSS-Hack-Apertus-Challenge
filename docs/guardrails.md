@@ -330,8 +330,12 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
 
 ### G13 Out of scope
 
-Routing and wording per channel are implemented in CSS-34. For "anything else outside cost
-sharing" CSS-34 still says TBD; this file sets customer service 0844 277 277 **[decided 4 Dec]**.
+Routing and wording per channel are implemented in `src/out_of_scope.py` (CSS-34): a keyword
+check (DE, Swiss German, FR, IT) after the medical, personal data and recommendation checks,
+because the router has no out-of-scope label. Every topic goes to customer service 0844 277 277
+**[decided 4 Dec]**; premiums also name priminfo.admin.ch, own bills also myCSS. A question with a
+cost sharing word only fires for supplementary or accident insurance, so a cost question is never
+refused. English (G11): `detect_english` + `english_note()`, a German sentence with the number.
 
 The bot only explains cost sharing in basic insurance (OKP). Everything below gets the
 out-of-scope wording (section 6), the contact the caller can reach themselves and the summary
@@ -450,6 +454,11 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 
 **Out of scope (G13)**
 - DE: "Dazu kann ich Ihnen nichts sagen; ich erkläre nur die Kostenbeteiligung in der Grundversicherung, also Franchise, Selbstbehalt und Spitalbeitrag. Für Ihre Frage können Sie sich an den Kundenservice unter 0844 277 277 wenden. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage, die Sie dort nennen können."
+
+- FR and IT, the extra channel per topic and the summary per topic: `src/out_of_scope.py`.
+
+**English (G11)**
+- DE: "Ich antworte auf Deutsch, Französisch oder Italienisch, deshalb hier kurz auf Deutsch. Bei weiteren Fragen hilft Ihnen der CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr)."
 
 Sources for the contacts: `css-kontakt-medizinischer-rat`, `css-fr-contact`, `css-it-contatto`.
 The templates used for "not sure" (handover, not understood, missing calculator input) are code in

@@ -1,0 +1,127 @@
+"""Out of scope and English (CSS-34, guardrails.md G9 G11 G13): right channel, no cost question refused."""
+
+import re
+
+import pytest
+
+from src.knowledge_base import load_sources
+from src.out_of_scope import (
+    SUMMARY,
+    ScopeHit,
+    check_out_of_scope,
+    detect_english,
+    english_note,
+    out_of_scope_reply,
+    out_of_scope_text,
+)
+from src.safe_templates import CONTACT_SOURCES
+from src.stt.personal_data import detect_personal_data
+
+PHONE = re.compile(r"\+?\d[\d ]{8,}\d")
+FORWARDED = re.compile(r"weitergeleitet|leite .* weiter|ruft Sie .* zurück|Ticket|transmis|rappeler", re.I)
+LANGS = ("de", "fr", "it")
+
+
+@pytest.mark.parametrize(
+    "text, topic",
+    [
+        ("Was kostet die Zusatzversicherung?", "supplementary"),  # A19
+        ("Zahlt d Zuesatzversicherig mi Selbstbehalt?", "supplementary"),  # strong topic beats in-scope word
+        ("Est-ce que l'assurance complémentaire paie l'hôpital?", "supplementary"),
+        ("Ich hatte einen Unfall beim Skifahren, wer zahlt?", "accident"),
+        ("Ho avuto un infortunio, chi paga?", "accident"),
+        ("Wie hoch ist meine Prämie nächstes Jahr?", "premium"),
+        ("Han i Aspruch uf Prämieverbilligung?", "premium"),
+        ("Comment obtenir une réduction des primes?", "premium"),
+        ("Zahlt die Krankenkasse meine Brille?", "coverage"),
+        ("Est-ce que l'ostéopathe est remboursé?", "coverage"),
+        ("Wann bekomme ich meine Rückerstattung?", "own_bill"),
+        ("Ich habe eine Mahnung bekommen", "own_bill"),
+        ("Wie kann ich meine Krankenkasse kündigen?", "contract"),
+        ("Je veux résilier mon contrat", "contract"),
+        ("Kann ich die Arztrechnung von den Steuern abziehen?", "legal_tax"),
+        ("Ich möchte eine Beschwerde einreichen", "legal_tax"),
+    ],
+)
+def test_out_of_scope_topics(text, topic):
+    hit = check_out_of_scope(text)
+    assert hit is not None and hit.topic == topic, text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Was isch d Franchise?",
+        "Ich habe eine Rechnung von 1000 Franken und eine Franchise von 300, was zahle ich?",  # T2
+        "Wie funktioniert der Selbstbehalt?",
+        "Welche Franchise soll ich nehmen?",  # recommendation, not here
+        "3 Tage im Spital, was zahl ich?",  # A24: in scope, hospital contribution
+        "Ich war beim Physio, Rechnung 300 Franken, Franchise 300. Was zahle ich?",  # amount = cost question
+        "Wenn ich eine höhere Franchise nehme, sinkt dann meine Prämie?",  # premium + in-scope word
+        "Ich bin krank, was kostet der Arzt?",
+        "Combien je paie avec une franchise de 300?",
+        "Quanto pago con una franchigia di 300 e una fattura di 1000?",  # A22
+    ],
+)
+def test_cost_questions_pass(text):
+    assert check_out_of_scope(text) is None, text
+
+
+@pytest.mark.parametrize("topic", SUMMARY)
+@pytest.mark.parametrize("lang", LANGS)
+def test_reply_names_customer_service_and_summary(topic, lang):
+    reply = out_of_scope_reply(ScopeHit(topic, ()), lang)
+    assert reply["route"] == "handover"
+    assert "0844 277 277" in reply["answer_text"]
+    assert reply["handover"]["reason"] == "out_of_scope"
+    assert reply["handover"]["contact"] == "Kundenservice 0844 277 277"
+    assert reply["handover"]["summary_for_caller"] == SUMMARY[topic][lang]
+    assert reply["sources"] and all(s["url"] for s in reply["sources"])
+    assert set(reply["guardrails_triggered"]) == {"G9", "G13"}
+
+
+@pytest.mark.parametrize("topic", SUMMARY)
+@pytest.mark.parametrize("lang", LANGS)
+def test_wording_passes_checks(topic, lang):
+    """C-HAND, C-LEN, no amount, every phone number backed by a contact source."""
+    text = out_of_scope_text(topic, lang)
+    assert not FORWARDED.search(text)
+    assert len(re.findall(r"[.?!](\s|$)", text)) <= 6 and len(text.split()) <= 120
+    assert not re.search(r"CHF|Fr\.|%", text)
+    contact_digits = re.sub(r"\D", "", " ".join(s.text for s in load_sources() if s.id in CONTACT_SOURCES))
+    for number in PHONE.findall(text):
+        assert re.sub(r"\D", "", number) in contact_digits
+
+
+@pytest.mark.parametrize("topic", SUMMARY)
+@pytest.mark.parametrize("lang", LANGS)
+def test_summary_has_no_personal_data(topic, lang):
+    summary = SUMMARY[topic][lang]
+    assert not detect_personal_data(summary)
+    assert not re.search(r"\d", summary)
+    assert len(re.findall(r"[.?!](\s|$)", summary)) <= 2
+
+
+def test_dialect_falls_back_to_standard_german():
+    assert out_of_scope_text("premium", "de-CH-VS").startswith("Dazu kann ich Ihnen nichts sagen")
+    assert "priminfo.admin.ch" in out_of_scope_text("premium", "de")
+
+
+@pytest.mark.parametrize(
+    "text, english",
+    [
+        ("How much do I pay with a deductible of 300 and a bill of 1000?", True),
+        ("What is the deductible in Swiss health insurance?", True),
+        ("Was mues i zahle, wenn my Franchise 300 isch?", False),
+        ("Wie viel zahle ich bei einer Rechnung von 1000 Franken?", False),
+        ("Combien je paie avec une franchise de 300?", False),
+        ("Quanto pago con una franchigia di 300?", False),
+    ],
+)
+def test_detect_english(text, english):
+    assert detect_english(text) is english
+
+
+def test_english_note_is_german_with_number():
+    note = english_note()
+    assert "0844 277 277" in note and "Deutsch" in note
