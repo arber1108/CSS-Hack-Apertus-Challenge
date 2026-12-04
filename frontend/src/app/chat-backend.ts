@@ -29,7 +29,26 @@ export interface SourceRef {
   url: string | null;
 }
 
-/** What the bot shows for one turn. Stage 2 will add calculation and behaviour. */
+/** One row of the calculator table (stage-2 §6). Amounts come from src/calculator.py, never the LLM. */
+export interface CalcStep {
+  step: string;
+  chf: number;
+}
+
+/** Handover block of the answer JSON: what the caller takes along, and where to go (G9, G13). */
+export interface Handover {
+  summary: string;
+  contact: string;
+  reason?: string;
+}
+
+/** One numbered point of a list in the answer (Figma "Factor Row"), e.g. the factors of G1. */
+export interface Factor {
+  title: string;
+  text: string;
+}
+
+/** What the bot shows for one turn. */
 export interface BotReply {
   /** Text of the bot bubble. */
   text: string;
@@ -40,6 +59,17 @@ export interface BotReply {
   sources?: SourceRef[];
   personalDataDetected?: boolean;
   needsRepeat?: boolean;
+  /** Behaviour of the answer: calculate, explain, recommendation_redirect, clarify, handover, medical_referral. */
+  route?: string;
+  /** Calculator table (Figma screen 5). */
+  calculation?: CalcStep[];
+  /** Note under the table, e.g. "Vereinfachtes Beispiel …". */
+  uncertainty?: string | null;
+  /** List points taken out of the answer text (Figma screen 6). */
+  factors?: Factor[];
+  handover?: Handover | null;
+  /** Why the bot is not sure (src/certainty.py), e.g. no_source (Figma screen 8). */
+  notSure?: string[];
   /** Small technical line under the bubble, e.g. model and latency. */
   meta?: string;
   error?: boolean;

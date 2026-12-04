@@ -1,4 +1,4 @@
-import { BotReply, ChatBackend, ChatContext, ChatInput, SourceRef } from './chat-backend';
+import { BotReply, CalcStep, ChatBackend, ChatContext, ChatInput, Factor, SourceRef } from './chat-backend';
 import { SttChatBackend } from './stt-backend';
 import { texts } from './i18n';
 
@@ -8,13 +8,17 @@ export interface AnswerResult {
   language?: string;
   answer_text: string;
   sources?: { id?: string; title?: string; url?: string | null }[];
+  calculation?: CalcStep[];
+  uncertainty?: string | null;
+  handover?: { summary_for_caller?: string; contact?: string; reason?: string } | null;
+  not_sure_reasons?: string[];
 }
 
 /**
  * Questions go to `POST {apiBase}/api/answer` as `{text, lang, history}` (history only when
  * there is one, CSS-27). Voice and audio files go to speech to text first (`POST /api/stt`);
  * the transcript is then sent to /api/answer like a typed question. Behind the `?answer-api`
- * flag in main.ts.
+ * the default in main.ts (`?stt-only` switches back to transcripts only).
  */
 export class AnswerChatBackend implements ChatBackend {
   private readonly stt: SttChatBackend;
@@ -54,5 +58,44 @@ export function toAnswerReply(r: AnswerResult): BotReply {
   const sources: SourceRef[] = (r.sources ?? [])
     .filter((s) => s.title?.trim())
     .map((s) => ({ id: s.id, title: s.title!.trim(), url: s.url ?? null }));
-  return { text: r.answer_text, sources };
+  const { text, factors } = splitFactors(r.answer_text ?? '');
+  const h = r.handover;
+  return {
+    text,
+    sources,
+    route: r.route,
+    calculation: (r.calculation ?? []).filter((c) => c?.step && Number.isFinite(c.chf)),
+    uncertainty: r.uncertainty ?? null,
+    factors,
+    handover: h?.summary_for_caller || h?.contact
+      ? { summary: h.summary_for_caller ?? '', contact: h.contact ?? '', reason: h.reason }
+      : null,
+    notSure: r.not_sure_reasons ?? [],
+  };
+}
+
+const LIST_ITEM = /^\s*(?:[-•*–]|\d+[.)])\s+(.+)$/;
+
+/**
+ * Takes the list points ("- …", "1. …") out of the answer text, so the widget can show them as
+ * numbered rows (Figma "Factors card"). "Title: text" is split into a bold title and the text.
+ * Fewer than two points: the text stays as it is.
+ */
+export function splitFactors(answer: string): { text: string; factors: Factor[] } {
+  const lines = answer.split('\n');
+  const items = lines.map((l) => LIST_ITEM.exec(l)?.[1]?.trim()).filter((x): x is string => !!x);
+  if (items.length < 2) return { text: answer, factors: [] };
+  const text = lines
+    .filter((l) => !LIST_ITEM.test(l))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const factors = items.map((item) => {
+    const clean = item.replace(/\*\*/g, '');
+    const colon = clean.indexOf(':');
+    return colon > 0 && colon <= 60
+      ? { title: clean.slice(0, colon).trim(), text: clean.slice(colon + 1).trim() }
+      : { title: '', text: clean };
+  });
+  return { text, factors };
 }

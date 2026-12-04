@@ -1,4 +1,4 @@
-import { AnswerChatBackend, toAnswerReply } from './answer-backend';
+import { AnswerChatBackend, splitFactors, toAnswerReply } from './answer-backend';
 
 describe('toAnswerReply', () => {
   it('passes the answer text and the source list to the widget', () => {
@@ -16,6 +16,43 @@ describe('toAnswerReply', () => {
       { id: 'bag-kostenbeteiligung', title: 'BAG: Kostenbeteiligung', url: 'https://www.bag.admin.ch/x' },
       { id: 'challenge-sample-bills', title: 'Musterrechnung', url: null },
     ]);
+  });
+});
+
+describe('toAnswerReply: cards of the Figma mockup', () => {
+  it('passes calculation, uncertainty, handover and not-sure reasons on', () => {
+    const reply = toAnswerReply({
+      route: 'handover',
+      answer_text: 'Das kann ich nicht beantworten.',
+      calculation: [{ step: 'Franchise', chf: 300 }, { step: 'Ihr Anteil', chf: 370 }],
+      uncertainty: 'Vereinfachtes Beispiel.',
+      handover: { summary_for_caller: 'Frage zur Rechnung.', contact: 'Kundenservice 0844 277 277', reason: 'no_source' },
+      not_sure_reasons: ['no_source'],
+    });
+    expect(reply.route).toBe('handover');
+    expect(reply.calculation).toEqual([{ step: 'Franchise', chf: 300 }, { step: 'Ihr Anteil', chf: 370 }]);
+    expect(reply.uncertainty).toBe('Vereinfachtes Beispiel.');
+    expect(reply.handover).toEqual({ summary: 'Frage zur Rechnung.', contact: 'Kundenservice 0844 277 277', reason: 'no_source' });
+    expect(reply.notSure).toEqual(['no_source']);
+  });
+
+  it('leaves handover empty when the answer has none', () => {
+    expect(toAnswerReply({ route: 'explain', answer_text: 'x', handover: null }).handover).toBeNull();
+  });
+});
+
+describe('splitFactors', () => {
+  it('takes list points out of the text and splits "title: text"', () => {
+    const r = splitFactors('Ich kann nichts empfehlen. Wichtig sind:\n- **Prämie**: tiefer mit hoher Franchise\n- Gesundheit: wie oft zum Arzt\n\nVergleichen Sie auf priminfo.ch.');
+    expect(r.text).toBe('Ich kann nichts empfehlen. Wichtig sind:\n\nVergleichen Sie auf priminfo.ch.');
+    expect(r.factors).toEqual([
+      { title: 'Prämie', text: 'tiefer mit hoher Franchise' },
+      { title: 'Gesundheit', text: 'wie oft zum Arzt' },
+    ]);
+  });
+
+  it('keeps the text as it is with fewer than two points', () => {
+    expect(splitFactors('Nur ein Satz.\n- ein Punkt')).toEqual({ text: 'Nur ein Satz.\n- ein Punkt', factors: [] });
   });
 });
 
