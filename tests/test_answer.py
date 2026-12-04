@@ -279,3 +279,19 @@ def test_italian_follow_up_without_subject_uses_history():
     history = [{"role": "user", "content": "Mio figlio ha 3 anni."}]
     answer = respond("Ha la febbre a 40, cosa devo fare?", "it", history=history, llm=llm(), router=router("answer"))["answer"]
     assert "0800 444 333" in answer["answer_text"]
+
+
+@pytest.mark.parametrize("text, bill, deductible", [
+    ("Meine Tochter ist 8 und hat die Franchise 0. Sie hatte eine Rechnung über 500 Franken. Wie viel müssen wir bezahlen?", 500, 0),
+    ("Mon fils de 12 ans a une franchise de 0 franc et une facture de 5000 francs cette année. Combien est-ce qu'on paie ?", 5000, 0),
+    ("Mein Sohn ist 10, Franchise 300, Rechnung 1000 Franken. Was zahlen wir?", 1000, 300),
+])
+def test_child_bill_is_detected_when_the_8b_misses_it(text, bill, deductible):
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": bill, "deductible": deductible, "is_child": False}
+    assert calculator_inputs(text, fake)["is_child"] is True
+
+
+def test_adult_son_or_adult_franchise_is_not_a_child():
+    text = "Mein Sohn ist 25 und hat eine Rechnung über 1000 Franken, Franchise 300. Was zahlt er?"
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300, "is_child": False}
+    assert "is_child" not in calculator_inputs(text, fake)

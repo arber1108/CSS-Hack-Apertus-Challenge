@@ -146,7 +146,9 @@ _CALC_PROMPT = (
     "und meine Franchise dreihundert Franken ist, was zahle ich zuerst und was nimmt die Versicherung?' "
     "→ true, bill 1000, deductible 300). Amounts written in words count ('dreihundert' = 300). Copy only amounts the caller said (in CHF, as numbers); use null for anything "
     "not said. Never guess. bill = the bill amount, deductible = the chosen Franchise, "
-    "deductible_used = Franchise already paid this year, copay_used = Selbstbehalt already paid. "
+    "deductible_used = Franchise already paid this year (\'Franchise 300 ist bezahlt\' → deductible 300, "
+    "deductible_used 300), copay_used = Selbstbehalt already paid; never put a Selbstbehalt amount in "
+    "deductible_used. "
     "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
     "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
     "Output only the JSON object."
@@ -382,9 +384,30 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ())
         args[key] = value
     if "bill" not in args or "deductible" not in args:
         return {"error": "bill or deductible missing"}
-    if data.get("is_child"):
+    if data.get("is_child") or _bill_for_child(text, args):
         args["is_child"] = True
     return args
+
+
+# The 8B often misses "meine Tochter ist 8 … Franchise 0" (CSS-47 t028, t029). A child word plus an
+# age up to 18 or a Franchise of 0 (only possible for children, KVV Art. 93) marks a child's bill.
+_CHILD_WORD = re.compile(
+    r"\b(kind|kinder|sohn|tochter|baby|chind|bueb|meitli|enfant|fils|fille|bébé|bambin[oa]|figli[oa])\b", re.I
+)
+_CHILD_AGE = re.compile(
+    r"\b(?:ist|isch|hat|a|de|di|ha)\s+(\d{1,2})\b(?!\s*(?:franken|franke|francs?|franchi|chf|fr\.|%))"
+    r"|\b(\d{1,2})[- ]?(?:jährig|järig|ans|anni|jahre|jahr|jöhrig)\b",
+    re.I,
+)
+
+
+def _bill_for_child(text: str, args: dict) -> bool:
+    if not _CHILD_WORD.search(text):
+        return False
+    if args.get("deductible") is not None and Decimal(str(args["deductible"])) == 0:
+        return True
+    ages = [int(g) for m in _CHILD_AGE.finditer(text) for g in m.groups() if g]
+    return any(age <= 18 for age in ages)
 
 
 def calculation_table(calc: dict, lang: str) -> list[dict]:
