@@ -13,13 +13,14 @@ check. Detail and rationale: [flow.md](../flow.md). Diagram source:
 ```mermaid
 flowchart LR
     A[Whisper] --> B{Input guardrails}
-    B --> C{Router}
+    B --> C{Apertus 8B router}
     C --> D[RAG + calculator]
     D --> E[Apertus]
     E --> F{Output check}
     F --> G([Answer with sources])
     B -. medical emergency .-> H([Pointer: medical advice / 144])
     C -. clarify .-> Q([Clarifying question])
+    C -. emergency .-> H
     D -. no source .-> U([No reliable answer + pointer])
     F -. fails twice .-> U
 ```

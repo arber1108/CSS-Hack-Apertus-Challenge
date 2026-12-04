@@ -9,7 +9,7 @@
 | AD1 | Apertus v1.5 70B is the default model, 8B the fast option; no thinking variants | accepted | 2026-12-04 | Slower answers than 8B alone; both models are run in the evaluation |
 | AD2 | The answer is text, in the caller's dialect; speech output only as an extra with a self-hosted open-weights TTS, never ElevenLabs | accepted | 2026-12-04 | No voice reply in the minimum scope; dialect quality must be measured per dialect |
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
-| AD4 | Input flow: one deterministic guardrail (medical emergency), Laya once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | proposed | 2026-12-04 | Fast and testable; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor); Laya is open-weights (Apache-2.0), pending mentor confirmation (CSS-20) |
+| AD4 | Input flow: one deterministic guardrail (medical emergency), Apertus 8B once as router, no source means an honest "no reliable answer", numbers only from the calculator, deterministic output check with one regeneration; handover to people only in medical emergencies | accepted | 2026-12-04 | Fast and testable, only Apertus at runtime; personal data is allowed, which conflicts with test case 10 (to confirm with the mentor) |
 | AD5 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
@@ -34,7 +34,7 @@
   greeting from 70B took 4 to 10 seconds on 2026-12-04). The model is a
   configuration value ([§8.7](08-crosscutting-concepts.md#87-configuration)),
   so switching the default to 8B needs no code change if the evaluation or the
-  demo calls for it.
+  demo calls for it. The 8B is also the router of the input flow ([AD4](#ad4--input-flow-guardrails-apertus-8b-router-once-deterministic-output-check)).
 
 ## AD2 — Text answer in the caller's dialect, speech output only as an open-weights extra
 
@@ -84,18 +84,23 @@
   macOS cannot use the Apple GPU). CPU-only fallback to evaluate:
   `gcoli/whisper-large-v3-turbo-swiss-german-mit` (4 decoder layers instead of 32).
 
-## AD4 — Input flow: guardrails, router once, deterministic output check
+## AD4 — Input flow: guardrails, Apertus 8B router once, deterministic output check
 
 - **Context:** a turn must end in one of five behaviours reliably, never invent a fact or an
   amount, and be fast enough for a live call. The flow is in [flow.md](../flow.md).
 - **Options considered:**
   - *Router model before and a second model call after Apertus as judge:* more checks, but
     slower, harder to test and harder to explain.
+  - *Laya as router:* a small open-weights router, but it is not allowed at runtime. Kept as a
+    recommendation for CSS in the pitch.
+  - *Another open-weights classifier (e.g. a fine-tuned small encoder):* allowed as a supporting
+    model, but needs training data and one more model in §8.6; not worth it for four labels.
   - *Only Apertus with a long prompt:* fewest parts, but the rules (no medical advice, no
     recommendation) would depend on the model following them.
 - **Decision:** (1) a deterministic rule catches medical emergencies before any model and points
-  to the CSS medical advice line, a doctor or 144; (2) Laya runs once up front as router
-  (`answer`, `clarify`, `decline`, with `abstain` leading to a question); (3) no retrieved source
+  to the CSS medical advice line, a doctor or 144; (2) Apertus 8B runs once up front as router
+  with guided JSON output (`answer`, `clarify`, `decline`, `emergency`), temperature 0 and a few
+  examples, and a low or close confidence (from the label logprobs) leads to a question; (3) no retrieved source
   means the bot says it has no reliable answer and asks a clarifying question or points to
   official information; (4) all amounts come from the Python calculator; (5) after Apertus a
   deterministic output check verifies that a source is cited, the numbers equal the calculator's
@@ -104,13 +109,12 @@
   CSS advisor is not a routine path; people are involved only in medical emergencies. Customers may
   give personal data.
 - **Consequences:** the rules can be unit-tested and are easy to explain. One extra model call
-  adds latency, to be measured. Laya is open-weights (Apache-2.0, weights on Hugging Face,
-  self-hostable) and is listed in [§8.6](08-crosscutting-concepts.md#86-models-datasets-and-licences).
-  Its default reader is Qwen3.5-0.8B; we prefer Apertus 8B as the reader. The decision stays
-  *proposed*, pending mentor confirmation (CSS-20) that a router counts as a supporting task under
-  the runtime rule. The decision to allow personal data conflicts with hard rule 4 in `AGENTS.md` and with test
-  case 10, which expects a handover; this is an open point in [flow.md](../flow.md) to confirm
-  with the CSS mentor.
+  adds latency, to be measured; the 8B is the fast model, so the router call should be short. The
+  runtime uses only Apertus (8B router, 70B answer) plus Whisper, which is within the runtime rule
+  without needing the mentor's view on supporting models. Whether the gateway supports guided
+  JSON and logprobs for the 8B is still to be checked ([flow.md](../flow.md)). The decision to
+  allow personal data conflicts with hard rule 4 in `AGENTS.md` and with test case 10, which
+  expects a handover; this is an open point in [flow.md](../flow.md) to confirm with the CSS mentor.
 
 ## AD5 — **TODO**
 

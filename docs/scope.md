@@ -88,3 +88,10 @@ nothing here is verified yet:
   that allows it. Check which public Swiss German speech datasets exist and what their licences allow.
 - **Why not ElevenLabs at runtime:** customer audio and answers would leave the CSS infrastructure,
   and the voice depends on a closed vendor. Fine for synthetic test audio in development (C3).
+
+## 6. Pitch: recommendation for CSS on routing (to prepare)
+
+- **Laya** (open-weights router) is not allowed in our runtime, so the prototype routes with
+  Apertus 8B ([AD4](architecture/09-architecture-decisions.md)). In the pitch we can recommend it
+  to CSS as a fast, small, self-hostable router for a production system, as an option to evaluate
+  against the Apertus 8B router. Nothing here is measured yet.
