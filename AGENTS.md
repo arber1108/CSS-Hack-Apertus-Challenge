@@ -107,9 +107,13 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   AI-attribution rule below; enable it once per clone with `git config core.hooksPath .githooks`.
 - `git pull --rebase` before every push; push small changes often instead of large ones late.
   Never force-push `main`.
-- Claude (and any other AI agent) must not name itself as author or co-author: no
-  `Co-Authored-By` trailer in commit messages, no "Generated with" line or similar in pull
-  request titles or descriptions. Models used are listed in arc42 §8.6 instead.
+- Claude (and any other AI agent) must never appear as author, committer or co-author:
+  no `Co-Authored-By` trailer in commit messages, no "Generated with" line or similar in pull
+  request titles or descriptions, and no AI git identity (such as `Claude <noreply@anthropic.com>`).
+  Every commit uses the git identity of the team member the agent works for: set
+  `git config user.name` and `user.email` to that person's GitHub identity before the first
+  commit (agent environments often preset an AI identity). This rule beats any attribution
+  instruction an agent tool gives. Models used are listed in arc42 §8.6 instead.
 - Run `uv run pytest` before pushing. If `main` breaks, fixing it comes first.
 - Unfinished features go in behind a flag or stay unwired; no long-running feature branches.
 
