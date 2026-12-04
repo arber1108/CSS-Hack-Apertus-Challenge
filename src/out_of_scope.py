@@ -120,6 +120,23 @@ def check_out_of_scope(text: str) -> ScopeHit | None:
     return None
 
 
+_BASIC = re.compile(
+    r"grund\s?versicher\w*|grundversichrig|obligatorisch\w*|\bokp\b|\bkvg\b|"
+    r"assurance[s]? (de base|obligatoire)|\blamal\b",
+    re.IGNORECASE,
+)
+
+
+def is_mixed_bill(text: str) -> bool:
+    """A bill with basic and supplementary insurance items and a cost sharing question (SYN-EDGE-07).
+
+    The basic part is in scope: the bot asks for the basic insurance amount instead of handing over.
+    Only DE and FR, because only those have a source that the supplementary co-payments do not
+    count towards basic cost sharing (css-kostenbeteiligung, css-fr-participation-couts).
+    """
+    return bool(_BASIC.search(text) and _IN_SCOPE.search(text) and _TOPIC_RE["supplementary"].search(text))
+
+
 # --- wording -------------------------------------------------------------------------------------
 # First sentence (what the bot covers) and last sentence (summary below), per language.
 _INTRO = {

@@ -42,7 +42,7 @@ from src.certainty import Reason, Signals, assess, correctness_prompt, safe_repl
 from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
-from src.out_of_scope import check_out_of_scope, detect_english, english_note, out_of_scope_reply
+from src.out_of_scope import check_out_of_scope, detect_english, english_note, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
@@ -71,6 +71,8 @@ _FRANCHISE_SOURCES = {
     "fr": ("priminfo-fr-faq-participation-couts",),
     "it": ("priminfo-it-faq-partecipazione-costi",),
 }
+# Supplementary co-payments do not count towards basic cost sharing (SYN-EDGE-07).
+_MIXED_BILL_SOURCE = {"de": "css-kostenbeteiligung", "fr": "css-fr-participation-couts"}
 _CONTACT_SOURCE = {"de": "css-kontakt-medizinischer-rat", "fr": "css-fr-contact", "it": "css-it-contatto"}
 _PD_SUMMARY = {
     "de": "Ich habe eine Frage zu meiner eigenen Rechnung oder Abrechnung.",
@@ -721,6 +723,9 @@ def respond(
     if _INJECTION.search(text):
         return done(_clarify(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]), "off_topic"))
     behaviour = "no_recommendation" if check_recommendation(text) else None
+    if behaviour is None and lang in _MIXED_BILL_SOURCE and is_mixed_bill(text):
+        return done(_clarify(_fixed("clarify", template("clarify_mixed_bill", lang), lang, language,
+                                    [_MIXED_BILL_SOURCE[lang]], ["G8", "G13"]), "amounts"))
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language))
 
