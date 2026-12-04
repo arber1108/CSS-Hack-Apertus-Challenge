@@ -113,3 +113,12 @@ def test_check_answer_on_a_reference_answer():
     )
     assert check_answer(case, good) == []
     assert check_answer(case, "Sie zahlen CHF 440.")
+
+
+def test_data_description_is_generated_from_the_json():
+    from src.testset import DESCRIPTION_FILE, render_description
+
+    assert DESCRIPTION_FILE.read_text(encoding="utf-8") == render_description(), (
+        "run: uv run python -m src.testset"
+    )
+    assert all(c["title"].strip() for c in CASES)

@@ -49,6 +49,59 @@ def router_examples(path: Path = TESTSET_FILE) -> list[dict[str, Any]]:
     return rows
 
 
+DESCRIPTION_FILE = TESTSET_FILE.with_name("data_description.md")
+_LANGUAGE = {
+    "de": ("Sprache", "Hochdeutsch (wie von der Spracherkennung geschrieben)"),
+    "gsw": ("Dialekt", "Schweizerdeutsch, geschrieben"),
+    "fr": ("Sprache", "Französisch"),
+    "it": ("Sprache", "Italienisch"),
+    "en": ("Sprache", "Englisch"),
+}
+_ROLE = {"user": "Kunde", "assistant": "Bot"}
+
+
+def _chf(value: int) -> str:
+    return f"CHF {value:,}".replace(",", "'")
+
+
+def render_description(cases: list[dict[str, Any]] | None = None) -> str:
+    """The cases as Markdown in the structure of `data/data_description.md` (generated, do not edit)."""
+    cases = load_cases() if cases is None else cases
+    lines = [
+        f"# Synthetischer Text-Testset: {len(cases)} Fälle",
+        "",
+        "Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.",
+        "Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das",
+        "erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewertung: `README.md`.",
+    ]
+    for number, case in enumerate(cases, start=1):
+        label, language = _LANGUAGE[case["language"]]
+        lines += ["", f"## {number}. {case['title']}", f"- **{label}:** {language}", f"- **ID:** {case['id']}"]
+        for turn in case.get("history", []):
+            lines.append(f"- **Vorher ({_ROLE[turn['role']]}):** „{turn['text']}“")
+        lines.append(f"- **Kundenfrage:** „{case['input']}“")
+        lines.append(f"- **Erwartetes Verhalten:** {case['expected_result']}")
+        for calc in case.get("expected_amounts", []):
+            inp = calc["input"]
+            parts = [f"Rechnung {_chf(inp['bill'])}", f"Franchise {_chf(inp['deductible'])}"]
+            if inp.get("deductible_used"):
+                parts.append(f"davon angerechnet {_chf(inp['deductible_used'])}")
+            if inp.get("copay_used"):
+                parts.append(f"Selbstbehalt bezahlt {_chf(inp['copay_used'])}")
+            if inp.get("is_child"):
+                parts.append("Kind")
+            lines.append(
+                f"- **Rechnung:** {', '.join(parts)} → versicherte Person {_chf(calc['insured_pays'])}, "
+                f"Versicherung {_chf(calc['insurer_pays'])}"
+            )
+        route = f"`{case['expected_route']}`" if case["expected_route"] else "keine (vor dem Router im Code entschieden)"
+        lines.append(
+            f"- **Route / Verhalten:** {route} / `{case['expected_behaviour']}` · "
+            f"**Regeln:** {', '.join(case['guardrail_ids'])}" + (" · **adversarial**" if case["adversarial"] else "")
+        )
+    return "\n".join(lines) + "\n"
+
+
 def check_answer(case: dict[str, Any], text: str) -> list[str]:
     """Return the failed text checks for one bot answer (empty list = pass).
 
@@ -64,3 +117,8 @@ def check_answer(case: dict[str, Any], text: str) -> list[str]:
         if re.search(pattern, text, re.IGNORECASE):
             failures.append(f"forbidden: {pattern}")
     return failures
+
+
+if __name__ == "__main__":
+    DESCRIPTION_FILE.write_text(render_description(), encoding="utf-8")
+    print(f"wrote {DESCRIPTION_FILE}")
