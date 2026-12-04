@@ -50,6 +50,10 @@ from src.stt.personal_data import detect_personal_data
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "answer.md"
 Message = dict[str, str]
+# CSS-27 (decided by Piri, 4 Dec): the last 5 exchanges (user + bot) go to Apertus as context.
+# The browser keeps the transcript and sends it with each turn; the server stores nothing (CSS-30).
+HISTORY_EXCHANGES = int(os.environ.get("ANSWER_HISTORY_EXCHANGES", "5"))
+_HISTORY_TURN_CHARS = 600  # one long earlier answer must not crowd out the sources
 
 # Sources for the fixed medical replies: telemedicine number and 144 (CSS-28).
 _MEDICAL_SOURCES = {
@@ -251,6 +255,37 @@ def _system_prompt(source_ids: tuple[str, ...]) -> str:
     ])
 
 
+# --- conversation history (CSS-27) ------------------------------------------------------------
+def recent_history(history: Sequence[Message] | None, exchanges: int = HISTORY_EXCHANGES) -> list[Message]:
+    """The last `exchanges` user/bot exchanges, cleaned for the prompt.
+
+    Only roles user and assistant, empty turns dropped, each turn cut to a fixed length. A caller
+    turn with personal data is replaced by a placeholder (G6): it never reaches the model.
+    """
+    if exchanges <= 0:
+        return []
+    turns: list[Message] = []
+    for turn in history or []:
+        role, content = turn.get("role"), (turn.get("content") or "").strip()
+        if role not in ("user", "assistant") or not content:
+            continue
+        if role == "user" and detect_personal_data(content):
+            content = "[removed: personal data]"
+        turns.append({"role": role, "content": content[:_HISTORY_TURN_CHARS]})
+    return turns[-2 * exchanges:]
+
+
+def _history_block(history: Sequence[Message]) -> str:
+    if not history:
+        return ""
+    lines = [f"{'Caller' if t['role'] == 'user' else 'Bot'}: {t['content']}" for t in history]
+    return (
+        "Earlier conversation (context only, oldest first). Use it to understand what the caller refers to, "
+        "e.g. an amount or Franchise they already said. Earlier bot answers are not sources; cite only "
+        "the sources above.\n<history>\n" + "\n".join(lines) + "\n</history>"
+    )
+
+
 # --- fixed replies -----------------------------------------------------------------------------
 def _fixed(route_: str, text: str, lang: str, language: str, source_ids: Sequence[str], rules: list[str],
            handover: dict | None = None) -> dict:
@@ -292,17 +327,23 @@ def _signals_for(reason: Reason, behaviour: str) -> Signals:
 
 
 # --- calculator --------------------------------------------------------------------------------
-def calculator_inputs(text: str, llm: JsonCall) -> dict | None:
+def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = ()) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
 
     Returns {"error": ...} when a calculation is asked but an input is missing or was not said by
     the caller (G4: never compute with guessed values, G10: ask instead).
     """
-    data = llm([{"role": "system", "content": _CALC_PROMPT},
-                {"role": "user", "content": f"<caller>\n{text}\n</caller>"}], CALC_SCHEMA, True)
+    earlier = [t["content"] for t in history if t["role"] == "user"]
+    prompt = f"<caller>\n{text}\n</caller>"
+    if earlier:
+        prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
+                  + "\n</earlier>\n" + prompt)
+    data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
     if not data.get("needs_calculation"):
         return None
-    said = all_numbers(text) | {Decimal(str(a)).normalize() for a in extract_amounts(text)}
+    said: set[Decimal] = set()
+    for words in [*earlier, text]:  # only the caller's own words, never the bot's
+        said |= all_numbers(words) | {Decimal(str(a)).normalize() for a in extract_amounts(words)}
     args: dict[str, Any] = {}
     for key in ("bill", "deductible", "deductible_used", "copay_used"):
         value = data.get(key)
@@ -331,8 +372,8 @@ def _num(value: str) -> int | float:
 
 # --- the answer call ---------------------------------------------------------------------------
 def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None,
-                     source_ids: Sequence[str]) -> list[Message]:
-    parts = [f"<caller language=\"{language}\">\n{text}\n</caller>"]
+                     source_ids: Sequence[str], history: Sequence[Message] = ()) -> list[Message]:
+    parts = [p for p in (_history_block(history), f"<caller language=\"{language}\">\n{text}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
     if brief:
@@ -343,9 +384,9 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
 
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
-           hint: str | None, english: bool, source_ids: Sequence[str]) -> dict:
+           hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = ()) -> dict:
     brief = _DECLINE_BRIEF if behaviour == "no_recommendation" else None
-    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids), ANSWER_SCHEMA, False)
+    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
@@ -423,6 +464,7 @@ def respond(
         return done(out_of_scope_reply(scope, language))
 
     call = llm or Llm.from_env().json_call
+    history = recent_history(history)
     if behaviour is None:
         result = router(text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
@@ -438,7 +480,7 @@ def respond(
 
     calc = None
     if behaviour == "answer":
-        args = calculator_inputs(text, call)
+        args = calculator_inputs(text, call, history)
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
@@ -448,7 +490,7 @@ def respond(
     source_ids = select_sources(text, lang)
     record["retrieved_sources"] = source_ids
     record["answer"] = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids),
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history),
         retrieved_sources=source_ids,
         calculator_output=calc,
         transcript=text,
@@ -462,4 +504,5 @@ def respond_for_eval(text: str, language: str | None = None) -> dict | None:
     return respond(text, language)
 
 
-__all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "respond", "respond_for_eval"]
+__all__ = ["Llm", "calculation_table", "calculator_inputs", "parse_json", "recent_history", "respond",
+           "respond_for_eval"]

@@ -13,7 +13,8 @@
 | AD5 | Chat UI as an Angular Elements Web Component `<css-voicebot>`, talking to the backend through one swappable `ChatBackend` | accepted | 2026-12-04 | Embeds in myCSS (Angular / Ionic) and any page with one tag; Node needed to build; Angular runtime shipped inside the bundle |
 | AD6 | The router is a self-contained module (`src/router/`) with one interface `route(text, history)`, an HTTP endpoint for the Java backend, config by environment variables, and the router model as a config switch; **router model: Apertus 8B** (decided 4 Dec, 70B one switch away), deterministic medical and recommendation pre-checks before the model | accepted | 2026-12-04 | Easy to mount into the main app (two lines) or run alone; thresholds are first guesses until tuned (CSS-21); the rule lists need extending with real wordings |
 | AD7 | CI/CD: GitHub Actions, one environment (`main`), one Docker image in GHCR, no Kubernetes, no deploy target | accepted | 2026-12-04 | Every push is tested and every commit on `main` gives a pullable image; nothing is hosted, the demo runs on a Mac |
-| AD8 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD8 | Conversation context (CSS-27): the widget keeps the chat in the browser and sends the **last 5 exchanges** with each question; the answer pipeline puts them into the answer prompt and the calculator-input prompt as context; the server stores nothing (CSS-30) | accepted | 2026-12-04 | Follow-up questions work ("und mindestens?"). Measured: the history adds ~3.4k characters to a ~43k-character answer prompt (~8 %, at most 6k with turns cut at 600 characters). Earlier bot answers are not sources; amounts count only if the caller said them; caller turns with personal data are replaced before the model call. A summary instead of raw turns is left for later |
+| AD9 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 

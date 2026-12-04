@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { BotReply, CHAT_BACKEND, ChatInput } from './chat-backend';
+import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { Recorder } from './recorder';
 
@@ -150,11 +150,12 @@ export class Voicebot implements OnDestroy {
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
   async send(input: ChatInput, userText: string, via: ChatMessage['via']): Promise<void> {
     this.mode.set('busy');
+    const history = recentHistory(this.messages());
     const user = this.push({ from: 'user', text: userText, via });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, pending: true });
     let reply: BotReply;
     try {
-      reply = await this.backend.send(input, { lang: this.activeLang(), apiBase: this.apiBase() });
+      reply = await this.backend.send(input, { lang: this.activeLang(), apiBase: this.apiBase(), history });
     } catch {
       reply = { text: this.t().offline, error: true };
     }
@@ -174,6 +175,22 @@ export class Voicebot implements OnDestroy {
     this.messages.update((list) => [...list, msg]);
     return msg;
   }
+}
+
+/**
+ * The last finished exchanges of the chat as `{role, content}`, oldest first (CSS-27).
+ * Pending and failed bot bubbles are left out, and so is the user turn they belong to.
+ */
+export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHANGES): HistoryTurn[] {
+  const turns: HistoryTurn[] = [];
+  for (let i = 0; i + 1 < messages.length; i++) {
+    const [user, bot] = [messages[i], messages[i + 1]];
+    if (user.from !== 'user' || bot.from !== 'bot' || bot.pending || bot.reply?.error) continue;
+    if (!user.text.trim() || !bot.text.trim()) continue;
+    turns.push({ role: 'user', content: user.text }, { role: 'assistant', content: bot.text });
+    i++;
+  }
+  return exchanges > 0 ? turns.slice(-2 * exchanges) : [];
 }
 
 function formatSeconds(s: number): string {

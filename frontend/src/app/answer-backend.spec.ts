@@ -31,4 +31,18 @@ describe('AnswerChatBackend', () => {
     expect(JSON.parse(calls[0][1].body as string)).toEqual({ text: 'Was ist die Franchise?', lang: 'de' });
     expect(reply.text).toBe('ok');
   });
+
+  it('sends the history when there is one (CSS-27)', async () => {
+    let body: unknown;
+    const fetchFn = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(init.body as string);
+      return new Response(JSON.stringify({ route: 'answer', answer_text: 'ok', sources: [] }));
+    }) as unknown as typeof fetch;
+    const history = [
+      { role: 'user' as const, content: 'Was ist die Franchise?' },
+      { role: 'assistant' as const, content: 'Ein fester Betrag pro Jahr.' },
+    ];
+    await new AnswerChatBackend(fetchFn).send({ kind: 'text', text: 'Und mindestens?' }, { lang: 'de', apiBase: '', history });
+    expect(body).toEqual({ text: 'Und mindestens?', lang: 'de', history });
+  });
 });

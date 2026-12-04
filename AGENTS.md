@@ -40,7 +40,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router` · `uv run python -m src.eval` (eval over all audio files, TBD)
 - Run the backend: `uv run uvicorn src.api.main:app --port 8000`, record page at http://localhost:8000;
-  text answers: `POST /api/answer {"text", "lang"}` (`src/answer.py`)
+  text answers: `POST /api/answer {"text", "lang", "history"}` (`src/answer.py`, history = last 5 exchanges, CSS-27)
 - Guardrail eval (T1–T10, A1–A25, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
 - Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)

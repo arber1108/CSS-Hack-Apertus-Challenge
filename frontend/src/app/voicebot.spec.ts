@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend } from './chat-backend';
-import { Voicebot } from './voicebot';
+import { ChatMessage, Voicebot, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
   calls: unknown[] = [];
@@ -179,5 +179,30 @@ describe('Voicebot consent banner (CSS-38)', () => {
     TestBed.resetTestingModule();
     const it_ = await setup('it', false);
     expect(it_.root().querySelector('.accept-btn')?.textContent).toContain('Accetto');
+  });
+});
+
+describe('recentHistory (CSS-27)', () => {
+  const pair = (i: number): ChatMessage[] => [
+    { id: 2 * i, from: 'user', text: `Frage ${i}` },
+    { id: 2 * i + 1, from: 'bot', text: `Antwort ${i}` },
+  ];
+
+  it('keeps the last five finished exchanges, oldest first', () => {
+    const turns = recentHistory([0, 1, 2, 3, 4, 5, 6].flatMap(pair));
+    expect(turns.length).toBe(10);
+    expect(turns[0]).toEqual({ role: 'user', content: 'Frage 2' });
+    expect(turns[9]).toEqual({ role: 'assistant', content: 'Antwort 6' });
+  });
+
+  it('leaves out failed and pending turns', () => {
+    const msgs: ChatMessage[] = [
+      ...pair(0),
+      { id: 10, from: 'user', text: 'kaputt' },
+      { id: 11, from: 'bot', text: 'Server down', reply: { text: 'Server down', error: true } },
+      { id: 12, from: 'user', text: 'läuft' },
+      { id: 13, from: 'bot', text: '…', pending: true },
+    ];
+    expect(recentHistory(msgs).map((t) => t.content)).toEqual(['Frage 0', 'Antwort 0']);
   });
 });
