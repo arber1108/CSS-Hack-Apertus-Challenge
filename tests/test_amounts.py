@@ -15,6 +15,8 @@ from src.stt.amounts import extract_amounts
          [1000, 300]),
         # Formats
         ("CHF 1’000 und Fr. 2500.50", [1000, 2500.5]),
+        ("zwischen 300 und 2’500 Franken", [2500]),  # two numbers, never summed to 2800
+        ("Franchise zwischen CHF 300 und CHF 2'500", [300, 2500]),
         ("eine Rechnung von 1.000 Franken", [1000]),
         ("zweihundertfünfundzwanzig Franken", [225]),
         ("tausendfünfhundert Franken", [1500]),
