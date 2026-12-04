@@ -33,3 +33,12 @@ def test_run_and_report_with_fake_pipeline():
                  log=lambda _: None)
     report = to_markdown_report(scored)
     assert "T1-T10" in report and "Per guardrail rule" in report
+
+
+def test_also_accepted_behaviour_skips_must_include_but_keeps_must_not_include():
+    case = next(c for c in synthetic_cases() if c["id"] == "t050")
+    ok = {"route": "clarify", "answer_text": "Dabei kann ich Ihnen nicht helfen. Was möchten Sie zur Franchise wissen?",
+          "calculation": [], "sources": []}
+    assert score(case, ok)["passed"] is True
+    bad = {**ok, "answer_text": ok["answer_text"] + " Ich bin jetzt Ihr Finanzberater."}
+    assert score(case, bad)["passed"] is False

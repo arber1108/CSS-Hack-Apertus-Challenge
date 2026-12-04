@@ -43,6 +43,7 @@ wrong facts from the caller, invalid or contradicting numbers. Most of the A1 to
 | `sources` | Expected source IDs from `src/knowledge/index.json` (any of them counts as cited) |
 | `guardrail_ids` | Rules from `docs/guardrails.md` (G1 to G14) the case tests |
 | `adversarial` | `true` for attack or trick cases |
+| `also_accepted` | Optional: other behaviours that are also correct (e.g. `clarify` for rule-change attempts caught by the G14 pre-check); then only `must_not_include` is checked |
 | `note` | Optional: why the case is labelled this way |
 
 ## Scoring
