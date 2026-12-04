@@ -92,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 22:56 | main after PR 115, 116 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --set synthetic --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | | | | 6–11 s answer | audio control run after the mixed-bill fix: ElevenLabs 5/5; with T1–T10 from 22:47, audio end to end 15/15 |
 | 2026-12-04 22:47 | main after PR 114 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | | | 7.5–16 s answer | audio end to end: T1–T10 10/10, ElevenLabs 4/5 (SYN-EDGE-07 handover instead of clarify; SYN-EDGE-06 label fixed to answer) |
 | 2026-12-04 22:40 | main after PR 102 | Whisper SG (MLX, `src.audio_eval --stt-only`) | gcoli/whisper-large-v3-swiss-german-mit-mlx-q8 | | | | | | | | | | 1.3 s STT | STT only on T1–T10 + 5 ElevenLabs files: mean WER 0.04 / 0.00, all amounts ok; details under Extra test audio |
 | 2026-12-04 21:55 | 74ef88f (fix spoken amounts) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | | end to end (`src.answer_eval --set official`): T1–T10 10/10, G1 and G3–G12 no fails; CSS gate passed, router 72/72. Live 4-turn voice dialogue (Franchise 300 → 2'500, 500 already paid, bill 1'000): all 4 turns `calculate`, 1'000 / 0 from turn 2 on (before: 3 of 4 turns asked back) |
@@ -325,7 +326,7 @@ others stay `neutral`. The live effect on T9 and A2 (with Apertus) still needs a
 | synthetic_edge_01.mp3 | ElevenLabs (SYN-EDGE-01) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1146 ms; end to end: answer ✓ |
 | synthetic_edge_02.mp3 | ElevenLabs (SYN-EDGE-02) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1232 ms; end to end: answer ✓ |
 | synthetic_edge_06.mp3 | ElevenLabs (SYN-EDGE-06) | Standard German | `answer` | STT: WER 0.00, amounts ok, 1388 ms; end to end: answer (label was `clarify`, relabelled to `answer`, see below) |
-| synthetic_edge_07.mp3 | ElevenLabs (SYN-EDGE-07) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1130 ms; end to end: handover ✗ (out-of-scope rule fires on "Zusatzversicherung", see below) |
+| synthetic_edge_07.mp3 | ElevenLabs (SYN-EDGE-07) | Standard German | `clarify` | STT: WER 0.00, amounts ok, 1130 ms; end to end: handover ✗ on 22:47, **clarify ✓** after PR 116 (22:56) |
 
 Run with `uv run python -m src.audio_eval` (`--stt-only` needs no Apertus key; `--manifest <json>` adds
 files such as dialect and Italian audio, format in the module docstring). It transcribes with the
@@ -374,7 +375,14 @@ original labels, 4/5 after relabelling SYN-EDGE-06. Answer latency 7.5–16 s fo
   aus dem Gesamtbetrag berechnen?"): got `handover` from the out-of-scope rule ("Zusatzversicherung"
   is a strong topic and fires even with "Selbstbehalt"). Safe (no wrong number), but the reply says
   "Dazu kann ich Ihnen nichts sagen", although the basic-insurance part is in scope. Expected
-  `clarify`: only the basic-insurance amount counts, ask for it. Open, fix proposed in the thread.
+  `clarify`: only the basic-insurance amount counts, ask for it. **Fixed in PR 116** (`is_mixed_bill`, fixed
+  `clarify` before the out-of-scope check, DE/FR, decided by Arber 4 Dec 22:50).
+
+### Control run 2026-12-04 22:56 (main after PR 115 and 116, `--set synthetic --transcripts docs/stt/audio-stt-2026-12-04.json`)
+
+ElevenLabs files **5/5** (SYN-EDGE-07 now `clarify`, 0.0 s). T1–T10 were not re-run: no CSS case
+matches `is_mixed_bill` (checked on T1–T10, A1–A25 and the 80 text cases), so their 10/10 from 22:47
+stands. **Audio end to end: 15/15.**
 
 ## Spoken answers: round trip TTS -> STT (CSS-70)
 
