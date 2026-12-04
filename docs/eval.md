@@ -305,6 +305,19 @@ or `bag-wahlfranchisen`, which came last in the prompt). `RETRIEVAL=off`: 10/10 
 t020, t027, t059). Retrieval was worse on this commit, so it is off by default again; fix tried: same source order as the full context (run 3 below).
 Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the full context): T1–T10 10/10, text set 69/80 (open t008, t009, t019, t020 no expected source cited; t010, t011, t013, t021, t027, t059, t072). Better than 63, still below 72 without retrieval, and not faster (answers 7–14 s). Retrieval stays off by default.
 
+**A/B after the new BAG pages (PR 107) with time per step (PR 109), 2026-12-04 ~23:30, Arber's laptop.**
+
+| `RETRIEVAL` | T1–T10 | Text set | 70B prompt (median) | 70B call (median / max) | Total per answer (median) | 2 answer calls |
+|---|---|---|---|---|---|---|
+| on | 10/10 | **71/80** | 22k characters | **5.4 s** / 12.8 s | **6.3 s** | 4 cases |
+| off (full context) | 10/10 | 63/80 | 81k characters | 7.2 s / 13.3 s | 7.4 s | 2 cases |
+
+Router (0.2 s), 8B calculator call (0.4 s) and search (0.3 s) barely count; the time is the 70B answer call,
+and it grows with the prompt. With the new pages the full context is ~80k characters and loses 8 cases.
+T1 with retrieval took 82 s once: 75 s were loading bge-m3 on the first search, now done at server start.
+Open with retrieval: t002, t008, t009, t019 (no expected source cited), t010 (40 %), t013 (10 %), t027, t059, t072.
+Decision: retrieval on by default again (arc42 AD11).
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
