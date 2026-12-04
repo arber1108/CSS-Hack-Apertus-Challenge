@@ -9,7 +9,8 @@
 | AD1 | Apertus v1.5 70B is the default model, 8B the fast option; no thinking variants | accepted | 2026-12-04 | Slower answers than 8B alone; both models are run in the evaluation |
 | AD2 | The answer is text, in the caller's dialect; speech output only as an extra with a self-hosted open-weights TTS, never ElevenLabs | accepted | 2026-12-04 | No voice reply in the minimum scope; dialect quality must be measured per dialect |
 | AD3 | Speech to text with `gcoli/whisper-large-v3-swiss-german-mit`, faster-whisper in the container, MLX on Mac | accepted | `2026-12-04` | Same weights everywhere; number words need parsing; gsw and de not told apart |
-| AD4 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
+| AD4 | Input flow: deterministic guardrails first, Laya once as router, no source means handover, numbers only from the calculator, deterministic output check instead of a second model call | proposed | 2026-12-04 | Fast and testable; the router model must be open-weights (to confirm) |
+| AD5 | **TODO** | proposed / accepted / superseded | `YYYY-MM-DD` | |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -83,7 +84,28 @@
   macOS cannot use the Apple GPU). CPU-only fallback to evaluate:
   `gcoli/whisper-large-v3-turbo-swiss-german-mit` (4 decoder layers instead of 32).
 
-## AD4 — **TODO**
+## AD4 — Input flow: guardrails, router once, deterministic output check
+
+- **Context:** a turn must end in one of five behaviours reliably, never invent a fact or an
+  amount, and be fast enough for a live call. The flow is in [flow.md](../flow.md).
+- **Options considered:**
+  - *Router model before and a second model call after Apertus as judge:* more checks, but
+    slower, harder to test and harder to explain.
+  - *Only Apertus with a long prompt:* fewest parts, but the rules (no personal data, no
+    recommendation) would depend on the model following them.
+- **Decision:** (1) personal data and emergencies are caught by deterministic rules before any
+  model; (2) Laya runs once up front as router (`answer`, `clarify`, `decline`, `handover`, with
+  `abstain` leading to a question); (3) no retrieved source means handover; (4) all amounts come
+  from the Python calculator; (5) after Apertus a deterministic output check verifies that a
+  source is cited, the numbers equal the calculator's values and no recommendation is given, and
+  a failure leads to handover.
+- **Consequences:** the rules can be unit-tested and are easy to explain. One extra model call
+  adds latency, to be measured. Laya must be an open-weights model to be allowed at runtime
+  (TC1a); until its licence is confirmed and it is listed in §8.6, this decision stays
+  *proposed*. A false positive of the guardrails or the output check sends a customer to an
+  advisor, which is the safe direction.
+
+## AD5 — **TODO**
 
 - **Context:** what forced a choice.
 - **Options considered:** and why the others lost.

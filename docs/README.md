@@ -8,6 +8,7 @@ Architecture documentation for this submission.
 | `architecture/build.sh` | Concatenates the sections into one document, for PDF export. |
 | `diagrams/` | Diagram images and sources, referenced from the arc42 sections. |
 | `scope.md` | Agreed scope: CSS rules, must-haves mapped to the 10 test cases, extras, out of scope, pitch note on sovereign speech output. |
+| `flow.md` | Input flow of one customer turn (diagram + rationale): guardrails, router, retrieval, calculator, output check. |
 | `setup-inference.md` | Step-by-step setup of inference access (Keera Gateway, `.env`, hello-world test, troubleshooting). Start here after cloning. |
 | `resources.md` | Hackathon resources and credits (CSCS/Keera, Hugging Face, ElevenLabs, Edit with Ava), Apertus v1.5 facts and the model rules. |
 | `stage-1-speech-to-text.md` | Spec for the speech-to-text stage: flow, output JSON, model options, privacy, acceptance criteria. |
