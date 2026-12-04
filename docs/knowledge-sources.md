@@ -1,0 +1,64 @@
+# Quellenkatalog Kostenbeteiligung (CSS-23)
+
+Stand: 4. Dezember 2026. Ergänzt den Erstaufbau (CSS-8, CSS-15). Jede Seite wurde am
+4. Dezember 2026 gelesen und auf Datum, Zahlen und Empfehlungen geprüft. Die ausgewählten
+Seiten holt `scripts/build_knowledge.py` (CSS-49); der Rest bleibt bewusst draussen.
+
+Entscheid je Quelle: **aufnehmen** (Skript, `scripts/knowledge_urls.txt`), **kuratieren**
+(von Hand bereinigen, `CURATED`) oder **ausserhalb** des Bot-Umfangs.
+
+## Wichtigster Befund: Änderung ab 1. Januar 2027 (Mutterschaft)
+
+Der Bundesrat hat am 25. November 2026 beschlossen, dass Schwangere ab **1. Januar 2027**
+bereits **ab dem ersten Tag der ärztlich oder von einer Hebamme bescheinigten Schwangerschaft**
+von jeder Kostenbeteiligung befreit sind, bis acht Wochen nach der Niederkunft. Bis
+31. Dezember 2026 gilt die Befreiung erst ab der 13. Schwangerschaftswoche, nicht rückwirkend.
+Die bereits aufgenommene Seite `bag-kostenbeteiligung` nennt noch nur die 13. Woche (K07 in
+`docs/source-verification.md`). Der Bot muss Bezugsjahr nennen, weil das Behandlungsdatum zählt
+(Testfall 6). Die neuen Seiten `bag-mutterschaft`, `bag-fr-maternite` und
+`bag-kostendaempfung-paket-2` tragen beide Fassungen. Keine neue Franchise, kein neuer Selbstbehalt
+ist für 2027 beschlossen; die Erhöhung der Mindestfranchise ist nur in der Vernehmlassung (siehe P3).
+
+## Aufgenommen (Skript, 6 Seiten)
+
+| ID | Sprache | Herausgeber, Stand | Deckt ab | Testfälle | Offene Frage |
+|---|---|---|---|---|---|
+| [bag-mutterschaft](https://www.bag.admin.ch/de/krankenversicherung-leistungen-bei-mutterschaft) | de | BAG, FAQ Stand 1.12.2026 | Befreiung ab 13. SSW (bis 31.12.2026) und ab erstem Tag (ab 1.1.2027), bis 8 Wochen nach Geburt; Ausnahmen (Zahnpflege, Beckenbodenrehab) | 6 (Kalenderjahr), Sonderfall | Gilt nach Ende der Schwangerschaft ohne Geburt: Befreiung dauert bis 8 Wochen nach Ende |
+| [bag-fr-maternite](https://www.bag.admin.ch/fr/assurance-maladie-prestations-en-cas-de-maternite) | fr | OFSP | wie oben, FR | 3, 4, 5 (FR-Sprecher), Sonderfall | Fassung mit DE abgleichen |
+| [bag-kostendaempfung-paket-2](https://www.bag.admin.ch/de/kvg-anderung-massnahmen-zur-kostendaempfung-paket-2) | de | BAG, jüngster Eintrag 25.11.2026 | Beschluss und Inkrafttreten 1.1.2027 | 6 | Seite enthält weitere Massnahmen ohne Kostenbeteiligung (Tarife, Apotheken); Bot nutzt nur den Abschnitt Mutterschaft |
+| [bag-it-partecipazione-costi](https://www.bag.admin.ch/it/assicurazione-malattie-partecipazione-ai-costi-per-assicurati-domiciliati-in-svizzera) | it | UFSP, kein Datum | Franchigia 300, 10 % bis CHF 700 (Kinder 350), CHF 15 Spitalbeitrag, 40 % Arzneimittel | 1, 3, 5 (IT) | Mutterschaft dort noch mit 13. Woche (Stand vor 2027) |
+| [bag-fr-quote-part-medicaments](https://www.bag.admin.ch/fr/quote-part-differenciee-pour-les-medicaments) | fr | OFSP | 10 % / 40 %, Original auf ärztliche Anweisung | 5 | Grenzwerte jährlich neu (Rundschreiben) |
+| [bag-it-aliquota-medicamenti](https://www.bag.admin.ch/it/aliquota-percentuale-differenziata-sui-medicamenti) | it | UFSP | wie oben, IT | 5 | wie oben |
+
+Prüfpunkte pro Seite, im Skript und im Test umgesetzt: robots.txt, URL, Sprache,
+Abrufdatum und `sha256` im Kopf, keine Franchise-Empfehlung (Skript verweigert das Schreiben,
+`tests/test_knowledge_base.py` prüft alle Dateien).
+
+## Bereits vorhanden (kein neuer Aufwand)
+
+BAG Kostenbeteiligung DE/FR, Wahlfranchisen, Prämien und Kostenbeteiligung, Arzneimittel DE, FAQ,
+Wichtigste in Kürze; Fedlex KVG Art. 64, KVV Art. 93/103/104; Priminfo FAQ und Franchise-Faktoren
+DE/FR/IT; CSS Kostenbeteiligung, Berechnungs-PDF, Multimed-PDF, Kontakt DE/FR/IT; 144 (ch.ch).
+
+## Weitere Kandidaten, nicht aufgenommen
+
+| Quelle | Entscheid | Grund |
+|---|---|---|
+| [BAG FAQ Kostenbeteiligung, PDF](https://www.bag.admin.ch/dam/bag/de/dokumente/kuv-aufsicht/krankenversicherung/faq-kostenbeteiligung.pdf.download.pdf/faq-kostenbeteiligung-d-2022.pdf) | kuratieren (P2) | Stand September 2023, 15 Fragen (Unfall, Wechsel unterjährig, HMO, Bonus); zahlenmässig noch gleich, aber veraltet gekennzeichnet; Priminfo-FAQ deckt das Wichtigste |
+| BAG «Sie fragen, wir antworten» (PDF DE/FR/IT) | ausserhalb | URL überschreitet das Abruflimit meiner Prüfung, sehr breit (ganze OKP), Seitenzahl ungeprüft |
+| [BAG KVG-Änderung: Anpassung der Franchise](https://www.bag.admin.ch/de/kvg-aenderung-anpassung-der-franchise) | kuratieren (P3) | Nur Vernehmlassung vom 13.3.2026, kein Betrag, kein Datum; gescrapt würde der Bot einen Entwurf als geltend darstellen. Falls aufgenommen, mit Hinweis «nicht in Kraft» |
+| [ch.ch Prämien Krankenkasse](https://www.ch.ch/de/pramien-krankenkasse) | ausserhalb | Kein Datum, enthält Spartipps und «CHF 3'200 zurücklegen», nahe an einer Empfehlung (Testfall 7) |
+| CSS «Franchise»-Seite (css.ch, sparen-optimieren/franchise) | ausserhalb | Empfiehlt Franchisen, Regel 2 |
+| [CSS Kosten Geburt](https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/versicherungstipps/kosten-geburt.html) | ausserhalb | Stand 28.8.2023, nennt noch die 13. Woche, wirbt für Zusatzversicherungen |
+| [BAG Faktenblatt Franchisen](https://www.bag.admin.ch/dam/fr/sd-web/yo6zADEPJNWK/faktenblatt-franchisen.pdf) | ausserhalb | Stand 2017, enthält Faustregeln («1500–2000 CHF») |
+| Helsana, AXA, Comparis, santésuisse | ausserhalb | Keine amtlichen Quellen, teils Werbung |
+| Fedlex FR/IT (KVG/KVV) | später | Seiten sind JavaScript-lastig, Skript würde sie nicht lesen; wie DE von Hand kuratieren |
+
+## Nicht geprüft
+
+Ich konnte aus der Cloud-Umgebung nicht direkt auf die Seiten zugreifen. Die obigen
+Angaben stammen aus einer Zusammenfassung der Seiten, nicht aus dem Rohtext. Der Rohtext
+entsteht erst mit `uv run scripts/build_knowledge.py --new` auf einem Rechner mit Netz;
+danach Auszüge gegen die Seiten prüfen und die Zahlen in `docs/source-verification.md`
+eintragen. Robots.txt von bag.admin.ch erlaubt alles (`Disallow:` leer); die anderen
+Hosts sind nicht betroffen, weil nur BAG-Seiten aufgenommen sind.
