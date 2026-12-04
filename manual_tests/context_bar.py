@@ -6,14 +6,14 @@ no gateway). The fake reads the `profile` the widget sends and calculates with t
 (src/calculator.py), so you see at once whether the bar's values arrive.
 
 Check by hand:
-  1. Accept the banner: below the header a bar "Meine Angaben · Franchise wählen ..." appears.
-  2. Open it: Erwachsen / Kind bis 18, Franchise chips (Kind: 0 to 600), the note that the Selbstbehalt
-     is fixed (10 %, max. 700 / 350). Pick 2'500: a slider "schon selbst bezahlt" appears (0 to 3'200),
-     the bar below fills blue (Franchise) and then orange (Selbstbehalt).
+  1. Accept the banner: below the header three chips appear: "Erwachsen", "Franchise –", "Bezahlt –" (disabled).
+  2. Tap "Franchise": a card opens with Erwachsen / Kind bis 18, Franchise tiles (Kind: 0 to 600), the note that
+     the Selbstbehalt is fixed (10 %, max. 700 / 350). Pick 2'500: a ring (paid of Franchise + cap) and a slider
+     "schon selbst bezahlt" (0 to 3'200) appear; the ring fills blue (Franchise), then orange (Selbstbehalt).
   3. Type "Rechnung 800, was zahle ich?": the table uses the bar's Franchise and paid amount; the bubble
      shows which profile arrived. Without a Franchise in the bar the bot asks for it (clarify).
   4. Type "Meine Franchise ist 300, davon schon 200 bezahlt. Rechnung 1000?": the caller's words win,
-     and afterwards the bar shows 300 / 200 with the green "aus dem Gespräch" tag and a short flash.
+     and afterwards the chips show 300 / 200, glow green and a green note "Aus dem Gespräch übernommen" appears.
   5. Reload the page: the bar is empty again (nothing stored).
 
 Env: PORT (default 8770), REBUILD=1, NO_BROWSER=1.

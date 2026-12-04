@@ -17,26 +17,54 @@
 
   @if (view() === 'chat' && consented()) {
   <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle">
-    <button type="button" class="ctx-pill" (click)="toggleBar()" [attr.aria-expanded]="barOpen()"
-            aria-controls="ctx-panel" [title]="t().barOpen">
-      <span class="ctx-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-      </span>
-      @if (profile().franchise !== null) {
-        <span class="ctx-summary">
-          @if (profile().child) { <span class="ctx-tag">{{ t().child }}</span> }
-          <span><small>{{ t().barFranchise }}</small> <strong>{{ chf(profile().franchise!) }}</strong></span>
-          <span class="ctx-dot" aria-hidden="true">·</span>
-          <span><small>{{ t().paidShort }}</small> <strong>{{ profile().paid ? chf(profile().paid) : t().paidNone }}</strong></span>
-          @if (profile().origin === 'chat') { <span class="ctx-tag chat">{{ t().fromChat }}</span> }
-        </span>
-      } @else {
-        <span class="ctx-summary empty"><strong>{{ t().barTitle }}</strong> {{ t().barEmpty }}</span>
-      }
-      <svg class="ctx-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-    </button>
+    <div class="ctx-chips-row" role="group" [attr.aria-label]="t().barOpen">
+      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'who'" (click)="openBar('who')"
+              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
+        <strong>{{ profile().child ? t().child : t().adult }}</strong>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'franchise'" (click)="openBar('franchise')"
+              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
+        <span>{{ t().barFranchise }}</span>
+        <strong>{{ profile().franchise !== null ? amount(profile().franchise!) : '–' }}</strong>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'paid'" (click)="openBar('paid')"
+              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel" [disabled]="profile().franchise === null">
+        <span>{{ t().paidShort }}</span>
+        <strong>{{ profile().franchise !== null ? amount(profile().paid) : '–' }}</strong>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+    </div>
+    @if (barFlash() && profile().origin === 'chat' && !barOpen()) {
+      <p class="ctx-toast" role="status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
+        {{ t().fromChatToast }}
+      </p>
+    }
     @if (barOpen()) {
-      <div class="ctx-panel" id="ctx-panel">
+      <div class="ctx-card" id="ctx-panel">
+        @if (profile().franchise !== null) {
+          <div class="ctx-top">
+            <svg class="donut" viewBox="0 0 100 100" aria-hidden="true">
+              @let d = donut();
+              <circle cx="50" cy="50" r="40" class="track franchise" [attr.stroke-dasharray]="d.franchise" [attr.stroke-dashoffset]="d.offset" />
+              <circle cx="50" cy="50" r="40" class="track copay" [attr.stroke-dasharray]="d.copay" [attr.stroke-dashoffset]="d.copayOffset" />
+              @if (paidSplit().franchisePaid > 0) {
+                <circle cx="50" cy="50" r="40" class="arc franchise" [attr.stroke-dasharray]="d.paidF" [attr.stroke-dashoffset]="d.offset" />
+              }
+              @if (paidSplit().copayPaid > 0) {
+                <circle cx="50" cy="50" r="40" class="arc copay" [attr.stroke-dasharray]="d.paidC" [attr.stroke-dashoffset]="d.copayOffset" />
+              }
+            </svg>
+            <div class="donut-label" aria-hidden="true"><strong>{{ amount(profile().paid) }}</strong><small>{{ t().of }} {{ amount(paidMax()) }}</small></div>
+            <div class="ctx-sums">
+              <p class="ctx-label">{{ t().paidLabel }}</p>
+              <p class="sum"><b class="key franchise"></b><span>{{ t().barFranchise }}</span><strong>{{ amount(paidSplit().franchisePaid) }} / {{ amount(profile().franchise!) }}</strong></p>
+              <p class="sum"><b class="key copay"></b><span>{{ t().barCopay }}</span><strong>{{ amount(paidSplit().copayPaid) }} / {{ amount(copayCap()) }}</strong></p>
+            </div>
+          </div>
+        }
         <div class="segmented" role="radiogroup" [attr.aria-label]="t().barTitle">
           <button type="button" role="radio" [attr.aria-checked]="!profile().child" [class.active]="!profile().child"
                   (click)="pickChild(false)">{{ t().adult }}</button>
@@ -44,34 +72,25 @@
                   (click)="pickChild(true)">{{ t().child }}</button>
         </div>
         <p class="ctx-label" id="ctx-franchise">{{ t().franchiseLabel }}</p>
-        <div class="ctx-chips" role="radiogroup" aria-labelledby="ctx-franchise">
+        <div class="ctx-tiles" role="radiogroup" aria-labelledby="ctx-franchise">
           @for (f of franchiseOptions(); track f) {
-            <button type="button" role="radio" class="ctx-chip" [class.active]="profile().franchise === f"
-                    [attr.aria-checked]="profile().franchise === f" (click)="pickFranchise(f)">{{ chf(f).replace('CHF ', '') }}</button>
+            <button type="button" role="radio" class="ctx-tile" [class.active]="profile().franchise === f"
+                    [attr.aria-checked]="profile().franchise === f" (click)="pickFranchise(f)">{{ amount(f) }}</button>
           }
         </div>
         @if (profile().franchise !== null) {
-          <label class="ctx-label" for="ctx-paid">
-            {{ t().paidLabel }} <strong>{{ chf(profile().paid) }}</strong>
+          <label class="ctx-row" for="ctx-paid">
+            <span class="ctx-label">{{ t().paidLabel }}</span><strong>{{ chf(profile().paid) }}</strong>
           </label>
           <input id="ctx-paid" class="ctx-range" type="range" min="0" [max]="paidMax()" [step]="PAID_STEP"
-                 [value]="profile().paid" (input)="setPaid($event)" />
-          <div class="ctx-meter" aria-hidden="true">
-            <div class="seg franchise" [style.flex-grow]="profile().franchise || 1" [class.zero]="!profile().franchise">
-              <i [style.width.%]="percent(paidSplit().franchisePaid, profile().franchise!)"></i>
-            </div>
-            <div class="seg copay" [style.flex-grow]="copayCap()">
-              <i [style.width.%]="percent(paidSplit().copayPaid, copayCap())"></i>
-            </div>
-          </div>
-          <div class="ctx-legend">
-            <span><b class="key franchise"></b>{{ t().barFranchise }} {{ chf(paidSplit().franchisePaid) }} {{ t().of }} {{ chf(profile().franchise!).replace('CHF ', '') }}</span>
-            <span><b class="key copay"></b>{{ t().barCopay }} {{ chf(paidSplit().copayPaid) }} {{ t().of }} {{ chf(copayCap()).replace('CHF ', '') }}</span>
-          </div>
+                 [value]="profile().paid" (input)="setPaid($event)"
+                 [style.--fill.%]="percent(profile().paid, paidMax())" />
         }
-        <p class="note ctx-note">{{ t().copayFixed.replace('{cap}', chf(copayCap()).replace('CHF ', '')) }}</p>
+        <p class="ctx-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+          <span>{{ t().copayFixed.replace('{cap}', amount(copayCap())) }} {{ t().barPrivacy }}</span>
+        </p>
         <div class="ctx-actions">
-          <span class="note">{{ t().barPrivacy }}</span>
           @if (profile().franchise !== null || profile().child) {
             <button type="button" class="link-btn" (click)="clearProfile()">{{ t().barClear }}</button>
           }

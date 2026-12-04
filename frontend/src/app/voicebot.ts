@@ -95,6 +95,8 @@ export class Voicebot implements OnDestroy {
    */
   protected readonly profile = signal<Profile>(EMPTY_PROFILE);
   protected readonly barOpen = signal(false);
+  /** Which chip opened the card (highlighted). */
+  protected readonly barFocus = signal<'who' | 'franchise' | 'paid'>('franchise');
   /** Short highlight when the chat filled the bar. */
   protected readonly barFlash = signal(false);
   protected readonly franchiseOptions = computed(() => franchises(this.profile().child));
@@ -292,6 +294,44 @@ export class Voicebot implements OnDestroy {
   protected toggleBar(): void {
     this.barOpen.update((open) => !open);
   }
+
+  /** A chip opens the card; the same chip again closes it (Figma CSS-71, variant B). */
+  protected openBar(focus: 'who' | 'franchise' | 'paid'): void {
+    if (this.barOpen() && this.barFocus() === focus) {
+      this.barOpen.set(false);
+      return;
+    }
+    this.barFocus.set(focus);
+    this.barOpen.set(true);
+  }
+
+  /** Swiss number without "CHF", e.g. 2'500. */
+  protected amount(value: number): string {
+    return chf(value).replace('CHF ', '');
+  }
+
+  /**
+   * Ring of the card: the circle is Franchise + Selbstbehalt cap. Two light tracks (Franchise,
+   * Selbstbehalt), the paid part drawn over them. Values are stroke-dasharray strings (r = 40).
+   */
+  protected readonly donut = computed(() => {
+    const p = this.profile();
+    const c = 2 * Math.PI * 40;
+    const total = Math.max(1, maxPaid(p));
+    const gap = 2;
+    const fLen = (c * (p.franchise ?? 0)) / total;
+    const cLen = c - fLen;
+    const { franchisePaid, copayPaid } = this.paidSplit();
+    const dash = (len: number) => `${Math.max(0, len)} ${c}`;
+    return {
+      offset: c / 4,
+      copayOffset: c / 4 - fLen,
+      franchise: dash(fLen - gap),
+      copay: dash(cLen - gap),
+      paidF: dash(Math.min(fLen - gap, (c * franchisePaid) / total)),
+      paidC: dash(Math.min(cLen - gap, (c * copayPaid) / total)),
+    };
+  });
 
   protected pickChild(child: boolean): void {
     const p = this.profile();

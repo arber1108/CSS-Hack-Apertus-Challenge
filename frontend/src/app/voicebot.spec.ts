@@ -431,7 +431,8 @@ describe('Voicebot interaction polish (CSS-69)', () => {
   });
 
   describe('context bar (CSS-71)', () => {
-    const pill = (root: () => ShadowRoot) => root().querySelector<HTMLButtonElement>('.ctx-pill')!;
+    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
 
     it('is hidden until consent', async () => {
       const { root } = await setup('de', false);
@@ -440,14 +441,15 @@ describe('Voicebot interaction polish (CSS-69)', () => {
 
     it('starts empty', async () => {
       const { root } = await setup();
-      expect(pill(root).textContent).toContain('Franchise wählen');
+      expect(pill(root).textContent).toContain('–');
+      expect(root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[2].disabled).toBe(true);
     });
 
     it('sends the picked Franchise and paid amount with the question', async () => {
       const { fixture, backend, root } = await setup();
       pill(root).click();
       await fixture.whenStable();
-      const chip = [...root().querySelectorAll<HTMLButtonElement>('.ctx-chip')].find((b) => b.textContent?.includes('2’500'))!;
+      const chip = [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.includes('2’500'))!;
       chip.click();
       await fixture.whenStable();
       const range = root().querySelector<HTMLInputElement>('.ctx-range')!;
@@ -455,10 +457,11 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       range.value = '500';
       range.dispatchEvent(new Event('input'));
       await fixture.whenStable();
-      expect(root().querySelector('.ctx-legend')?.textContent).toContain('Franchise CHF 500 von 2’500');
+      expect(root().querySelector('.ctx-sums')?.textContent).toContain('500 / 2’500');
+      expect(root().querySelector('.donut-label')?.textContent).toContain('von 3’200');
       await askSuggestion(fixture, root);
       expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
-      expect(pill(root).textContent).toContain('CHF 2’500');
+      expect(pill(root).textContent).toContain('2’500');
     });
 
     it('offers the children Franchises and the fixed Selbstbehalt note', async () => {
@@ -467,9 +470,9 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       await fixture.whenStable();
       root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
       await fixture.whenStable();
-      const chips = [...root().querySelectorAll('.ctx-chip')].map((b) => b.textContent?.trim());
+      const chips = [...root().querySelectorAll('.ctx-tile')].map((b) => b.textContent?.trim());
       expect(chips).toEqual(['0', '100', '200', '300', '400', '500', '600']);
-      expect(root().querySelector('.ctx-note')?.textContent).toContain('höchstens CHF 350');
+      expect(root().querySelector('.ctx-note')?.textContent).toContain('max. CHF 350');
     });
 
     it('fills itself from what the caller says, without a profile before', async () => {
@@ -479,9 +482,9 @@ describe('Voicebot interaction polish (CSS-69)', () => {
         .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
       await fixture.whenStable();
       expect(backend.contexts[0].profile).toBeUndefined();
-      expect(pill(root).textContent).toContain('CHF 2’500');
-      expect(pill(root).textContent).toContain('CHF 500');
-      expect(pill(root).textContent).toContain('aus dem Gespräch');
+      expect(bar(root).textContent).toContain('2’500');
+      expect(bar(root).textContent).toContain('500');
+      expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
     });
   });
 });
