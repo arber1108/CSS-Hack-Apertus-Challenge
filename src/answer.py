@@ -13,7 +13,8 @@ Order (docs/flow.md, guardrails.md section 2, highest priority first):
 5. Router (Apertus 8B, CSS-20): abstain or `clarify` → fixed clarifying question (G10);
    `emergency` → medical reply; `decline` → answer call with the no-recommendation brief;
    `answer` → calculator inputs (Apertus 8B, JSON) → `src/calculator.py` → answer call.
-6. Answer call (Apertus 70B, `LLM_NAME`): whole knowledge base + src/prompts/answer_correctness.md +
+6. Answer call (Apertus 70B, `LLM_NAME`): the top search pieces plus the always-sources (CSS-51, arc42 AD11;
+   `RETRIEVAL=off` or no index: the full context of `select_sources`) + src/prompts/answer_correctness.md +
    src/prompts/answer.md, JSON out. The app adds the calculation table and the source titles.
 7. Certainty gate (src/certainty.py, CSS-33) and post-checks (src/guardrails.py, CSS-44): one
    regeneration with the failed checks named, then the fixed template.
@@ -272,8 +273,8 @@ _ON_TOPIC = {
 def select_sources(text: str, lang: str) -> list[str]:
     """Source IDs for the answer prompt: the caller's language, the laws, topic sources on demand.
 
-    There is no retrieval (arc42 AD): this only drops what cannot help, to keep the 70B prompt short
-    (latency, flow.md). Cited IDs outside this list fail C-SRC.
+    The full-context fallback of `select_context` (retrieval off or no hit): this only drops what
+    cannot help, to keep the 70B prompt short (latency, flow.md). Cited IDs outside the list fail C-SRC.
     """
     chosen = []
     for s in _sources():

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from src.router import LABELS, RouterConfig, RouterError, route
 from src.router import api as router_api_module
-from src.router.core import build_messages, build_payload, decide, label_probabilities, load_prompt
+from src.router.core import build_messages, decide, label_probabilities, load_prompt
 
 # Model-path tests: recommendation rule off so sentences like "Welche Franchise söll ich näh?" reach the
 # fake model. The rule has its own tests (test_router_recommendation.py).

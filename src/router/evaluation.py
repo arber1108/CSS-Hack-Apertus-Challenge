@@ -14,7 +14,7 @@ import argparse
 import json
 import statistics
 from dataclasses import replace
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any

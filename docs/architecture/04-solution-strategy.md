@@ -8,7 +8,7 @@
 | Decision | Choice | Rationale |
 | --- | --- | --- |
 | Speech recognition | **TODO** | Swiss German coverage, licence, runs locally |
-| Grounding approach | Curated public sources in `src/knowledge/` (DE/FR, partly IT), each with URL and retrieval date, loaded whole into the prompt (`src/knowledge_base.py`); passages that recommend a deductible are left out and guarded by a test | Answers must be traceable to a source (R4) |
+| Grounding approach | Curated public sources in `src/knowledge/` (DE/FR, partly IT), each with URL and retrieval date; a hybrid search (BM25 + bge-m3, `src/retrieval/`) passes the top pieces plus the law and the main page into the prompt, the full context is the fallback (AD11); passages that recommend a deductible are left out and guarded by a test | Answers must be traceable to a source (R4) |
 | Answer generation | Apertus v1.5 `8B` / `70B` | TC1 |
 | Calculation of bill amounts | **TODO** | Arithmetic must be correct, so consider whether the model does it at all |
 | Scope and safety enforcement | **TODO** | R5–R8 must hold even when the model drifts |

@@ -109,7 +109,10 @@ decides how to degrade (suggestion: treat as `clarify`). `ValueError` for empty 
 `emergency` is never downgraded to `clarify`, because a wrong medical pointer is cheap and a
 missed emergency is not.
 
-## HTTP interface (for the Java backend)
+## HTTP interface (stand-alone service)
+
+The answer pipeline calls `route()` in process. The endpoint below is for other callers and the
+demo page; it runs as its own service (`uv run uvicorn src.router.app:app --port 8001`).
 
 ```
 POST /api/route
@@ -139,18 +142,6 @@ model's own reading, not a faithful trace of its computation.
 `ROUTER_HISTORY_TURNS` are used). Errors: `422` invalid input, `502` model unreachable or
 misconfigured (`detail.code` = `router_unavailable`). `GET /api/route/info` returns labels, model
 and thresholds (never the key). The OpenAPI schema is at `/docs`.
-
-Java (11+, no library needed besides a JSON mapper):
-
-```java
-var request = HttpRequest.newBuilder(URI.create("http://localhost:8001/api/route"))
-    .header("Content-Type", "application/json")
-    .POST(HttpRequest.BodyPublishers.ofString(
-        mapper.writeValueAsString(Map.of("text", customerText))))
-    .build();
-var body = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).body();
-String label = mapper.readTree(body).get("label").asText();
-```
 
 ## Add it to the main app
 
