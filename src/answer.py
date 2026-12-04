@@ -602,6 +602,8 @@ def respond(
     *,
     llm: JsonCall | None = None,
     router: Callable[..., Any] = route,
+    calculator_args: dict | None = None,
+    sample_bill_mode: bool = False,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
@@ -669,14 +671,21 @@ def respond(
 
     calc = None
     if behaviour == "answer":
-        args = calculator_inputs(text, call, history)
+        args = calculator_args if calculator_args is not None else calculator_inputs(text, call, history)
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
             if "error" in calc:
                 return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language), "amounts"))
 
-    source_ids, pieces = select_context(text, lang)
+    if sample_bill_mode:
+        # The ordinary sample source includes fictitious names and service rows. For PDF uploads,
+        # give Apertus only a numeric source plus the relevant public rule in the caller's language.
+        source_ids = ["law-kvg-art-64", "law-kvv-art-93-103-104", _CORE.get(lang, _CORE["de"]),
+                      "challenge-upload-amounts"]
+        pieces = ()
+    else:
+        source_ids, pieces = select_context(text, lang)
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)

@@ -37,6 +37,18 @@ medical emergencies).
 
 **TODO**
 
+### Synthetic PDF path (CSS-57)
+
+The caller selects one of the two synthetic PDFs and asks a question, or
+uses the default question to explain and recalculate it. The widget sends bounded
+JSON to `/api/bill/answer`. The server checks the synthetic header and expected
+layout, extracts text with `pypdf` in memory and reads only labelled totals. The
+calculator converts the annual totals after this bill to the balances before it,
+recalculates the split and checks the printed totals. Apertus routes the safe
+numeric question and writes the answer from the calculator result, law source and
+numeric sample source. The usual output checks and source display apply. An unknown
+PDF is rejected before parsing or any model call; no PDF text or question is logged.
+
 ## 6.2 Recommendation request — "Which deductible should I choose?"
 
 > How the system recognises the request as out of scope and still returns

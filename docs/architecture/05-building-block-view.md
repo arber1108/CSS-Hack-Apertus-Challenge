@@ -21,6 +21,7 @@
 | Source list | Turns the source IDs an answer cites into title + link for the UI (CSS-37, G3); unknown IDs are dropped | `cite(ids) -> [{id, title, url, retrieved_at}]` | `src/sources.py` |
 | Post-checks (L4) | Twelve machine checks C-xx on every draft; regenerate once, then fixed template (CSS-44) | `check_answer(answer, retrieved_sources, calculator_output, transcript)`, `answer_with_fallback(generate, ...)` | `src/guardrails.py`, eval `src/guardrail_eval.py` |
 | Answer pipeline (Stage 2) | One text turn end to end: medical, personal data, recommendation and out-of-scope pre-checks, router, calculator inputs (8B, JSON), answer call (70B, top search pieces from `src/retrieval/`, full context as fallback, AD11), certainty gate, post-checks | `respond(text, language, history) -> {answer, calculator_output, ...}`, HTTP `POST /api/answer {text, lang, history}` (history: last 5 exchanges from the browser, AD8) | `src/answer.py`, `src/prompts/answer.md`, `src/api/main.py` |
+| Synthetic PDF reader (CSS-57) | SHA-256 allowlist, text extraction, labelled numeric fields and reconciliation of statement totals; no PDF persistence | `read_sample_bill(bytes) -> SampleBill`; `POST /api/bill/answer` JSON (base64 PDF, question, language) | `src/sample_bill.py`, `src/calculator.py`, `src/api/main.py` |
 | **TODO** | | | `src/...` |
 
 ## 5.2 Level 2

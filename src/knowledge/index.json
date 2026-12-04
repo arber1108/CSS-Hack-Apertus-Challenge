@@ -105,6 +105,17 @@
     "chars": "3201"
   },
   {
+    "id": "challenge-upload-amounts",
+    "title": "Synthetische CSS-Musterabrechnungen: Beträge",
+    "url": "data/synthetic_leistungsabrechnung.pdf, data/synthetic_leistungsabrechnung_v2.pdf",
+    "lang": "de",
+    "topic": "Beträge der zwei synthetischen Upload-Muster",
+    "retrieved_at": "2026-12-04",
+    "format": "manual",
+    "note": "Only numeric totals from the two challenge samples; no names, identifiers, addresses or service rows.",
+    "file": "challenge-upload-amounts.md"
+  },
+  {
     "id": "challenge-sample-bills",
     "title": "Synthetische Leistungsabrechnungen der CSS-Challenge (Beispiel 1: Anna, Franchise 500; Beispiel 2: Lea, Franchise 2'500)",
     "url": "data/synthetic_leistungsabrechnung.pdf, data/synthetic_leistungsabrechnung_v2.pdf",

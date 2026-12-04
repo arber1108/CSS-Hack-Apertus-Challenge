@@ -194,6 +194,7 @@ dependencies = [
     { name = "mlx-whisper", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pypdf" },
     { name = "python-dotenv" },
     { name = "python-multipart" },
     { name = "uvicorn", extra = ["standard"] },
@@ -203,7 +204,6 @@ dependencies = [
 dev = [
     { name = "jiwer" },
     { name = "psutil" },
-    { name = "pypdf" },
     { name = "pytest" },
     { name = "trafilatura" },
 ]
@@ -219,6 +219,7 @@ requires-dist = [
     { name = "huggingface-hub", specifier = ">=0.24" },
     { name = "mlx-whisper", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.4.3" },
     { name = "numpy", specifier = ">=1.26" },
+    { name = "pypdf", specifier = ">=4" },
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
@@ -228,7 +229,6 @@ requires-dist = [
 dev = [
     { name = "jiwer", specifier = ">=3.0" },
     { name = "psutil", specifier = ">=5.9" },
-    { name = "pypdf", specifier = ">=4" },
     { name = "pytest", specifier = ">=8" },
     { name = "trafilatura", specifier = ">=1.9" },
 ]

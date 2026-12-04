@@ -69,6 +69,22 @@ describe('Voicebot', () => {
     expect(root().querySelectorAll('.suggestion').length).toBe(0);
   });
 
+  it('attaches a sample PDF and sends the default explanation question', async () => {
+    const { fixture, backend, root } = await setup();
+    const input = root().querySelector<HTMLInputElement>('input[accept="application/pdf,.pdf"]')!;
+    const file = new File(['%PDF-demo'], 'synthetic_leistungsabrechnung.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(root().querySelector('.selected-pdf')?.textContent).toContain(file.name);
+    root().querySelector<HTMLButtonElement>('.input-row .send')!.click();
+    await fixture.whenStable();
+    expect(backend.calls).toEqual([{
+      kind: 'bill', pdf: file, text: 'Wie ist diese Musterabrechnung aufgeteilt, und stimmt die Rechnung?',
+    }]);
+    expect(root().querySelector('.user .via')?.textContent).toContain('Muster-PDF');
+  });
+
   it('sends a suggestion as text', async () => {
     const { fixture, backend, root } = await setup();
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();

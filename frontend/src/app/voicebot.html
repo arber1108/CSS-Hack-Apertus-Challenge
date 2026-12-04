@@ -88,14 +88,14 @@
       @if (m.from === 'user') {
         <div class="row user">
           <div class="bubble">
-            @if (m.via === 'voice' || m.via === 'file') {
+            @if (m.via === 'voice' || m.via === 'file' || m.via === 'bill') {
               <span class="via">
                 @if (m.via === 'voice') {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
                   {{ t().voiceMessage }}
                 } @else {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
-                  {{ t().audioFile }}
+                  {{ m.via === 'bill' ? t().samplePdf : t().audioFile }}
                 }
               </span>
             }
@@ -289,11 +289,22 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
           <input type="file" accept="audio/*" (change)="onFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
         </label>
+        <label class="pdf-btn" [attr.aria-label]="t().samplePdf" [title]="t().samplePdf" [class.disabled]="mode() !== 'idle'">
+          PDF
+          <input type="file" accept="application/pdf,.pdf" (change)="onBillFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
+        </label>
         <button type="submit" class="icon-btn send" [attr.aria-label]="t().send" [title]="t().send"
-                [disabled]="!draft().trim() || mode() !== 'idle'">
+                [disabled]="(!draft().trim() && !selectedBill()) || mode() !== 'idle'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" /></svg>
         </button>
       </form>
+      @if (selectedBill(); as bill) {
+        <div class="selected-pdf" role="status">
+          <span>{{ t().samplePdf }}: {{ bill.name }}</span>
+          <button type="button" (click)="selectedBill.set(null)" [attr.aria-label]="t().removePdf">×</button>
+        </div>
+      }
+      <p class="pdf-hint">{{ t().sampleOnly }}</p>
       <p class="disclaimer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
         {{ t().disclaimer }}

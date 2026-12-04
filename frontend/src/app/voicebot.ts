@@ -24,7 +24,7 @@ export interface ChatMessage {
   from: 'user' | 'bot';
   text: string;
   /** How the user sent it; shown as a small label on the bubble. */
-  via?: 'voice' | 'file' | 'text';
+  via?: 'voice' | 'file' | 'bill' | 'text';
   pending?: boolean;
   reply?: BotReply;
 }
@@ -64,6 +64,7 @@ export class Voicebot implements OnDestroy {
   protected readonly messages = signal<ChatMessage[]>([]);
   protected readonly mode = signal<Mode>('idle');
   protected readonly draft = signal('');
+  protected readonly selectedBill = signal<File | null>(null);
   protected readonly canRecord = Recorder.supported();
   /**
    * Consent banner (CSS-38): shown every time the widget opens, nothing can be sent before
@@ -167,11 +168,28 @@ export class Voicebot implements OnDestroy {
     await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file');
   }
 
+  protected onBillFile(event: Event): void {
+    const el = event.target as HTMLInputElement;
+    const file = el.files?.[0];
+    el.value = '';
+    if (!file || this.mode() !== 'idle' || !this.consented()) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.size > 100_000) {
+      const message = file.size > 100_000 ? this.t().sampleTooLarge : this.t().sampleOnly;
+      this.push({ from: 'bot', text: message, reply: { text: message, error: true } });
+      return;
+    }
+    this.selectedBill.set(file);
+    queueMicrotask(() => this.textInput()?.nativeElement.focus());
+  }
+
   protected async submitText(text = this.draft()): Promise<void> {
-    const q = text.trim();
+    const bill = this.selectedBill();
+    const q = text.trim() || (bill ? this.t().sampleDefaultQuestion : '');
     if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
-    await this.send({ kind: 'text', text: q }, q, 'text');
+    this.selectedBill.set(null);
+    if (bill) await this.send({ kind: 'bill', pdf: bill, text: q }, `${bill.name} · ${q}`, 'bill');
+    else await this.send({ kind: 'text', text: q }, q, 'text');
   }
 
   /** Option rows under a handover or medical answer (Figma screen 7): contacts only, no live handover. */
@@ -218,6 +236,7 @@ export class Voicebot implements OnDestroy {
 
   protected reset(): void {
     this.messages.set([]);
+    this.selectedBill.set(null);
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */

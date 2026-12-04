@@ -14,6 +14,9 @@ export class SttChatBackend implements ChatBackend {
     if (input.kind === 'text') {
       return { text: t.textNotYet };
     }
+    if (input.kind === 'bill') {
+      return { text: t.sampleOnly, error: true };
+    }
     const form = new FormData();
     form.append('audio', input.audio, input.filename);
     let res: Response;

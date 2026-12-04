@@ -23,6 +23,7 @@
 | R7 | Hands over to a human advisor when it cannot answer reliably | Challenge, "Context and Background" | planned: M6, M7 · case 10 |
 | R8 | Gives no individual legal, medical or insurance advice | Challenge, "Ethical Guidelines" | planned: M5 · case 7 |
 | R9 | *Bonus:* answers in the caller's own dialect (Valais German in, Valais German out; not Bernese, not standard German) | CSS clarification, 4 Dec 2026 ("Max Pro") | planned: E1 · dialect cases 1, 2, 5–10 |
+| R10 | Explain and independently recalculate one of the two synthetic ambulatory sample statements from a PDF | CSS-57, synthetic `data/` PDFs | implemented as demo only; real bills and scans remain outside scope |
 
 Status column: M = must-have, E = extra, as defined in [scope.md](../scope.md); case numbers refer to
 [data_description.md](../../data/data_description.md). Scope for the hackathon (must-haves M1 to M8, extras, out of scope) and the mapping to the

@@ -70,7 +70,10 @@ conversation**.
 - Logs: one line per turn with route, router label and confidence, triggered rules, check
   results, cited source IDs and latency (`turn_log()` in `src/api/main.py`, tested in
   `tests/test_api.py`). No transcript, no answer text; errors log only their type.
-- The summary to take along is shown on screen only. No uploads for now (CSS-38).
+- The summary to take along is shown on screen only. CSS-57 is a demo for the two
+  synthetic challenge PDFs. The server checks their synthetic header and layout,
+  parses them in memory and logs no file content.
+  Real bills and other uploads remain prohibited (AD12).
 - Everything sent leaves the machine only to Apertus on the Keera Gateway (Switzerland).
 
 ## 8.5 Multilingualism and dialect
@@ -93,6 +96,9 @@ conversation**.
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` (dense embeddings, 1024 dim) | runtime, embeddings for the hybrid search (CSS-50, `src/retrieval/`); open weights, no external API | MIT | local, `sentence-transformers` on CPU/GPU in our own process |
 | **TODO** | | | | |
+
+`pypdf` in CSS-57 is a deterministic text extraction library, not a model. No OCR
+model is used in this version because the two allowed PDFs contain selectable text.
 
 ## 8.7 Configuration
 

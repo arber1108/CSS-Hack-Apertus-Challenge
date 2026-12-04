@@ -149,6 +149,32 @@ def calculate(
     )
 
 
+def reconcile_statement(
+    *, bill: Decimal, deductible: Decimal, deductible_part: Decimal, copay_part: Decimal,
+    insured_pays: Decimal, insurer_pays: Decimal, annual_deductible_after: Decimal,
+    annual_copay_after: Decimal,
+) -> tuple[CostSplit, Decimal, Decimal]:
+    """Check a statement against the calculator and recover the balances before this bill.
+
+    A statement's annual balances are *after* the bill, while calculate() needs the
+    balances *before* it. All subtraction and comparison of amounts stays here.
+    """
+    prior_deductible = _money(annual_deductible_after, "Jahresfranchise") - _money(
+        deductible_part, "Franchiseanteil dieser Rechnung"
+    )
+    prior_copay = _money(annual_copay_after, "Jahresselbstbehalt") - _money(
+        copay_part, "Selbstbehalt dieser Rechnung"
+    )
+    if prior_deductible < 0 or prior_copay < 0:
+        raise ValueError("Die Jahreswerte passen nicht zu dieser Abrechnung")
+    result = calculate(bill, deductible, prior_deductible, prior_copay)
+    expected = (deductible_part, copay_part, insured_pays, insurer_pays)
+    actual = (result.deductible_part, result.copay_part, result.insured_pays, result.insurer_pays)
+    if actual != expected:
+        raise ValueError("Die Beträge der Abrechnung passen nicht zur einfachen Kostenbeteiligung")
+    return result, prior_deductible, prior_copay
+
+
 # Function definition for Apertus tool calling (OpenAI-compatible "tools" format).
 CALCULATOR_TOOL: dict = {
     "type": "function",

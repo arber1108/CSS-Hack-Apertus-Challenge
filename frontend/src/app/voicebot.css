@@ -160,6 +160,13 @@ span.chip-source { color: var(--vb-muted); }
 .input-row { width: 100%; display: flex; align-items: center; gap: 2px; background: var(--vb-surface); border: 1px solid var(--vb-line); border-radius: 12px; padding: 0 2px 0 12px; }
 .input-row input[type='text'] { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: inherit; height: 44px; outline: none; }
 .input-row:focus-within { border-color: var(--vb-primary); }
+.pdf-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; border-radius: 8px; color: var(--vb-primary); font-size: 11px; font-weight: 700; cursor: pointer; }
+.pdf-btn:hover { background: var(--vb-bg); }
+.pdf-btn.disabled { opacity: .5; cursor: default; }
+.selected-pdf { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; padding: 5px 9px; border-radius: 8px; background: var(--vb-bg); color: var(--vb-primary); font-size: 12px; }
+.selected-pdf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selected-pdf button { border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; }
+.pdf-hint { margin: 0; color: var(--vb-muted); font-size: 11px; text-align: center; }
 .disclaimer { margin: 0; display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 11px; color: var(--vb-muted); }
 .disclaimer svg { width: 14px; height: 14px; }
 

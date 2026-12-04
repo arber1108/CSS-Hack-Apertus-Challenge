@@ -17,6 +17,20 @@
 | AD9 | Fact check (CSS-35): a second Apertus call checks each generated answer against its cited sources, **only in the eval, not live** (Piri, 4 Dec); `src/fact_check.py` wraps the pipeline and applies the verdict like the live certainty gate would | accepted | 2026-12-04 | Demo latency unchanged. Measured: 70B judge +1.6 s mean, 0 flagged; 8B judge +0.4 s, 2 false positives; recommendation: keep it eval only (70B if ever live) |
 | AD10 | Data storage (CSS-30): the server stores **no personal data and no conversation**. The chat lives only in the browser; logs keep route, check results and latency per turn, nothing the caller said | accepted | 2026-12-04 | Nothing to secure, retain or delete on the server; no transcripts for debugging or quality review of real calls; eval runs use the test sets instead |
 | AD11 | Retrieval by default (CSS-51/53): a hybrid search (BM25 + bge-m3, `src/retrieval/`) passes the top 5 pieces plus the always-sources and the main page of the caller's language into the answer prompt; `RETRIEVAL=off`, a missing index or no hit falls back to the full context | accepted | 2026-12-04 | Shorter 70B prompt; text set 73/80 instead of 68/80, T1–T10 still 10/10 (`docs/eval.md`); needs the `search` group and a built index, else it silently uses the full context |
+| AD12 | CSS-57 demonstrates the two synthetic sample PDFs; synthetic header and layout check in the API, in-memory text extraction, calculator reconciliation, numeric-only Apertus context | accepted for demo | 2026-12-04 | Demonstrates upload without changing the prohibition on real personal bills; scans and other layouts require a later privacy and product decision |
+
+## AD12 — Synthetic PDF demo only
+
+The user chose to begin with the two challenge PDFs, while keeping photos and
+other bills for later. A general upload endpoint would conflict with G6 and AD10.
+The UI states that only the two samples may be selected, and the API requires
+their synthetic header and layout. The endpoint reads
+bounded JSON into memory rather than using multipart spooling. `pypdf` reads the
+text; the Python calculator reconciles printed totals and the annual balance.
+Apertus remains the router and answer model, but it sees only labelled amounts,
+the question, calculator output and sources. The detailed sample source is replaced
+by a numeric-only source on this path. The code and HTTP contract are in
+[file-upload.md](../file-upload.md). Real bill support requires a separate decision.
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
