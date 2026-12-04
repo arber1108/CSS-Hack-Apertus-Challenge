@@ -81,7 +81,13 @@ The submission must:
 
 ### Run the backend (speech to text)
 
-Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and ffmpeg. From the repo root:
+Needs [uv](https://docs.astral.sh/uv/) and ffmpeg (uv installs Python 3.12 itself if missing):
+
+- macOS: `brew install uv ffmpeg`
+- Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh` and `sudo apt install ffmpeg`
+- Windows: `winget install astral-sh.uv Gyan.FFmpeg`
+
+Then, from the repo root:
 
 ```bash
 uv sync
@@ -91,8 +97,28 @@ uv run uvicorn src.api.main:app --port 8000
 Open http://localhost:8000 for the record page (click to record, or upload an audio file).
 `GET /health` shows the active speech model, `POST /api/stt` returns the transcript JSON.
 
-- The speech model (`gcoli/whisper-large-v3-swiss-german-mit`, MIT) downloads on the first start.
-  To use a local copy: `STT_MODEL=/path/to/model uv run uvicorn src.api.main:app --port 8000`.
+- The speech model downloads into the Hugging Face cache on the first start, and the server
+  is ready once it is loaded. Which copy depends on the laptop:
+  - Apple Silicon: `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (1.6 GB)
+  - Intel Mac, Windows, Linux: `ct2/` folder of `gcoli/whisper-large-v3-swiss-german-mit` (3.1 GB)
+- If the download stalls (it did on the hackathon wifi), fetch the files with curl and point
+  `STT_MODEL` at the folder:
+
+  ```bash
+  mkdir -p ~/models/whisper-sg-mit-mlx-q8 && cd ~/models/whisper-sg-mit-mlx-q8
+  for f in config.json weights.safetensors; do
+    curl -LO https://huggingface.co/gcoli/whisper-large-v3-swiss-german-mit-mlx-q8/resolve/main/$f
+  done
+  cd -
+  echo "STT_MODEL=~/models/whisper-sg-mit-mlx-q8" >> .env
+  uv run uvicorn src.api.main:app --port 8000
+  ```
+
+  `.env` is git-ignored; the backend reads it on start (see `.env.example`).
+
+  On other laptops the same with `gcoli/whisper-large-v3-swiss-german-mit` and the files
+  `ct2/config.json ct2/model.bin ct2/preprocessor_config.json ct2/tokenizer.json ct2/vocabulary.json`
+  into `~/models/whisper-sg-mit/ct2/`, then `STT_MODEL=~/models/whisper-sg-mit` in `.env`.
   All settings: `src/stt/config.py`.
 - Apple Silicon runs it on the GPU with MLX (about 2 s per question). Other machines use
   faster-whisper; on CPU that takes about 15 s, so use an NVIDIA GPU for live use.
