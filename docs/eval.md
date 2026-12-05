@@ -69,6 +69,9 @@ or own label disagrees with CSS, CSS wins.
 Extra test audio (own recordings, ElevenLabs-synthetic, augmented) goes in a second table with
 a `source` column (official / own / synthetic), so the results stay separable.
 
+Which voice-in, text-out tests exist, what they check, what is missing and where each runs (CI, Mac,
+gateway): [voice-tests.md](voice-tests.md) (CSS-80).
+
 ## Metrics per run
 
 Scored with the same criteria as CSS, so the report shows the jury its own yardstick.
