@@ -143,6 +143,49 @@ describe('SplitBar interactive (CSS-87)', () => {
   });
 });
 
+/** CSS-87 «several bills in a year»: bill 1'000, Franchise 500, 400 Franchise and 100 Selbstbehalt paid before. */
+const EARLIER: SplitChart = {
+  type: 'split', rechnung: 1000, franchise: 100, selbstbehalt: 90, versicherung: 810, selbst_bezahlt: 190,
+  franchise_gewaehlt: 500, franchise_offen: 0, selbstbehalt_offen: 510, max_selbstbehalt: 700, kind: false,
+  satz: 0.1, franchise_offen_vorher: 100, selbstbehalt_offen_vorher: 600,
+  franchise_bisher: 400, selbstbehalt_bisher: 100, jahr_bisher: 500, jahr_rechnung: 190, max_selbst_bezahlt: 1200, jahr_offen: 510,
+};
+
+describe('SplitBar with earlier bills (CSS-87)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ imports: [SplitBar] }));
+
+  async function bar(chart: SplitChart) {
+    const f = TestBed.createComponent(SplitBar);
+    f.componentRef.setInput('chart', chart);
+    await f.whenStable();
+    return f;
+  }
+
+  it('shows the year bar under the bill only when earlier bills were named', async () => {
+    const plain = (await bar(SPLIT)).nativeElement as HTMLElement;
+    expect(plain.querySelector('css-vb-year-bar')).toBeNull();
+    const el = (await bar(EARLIER)).nativeElement as HTMLElement;
+    const year = el.querySelector('css-vb-year-bar')!;
+    expect(year).not.toBeNull();
+    expect(year.textContent).toContain('CHF 500');   // before this bill
+    expect(year.textContent).toContain('CHF 190');   // this bill
+    expect(year.textContent).toContain('CHF 510');   // still open up to the maximum
+    expect(year.textContent).toContain('CHF 1’200'); // annual maximum
+  });
+
+  it('follows the bill slider: a bigger bill leaves less open this year', async () => {
+    const f = await bar(EARLIER);
+    const el = f.nativeElement as HTMLElement;
+    const range = el.querySelector<HTMLInputElement>('input.bill')!;
+    range.value = '2000';
+    range.dispatchEvent(new Event('input'));
+    await f.whenStable();
+    const year = el.querySelector('css-vb-year-bar')!;
+    expect(year.textContent).toContain('CHF 290'); // Franchise 100 + Selbstbehalt 190
+    expect(year.textContent).toContain('CHF 410'); // 1'200 - 500 - 290
+  });
+});
+
 describe('toAnswerReply: chart (CSS-82)', () => {
   it('passes the chart on, null when the answer has none', () => {
     expect(toAnswerReply({ route: 'calculate', answer_text: 'x', chart: SPLIT }).chart).toEqual(SPLIT);

@@ -330,7 +330,10 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   Franchise only, never two side by side (G1, no comparison or suggestion). No chart for clarify,
   decline, handover, medical, out of scope, smalltalk or noise. Checked in `tests/test_chart.py` and,
   per eval case, by `chart_failures` in `src/answer_eval.py` (type by route, numbers equal the
-  calculator and the table, one Franchise).
+  calculator and the table, one Franchise). CSS-87: the age-group chart shows children and adults with
+  their ordinary Franchise each (300 / 0, set by law, not chosen), never the caller's own or a selectable one,
+  so it compares age groups, not Franchises; the year bar «how much at most» is left out for models, 40 %
+  medicines, the hospital contribution and families, and when the question states its own amount.
 
 ### G5 State assumptions and uncertainty
 
