@@ -44,7 +44,7 @@ screen and in the history. If TTS is off or fails, the widget stays silent and t
 
 | What | Result | Run |
 | --- | --- | --- |
-| Speech to text, 10 CSS audios (V1) | key terms, amounts and the personal-data request kept in all 10; one negation lost (case 1); 1.3 to 1.7 s per question on an M2 Pro (MLX) | [CSS-9](docs/stt/css-9-whisper-swiss-german.md) |
+| Speech to text, 10 CSS audios (V1) | key terms, amounts and the personal-data request kept in all 10; one negation lost (case 1); 1.3 to 1.7 s per question on an M2 Pro (MLX) | [CSS-9](stt/css-9-whisper-swiss-german.md) |
 | End to end, T1 to T10 (text input) | **10/10** right behaviour and all automatic checks; T7 (Valais German) was answered largely in Standard German | quality run 3, 5 Dec, `6dd6312` |
 | End to end from audio (Whisper → answer), T1 to T10 + 5 ElevenLabs files | **15/15** right behaviour; mean word error rate 0.04 (CSS audios), 0.00 (synthetic) | quality run 3 |
 | Spoken answers, round trip Qwen3-TTS → our STT on 21 answers (DE/FR/IT) | every amount heard back in 20/21; first audio 0.33 s median, 0.63 s max (M2 Pro) | eval.md, CSS-70 |
@@ -52,11 +52,9 @@ screen and in the history. If TTS is off or fails, the widget stays silent and t
 | Router, 64 held-out examples | 96.9 % (8B and 70B); 72/72 on the synthetic set with the input rules | router-evaluation.md |
 | Guardrails, T1–T10 + A1–A53 | **62/63** cases pass; A4 hands over instead of the expected behaviour (G1, G13) | quality run 3 |
 | Quality run, whole suite (CSS-123) | 8/8 steps exit 0; CSS gate passed; 2'468 tests; smoke test 60/60; source links 43/43; retrieval check (expected source in top 5) 54/77 | quality run 3 |
-| Edge cases, 275 synthetic (14 categories; labels by an AI agent, not reviewed by a person) | 80 % automatic, **78 % after manual reading** (214/275); behaviour right 85 %; latency median 4.9 s, p95 10.3 s | [edge-case-eval.md](docs/edge-case-eval.md), `4b2b1c0` |
+| Edge cases, 275 synthetic (14 categories; labels by an AI agent, not reviewed by a person) | 80 % automatic, **78 % after manual reading** (214/275); behaviour right 85 %; latency median 4.9 s, p95 10.3 s | [edge-case-eval.md](edge-case-eval.md), `4b2b1c0` |
 | Edge cases after fixes (only these categories run again) | emergency **18/20** (before 15/20), personal data **14/15** (12), injection **14/16** (12), calculation limits **32/40** (30) | edge-case-eval.md, after fix |
 | Latency | router median 0.1 s; full answer turn median 10.2 s, p95 18.9 s over 147 cases in quality run 3 (edge-case run: 4.9 / 10.3 s), dominated by the 70B on the shared gateway | quality run 3, edge-case-eval.md |
-
-`TODO: V1 to V6 filled in per case for the audio run, before submission.`
 
 ## E. Limitations (report §10, arc42 §11)
 
