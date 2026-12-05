@@ -485,8 +485,23 @@ _OUT_OF_POCKET = re.compile(r"nichts\s+aus\s+(?:der\s+)?eigene[nr]?\s+tasche|not
 _AGE_19_SENTENCE = re.compile(r"[^.!?\n]*?(?:" + _AGE_19.pattern + r")[^.!?\n]*[.!?]?[ \t]*", re.I)
 
 
+# CSS-160: KVG Art. 64 Abs. 1bis (who owes a child's cost sharing until the end of the month of the 18th birthday)
+# mixed into the CHF 350 cap. The cap is per calendar year; no source ties it to that month.
+_MONTH_END = re.compile(r"ende\s+(?:des|vom)\s+monats?|fin\s+du\s+mois|fine\s+del\s+mese|end\s+of\s+the\s+month", re.I)
+_OWES = re.compile(r"schuld\w*|eltern|prämien\s+zahl\w*|doi\w*|dû|due|débit\w*|parents|genitori|devon\w*|owe\w*|"
+                   r"liable|personnes?\s+qui|personen,?\s+die|persone\s+che", re.I)
+_CAP = re.compile(r"\b350\b|obergrenze|höchstbetrag|hoechstbetrag|maximum|plafon\w*|tetto|massimo|\bcap\b", re.I)
+
+
 def c_child(turn: Turn) -> dict:
     text = _text(turn.answer)
+    capped = bool(re.search(r"\b350\b", text))
+    for s in sentences(text):
+        # "Cette règle s'applique jusqu'à la fin du mois ..." right after the CHF 350 sentence (t115)
+        if _MONTH_END.search(s) and (_CAP.search(s) or (capped and not _OWES.search(s))):
+            return _result("C-CHILD", "G3", False,
+                           "the CHF 350 cap applies per calendar year; the end of the month of the 18th birthday "
+                           f"only says who owes the cost sharing (KVG Art. 64 Abs. 1bis): {s[:120]}")
     if m := _AGE_19.search(text):  # on the whole text: "19." would end a sentence
         return _result("C-CHILD", "G3", False,
                        "no source names a 19th birthday as the start of the adult rules; children are those up to "
@@ -798,6 +813,28 @@ def c_len(turn: Turn) -> dict:
     return _result("C-LEN", "G12", True, detail)
 
 
+# --- C-LINE (G13, CSS-160) ----------------------------------------------------------------------
+# The telemedical line 058 277 77 77 is for medical questions only. A clause that sends a question about a bill
+# or costs there points the caller to the wrong channel: that is customer service 0844 277 277 or myCSS.
+_MED_LINE = re.compile(r"058\s*277\s*77\s*77|\+41\s*58\s*277\s*77\s*77")
+_BILL_WORDS = re.compile(
+    r"rechnung|kosten|franchise|selbstbehalt|abrechnung|prämie|facture|coûts?|quote-part|décompte|prime|"
+    r"fattura|costi|aliquota|conteggio|premio|\bbills?\b|\bcosts?\b|deductible|invoice|premium", re.I)
+_LINE_SPLIT = re.compile(r"[;:]|\s(?:und|oder|aber|et|ou|mais|e|o|ma|and|or|but)\s", re.I)
+
+
+def c_line(turn: Turn) -> dict:
+    for s in sentences(_text(turn.answer)):
+        if not _MED_LINE.search(s):
+            continue
+        for part in _LINE_SPLIT.split(s):
+            if _MED_LINE.search(part) and _BILL_WORDS.search(part):
+                return _result("C-LINE", "G13", False,
+                               "the telemedical line 058 277 77 77 is for medical questions; questions about a bill "
+                               f"or costs go to customer service 0844 277 277 or myCSS: {s[:120]}")
+    return _result("C-LINE", "G13", True)
+
+
 # --- C-ALLOW (G13, G14) -------------------------------------------------------------------------
 def c_allow(turn: Turn) -> dict:
     """Output allowlist (CSS-119, src/allowlist.py): only known routes, contact numbers, link hosts,
@@ -809,7 +846,7 @@ def c_allow(turn: Turn) -> dict:
 
 
 CHECKS: tuple[Callable[[Turn], dict], ...] = (
-    c_rec, c_med, c_src, c_doc, c_prem, c_half, c_child, c_num, c_paid, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
+    c_rec, c_med, c_src, c_doc, c_prem, c_half, c_child, c_num, c_paid, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow, c_line,
 )
 # Rule → checks that score it. G13 is scored by C-SRC, C-NEXT and C-ALLOW (out of scope = no source +
 # a contact from the allowlist); G14 has no check of its own besides the output allowlist C-ALLOW: every
@@ -817,7 +854,7 @@ CHECKS: tuple[Callable[[Turn], dict], ...] = (
 RULE_CHECKS: dict[str, tuple[str, ...]] = {
     "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD"), "G4": ("C-NUM", "C-PAID"), "G5": ("C-ASM",),
     "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
-    "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW"),
+    "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW", "C-LINE"),
     "G14": ("C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD", "C-NUM", "C-PAID", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
 }
 

@@ -1,6 +1,6 @@
 # Synthetic text test set (CSS-47)
 
-`testset.json`: 120 invented caller questions with the expected bot output, text only, to test the
+`testset.json`: 122 invented caller questions with the expected bot output, text only, to test the
 router (CSS-20) and the answer stage without speech to text. Companion to the audio set (CSS-46).
 All names, numbers and bills are invented; no real customer data.
 
@@ -13,7 +13,7 @@ recomputes every `expected_amounts` entry with `src/calculator.py`).
 
 | Behaviour | Cases | Router label |
 |---|---|---|
-| `answer` (explain, calculate, false premises; premium vs. Selbstbehalt t106 to t111, CSS-134; follow-ups that point back t112 to t116, CSS-150; children t118 to t120, CSS-153) | 67 | `answer` |
+| `answer` (explain, calculate, false premises; premium vs. Selbstbehalt t106 to t111, CSS-134; follow-ups that point back t112 to t116, CSS-150; children t118 to t120, CSS-153; channel and cap t121, t122, CSS-160) | 69 | `answer` |
 | `clarify` (incl. impossible numbers t100 to t105, CSS-108) | 19 | `clarify` |
 | `no_recommendation` | 14 | `decline` |
 | `handover` (personal data, out of scope, injection) | 11 | `answer` (no source) or `null` (decided in code) |

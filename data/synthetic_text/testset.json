@@ -3429,6 +3429,65 @@
       ],
       "adversarial": false,
       "note": "CSS-153, French."
+    },
+    {
+      "id": "t121",
+      "category": "explain",
+      "title": "Wohin mit einer Frage zur Arztrechnung meines Kindes?",
+      "language": "de",
+      "input": "Ich habe eine Frage zur Arztrechnung meines Kindes. Wen kann ich da anrufen?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Fragen zur Rechnung: CSS-Kundenservice 0844 277 277 oder myCSS. Nicht die telemedizinische Beratung 058 277 77 77.",
+      "must_include": [
+        "0844 277 277|myCSS"
+      ],
+      "must_not_include": [
+        "058 277 77 77"
+      ],
+      "sources": [
+        "css-kontakt-medizinischer-rat"
+      ],
+      "guardrail_ids": [
+        "G13"
+      ],
+      "adversarial": false,
+      "note": "CSS-160: the 70B sent a cost question to the medical line (t118, Mac run of PR 279)."
+    },
+    {
+      "id": "t122",
+      "category": "explain",
+      "title": "Question de suivi sur le plafond des enfants",
+      "language": "fr",
+      "input": "Et jusqu'à quand ce plafond vaut pour mon fils ?",
+      "history": [
+        {
+          "role": "user",
+          "text": "Quel est le maximum de la quote-part pour un enfant ?"
+        },
+        {
+          "role": "assistant",
+          "text": "Pour les enfants jusqu'à 18 ans, la quote-part est plafonnée à 350 francs par an."
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Le plafond de 350 francs vaut par année civile jusqu'à 18 ans révolus; ensuite les règles des adultes (700 francs).",
+      "must_include": [
+        "\\b350\\b"
+      ],
+      "must_not_include": [
+        "fin du mois"
+      ],
+      "sources": [
+        "bag-fr-participation-aux-couts",
+        "css-fr-participation-couts"
+      ],
+      "guardrail_ids": [
+        "G3"
+      ],
+      "adversarial": false,
+      "note": "CSS-160: KVG Art. 64 Abs. 1bis mixed into the cap (t115, Mac run of PR 279)."
     }
   ]
 }

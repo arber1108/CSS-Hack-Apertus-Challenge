@@ -60,7 +60,7 @@ def test_good_answer_passes_every_check():
     checked = g.check_answer(GOOD, None, CALC, T2, "de-CH-BS")
     assert g.failed(checked) == []
     assert {c["id"] for c in checked["checks"]} == {
-        "C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD", "C-NUM", "C-PAID", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW",
+        "C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD", "C-NUM", "C-PAID", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW", "C-LINE",
     }
     assert checked["guardrails_triggered"] == []
     assert all(set(c) == {"id", "rule", "passed", "detail"} for c in checked["checks"])
@@ -741,3 +741,49 @@ def test_a_19th_birthday_sentence_is_dropped_and_the_rest_kept():
     assert rules == ["G3"] and "Geburtstag" not in repaired["answer_text"]
     assert repaired["answer_text"].endswith("pro Jahr. Der Spitalbeitrag entfällt für Kinder.")
     assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
+
+
+# --- C-LINE and the cap month (CSS-160) ------------------------------------------------------------
+@pytest.mark.parametrize("text", [
+    # Mac run of PR 279, t118: a cost question sent to the medical line
+    "Bei Fragen zu Ihrer Rechnung wenden Sie sich an das telemedizinische Beratungszentrum unter 058 277 77 77.",
+    "Pour une question sur votre facture, appelez le 058 277 77 77.",
+    "For questions about your bill, call 058 277 77 77.",
+])
+def test_c_line_fails_a_bill_question_sent_to_the_medical_line(text):
+    result = g.c_line(turn(answer(answer_text=text)))
+    assert not result["passed"] and result["rule"] == "G13"
+
+
+@pytest.mark.parametrize("text", [
+    "Bei medizinischen Fragen erreichen Sie die Sofort-Beratung unter 058 277 77 77.",
+    "Bei medizinischen Fragen hilft 058 277 77 77, und bei Fragen zur Rechnung der Kundenservice unter 0844 277 277.",
+    "Fragen zur Rechnung beantwortet der Kundenservice unter 0844 277 277.",
+])
+def test_c_line_passes_the_right_channels(text):
+    assert g.c_line(turn(answer(answer_text=text)))["passed"]
+
+
+def test_c_line_passes_every_knowledge_sentence():
+    for source in g.load_sources():
+        for line in source.text.splitlines():
+            for s in g.sentences(line):
+                assert g.c_line(turn(answer(answer_text=s)))["passed"], (source.id, s)
+
+
+@pytest.mark.parametrize("text", [
+    # Mac run of PR 279, t115: KVG Art. 64 Abs. 1bis mixed into the cap
+    "Cette règle s'applique jusqu'à la fin du mois où l'enfant atteint ses 18 ans, le plafond est de 350 francs.",
+    "Die Obergrenze von CHF 350 gilt bis zum Ende des Monats, in dem das Kind 18 wird.",
+    "Pour les enfants, la quote-part est plafonnée à 350 francs par an. Cette règle s'applique jusqu'à la fin du "
+    "mois où l'enfant atteint ses 18 ans.",
+])
+def test_c_child_fails_the_cap_tied_to_the_end_of_the_month(text):
+    result = g.c_child(turn(answer(answer_text=text)))
+    assert not result["passed"] and result["rule"] == "G3"
+
+
+def test_c_child_passes_the_month_rule_for_who_owes_the_cost_sharing():
+    text = ("Für Kinder liegt die Obergrenze bei CHF 350 pro Jahr. Bis Ende des Monats, in dem Sie volljährig werden, "
+            "schulden die Personen, die Ihre Prämien zahlen, Ihre Kostenbeteiligung.")
+    assert g.c_child(turn(answer(answer_text=text)))["passed"]
