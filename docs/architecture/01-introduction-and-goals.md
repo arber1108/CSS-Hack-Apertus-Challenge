@@ -26,7 +26,7 @@ behaviours: `answer`, `clarify`, `no_recommendation`, `handover` or `medical_ref
 | R7 | Hands over to a human advisor when it cannot answer reliably | Challenge, "Context and Background" | done: M6, M7 · case 10; the bot names the contact and shows a summary to take along, no live transfer (G9) |
 | R8 | Gives no individual legal, medical or insurance advice | Challenge, "Ethical Guidelines" | done: M5 · case 7 |
 | R9 | *Bonus:* answers in the caller's own dialect (Valais German in, Valais German out; not Bernese, not standard German) | CSS clarification, 4 Dec 2026 ("Max Pro") | partly: E1; written Swiss German gets Swiss German replies (CSS-92, CSS-61), spoken Swiss German reaches the answer step as Standard German; experimental switch AD21 · dialect cases 1, 2, 5–10 |
-| R10 | *Extra:* reads the answer aloud (Standard German, French, Italian, English; no dialect voice) | Challenge "voicebot", CSS clarification 4 Dec (text is enough) | done: E4, CSS-70 · round trip on all 10 cases (§10) |
+| R10 | *Extra:* reads the answer aloud (Standard German, French, Italian, English; no dialect voice, so Swiss German answers get a greyed-out "Anhören", CSS-180) | Challenge "voicebot", CSS clarification 4 Dec (text is enough) | done: E4, CSS-70 · round trip on all 10 cases (§10) |
 | R11 | *Extra:* English in, English out (text, fixed replies, labels, voice), citing the German sources | CSS: multilingual bot (CSS-77, 5 Dec) | done: AD17 · text set t074, t081–t086 |
 | R12 | Explain and independently recalculate one of the two synthetic ambulatory sample statements from a PDF | CSS-57, synthetic `data/` PDFs | implemented as demo only; real bills and scans remain outside scope |
 

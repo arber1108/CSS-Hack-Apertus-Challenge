@@ -125,6 +125,11 @@ export interface BotReply {
   speech?: string;
   /** Language the answer is written in (answer JSON `language`), picks the voice. */
   lang?: string;
+  /**
+   * CSS-180: the answer text is Swiss German (answer JSON `dialect: "gsw"`). There is no Swiss German
+   * voice, so "Anhören" is greyed out for this answer and it is not read aloud.
+   */
+  dialect?: 'gsw';
   /** Small technical line under the bubble, e.g. model and latency. */
   meta?: string;
   error?: boolean;

@@ -30,7 +30,7 @@ and hands over to a human when it cannot answer reliably.
    English in, English out (CSS-77, Samuel 5 Dec, arc42 AD17), citing the German sources.
    **Spoken answers** (CSS-70, Samuel 4 Dec): read aloud with the open-weights Qwen3-TTS, in Standard German,
    French, Italian or English (CSS-77); no dialect voice (no open dialect TTS with a usable licence). Text stays the answer;
-   the voice is an add-on that may be off. No ElevenLabs at runtime (only for synthetic test audio).
+   the voice is an add-on that may be off. A Swiss German answer is not read aloud: "Anhören" is greyed out (CSS-180). No ElevenLabs at runtime (only for synthetic test audio).
 10. **The 10 CSS cases in `data/data_description.md` are the ground truth** (Samuel, 4 Dec): never edit
    that file, and every change must keep all 10 correct. `uv run python -m src.testset_router` runs them
    first as a gate and exits with code 1 if one breaks. If a synthetic or own label disagrees with

@@ -41,7 +41,8 @@ Dialekt im Detail (im Code geprüft, `src/answer.py`, `src/dialect.py`): Wer Sch
 Schweizerdeutsch zurück, auch in den festen Antworten (CSS-61, CSS-92). Wer Schweizerdeutsch **spricht**, erreicht den Bot als
 Standarddeutsch-Text (Whisper schreibt Hochdeutsch) und bekommt Standarddeutsch, ausser der optionale Mundart-Modus ist an
 (CSS-133, `ANSWER_DIALECT=gsw` oder Feld `dialect: "gsw"`, standardmässig aus). Nur die **Sprachausgabe** hat keinen Dialekt,
-sondern Standarddeutsch, FR, IT oder EN (kein offenes Dialekt-TTS mit brauchbarer Lizenz, AD12).
+sondern Standarddeutsch, FR, IT oder EN (kein offenes Dialekt-TTS mit brauchbarer Lizenz, AD12). Eine Antwort auf
+Schweizerdeutsch wird deshalb nicht vorgelesen: «Anhören» ist ausgegraut, mit dem Grund als Tooltip (CSS-180).
 
 ## 3. Antwortqualität
 

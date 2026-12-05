@@ -236,6 +236,14 @@ export class Voicebot implements OnDestroy {
     this.playingId.set(null);
   }
 
+  /**
+   * CSS-180: the answer is in Mundart (the server says `dialect: "gsw"`). There is no Swiss German voice,
+   * so its "Anhören" is greyed out and it is not read aloud. Every other answer keeps its voice.
+   */
+  protected noVoice(m: ChatMessage): boolean {
+    return m.reply?.dialect === 'gsw';
+  }
+
   /** "Listen" / "Stop" under an answer: reads that answer aloud, or stops it (CSS-70). */
   protected toggleListen(m: ChatMessage): void {
     if (this.playingId() === m.id) {
@@ -243,7 +251,7 @@ export class Voicebot implements OnDestroy {
       return;
     }
     const speech = m.reply?.speech;
-    if (!speech) return;
+    if (!speech || this.noVoice(m)) return;
     this.stopAudio();
     this.playingId.set(m.id);
     void this.player.play(speech, m.reply?.lang ?? this.activeLang(), this.apiBase()).then(() => {

@@ -14,6 +14,8 @@ export interface AnswerResult {
   not_sure_reasons?: string[];
   clarify_kind?: string | null;
   chart?: ChartData | null;
+  /** CSS-180: "gsw" when the answer text is Swiss German (no voice for it), else null. */
+  dialect?: string | null;
 }
 
 /**
@@ -169,6 +171,7 @@ export function toAnswerReply(r: AnswerResult): BotReply {
     chart: r.chart ?? null,
     speech: r.answer_text?.trim() || undefined,
     lang: r.language,
+    ...(r.dialect === 'gsw' ? { dialect: 'gsw' as const } : {}),
   };
 }
 

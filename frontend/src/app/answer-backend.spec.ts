@@ -20,6 +20,15 @@ describe('toAnswerReply', () => {
   });
 });
 
+describe('toAnswerReply: Mundart answers (CSS-180)', () => {
+  it('passes dialect "gsw" on, and nothing for any other value', () => {
+    expect(toAnswerReply({ route: 'answer', answer_text: 'D Franchise isch …', dialect: 'gsw' }).dialect).toBe('gsw');
+    expect(toAnswerReply({ route: 'answer', answer_text: 'Die Franchise ist …', dialect: null }).dialect).toBeUndefined();
+    expect(toAnswerReply({ route: 'answer', answer_text: 'Die Franchise ist …' }).dialect).toBeUndefined();
+    expect(toAnswerReply({ route: 'answer', answer_text: 'Die Franchise ist …', dialect: 'de' }).dialect).toBeUndefined();
+  });
+});
+
 describe('toAnswerReply: cards of the Figma mockup', () => {
   it('passes calculation, uncertainty, handover and not-sure reasons on', () => {
     const reply = toAnswerReply({
