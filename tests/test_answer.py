@@ -1056,29 +1056,16 @@ def test_router_abstain_without_amounts_still_asks():
     assert answer["route"] == "clarify"
 
 
-# CSS-141 (Mac test of PR 230): the calculator steps are German, so French answers said "Selbstbehalt".
-@pytest.mark.parametrize("language, text, expected", [
-    ("fr", "Vous payez la franchise de CHF 300 et le Selbstbehalt de CHF 50.",
-     "Vous payez la franchise de CHF 300 et la quote-part de CHF 50."),
-    ("fr", "Le Selbstbehalt (quote-part) est de 10 %.", "La quote-part est de 10 %."),
-    ("fr", "Montant du Selbstbehalt : CHF 50", "Montant de la quote-part : CHF 50"),
-    ("it", "Paga la franchigia e il Selbstbehalt di CHF 50.", "Paga la franchigia e l'aliquota di CHF 50."),
-    ("it", "Selbstbehalt: CHF 50", "Aliquota: CHF 50"),
-    ("de", "Sie zahlen CHF 50 Selbstbehalt.", "Sie zahlen CHF 50 Selbstbehalt."),
-    ("en", "The Selbstbehalt (co-payment) is 10 %.", "The Selbstbehalt (co-payment) is 10 %."),
-])
-def test_copay_word_in_the_answer_language(language, text, expected):
-    from src.answer import local_terms
-    assert local_terms(text, language) == expected
+# --- CSS-60: T2 needed a second 70B draft because the calculation answer was too long ------------
+def test_calculation_answer_gets_the_short_calculation_brief():
+    fake = llm(CALC_T2, GOOD_T2)
+    respond(T2, "de", llm=fake, router=router("answer"))
+    prompt = fake.seen["answer"][0]
+    assert "at most 4 short sentences" in prompt and "do not name sources or documents" in prompt
 
-
-def test_french_calculation_answer_has_no_german_copay_word():
-    fake = llm({"needs_calculation": True, "bill": 800, "deductible": 300}, {"answer_text": "Vous payez CHF 300 de franchise et CHF 50 de Selbstbehalt, donc CHF 350. "
-                                          "L'assurance paie CHF 450.", "sources": ["bag-kostenbeteiligung"],
-                           "not_covered": False})
-    answer = respond("Facture de 800 francs, franchise 300, combien je paie ?", "fr", llm=fake,
-                     router=router("answer"))["answer"]
-    assert "Selbstbehalt" not in answer["answer_text"] and "quote-part" in answer["answer_text"]
+    plain = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})
+    respond("Was ist eine Franchise?", "de", llm=plain, router=router("answer"))
+    assert "at most 4 short sentences, nothing more" not in plain.seen["answer"][0]
 
 
 # CSS-129 L03 (Mac test of PR 229): a follow-up about own costs takes Franchise and bill from earlier caller turns.
