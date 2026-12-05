@@ -749,7 +749,9 @@ def c_hand(turn: Turn) -> dict:
 # --- C-CLAR (G10) --------------------------------------------------------------------------------
 _SLOT = re.compile(
     r"Franchise|Rechnung|Betrag|angerechnet|Frage|franchise|facture|montant|question|franchigia|fattura|importo|domanda|"
-    r"deductible|bill|amount|counted",
+    r"deductible|bill|amount|counted|"
+    # CSS-167 (A21): the Swiss German fixed questions say "Frag", "Rächnig", "Betrag", "aagrächnet".
+    r"\bfrag\b|r[äe]chnig|aagr[äe]chnet|agrechnet",
     re.I,
 )
 _EXAMPLE = re.compile(r"Beispiel|exemple|esempio|example", re.I)

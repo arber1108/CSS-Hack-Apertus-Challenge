@@ -1,0 +1,41 @@
+CSS Voicebot (team RemontadAI), Hack Apertus Basel 2026
+Copyright 2026 the RemontadAI team members. Licensed under the Apache License 2.0 (see LICENSE).
+
+This project builds on third-party material. It is listed here with its licence or terms.
+Details, risk notes and open points: docs/legal-check.md. Models: docs/architecture/08-crosscutting-concepts.md, section 8.6.
+
+1. Models (weights are not part of this repository)
+   - Apertus v1.5 (swiss-ai): Apache-2.0 plus the Apertus Acceptable Use Policy.
+   - gcoli/whisper-large-v3-swiss-german-mit (fine-tune of openai/whisper-large-v3, Apache-2.0): MIT.
+     Trained on corpora of FHNW/i4ds (Swiss Parliaments Corpus v2, Gemeinderat Zuerich Audio Corpus, both MIT).
+   - Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice (and its MLX conversion): Apache-2.0.
+   - BAAI/bge-m3: MIT.
+
+2. Fonts
+   - Nunito Sans (via @fontsource-variable/nunito-sans): SIL Open Font License 1.1,
+     text in frontend/src/assets/fonts/OFL.txt.
+
+3. Software dependencies
+   - Python (uv.lock) and npm (frontend/package-lock.json): permissive licences (MIT, BSD, Apache-2.0, ISC, PSF) with these exceptions:
+     * num2words: LGPL-2.1. Used unmodified as an imported library, not copied into this repository.
+     * certifi, lightningcss, tqdm: MPL-2.0 (file-level copyleft, used unmodified).
+     * caniuse-lite: CC-BY-4.0 (data, build time only).
+   - ffmpeg is installed in the Docker image from the Debian package and called as a separate program.
+
+4. Knowledge base (src/knowledge/)
+   Each file names its source URL and retrieval date in its header. Sources:
+   - Swiss laws (KVG, KVV, ZGB) from fedlex.admin.ch: not protected by copyright (Art. 5 URG).
+   - Federal Office of Public Health (bag.admin.ch, priminfo.admin.ch) and ch.ch: texts reproduced
+     for a non-commercial hackathon prototype, with source and date. Copyright: Swiss federal authorities.
+   - CSS Versicherung AG (css.ch): pages used with the knowledge of the challenge partner; copyright CSS.
+     CSS marketing passages are left out on purpose.
+   The bot always shows the source URL with an answer.
+
+5. Test data
+   - data/*.wav, *.mp3, *.txt, data_description.md, the two synthetic bill PDFs and explanation_video.mp4
+     come from the challenge template (HackApertus/basel-css), provided by CSS for this hackathon.
+   - data/synthetic_*: invented by the team (text, ElevenLabs test audio of invented sentences,
+     Qwen3-TTS round-trip audio). No real person data. Example insurance numbers are made up.
+
+Product and company names (CSS, myCSS, Apertus, ElevenLabs, Claude and others) belong to their owners.
+This project is a hackathon prototype, is not an official CSS product and gives no legal, medical or financial advice.

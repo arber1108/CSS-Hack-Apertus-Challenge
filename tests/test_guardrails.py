@@ -845,3 +845,13 @@ def test_c_half_fails_young_adults_as_an_exception_to_the_adult_cap():
     assert not g.c_half(turn(answer(answer_text=text)))["passed"]
     ok = "Les jeunes adultes en formation ne paient pas la contribution hospitalière, sauf ..."
     assert g.c_half(turn(answer(answer_text=ok)))["passed"]
+
+
+# CSS-167 (A21): the Swiss German "nicht verstanden" question failed C-CLAR ("Frag", "Arzträchnig").
+def test_every_fixed_clarify_template_passes_c_clar():
+    from src.safe_templates import TEMPLATES
+    for kind in [k for k in TEMPLATES if k.startswith("clarify")]:
+        for lang, text in TEMPLATES[kind].items():
+            result = g.c_clar(turn(answer(answer_text=text, route="clarify", sources=[], calculation=[]),
+                                   transcript="... Franchise ... zwöi ... äh ... Rechnig ..."))
+            assert result["passed"], (kind, lang, result["detail"])

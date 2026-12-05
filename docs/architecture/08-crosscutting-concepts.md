@@ -120,6 +120,8 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
 | Claude (Anthropic), via Claude Code | `claude-sonnet-5-5` (documentation update, 5 Dec); **TODO** exact versions of the other team members | development only: coding assistant for code, docs and tests; never at runtime | proprietary | Anthropic cloud, public repo content only |
 | **TODO** other development assistants used by team members | | development only | | |
 
+Licences of dependencies, fonts, sources and test data: [NOTICE](../../NOTICE) and [legal-check.md](../legal-check.md).
+
 `pypdf` in CSS-57 is a deterministic text extraction library, not a model. No OCR
 model is used in this version because the two allowed PDFs contain selectable text.
 

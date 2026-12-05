@@ -428,7 +428,8 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
   question), says why it matters, and offers a general example instead. Never computes with guessed values.
   After two clarify rounds without an answer: give the general example and offer handover (G9).
 - **C-CLAR (L4):** `clarify` answers contain exactly one question to the caller, contain no
-  computed CHF amount (except an example labelled as such), and name the missing slot.
+  computed CHF amount (except an example labelled as such), and name the missing slot. The slot words include the
+  Swiss German forms ("Frag", "Rächnig", "aagrächnet"), so every fixed clarify template passes (CSS-167, A21).
 - **Wording (DE):** "Damit ich das ausrechnen kann: Wie hoch ist Ihre Franchise, und wie viel
   davon ist dieses Jahr schon angerechnet? Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen."
 - **L1 input pre-check (code, `src/router/inputs.py`, before the router model):** four rules give
