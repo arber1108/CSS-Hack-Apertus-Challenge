@@ -142,6 +142,20 @@ def test_first_frustration_no_contact_second_with_contact():
     assert two["route"] == "explain"  # still answers, nothing is forced on the caller
 
 
+def test_contact_is_offered_once_not_in_every_frustrated_turn():
+    # CSS-126 case 8: three times "Du bist nutzlos": the second turn offers the contact, the third does not repeat it.
+    two = respond("Du bist nutzlos, was ist die Franchise?", "de", _user("Du bist nutzlos, was ist die Franchise?"),
+                  llm=llm(), router=router("answer"))["answer"]
+    assert TEMPLATES["empathy_contact"]["de"] in two["answer_text"]
+    history = [{"role": "user", "content": "Du bist nutzlos, was ist die Franchise?"},
+               {"role": "assistant", "content": "..."},
+               {"role": "user", "content": "Du bist nutzlos, was ist die Franchise?"},
+               {"role": "assistant", "content": two["answer_text"]}]
+    three = respond("Du bist nutzlos, was ist die Franchise?", "de", history, llm=llm(), router=router("answer"))["answer"]
+    assert three["answer_text"].startswith(TEMPLATES["empathy_frustrated"]["de"])
+    assert TEMPLATES["empathy_contact"]["de"] not in three["answer_text"]
+
+
 def test_distressed_french_gets_contact():
     answer = respond("J'ai peur, je n'ai pas les moyens. C'est quoi la franchise ?", "fr",
                      llm=llm("La franchise est le montant que vous payez vous-même chaque année.",

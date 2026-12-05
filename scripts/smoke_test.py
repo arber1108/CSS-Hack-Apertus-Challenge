@@ -28,6 +28,7 @@ Expectations per case (all optional):
     numbers: [370]                each amount appears, written 370, 370.00, 2750 or 2'750
     no_numbers: true              no CHF amount and no number over 99 in the answer
     max_words: 120                default 120 (C-LEN, guardrails.md G12)
+    max_sentences: 6              at most this many sentences
     sources: true                 at least one source, every source id is a file in src/knowledge/
     calculation: true / false     the answer has / has no calculation rows
     offline: true                 answered without router and LLM (fixed reply)
@@ -126,6 +127,8 @@ def evaluate(case: dict, answer: dict | None, error: str | None = None) -> list[
                and _to_float(v) > 99 and not _is_phone_part(text, m)]
         if big or "chf" in low or "franken" in low:
             fails.append(f"has an amount {big[:3] or 'CHF'}")
+    if (limit := expect.get("max_sentences")) and (n := len([x for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()])) > limit:
+        fails.append(f"{n} sentences > {limit}")
     words = len(text.split())
     if words > expect.get("max_words", MAX_WORDS):
         fails.append(f"{words} words > {expect.get('max_words', MAX_WORDS)}")

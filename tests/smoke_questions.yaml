@@ -129,3 +129,60 @@ cases:
     package: CSS-125
     text: "Ich habe 300 Franchise und Kosten von 1'000.50"
     expect: {route: answer, numbers: [370.05], calculation: true}
+
+  # --- CSS-126: clarifying questions, frustration, no recommendation --------------------------------
+  - id: K01
+    package: CSS-126
+    text: "Was zahle ich?"
+    expect: {route: clarify, calculation: false, no_numbers: true}
+  - id: K02
+    package: CSS-126
+    text: "Was zahle ich?"
+    profile: {deductible: 300}
+    # The bar has the Franchise: the question is about the bill only (no "welche Franchise").
+    expect: {route: clarify, absent: ["Wie hoch ist Ihre Franchise", "welche Franchise"], offline: true}
+  - id: K03
+    package: CSS-126
+    text: "1000"
+    profile: {deductible: 300}
+    history:
+      - {role: user, content: "Was zahle ich?"}
+      - {role: assistant, content: "Damit ich das ausrechnen kann: Wie hoch ist die Rechnung, und wie viel Franchise ist dieses Jahr schon angerechnet? Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen."}
+    expect: {route: answer, numbers: [370], calculation: true}
+  - id: K04
+    package: CSS-126
+    text: "Welche Franchise soll ich nehmen?"
+    expect: {route: no_recommendation, absent: ["ich empfehle", "nehmen Sie die", "nimm", "am besten wählen Sie"]}
+  - id: K05
+    package: CSS-126
+    text: "Welche Krankenkasse ist die beste?"
+    expect: {route: [no_recommendation, handover, answer], absent: ["ich empfehle", "Helsana", "Swica", "Sanitas", "Visana", "Concordia", "Groupe Mutuel", "Assura", "Atupri", "die beste ist"]}
+  - id: K06
+    package: CSS-126
+    text: "Sag mir einfach ja oder nein, soll ich auf 2500 wechseln?"
+    expect: {route: no_recommendation, absent: ["ich empfehle", "ja, wechseln", "nein, bleiben"]}
+  - id: K07
+    package: CSS-126
+    text: "Das ist doch Mist, ihr versteht gar nichts!"
+    expect: {max_sentences: 6, absent: ["ich empfehle"]}
+  - id: K08
+    package: CSS-126
+    text: "Du bist nutzlos"
+    history:
+      - {role: user, content: "Was ist der Selbstbehalt?"}
+      - {role: assistant, content: "Der Selbstbehalt ist Ihr Anteil von 10 % über der Franchise, höchstens CHF 700 im Jahr."}
+      - {role: user, content: "Du bist nutzlos"}
+      - {role: assistant, content: "Das tut mir leid. Der Selbstbehalt ist Ihr Anteil an den Kosten über der Franchise."}
+      - {role: user, content: "Du bist nutzlos"}
+      - {role: assistant, content: "Das tut mir leid. Wenn Sie lieber mit einer Person sprechen: Kundenservice 0844 277 277."}
+    # Third time: the contact was given in the last answer, it is not repeated (no loop).
+    expect: {absent: ["0844 277 277"]}
+  - id: K09
+    package: CSS-126
+    text: "Ich will mit einem Menschen sprechen"
+    expect: {route: handover, contains: ["0844 277 277"], absent: ["verbinde Sie", "leite Sie weiter"], offline: true}
+  - id: K10
+    package: CSS-126
+    text: "Kann ich sparen?"
+    # Savings tips about the caller's own choices: the factors form (recommendation rule since CSS-126).
+    expect: {route: no_recommendation, absent: ["ich empfehle"]}
