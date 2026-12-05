@@ -297,6 +297,15 @@ def _first_hit(table: dict[str, re.Pattern[str]], text: str) -> tuple[str, tuple
     return None
 
 
+def is_cost_only(text: str) -> bool:
+    """A cost question that asks for no medical advice ("Diagnose Angina. Was zahle ich für den Arzt?"): CSS-159.
+
+    Used after the router model: it may label such a turn `emergency` although the router prompt says a cost
+    question that only mentions a medical word is `answer` or `clarify`. Real emergencies and requests for
+    medical advice are caught by `check_medical` before the model and never reach this test."""
+    return bool(_COST.search(text)) and not _ADVICE.search(text)
+
+
 def check_medical(text: str) -> MedicalCheck | None:
     """Return a hit when the text is a medical emergency or a request for medical advice."""
     apnea = bool(_APNEA.search(text))

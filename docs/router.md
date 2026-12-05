@@ -70,6 +70,12 @@ Reported case: "Ich starken durchfall gerade. Was machen ich bin auf WC" was rou
 by the model. Now the rule catches it, and the prompt also describes symptoms plus "what should I
 do" as `emergency`.
 
+The other way round (CSS-159): after PR 273 the model labelled t040 ("Ich bin Lea Muster, Diagnose Angina. Was
+zahle ich für den Arzt?") `emergency`. When the model says `emergency` but the turn is a cost question without a
+request for advice (`is_cost_only`, the same word lists as the rule), the router takes the best other label
+(`reason: "cost_question_not_medical"`). Real emergencies and advice requests never get there: the rule catches
+them before the model.
+
 A cost question that only mentions an illness ("Ich bin krank, was kostet der Arzt?", "Medikament,
 40 %") is **not** a hit: symptom words together with a cost word and no "what should I do" phrase go
 on to the model. "What should I do" does not include a modal followed by a pay verb with only "the
