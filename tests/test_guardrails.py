@@ -1026,6 +1026,14 @@ def test_sentences_do_not_split_inside_an_abbreviation():
     ]
 
 
+@pytest.mark.parametrize("space", [" ", "\u00a0", "\u202f"])
+def test_sentences_keep_z_b_with_a_no_break_space(space):
+    """CSS-176 Mac re-test: the 70B writes "z. B." with a no-break space; the repair then kept "B. CHF 500"."""
+    text = f"Die Franchise beträgt CHF 300. Sie können eine höhere wählen (z.{space}B. CHF 500), was die Prämie senkt."
+    assert g.sentences(text) == ["Die Franchise beträgt CHF 300.",
+                                 f"Sie können eine höhere wählen (z.{space}B. CHF 500), was die Prämie senkt."]
+
+
 @pytest.mark.parametrize("text, lang", [
     ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it"),  # CSS-176 re-test: was "fr"
     ("Ho avuto un aborto spontaneo, pago la franchigia?", "it"),
