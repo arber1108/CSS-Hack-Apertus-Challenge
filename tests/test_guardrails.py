@@ -60,7 +60,7 @@ def test_good_answer_passes_every_check():
     checked = g.check_answer(GOOD, None, CALC, T2, "de-CH-BS")
     assert g.failed(checked) == []
     assert {c["id"] for c in checked["checks"]} == {
-        "C-REC", "C-MED", "C-SRC", "C-PREM", "C-HALF", "C-NUM", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW",
+        "C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-NUM", "C-PAID", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW",
     }
     assert checked["guardrails_triggered"] == []
     assert all(set(c) == {"id", "rule", "passed", "detail"} for c in checked["checks"])
@@ -469,6 +469,141 @@ def test_child_medical_replies_pass_all_checks(severity, lang):
     reply = {"route": "medical_referral", "language": lang, "answer_text": medical_reply(severity, lang, child=True), "sources": []}
     checked = g.check_answer(reply, None, None, transcript if lang == "de" else "", lang)
     assert g.failed(checked) == [], g.failed(checked)
+
+
+# --- C-DOC and C-PAID (CSS-139, found in the T2 drafts of PR 243) ---------------------------------
+_T2_BASE = GOOD["answer_text"]
+
+
+@pytest.mark.parametrize("extra", [
+    " D'Rechnung isch im BAG-Prämienrechner und in de CSS-Info-Blätter so gfasst.",  # T2 run 1 draft 1
+    " Quelle: BAG FAQ Prämien und Kosten, KVG Art. 64.",  # T2 run 1 draft 2
+    " Das steht so im Merkblatt der CSS.",
+])
+def test_c_doc_fails_on_documents_the_cited_sources_do_not_name(extra):
+    result = g.c_doc(turn(answer(answer_text=_T2_BASE + extra)))
+    assert not result["passed"], result
+
+
+@pytest.mark.parametrize("text, sources", [
+    (_T2_BASE, ["bag-kostenbeteiligung"]),
+    ("Vergleichen Sie die Prämien mit dem Prämienrechner auf priminfo.admin.ch.", ["bag-faq-praemien-kosten"]),
+    ("The premium calculator on priminfo.admin.ch helps.", ["priminfo-franchise-faktoren"]),
+    ("Le calculateur de primes sur priminfo.admin.ch vous aide.", ["priminfo-fr-faq-participation-couts"]),
+])
+def test_c_doc_passes_on_named_tools_of_a_cited_source(text, sources):
+    assert g.c_doc(turn(answer(answer_text=text, sources=sources)))["passed"]
+
+
+@pytest.mark.parametrize("text", [
+    "Damit sind Ihre Franchise und Ihr Selbstbehalt ausgeschöpft.",  # PR 225 Mac test, Rechnung 800 / Franchise 500
+    "Franchise und Selbstbehalt sind jetzt aufgebraucht.",
+    "Votre franchise et votre quote-part sont épuisées.",
+    "Your deductible and co-payment are now used up.",
+])
+def test_c_paid_fails_on_a_selbstbehalt_claimed_as_used_up(text):
+    calc = run_tool({"bill": 800, "deductible": 500})
+    assert calc["insured_pays"] == "530.00" and calc["copay_cap_remaining"] != "0.00"
+    result = g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 800, Franchise 500. Was zahle ich?", calc=calc))
+    assert not result["passed"], result
+
+
+def test_c_paid_passes_a_franchise_used_up_when_the_calculator_shows_it():
+    calc = run_tool({"bill": 800, "deductible": 500})
+    text = "Damit ist Ihre Franchise ausgeschöpft."
+    assert g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 800, Franchise 500.", calc=calc))["passed"]
+    calc = run_tool({"bill": 200, "deductible": 500})
+    assert not g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 200, Franchise 500.", calc=calc))["passed"]
+
+
+def test_c_paid_fails_on_a_cap_claimed_as_already_paid():
+    """T2 run 2 draft 2: after 1'000 with Franchise 300 only 70 of the 700 Selbstbehalt are paid."""
+    text = _T2_BASE + " Damit sind Franchise und Selbstbehalt bis zum Maximum vo CHF 700.00 bereits bezahlt."
+    result = g.c_paid(turn(answer(answer_text=text)))
+    assert not result["passed"] and "cap" in result["detail"]
+
+
+@pytest.mark.parametrize("text, transcript, calc", [
+    # T2 run 1: the Franchise of 300 is really used up after a bill of 1'000
+    (_T2_BASE + " Im restliche Jahr isch d'Franchise scho uusgschöpft.", T2, CALC),
+    # a rule, not a claim
+    ("Wenn Sie die Franchise bereits bezahlt haben, zahlen Sie nur noch 10 % Selbstbehalt.", "Was ist der Selbstbehalt?", None),
+    # the caller said it (T5)
+    ("Da Sie die Franchise bereits erreicht haben, zahlen Sie 10 % Selbstbehalt bis CHF 700 im Jahr.",
+     "Meine Franchise habe ich ja schon erreicht. Was zahle ich jetzt?", None),
+    # a question back (clarify template)
+    ("Wie viel haben Sie dieses Jahr schon bezahlt?", "Rechnung 800, was zahle ich?", None),
+    # a negation
+    ("Der Selbstbehalt ist noch nicht bereits erreicht.", T2, CALC),
+])
+def test_c_paid_passes_on_true_claims_rules_and_questions(text, transcript, calc):
+    assert g.c_paid(turn(answer(answer_text=text), transcript=transcript, calc=calc))["passed"]
+
+
+def test_c_paid_passes_when_the_calculator_shows_the_cap_reached():
+    calc = run_tool({"bill": 10000, "deductible": 300})
+    text = "Damit haben Sie den Selbstbehalt bis zum Maximum von CHF 700 bereits bezahlt."
+    assert calc["copay_cap_remaining"] in ("0.00", "0")
+    assert g.c_paid(turn(answer(answer_text=text), calc=calc))["passed"]
+
+
+@pytest.mark.parametrize("text", [
+    # PR 237 Mac test: Franchise 300, bill 1'000, the Franchise is fully used
+    "Im laufenden Kalenderjahr sind Franchise und Selbstbehalt damit noch nicht ausgeschöpft.",
+    "D'Franchise isch no nid erreicht.",
+    "Votre franchise n'est pas encore atteinte.",
+    "Your deductible is not used up yet.",
+])
+def test_c_paid_fails_on_a_franchise_claimed_as_not_used_up(text):
+    calc = run_tool({"bill": 1000, "deductible": 300})
+    assert calc["deductible_remaining"] in ("0.00", "0")
+    result = g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 1000, Franchise 300.", calc=calc))
+    assert not result["passed"] and "not" in result["detail"], result
+
+
+@pytest.mark.parametrize("text, bill", [
+    ("Damit ist Ihre Franchise ausgeschöpft, der Selbstbehalt aber noch nicht.", 1000),  # true for 1'000 / 300
+    ("Der Selbstbehalt ist noch nicht ausgeschöpft.", 1000),
+    ("Ihre Franchise ist noch nicht erreicht.", 200),  # true for 200 / 300
+    ("Solange die Franchise nicht erreicht ist, zahlen Sie die Rechnungen selbst.", 1000),  # a rule
+    ("Ist Ihre Franchise noch nicht erreicht?", 1000),  # a question
+])
+def test_c_paid_passes_true_not_used_up_claims(text, bill):
+    calc = run_tool({"bill": bill, "deductible": 300})
+    assert g.c_paid(turn(answer(answer_text=text), transcript=f"Rechnung {bill}, Franchise 300.", calc=calc))["passed"]
+
+
+# --- Mac eval of PR 246: label and wrong used-up sentence are dropped, not handed over --------------
+@pytest.mark.parametrize("extra, rule", [
+    (" Quelle: BAG FAQ Prämien und Kosten, id bag-faq-praemien-kosten; KVG Art. 64, id law-kvg-art-64.", "G3"),
+    (" Das gilt nach dem Gesetz (Quelle: KVG Art. 64).", "G3"),
+    (" Im laufenden Kalenderjahr sind Franchise und Selbstbehalt damit noch nicht ausgeschöpft.", "G4"),
+    (" Damit sind Franchise und Selbstbehalt bis zum Maximum von CHF 700 bereits bezahlt.", "G4"),
+])
+def test_fallback_drops_a_source_label_or_a_wrong_used_up_sentence(extra, rule):
+    generate, calls = _generator(answer(answer_text=_T2_BASE + extra))
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert calls == [None] and not g.failed(out), g.failed(out)
+    assert out["route"] == "calculate" and "Quelle" not in out["answer_text"]
+    assert "ausgeschöpft" not in out["answer_text"] and "bereits bezahlt" not in out["answer_text"]
+    assert out["answer_text"].startswith(_T2_BASE) and rule in out["guardrails_triggered"]
+
+
+def test_fallback_keeps_the_text_before_a_mid_sentence_label():
+    text = _T2_BASE + " Der Selbstbehalt ist im Gesetz geregelt, Quelle: KVG Art. 64."
+    generate, _ = _generator(answer(answer_text=text))
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert out["answer_text"].endswith("Der Selbstbehalt ist im Gesetz geregelt.") and not g.failed(out)
+
+
+def test_fallback_leaves_a_clean_draft_untouched():
+    generate, _ = _generator(GOOD)
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert out["answer_text"] == GOOD["answer_text"] and "G3" not in out["guardrails_triggered"]
+
+
+def test_c_doc_and_c_paid_still_fail_when_called_directly():
+    assert not g.c_doc(turn(answer(answer_text=_T2_BASE + " Quelle: KVG Art. 64.")))["passed"]
 
 
 # --- C-HALF (CSS-143) ------------------------------------------------------------------------------

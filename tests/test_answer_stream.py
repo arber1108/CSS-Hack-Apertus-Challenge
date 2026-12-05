@@ -61,6 +61,17 @@ def test_gate_stops_at_an_invented_amount():
     assert shown == [] and g.failed == ["C-NUM"]
 
 
+def test_gate_stops_at_a_source_label_and_a_wrong_used_up_sentence():
+    shown = []
+    g = gate(shown)
+    g.offer("Die Franchise ist ein fester Betrag. Quelle: BAG FAQ. Mehr")
+    assert shown == [] and g.failed == ["C-DOC"]
+    shown = []
+    g = gate(shown, calculator_output={"deductible_remaining": "0.00", "copay_cap_remaining": "630.00"})
+    g.offer("Die Franchise ist noch nicht ausgeschöpft. Mehr")
+    assert shown == [] and g.failed == ["C-PAID"]
+
+
 def test_gate_prefix_is_shown_first():
     shown = []
     g = SentenceGate(shown.append, prefix="Das tut mir leid.")

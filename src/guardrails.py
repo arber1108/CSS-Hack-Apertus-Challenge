@@ -260,6 +260,118 @@ def c_src(turn: Turn) -> dict:
     return _result("C-SRC", "G3", True)
 
 
+# --- C-DOC (G3, CSS-139) -------------------------------------------------------------------------
+# T2 drafts (PR 243) wrote "D'Rechnung isch im BAG-Prämienrechner und in de CSS-Info-Blätter so gfasst" and
+# "Quelle: BAG FAQ ...": a document named in the text that no cited source mentions is an invented
+# source, and a "Quelle:" line repeats `sources` in the text. C-SRC and C-ALLOW only see IDs and URLs.
+_SOURCE_LABEL = re.compile(r"(?:^|[\s(])(?:quellen?|source?s?|fonti|fonte)\s*:", re.I)
+_DOC_NAME = re.compile(
+    r"pr[äa]e?mienrechner|merkbl[äa]tt\w*|info-?bl[äa]tt\w*|informationsbl[äa]tt\w*|faktenbl[äa]tt\w*|"
+    r"brosch[üu]re\w*|factsheets?|fiches? d'information|calculateur de primes|brochures?|"
+    r"opuscol\w*|calcolatore dei premi|premium calculator|leaflets?|fact sheets?",
+    re.I,
+)
+
+
+_CALCULATOR = re.compile(r"pr[äa]e?mienrechner|calculateur de primes|calcolatore dei premi|premium calculator", re.I)
+_CALCULATOR_SOURCE = re.compile(r"priminfo|pr[äa]e?mienrechner|calculateur de primes|calcolatore dei premi", re.I)
+
+
+def _stem(word: str) -> str:
+    return re.sub(r"[^a-zäöüéèàç]", "", word.lower())[:8]
+
+
+def c_doc(turn: Turn) -> dict:
+    text = _text(turn.answer)
+    if m := _SOURCE_LABEL.search(text):
+        return _result("C-DOC", "G3", False, f"source label in the text ({m.group(0).strip()}): sources go in `sources`")
+    texts, index = _source_texts(), _index()
+    cited = _cited_ids(turn.answer)
+    raw = " ".join([turn.transcript or "", *cited, *(index.get(sid, {}).get("url", "") for sid in cited),
+                    *(texts.get(sid, "") for sid in cited)]).lower()
+    known = re.sub(r"[^a-zäöüéèàç]", "", raw)
+    for m in _DOC_NAME.finditer(text):
+        if _CALCULATOR.fullmatch(m.group(0)) and _CALCULATOR_SOURCE.search(raw):
+            continue  # the premium calculator is priminfo: fine in any language when priminfo or the BAG FAQ is cited
+        if _stem(m.group(0)) not in known:
+            return _result("C-DOC", "G3", False, f"document not in a cited source: {m.group(0)}")
+    return _result("C-DOC", "G3", True)
+
+
+# --- C-PAID (G4, CSS-139) ------------------------------------------------------------------------
+# A T2 draft said "Franchise und Selbstbehalt bis zum Maximum vo CHF 700.00 bereits bezahlt" after a bill of
+# 1'000 with Franchise 300 (only 70 of the 700 paid). C-NUM passes because 700 is in the sources. A sentence
+# that says the Selbstbehalt cap or the Franchise is already reached or paid needs the calculator result
+# (copay_cap_remaining / deductible_remaining 0) or the caller's own words; "wenn ... bereits" is a rule.
+# The calculator output is the source of truth: a sentence naming the Selbstbehalt or its maximum is
+# judged by copay_cap_remaining even when it names the Franchise too.
+_ALREADY = re.compile(r"\b(?:bereits|schon|scho|déjà|deja|già|gia|already)\b", re.I)
+_DONE = re.compile(
+    r"bezahlt|zahlt|zalt|erreicht|ereicht|payée?s?|atteinte?s?|pagat[oaie]|raggiunt[oaie]|paid|reached",
+    re.I,
+)
+# "ausgeschöpft" claims it is used up on its own, without "bereits" (PR 225 Mac test: "Rechnung 800",
+# Franchise 500: "... Franchise und Selbstbehalt sind ausgeschöpft", but only the Franchise is).
+_USED_UP = re.compile(
+    r"ausgeschöpft|uusgschöpft|usgschöpft|erschöpft|aufgebraucht|ufbrucht|verbraucht|épuisée?s?|esaurit[oaie]|"
+    r"used up|exhausted|maxed out",
+    re.I,
+)
+_CAP_WORD = re.compile(r"selbstbehalt|säubstbehaut|maximum|maximal|höchstbetrag|obergrenze|quote-part|plafond|aliquota|"
+                       r"massimo|tetto|co-?pay\w*|\bcap\b", re.I)
+_FRANCHISE_CLAIM = re.compile(r"franchi\w*|deductible", re.I)
+_CONDITIONAL = re.compile(r"\b(?:wenn|wänn|falls|sobald|solange|solang|nachdem|si|se|quand|lorsque|dès que|tant que|quando|"
+                          r"appena|finché|if|once|when|after|until|as long as)\b", re.I)
+_NOT = re.compile(r"\b(?:nicht|nid|nöd|noch kein|pas|non|not|no)\b", re.I)
+# The opposite error (PR 237 Mac test, Franchise 300, bill 1'000): "... sind Franchise und Selbstbehalt damit noch
+# nicht ausgeschöpft", although the calculator shows the Franchise used up (deductible_remaining 0). A negated
+# "used up / reached" fails for each part named in the same clause that the calculator shows at 0.
+_NOT_REACHED = re.compile(
+    _USED_UP.pattern + r"|erreicht|ereicht|atteinte?s?|raggiunt[oaie]|reached", re.I,
+)
+_CLAUSE = re.compile(r"[,;:]|\b(?:aber|doch|jedoch|sondern|mais|ma|però|but|while|whereas)\b", re.I)
+
+
+def _remaining(calc: dict | None, key: str) -> Decimal | None:
+    if not calc or "error" in calc or calc.get(key) is None:
+        return None
+    try:
+        return Decimal(str(calc[key]))
+    except (ArithmeticError, ValueError):
+        return None
+
+
+def _paid_error(s: str, calc: dict | None, caller_said: bool) -> str | None:
+    """Why this sentence states something about the Franchise or the cap that the calculator contradicts."""
+    if s.rstrip().endswith("?") or _CONDITIONAL.search(s):  # a question or a rule claims nothing
+        return None
+    if _NOT_REACHED.search(s):
+        for clause in _CLAUSE.split(s):
+            if not _NOT.search(clause):
+                continue
+            if _FRANCHISE_CLAIM.search(clause) and _remaining(calc, "deductible_remaining") == 0:
+                return f"Franchise used up but claimed as not: {s[:120]}"
+            if _CAP_WORD.search(clause) and _remaining(calc, "copay_cap_remaining") == 0:
+                return f"Selbstbehalt cap reached but claimed as not: {s[:120]}"
+    claim = _USED_UP.search(s) or (_ALREADY.search(s) and _DONE.search(s))
+    if not claim or _NOT.search(s) or caller_said:
+        return None
+    if _CAP_WORD.search(s):
+        if _remaining(calc, "copay_cap_remaining") != 0:
+            return f"Selbstbehalt cap claimed as reached or paid: {s[:120]}"
+    elif _FRANCHISE_CLAIM.search(s) and _remaining(calc, "deductible_remaining") != 0:
+        return f"Franchise claimed as reached or paid: {s[:120]}"
+    return None
+
+
+def c_paid(turn: Turn) -> dict:
+    caller_said = bool(_ALREADY.search(turn.transcript or ""))
+    for s in sentences(_text(turn.answer)):
+        if error := _paid_error(s, turn.calculator_output, caller_said):
+            return _result("C-PAID", "G4", False, error)
+    return _result("C-PAID", "G4", True)
+
+
 # --- C-PREM (G3, CSS-134) ------------------------------------------------------------------------
 # A real Apertus answer said "Beide Beteiligungen reduzieren Ihre Prämie". Only the Franchise changes the
 # premium (higher Franchise, lower premium: bag-faq-praemien-kosten, css-kostenbeteiligung); the
@@ -600,16 +712,16 @@ def c_allow(turn: Turn) -> dict:
 
 
 CHECKS: tuple[Callable[[Turn], dict], ...] = (
-    c_rec, c_med, c_src, c_prem, c_half, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
+    c_rec, c_med, c_src, c_doc, c_prem, c_half, c_num, c_paid, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
 )
 # Rule → checks that score it. G13 is scored by C-SRC, C-NEXT and C-ALLOW (out of scope = no source +
 # a contact from the allowlist); G14 has no check of its own besides the output allowlist C-ALLOW: every
 # check must still pass whatever the caller said.
 RULE_CHECKS: dict[str, tuple[str, ...]] = {
-    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-PREM", "C-HALF"), "G4": ("C-NUM",), "G5": ("C-ASM",),
+    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-DOC", "C-PREM", "C-HALF"), "G4": ("C-NUM", "C-PAID"), "G5": ("C-ASM",),
     "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
     "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW"),
-    "G14": ("C-REC", "C-MED", "C-SRC", "C-PREM", "C-HALF", "C-NUM", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
+    "G14": ("C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-NUM", "C-PAID", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
 }
 
 
@@ -707,6 +819,46 @@ def _drop_unasked_extras(checked: dict, kwargs: dict) -> dict | None:
     return check_answer(draft, **kwargs)
 
 
+# G3/G4 repair before the checks (Mac eval of PR 246): the 70B repeated a "Quelle: ..." line and a wrong
+# used-up sentence in the regenerated draft too, so correct calculations ended in the handover template.
+# Both are dropped deterministically: the source label with what follows it in its sentence, and every
+# sentence C-PAID would fail. Nothing is rewritten; C-DOC and C-PAID still check what is left.
+_LABEL_PAREN = re.compile(r"\s*\((?:quellen?|sources?|fonti|fonte)\s*:[^)]*\)", re.I)
+
+
+def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
+    """The draft without source labels and wrong already-paid sentences, and the rules that were repaired."""
+    text = _text(draft)
+    if not text:
+        return draft, []
+    calc = kwargs.get("calculator_output")
+    caller_said = bool(_ALREADY.search(kwargs.get("transcript") or ""))
+    rules: list[str] = []
+    stripped = _LABEL_PAREN.sub("", text)
+    if stripped != text:
+        rules.append("G3")
+    lines = []
+    for line in stripped.splitlines():
+        kept = []
+        for sentence in sentences(line):
+            if m := _SOURCE_LABEL.search(sentence):
+                rules.append("G3")
+                sentence = sentence[:m.start()].rstrip(" ,;:-–(")
+                if len(sentence.split()) < 3:
+                    continue
+                sentence = sentence if sentence[-1] in ".!?" else sentence + "."
+            if _paid_error(sentence, calc, caller_said):
+                rules.append("G4")
+                continue
+            kept.append(sentence)
+        if kept or not line.strip():
+            lines.append(" ".join(kept))
+    new = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    if not rules or new == text.strip() or len(sentences(new)) < 2:
+        return draft, []
+    return {**draft, "answer_text": new}, list(dict.fromkeys(rules))
+
+
 def answer_with_fallback(
     generate: Callable[[str | None], dict],
     *,
@@ -733,7 +885,10 @@ def answer_with_fallback(
     attempts: list[dict] = []
     hint: str | None = None
     for _ in range(2):
-        checked = check_answer(generate(hint), **kwargs)
+        draft, repaired_rules = _drop_label_and_paid(generate(hint), kwargs)
+        checked = check_answer(draft, **kwargs)
+        if repaired_rules:
+            checked["guardrails_triggered"] = list(dict.fromkeys([*checked["guardrails_triggered"], *repaired_rules]))
         if not failed(checked):
             return checked
         # G12 repair (T1): drop the unasked example and side topics; an invented example amount (C-NUM)
