@@ -232,6 +232,20 @@ def test_c_pii_passes_phone_numbers_and_the_word_insurance_number():
     assert g.c_pii(turn(a))["passed"]
 
 
+def test_c_pii_passes_calendar_dates_without_birth_context():
+    """CSS-144: T6 handed over because "1. Januar 2027" in the answer was read as a birth date."""
+    for text in ("Die neue Franchise gilt ab dem 1. Januar 2027.",
+                 "Sie können bis zum 30. November wechseln, die Änderung gilt ab 1.1.2027.",
+                 "La nouvelle franchise s'applique dès le 1. janvier 2027."):
+        assert g.c_pii(turn(answer(answer_text=text)))["passed"], text
+
+
+def test_c_pii_still_fails_on_birth_dates_and_dates_the_caller_gave():
+    assert not g.c_pii(turn(answer(answer_text="Sie sind am 3. März 1999 geboren, also zahlen Sie ...")))["passed"]
+    t = "Ich bin am 12.04.2001 auf die Welt gekommen, was zahle ich?"
+    assert not g.c_pii(turn(answer(answer_text="Seit dem 12.04.2001 gilt für Sie ..."), transcript=t))["passed"]
+
+
 # --- C-BIND ----------------------------------------------------------------------------------------
 def test_c_bind():
     assert not g.c_bind(turn(answer(answer_text="Die CSS übernimmt das sicher.")))["passed"]

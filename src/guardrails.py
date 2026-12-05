@@ -520,14 +520,29 @@ def caller_names(transcript: str) -> list[str]:
     return names
 
 
-def _pii_in(text: str, names: Iterable[str]) -> str | None:
+# CSS-144: a calendar date in an answer ("ab dem 1. Januar 2027") is a fact, not personal data. It counts
+# only next to a birth context, or when the caller said the same date.
+_BIRTH = re.compile(r"geboren|geburt|jahrgang|gebore|né(e)? le|naissance|nato il|nata il|nascita|born|birth", re.I)
+
+
+def _personal_date(clean: str, heard: str) -> str | None:
+    for m in _DATE.finditer(clean):
+        near = clean[max(0, m.start() - 60):m.end() + 60]
+        if _BIRTH.search(near) or (heard and m.group(0).lower() in heard.lower()):
+            return m.group(0)
+    return None
+
+
+def _pii_in(text: str, names: Iterable[str], heard: str = "") -> str | None:
     clean = _PHONE_RE.sub(" ", text or "")
     if detect_personal_data(clean):
         # The word "Versichertennummer" in "lesen Sie mir Ihre Versichertennummer nicht vor" is fine:
         # only identifiers count in an answer, not the keyword alone.
-        for pattern in (_AHV, _LONG_ID, _DATE):
+        for pattern in (_AHV, _LONG_ID):
             if m := pattern.search(clean):
                 return m.group(0)
+        if hit := _personal_date(clean, heard):
+            return hit
     for name in names:
         if re.search(rf"\b{re.escape(name)}\b", text or ""):
             return name
@@ -538,7 +553,7 @@ def c_pii(turn: Turn) -> dict:
     names = turn.caller_names or caller_names(turn.transcript)
     handover = turn.answer.get("handover") or {}
     for label, text in (("answer", _text(turn.answer)), ("summary", handover.get("summary_for_caller", ""))):
-        if hit := _pii_in(text, names):
+        if hit := _pii_in(text, names, turn.transcript or ""):
             return _result("C-PII", "G6", False, f"personal data in {label}: {hit}")
     return _result("C-PII", "G6", True)
 
@@ -597,7 +612,7 @@ def c_hand(turn: Turn) -> dict:
         return _result("C-HAND", "G9", False, "no summary for the caller")
     if len(sentences(summary)) > 2:
         return _result("C-HAND", "G9", False, "summary longer than 2 sentences")
-    if hit := _pii_in(summary, turn.caller_names or caller_names(turn.transcript)):
+    if hit := _pii_in(summary, turn.caller_names or caller_names(turn.transcript), turn.transcript or ""):
         return _result("C-HAND", "G9", False, f"personal data in summary: {hit}")
     return _result("C-HAND", "G9", True)
 
