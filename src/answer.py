@@ -164,7 +164,9 @@ _CALC_BRIEF = (
     "is paid first (amount). 2) Of the rest, 10 % Selbstbehalt (amount). 3) The caller's share in total "
     "and what the insurance pays. 4) Optional: the table below shows the steps. Do not write each step "
     "as its own sentence, do not name sources or documents in answer_text (they go in `sources`), and "
-    "say nothing about the rest of the year or the yearly maximum unless the caller asked about it."
+    "say nothing about the rest of the year or the yearly maximum unless the caller asked about it. Never "
+    "write that the Franchise or the Selbstbehalt (or its maximum) is used up, reached or already paid "
+    "unless the calculator result shows deductible_remaining or copay_cap_remaining 0."
 )
 _DECLINE_BRIEF = (
     "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. Exactly this "
