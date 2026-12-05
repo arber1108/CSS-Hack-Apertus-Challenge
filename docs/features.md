@@ -32,13 +32,16 @@ keine Personendaten.
 | Beträge aus Zahlwörtern | «dreihundert Franken» wird als 300 gelesen | `src/stt/amounts.py`, `tests/test_amounts.py` |
 | Fünf Dialektregionen und FR/IT in den Testfällen | Basel, Bern, Wallis, Innerschweiz, Französisch | `data/data_description.md`, `docs/eval.md` |
 | Antwort in der Sprache der Frage: DE, FR, IT, EN | Mehrsprachig bis zur fixen Antwort und zu den Widget-Beschriftungen | AD17 (EN), `docs/scope.md` E2/E6 |
-| Antwort im Dialekt der Schreibenden | «Talking the customer language» (CSS-Regel C4). Dialekt blieb im Eval bei 25/25 Schweizerdeutsch-Fällen erhalten (5. Dez. ~04:50) | `docs/eval.md` «Dialect kept», `src/dialect.py` |
+| Antwort im Dialekt der Schreibenden (Text, nicht Stimme) | «Talking the customer language» (CSS-Regel C4). Dialekt blieb im Eval bei 25/25 Schweizerdeutsch-Fällen erhalten (5. Dez. ~04:50) | `docs/eval.md` «Dialect kept», `src/dialect.py` |
 | Experimenteller Mundart-Modus (aus per Default) | Zeigt, wie weit Apertus Dialekt schreibt, ohne die Checks zu umgehen | AD21, nur mit `?dialect=1` |
 | Vorlesen mit Qwen3-TTS (offen, Apache-2.0), Stopp, Unterbrechen beim Mikrofon-Klick | Voice-in, Voice-out; souverän statt ElevenLabs | AD12, CSS-64/70. Rücktest TTS→STT: Beträge in 20/21 Antworten korrekt zurückgehört; erste Audio nach 0.33 s (Median, M2 Pro) |
 | Antwort erscheint satzweise (Streaming) | Erste Worte nach ca. 1.3 s statt 4.5 s | `docs/eval.md` «Time to first word» (Median 1.3 s, max 2.9 s) |
 
-Wichtig für die Frage nach Dialekt-Sprachausgabe: der Bot spricht Standarddeutsch, FR, IT oder EN, keinen
-Dialekt (kein offenes Dialekt-TTS mit brauchbarer Lizenz, AD12). Das ist ehrlich so zu sagen.
+Dialekt im Detail (im Code geprüft, `src/answer.py`, `src/dialect.py`): Wer Schweizerdeutsch **schreibt**, bekommt
+Schweizerdeutsch zurück, auch in den festen Antworten (CSS-61, CSS-92). Wer Schweizerdeutsch **spricht**, erreicht den Bot als
+Standarddeutsch-Text (Whisper schreibt Hochdeutsch) und bekommt Standarddeutsch, ausser der optionale Mundart-Modus ist an
+(CSS-133, `ANSWER_DIALECT=gsw` oder Feld `dialect: "gsw"`, standardmässig aus). Nur die **Sprachausgabe** hat keinen Dialekt,
+sondern Standarddeutsch, FR, IT oder EN (kein offenes Dialekt-TTS mit brauchbarer Lizenz, AD12).
 
 ## 3. Antwortqualität
 
@@ -137,7 +140,7 @@ Dialekt (kein offenes Dialekt-TTS mit brauchbarer Lizenz, AD12). Das ist ehrlich
 | Antwort laut vorlesen mit offenem TTS | Ja (Qwen3-TTS), kein Dialekt |
 | Integration als Chat-Widget in myCSS | Als Web Component und Demo-Hostseite (Mockup, kein Login) |
 | Unterschiede Kantone oder Länder erklären | Teilweise: Schweizer KV-System breit, aber keine Kantonsdaten |
-| Dialekt-Antwort («Max Pro» laut CSS) | Ja in Text, 25/25 im Eval; Sprachausgabe nur Standardsprachen |
+| Dialekt-Antwort («Max Pro» laut CSS) | Ja in Text, wenn die Frage im Dialekt geschrieben ist (25/25 im Eval); bei gesprochener Frage nur mit Mundart-Modus (aus per Default); Sprachausgabe nur Standardsprachen |
 
 **Bewertung durch CSS (V1–V6):** V1 Spracherkennung (10/10 Audios erkannt, eine Verneinung verloren), V2 Relevanz,
 V3 Quellen (C-SRC), V4 Rückfrage (Fälle 4, 8), V5 keine Empfehlung (Fall 7), V6 nächster Schritt statt
@@ -187,7 +190,8 @@ Alles hier steht so auch im Report oder in den Evals. Besser selbst sagen, bevor
   Typisch: Median 4.7 s (Latenz-Baseline), 6.3 s im Qualitätslauf. Ein eigener Apertus-Server wurde nicht getestet.
 - **Dialekt.** Whisper schreibt Standarddeutsch, das Transkript behält den Dialekt nicht. Der Dialekt der Antwort
   hängt am Text der Frage. Keine Wortfehlerrate pro Dialekt (keine Referenztexte), Testaudios sind synthetisch.
-  Dialektqualität wurde nicht von Muttersprachlern beurteilt. Sprachausgabe nur Standardsprachen.
+  Dialektqualität wurde nicht von Muttersprachlern beurteilt. Gesprochene Fragen bekommen ohne Mundart-Modus eine
+  Standarddeutsch-Antwort. Sprachausgabe nur Standardsprachen.
 - **Edge-Cases.** 80 % automatisch bestanden, nach manueller Prüfung 78 % (214/275). Labels schrieb ein KI-Agent,
   keine Person hat sie geprüft. Notfall-Kategorie 17/20; einzelne Suizid-Formulierungen wurden erst am 5. Dez.
   nachgezogen (`docs/edge-case-eval.md`).
@@ -208,11 +212,11 @@ Alles hier steht so auch im Report oder in den Evals. Besser selbst sagen, bevor
 
 ## 12. Nachgezählt: Abweichungen zum Report
 
-Beim Erstellen dieser Übersicht am Code geprüft; der Report sollte angepasst werden:
+Beim Erstellen dieser Übersicht am Code geprüft. Der Report wurde danach angepasst (`198e459`: 19 Checks, 45 Quellen).
 
-| Punkt | Report | Code oder Daten am 5. Dez. |
-|---|---|---|
-| Prüfungen pro Antwort | 17 | 19 (`CHECKS` in `src/guardrails.py`) |
-| Wissensbasis | 44 Dateien | 45 Markdown-Quellen (plus `index.json`) |
-| Synthetische Text-Fälle | 111 in den Läufen | 137 im Set (`data/synthetic_text/testset.json`); die Läufe vom 5. Dez. nutzten die älteren 111 bzw. 115 inklusive T1–T10 |
-| Tests | – | 2'487 gesammelt, 32 abgewählt (Modelltests) |
+| Punkt | Report (vorher) | Code oder Daten am 5. Dez. | Stand |
+|---|---|---|---|
+| Prüfungen pro Antwort | 17 | 19 (`CHECKS` in `src/guardrails.py`) | im Report korrigiert |
+| Wissensbasis | 44 Dateien | 45 Markdown-Quellen (plus `index.json`) | im Report korrigiert |
+| Synthetische Text-Fälle | 111 in den Läufen | 137 im Set (`data/synthetic_text/testset.json`); die Läufe vom 5. Dez. nutzten die älteren 111 bzw. 115 inklusive T1–T10 | offen |
+| Tests | – | 2'487 gesammelt, 32 abgewählt (Modelltests) | – |
