@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { SplitBar } from './chart-split';
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { CHAT_STORE, ChatStore, NO_CHAT_STORE, chatTitle, newChatId, toSaved } from './chat-store';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
@@ -50,7 +51,7 @@ type Mode = 'idle' | 'listening' | 'busy';
  */
 @Component({
   selector: 'css-voicebot-chat',
-  imports: [CostCurve],
+  imports: [SplitBar, CostCurve],
   templateUrl: './voicebot.html',
   styleUrls: ['./tokens.css', './voicebot.css'],
   encapsulation: ViewEncapsulation.ShadowDom,

@@ -92,7 +92,7 @@ flowchart TD
     CI -- "amount missing" --> CQ
     CI -- "inputs ok" --> CALC["Python calculator<br/>Franchise · 10 % · cap 700"]
     CI -- "no calculation" --> SRC
-    CALC --> SRC["Sources<br/>full context, or top pieces<br/>if RETRIEVAL=on"]
+    CALC --> SRC["Sources<br/>top pieces (retrieval, default),<br/>full context if RETRIEVAL=off"]
 
     SRC --> GEN["Apertus 70B<br/>writes the answer in the caller's dialect<br/>only from sources + calculator values"]
     GEN --> CHK{"Post-checks C-xx<br/>source? numbers = calculator?<br/>no recommendation? length?"}

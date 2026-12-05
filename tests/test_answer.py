@@ -675,30 +675,49 @@ def _counting_llm():
 def test_extractor_skip(monkeypatch, text, history, profile, called):
     from src.profile import Profile
 
-    monkeypatch.setenv("ANSWER_SKIP_EXTRACTOR", "1")
+    from src import answer as pipeline
+
+    monkeypatch.setattr(pipeline, "SKIP_EXTRACTOR", True)
     fake = _counting_llm()
     calculator_inputs(text, fake, list(history), Profile(deductible=300) if profile else None)
     assert bool(fake.calls) is called
 
 
-def test_extractor_skip_is_off_by_default(monkeypatch):
-    monkeypatch.delenv("ANSWER_SKIP_EXTRACTOR", raising=False)
+def test_extractor_skip_can_be_turned_off(monkeypatch):
+    from src import answer as pipeline
+
+    monkeypatch.setattr(pipeline, "SKIP_EXTRACTOR", False)  # ANSWER_SKIP_EXTRACTOR=0
     fake = _counting_llm()
     calculator_inputs("Was ist eine Franchise?", fake)
     assert len(fake.calls) == 1
 
 
 def test_extractor_skip_keeps_the_official_cases(monkeypatch):
-    """T1-T10 all name an amount or ask about costs: the skip never fires there (CSS gate)."""
+    """T1-T10 all name an amount or ask about paying: the 8B extractor still runs on each (CSS gate)."""
     import json
 
-    from src.answer import skip_extractor
+    from src import answer as pipeline
 
-    monkeypatch.setenv("ANSWER_SKIP_EXTRACTOR", "1")
+    monkeypatch.setattr(pipeline, "SKIP_EXTRACTOR", True)
     data = json.loads((Path(__file__).parents[1] / "data" / "guardrail_cases.json").read_text(encoding="utf-8"))
     cases = data["cases"] if isinstance(data, dict) else data
     official = [c for c in cases if c.get("source") == "official"]
-    assert len(official) == 10 and not any(skip_extractor(c["input"]) for c in official)
+    skipped = []
+    for case in official:
+        fake = _counting_llm()
+        calculator_inputs(case["input"], fake)
+        if not fake.calls:
+            skipped.append(case["id"])
+    assert len(official) == 10 and skipped == []
+
+
+def test_no_amount_skips_the_extractor_call():
+    """CSS-60: a plain question has nothing to extract, so the 8B call is saved."""
+    fake = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})
+    respond("Was ist eine Franchise?", "de", llm=fake, router=router("answer"))
+    assert fake.seen["calc"] == 0
+    respond("Franchise 300, Rechnung 1000", "de", llm=fake, router=router("answer"))
+    assert fake.seen["calc"] == 1
 
 
 # --- CSS-101: token cap of the 70B call and empty replies in the timings -----------------------
