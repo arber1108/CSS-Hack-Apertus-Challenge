@@ -47,7 +47,7 @@
 .bot-col > :nth-child(5) { animation-delay: .48s; }
 .bot-col > :nth-child(n+6) { animation-delay: .6s; }
 
-.listen { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--vb-border); border-radius: var(--vb-radius-pill); background: var(--vb-surface); color: var(--vb-primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.listen { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--vb-border); border-radius: var(--vb-radius-pill); background: var(--vb-surface); color: var(--vb-primary); font-size: 12px; line-height: 16px; font-weight: 600; cursor: pointer; }
 .listen svg { width: 16px; height: 16px; }
 .listen:hover { border-color: var(--vb-primary); }
 .listen.playing { background: var(--vb-primary); border-color: var(--vb-primary); color: var(--vb-on-primary); }
@@ -83,12 +83,27 @@
 .chip { font-size: 13px; padding: 4px 10px; border-radius: var(--vb-radius-pill); border: 1px solid var(--vb-primary); color: var(--vb-primary); background: var(--vb-surface); font-variant-numeric: tabular-nums; }
 .flag { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; padding: 8px 10px; border-radius: var(--vb-radius-sm); background: var(--vb-warning-tint); color: var(--vb-warning); }
 .flag svg { width: 16px; height: 16px; margin-top: 1px; }
-.sources { font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
-.sources-label { font-weight: 600; letter-spacing: .02em; }
-.sources ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.chip-source { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px var(--vb-space-12); border: 1px solid var(--vb-border); border-radius: var(--vb-radius-lg); background: var(--vb-surface); color: var(--vb-accent); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
-span.chip-source { color: var(--vb-text-muted); }
-.chip-source svg { width: 14px; height: 14px; }
+/* Small buttons under an answer: "Anhören" and "Quellen (n)" in one row (CSS-78). */
+.answer-actions { display: flex; flex-wrap: wrap; gap: var(--vb-space-8); }
+.sources-btn.open { background: var(--vb-primary-tint); border-color: var(--vb-primary); }
+
+/* Sources pop-up (CSS-78): centered card over a scrim, header fixed, only the list scrolls. */
+.modal { width: min(358px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px); margin: auto; padding: 0; border: 1px solid var(--vb-border); border-radius: var(--vb-radius-lg); background: var(--vb-surface); color: var(--vb-text); box-shadow: var(--vb-shadow-floating); overflow: hidden; }
+.modal[open] { display: flex; flex-direction: column; }
+.modal::backdrop { background: color-mix(in srgb, var(--vb-text) 40%, transparent); }
+.modal-box { display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 32px); }
+.modal-head { display: flex; align-items: center; gap: var(--vb-space-8); padding: var(--vb-space-4) var(--vb-space-4) var(--vb-space-4) var(--vb-space-16); border-bottom: 1px solid var(--vb-border); flex: none; }
+.modal-head h2 { flex: 1; margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; }
+.modal-close svg { width: 24px; height: 24px; }
+.modal-list { list-style: none; margin: 0; padding: var(--vb-space-8) var(--vb-space-4); display: flex; flex-direction: column; gap: var(--vb-space-4); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.source-row { display: flex; align-items: center; gap: var(--vb-space-12); min-height: 56px; padding: var(--vb-space-8) var(--vb-space-12); border-radius: var(--vb-radius-md); color: var(--vb-accent); text-decoration: none; }
+a.source-row:hover { background: var(--vb-surface-alt); }
+a.source-row:active { background: var(--vb-surface-alt); }
+.source-row.plain { color: var(--vb-text); }
+.source-num { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--vb-primary-tint); color: var(--vb-primary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.source-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.source-title { font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.source-sub { font-size: 12px; line-height: 16px; color: var(--vb-text-muted); overflow-wrap: anywhere; }
 
 /* Transparency screen (Figma screen 9, CSS-59); reuses .card, .factor, .summary, .btn. */
 .about-title { margin: 0; font-size: 22px; line-height: 28px; font-weight: 300; }
@@ -187,7 +202,7 @@ span.chip-source { color: var(--vb-text-muted); }
 .input-row .send:not(:disabled):hover { background: var(--vb-primary-hover); }
 .disclaimer { margin: 0; display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
 /* Small visuals keep a 44 px tap area (design standards, accessibility). */
-.listen::after, .thumb::after, .chip-source::after, .ctx-pill::after, .link-btn.inline::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--vb-size-tap); transform: translateY(-50%); }
+.listen::after, .thumb::after, .ctx-pill::after, .link-btn.inline::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--vb-size-tap); transform: translateY(-50%); }
 .disclaimer svg { width: 14px; height: 14px; }
 
 /* Context bar (CSS-71, Figma variant B): chips under the header, a card with a ring when open. */

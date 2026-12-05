@@ -53,6 +53,8 @@ const TEXTS = {
       'Danke, ich habe Ihre Frage verstanden. Die Antwort kommt bald: Der Antwortteil (Apertus) ist noch nicht angebunden.',
     amounts: 'Beträge',
     sources: 'Quellen',
+    close: 'Schliessen',
+    noLink: 'Ohne Link',
     personalData:
       'Bitte nennen Sie keine persönlichen Daten wie Versichertennummer oder AHV-Nummer.',
     repeat: 'Entschuldigung, das habe ich nicht ganz verstanden. Sagen Sie es bitte noch einmal?',
@@ -185,6 +187,8 @@ const TEXTS = {
       'Merci, j’ai compris votre question. La réponse arrive bientôt : la partie réponse (Apertus) n’est pas encore connectée.',
     amounts: 'Montants',
     sources: 'Sources',
+    close: 'Fermer',
+    noLink: 'Sans lien',
     personalData:
       'Veuillez ne pas indiquer de données personnelles comme le numéro d’assuré ou AVS.',
     repeat: 'Pardon, je n’ai pas bien compris. Pouvez-vous répéter ?',
@@ -317,6 +321,8 @@ const TEXTS = {
       'Grazie, ho capito la sua domanda. La risposta arriverà presto: la parte di risposta (Apertus) non è ancora collegata.',
     amounts: 'Importi',
     sources: 'Fonti',
+    close: 'Chiudi',
+    noLink: 'Senza link',
     personalData: 'Per favore non indichi dati personali come il numero d’assicurato o AVS.',
     repeat: 'Mi scusi, non ho capito bene. Può ripetere?',
     textNotYet:
