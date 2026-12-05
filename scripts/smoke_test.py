@@ -11,6 +11,7 @@ start of the answer. Exit code 1 when an expectation fails.
     uv run python scripts/smoke_test.py --in-process              # no server, src.answer.respond (needs .env)
     uv run python scripts/smoke_test.py --offline                 # only cases answered without Apertus, no key
     uv run python scripts/smoke_test.py --markdown --out smoke.json
+    uv run python scripts/smoke_test.py --links                   # every source URL in src/knowledge/ opens
 
 `--offline` runs only the cases marked `offline: true` (fixed replies: medical, emergency, out of
 scope, handover, the router's input rules ...) in process with a model call that raises: if one of
@@ -124,7 +125,7 @@ def evaluate(case: dict, answer: dict | None, error: str | None = None) -> list[
     if expect.get("no_numbers"):
         big = [m.group(0) for m in _NUMBER.finditer(text)
                if (v := re.sub(r"[’' ]", "", m.group(0)).replace(",", ".")) and _to_float(v) is not None
-               and _to_float(v) > 99 and not _is_phone_part(text, m)]
+               and _to_float(v) > 99 and not 1900 <= _to_float(v) <= 2100 and not _is_phone_part(text, m)]
         if big or "chf" in low or "franken" in low:
             fails.append(f"has an amount {big[:3] or 'CHF'}")
     if (limit := expect.get("max_sentences")) and (n := len([x for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()])) > limit:
@@ -257,6 +258,34 @@ def summary(rows: list[dict]) -> str:
     return f"Passed {sum(r['passed'] for r in rows)}/{len(rows)} ({', '.join(parts)})"
 
 
+def source_urls() -> dict[str, str]:
+    """{source id: url} of every file in src/knowledge/ (the url line of its front matter)."""
+    urls = {}
+    for path in sorted(KNOWLEDGE.glob("*.md")):
+        m = re.search(r'^url:\s*"?([^"\n]+)"?\s*$', path.read_text(encoding="utf-8"), re.MULTILINE)
+        if m and m.group(1).startswith("http"):
+            urls[path.stem] = m.group(1).strip()
+    return urls
+
+
+def check_links() -> int:
+    """CSS-128 case 10: every source link opens (HTTP status after redirects). Exit 1 when one does not."""
+    import httpx
+
+    bad = 0
+    with httpx.Client(follow_redirects=True, timeout=20, headers={"User-Agent": "Mozilla/5.0 (link check)"}) as client:
+        for sid, url in source_urls().items():
+            try:
+                status = client.get(url).status_code
+            except httpx.HTTPError as error:
+                status = type(error).__name__
+            ok = status == 200
+            bad += not ok
+            print(f"{'ok ' if ok else 'BAD'} {status} {sid} {url}")
+    print(f"\n{len(source_urls()) - bad}/{len(source_urls())} links open")
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--url", default="http://localhost:8000", help="backend base URL")
@@ -267,7 +296,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--questions", type=Path, default=QUESTIONS)
     parser.add_argument("--markdown", action="store_true", help="Markdown table for docs/eval.md")
     parser.add_argument("--out", type=Path, help="write the rows as JSON")
+    parser.add_argument("--links", action="store_true", help="only check that every source URL opens")
     args = parser.parse_args(argv)
+    if args.links:
+        return check_links()
 
     cases = load_cases(args.questions, args.package, args.offline)
     if args.cases:

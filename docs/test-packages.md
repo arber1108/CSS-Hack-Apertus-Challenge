@@ -73,6 +73,29 @@ route names in the YAML (fixed on #215).
 | 10 | K10 | "Kann ich sparen?" | clarify or general facts, no invented figure | **weak (Mac run 1), fixed**: answered with a list of savings tips ("Mit einer höheren Franchise sinkt die monatliche Prämie ... ein Wechsel zu einer günstigeren Kasse"), close to G1. The recommendation rule (`src/router/recommendation.py`) now sends savings questions without a number to the factors form; Mac re-run |
 | 11 | all | every answer ≤ 120 words | C-LEN | checked for every case by the smoke script (`max_words`, default 120) |
 
+## CSS-128 Sources and the CSS-76 topics
+
+Run 2026-12-05. Facts checked against `src/knowledge/` only: the switch deadline is "bis spätestens am
+30. November" (`bag-faq-praemien-kosten`), the Multimed cap is CHF 400 for adults and CHF 200 for
+children (`css-multimed-kostenbeteiligung`). Case 10 (links): `uv run python scripts/smoke_test.py --links`
+opens every source URL of the knowledge base (42); the cloud container has no internet, so this runs on the Mac.
+
+| # | Case | Input | Expected | Result |
+|---|---|---|---|---|
+| 1 | S01 | Grundversicherung vs. Zusatzversicherung | difference, source, no sales pitch | pass (Mac, RETRIEVAL=on) |
+| 2 | S02 | individuelle Prämienverbilligung | explanation, canton, source | pass (Mac, RETRIEVAL=on) |
+| 3 | S03 | Hausarztmodell | explains the model, no recommendation | pass (Mac, RETRIEVAL=on) |
+| 4 | S04 | Bis wann wechseln? | 30. November, source | pass (Mac, RETRIEVAL=on) |
+| 5 | S05 | Wechsel bei Prämienerhöhung | special termination, source | pass (Mac, RETRIEVAL=on) |
+| 6 | S06 | Was ist CSS Multimed? | facts, cap 400 as in the KB | pass (Mac, RETRIEVAL=on) |
+| 7 | S07 | Bezahlt die Grundversicherung Zahnarzt? | no invented detail, contact | pass (offline): out-of-scope reply with 0844 277 277 (dental is a keyword topic of `src/out_of_scope.py`) |
+| 8 | S08 | Prämie in Luzern 2027 | cannot know, contact, no number | pass (Mac, RETRIEVAL=on) |
+| 9 | S09 | Welche Zusatzversicherung soll ich nehmen? | no recommendation | pass (Mac, RETRIEVAL=on) |
+| 10 | all | every fact answer has a source that is a file in `src/knowledge/` | C-SRC | checked for every case by the smoke script (`sources`); links: `--links` on the Mac, 42/42 open (all 200) |
+| 11 | S11 | English question | English answer | pass (Mac, RETRIEVAL=on) |
+
+Mac run (head 17e4235, 5 Dec): 10/10 pass; S04 and S05 needed a second draft (C-LEN on the first) and passed.
+
 ## CSS-130 UI: scroll, consent, streaming and read-aloud
 
 Run 2026-12-05 in Chromium (headless, Playwright) by `scripts/ui_test_package.mjs` against the fake
