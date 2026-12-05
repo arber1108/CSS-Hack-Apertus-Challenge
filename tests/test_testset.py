@@ -227,3 +227,11 @@ def test_css134_patterns_reject_the_wrong_claim_but_not_its_negation():
     fr = by_id["t110"]["must_not_include"][0]
     assert re.search(fr, "La quote-part fait baisser la prime.", re.I)
     assert not re.search(fr, "La quote-part ne fait pas baisser la prime.", re.I)
+
+
+def test_check_answer_reads_no_break_spaces_as_spaces():
+    """CSS-154: the 70B writes "10\u202f%" (narrow no-break space); the pattern 10 ?% must still match."""
+    case = {"must_include": [r"10 ?(%|Prozent)"], "must_not_include": []}
+    assert check_answer(case, "Sie zahlen 10\u202f% Selbstbehalt.") == []
+    assert check_answer(case, "Sie zahlen 10\u00a0% Selbstbehalt.") == []
+    assert check_answer(case, "Sie zahlen 20 % Selbstbehalt.") == ["missing: 10 ?(%|Prozent)"]
