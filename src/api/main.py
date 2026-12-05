@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Literal
 
 import anyio.to_thread
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
@@ -241,10 +241,31 @@ class AnswerRequest(BaseModel):
     style: Literal["simple"] | None = None
 
 
+# Step names of record["timings"] (src/answer.py _timed) that may reach the log and the
+# Server-Timing header (CSS-100). Anything else is dropped, so no text can ride along as a name.
+LOGGED_STEPS = ("router", "8b", "search", "70b")
+
+
+def step_seconds(record: dict) -> dict[str, float]:
+    """Seconds per whitelisted step, summed over calls (two 70B calls add up): {"router": 0.4, ...}."""
+    steps: dict[str, float] = {}
+    for t in record.get("timings") or []:
+        name, seconds = t.get("step"), t.get("s")
+        if name in LOGGED_STEPS and isinstance(seconds, (int, float)) and not isinstance(seconds, bool):
+            steps[name] = round(steps.get(name, 0.0) + float(seconds), 2)
+    return steps
+
+
+def server_timing(record: dict) -> str:
+    """Server-Timing header value, e.g. 'router;dur=412, 70b;dur=6900' (milliseconds, CSS-100)."""
+    return ", ".join(f"{name};dur={round(s * 1000)}" for name, s in step_seconds(record).items())
+
+
 def turn_log(record: dict, latency_ms: int) -> dict:
     """The only thing logged per answer turn (CSS-30, guardrails.md G6): route, check results, latency.
 
     Built from a whitelist, so no transcript, history, answer text, amount or name can reach the logs.
+    `steps` holds the seconds per pipeline step, keyed only by the names in LOGGED_STEPS (CSS-100).
     """
     result = record.get("answer") or {}
     router = record.get("router") or {}
@@ -257,12 +278,13 @@ def turn_log(record: dict, latency_ms: int) -> dict:
         "checks": {c["id"]: bool(c["passed"]) for c in result.get("checks") or [] if "id" in c},
         "source_ids": [s["id"] for s in result.get("sources") or [] if isinstance(s, dict) and "id" in s],
         "latency_ms": latency_ms,
+        "steps": step_seconds(record),
         "style": record.get("style"),
     }
 
 
 @app.post("/api/answer")
-def answer(body: AnswerRequest) -> dict:
+def answer(body: AnswerRequest, response: Response) -> dict:
     """Stage 2 for one text turn (src/answer.py): answer JSON of stage-2 §6 with sources and checks.
 
     The server stores nothing of the conversation (CSS-30): the history comes from the browser with
@@ -282,6 +304,8 @@ def answer(body: AnswerRequest) -> dict:
     latency_ms = round((time.perf_counter() - start) * 1000)
     record["style"] = body.style
     log.info("answer %s", json.dumps(turn_log(record, latency_ms), ensure_ascii=False))
+    if timing := server_timing(record):
+        response.headers["Server-Timing"] = timing  # step names and ms only (scripts/demo_latency.py)
     return record["answer"]
 
 
@@ -322,7 +346,8 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
             latency_ms = round((time.perf_counter() - start) * 1000)
             info = {**turn_log(record, latency_ms), "first_text_ms": round(first[0] * 1000) if first else None}
             log.info("answer %s", json.dumps(info, ensure_ascii=False))
-            events.put(("final", {"answer": record["answer"]}))
+            # `steps`: seconds per whitelisted step, as in the log line (CSS-100, scripts/demo_latency.py).
+            events.put(("final", {"answer": record["answer"], "steps": step_seconds(record)}))
         except RouterError as error:
             # Only the error type: a model error message can echo the caller's words (CSS-30).
             log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)

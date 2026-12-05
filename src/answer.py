@@ -39,6 +39,7 @@ import httpx
 
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
+from src.hospital import hospital_days, hospital_exempt
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.dialect import is_swiss_german
@@ -52,7 +53,8 @@ from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.noise import is_noise
-from src.safe_templates import HANDOVER_CONTACT, UPSET_SUMMARY, base_language, source_language, template
+from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
+                                source_language, template)
 from src.sources import cite
 from src.stt.amounts import extract_amounts
 from src.stt.personal_data import detect_personal_data
@@ -128,6 +130,8 @@ _STEP_LABELS = {
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
     "en": ("Deductible (Franchise)", "10 % co-payment", "Your share", "Insurance"),
 }
+_HOSPITAL_LABEL = {"de": "Spitalbeitrag", "fr": "Contribution hospitalière", "it": "Contributo ospedaliero",
+                   "en": "Hospital contribution"}
 _RATE_BRIEF = (
     "The caller states a percentage for the Selbstbehalt. Say in at most 3 sentences: normally 10 % of "
     "the costs above the Franchise (max CHF 700 adults / CHF 350 children); for certain medicines 40 % "
@@ -224,8 +228,9 @@ _CALC_PROMPT = (
     "('ich habe schon 500 Franken Rechnung bekommen') count as deductible_used. A follow-up that only "
     "adds the missing amount ('mein Betrag ist 2500') still needs_calculation true when the earlier "
     "turns asked what they pay. "
-    "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
-    "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
+    "is_child true only if the caller says the bill is for a child. A hospital bill is a bill like any "
+    "other (the code reads the days in hospital itself, do not output them). A medicine with 40 % "
+    "co-payment is not a calculation: needs_calculation false. "
     "The caller may write English: 'deductible' is the Franchise, 'co-payment' the Selbstbehalt, "
     "'already paid 300' counts as deductible_used. "
     "Output only the JSON object."
@@ -550,6 +555,21 @@ def _clarify(answer: dict, kind: str) -> dict:
     return {**answer, "clarify_kind": kind}
 
 
+# CSS-108: router input rule (check name) -> template kind in src/safe_templates.py, and back for the widget's
+# quick replies (clarify_kind "contradiction" already has chips; the new kinds show none).
+_IMPOSSIBLE_KIND = {"invalid_franchise": "invalid_franchise", "contradiction": "deductible_over_franchise",
+                    "copay_over_cap": "copay_over_cap", "share_over_bill": "share_over_bill",
+                    "negative_amount": "negative_amount"}
+_CLARIFY_FOR_KIND = {"deductible_over_franchise": "contradiction"}
+
+
+def _impossible(kind: str, value: Any, limit: Any, lang: str, language: str, check: str,
+                dialect: bool = False) -> dict:
+    """Kind, factual reply for a number that cannot be true (CSS-108): rule, source, one question back."""
+    text = impossible_reply(kind, lang, value, limit, dialect)
+    return _clarify(_fixed("clarify", text, lang, language, impossible_sources(kind, lang), ["G10", "G4"]), check)
+
+
 # The caller describes their own complaint ("Ich habe Fieber, es ist schlimm"): not about the child.
 _FIRST_PERSON = re.compile(r"\b(ich habe|ich hab|ich bin|i ha|i han|i bi|mir isch|j'ai|j’ai|je suis|ho|sono|mi fa|"
                            r"i have|i've|i am|i'm|i feel)\b",
@@ -694,6 +714,14 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
         return {"error": "bill or deductible missing"}
     if data.get("is_child") or _bill_for_child(text, args):
         args["is_child"] = True
+    # CSS-87: a hospital stay adds CHF 15 per chargeable day; the days come from the caller's words
+    # by rule (src/hospital.py), never from the model, the newest turn that names a stay wins.
+    turns = [*earlier, text]
+    days = next((d for d in map(hospital_days, reversed(turns)) if d is not None), None)
+    if days is not None:
+        args["hospital_days"] = days
+        if not args.get("is_child") and (exempt := hospital_exempt(turns)):
+            args["hospital_exempt"] = exempt
     return args
 
 
@@ -732,7 +760,10 @@ def _bill_for_child(text: str, args: dict) -> bool:
 def calculation_table(calc: dict, lang: str) -> list[dict]:
     labels = _STEP_LABELS[lang]
     keys = ("deductible_part", "copay_part", "insured_pays", "insurer_pays")
-    return [{"step": label, "chf": _num(calc[key])} for label, key in zip(labels, keys)]
+    rows = [{"step": label, "chf": _num(calc[key])} for label, key in zip(labels, keys)]
+    if calc.get("hospital_contribution") is not None:  # CSS-87: own row after the Selbstbehalt
+        rows.insert(2, {"step": _HOSPITAL_LABEL[lang], "chf": _num(calc["hospital_contribution"])})
+    return rows
 
 
 def _num(value: str) -> int | float:
@@ -1000,8 +1031,13 @@ def respond(
         if result.label == "clarify":
             # The router's input rules (G10-R1..R4) bring their own targeted question.
             rule = getattr(result, "rule", None) or {}
+            kind = _IMPOSSIBLE_KIND.get(rule.get("check") or "")
+            if kind and (rule.get("values") or [None])[0] is not None:
+                # CSS-108: numbers that cannot be true get the fixed, sourced text in the caller's language.
+                value, limit = (list(rule["values"]) + [None])[:2]
+                return done(_impossible(kind, value, limit, lang, language, rule["check"], dialect))
             reply = rule.get("reply") or template("clarify_amounts", lang, dialect)
-            # G10-R1 names the allowed Franchises, G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
+            # G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
             sources = _FRANCHISE_SOURCES.get(source_language(lang), ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
                                  rule.get("check") or "amounts"))
@@ -1015,6 +1051,11 @@ def respond(
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
+            if impossible := calc.get("impossible"):
+                # CSS-108: the calculator found a number that cannot be true: say so kindly, with the rule.
+                check = _CLARIFY_FOR_KIND.get(impossible["kind"], impossible["kind"])
+                return done(_impossible(impossible["kind"], impossible["value"], impossible["limit"], lang, language,
+                                        check, dialect))
             if "error" in calc:
                 return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language, dialect), "amounts"))
 

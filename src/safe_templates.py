@@ -19,6 +19,8 @@ and sources are the same as in German: there are no English sources, so English 
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 # Sources that back the contact data in the templates (customer service, telemedicine, Kids Line).
 CONTACT_SOURCES = ("css-kontakt-medizinischer-rat", "css-fr-contact", "css-it-contatto")
 
@@ -312,3 +314,180 @@ def template(kind: str, language: str | None, dialect: bool = False) -> str:
     if dialect and lang == "de" and "gsw" in TEMPLATES[kind]:
         return TEMPLATES[kind]["gsw"]
     return TEMPLATES[kind][lang]
+
+
+# --- CSS-108: numbers that cannot be true -------------------------------------------------------
+# Kind, short, factual: name the rule and its source, then ask back. No blame, no guess which value
+# was meant, no recommendation. Unlike TEMPLATES above these texts do name amounts: every one of them
+# is a rule from the cited sources (checked in tests/test_safe_templates.py); {x} and {limit} are the
+# caller's own numbers. Used by the router's input pre-check (src/router/inputs.py) and by the
+# calculator path (src/calculator.py `impossible_input`) in src/answer.py.
+IMPOSSIBLE: dict[str, dict[str, str]] = {
+    "invalid_franchise": {
+        "de": (
+            "Eine Franchise von CHF {x} gibt es in der Grundversicherung leider nicht. Möglich sind für "
+            "Erwachsene CHF 300, 500, 1'000, 1'500, 2'000 oder 2'500, für Kinder CHF 0 bis 600 in "
+            "Hunderterschritten (KVV Art. 93 und 103). Welche dieser Franchisen haben Sie?"
+        ),
+        "gsw": (
+            "Es Franchise vo CHF {x} gits i de Grundversicherig leider nöd. Möglich sind für "
+            "Erwachseni CHF 300, 500, 1'000, 1'500, 2'000 oder 2'500, für Chind CHF 0 bis 600 in "
+            "Hunderterschritt (KVV Art. 93 und 103). Weli vo dene Franchise händ Si?"
+        ),
+        "fr": (
+            "Une franchise de CHF {x} n'existe malheureusement pas dans l'assurance de base. Pour les adultes, "
+            "elle est de CHF 300, 500, 1'000, 1'500, 2'000 ou 2'500, pour les enfants de CHF 0 à 600 par "
+            "tranches de 100 (art. 93 et 103 OAMal). Laquelle de ces franchises avez-vous ?"
+        ),
+        "it": (
+            "Una franchigia di CHF {x} purtroppo non esiste nell'assicurazione di base. Per gli adulti è di "
+            "CHF 300, 500, 1'000, 1'500, 2'000 o 2'500, per i bambini da CHF 0 a 600 a passi di 100 "
+            "(art. 93 e 103 OAMal). Quale di queste franchigie ha?"
+        ),
+        "en": (
+            "Unfortunately, a deductible (Franchise) of CHF {x} does not exist in basic insurance. For adults "
+            "it is CHF 300, 500, 1'000, 1'500, 2'000 or 2'500, for children CHF 0 to 600 in steps of 100 "
+            "(KVV Art. 93 and 103). Which of these deductibles do you have?"
+        ),
+    },
+    "deductible_over_franchise": {
+        "de": (
+            "Hier passen die Zahlen nicht ganz zusammen: An die Franchise angerechnet werden kann höchstens die "
+            "Franchise selbst, also CHF {limit}, nicht CHF {x} (KVG Art. 64). Wie hoch ist Ihre Franchise, und "
+            "wie viel davon ist dieses Jahr schon angerechnet?"
+        ),
+        "gsw": (
+            "Da passed d Zahle nöd ganz zäme: A d Franchise aagrächnet werde chan höchschtens d "
+            "Franchise sälber, also CHF {limit}, nöd CHF {x} (KVG Art. 64). Wie höch isch Ihri Franchise, und "
+            "wie vill devo isch das Jahr scho aagrächnet?"
+        ),
+        "fr": (
+            "Ces montants ne concordent pas tout à fait : on ne peut pas avoir payé plus que la franchise "
+            "elle-même, soit CHF {limit}, et non CHF {x} (art. 64 LAMal). Quelle est votre franchise et combien "
+            "en avez-vous déjà payé cette année ?"
+        ),
+        "it": (
+            "Questi importi non concordano del tutto: non si può aver pagato più della franchigia stessa, cioè "
+            "CHF {limit}, non CHF {x} (art. 64 LAMal). Qual è la sua franchigia e quanto ne ha già pagato "
+            "quest'anno?"
+        ),
+        "en": (
+            "These numbers do not quite fit together: at most the deductible itself can be counted, that is "
+            "CHF {limit}, not CHF {x} (KVG Art. 64). How high is your deductible (Franchise), and how much of it "
+            "has already been counted this year?"
+        ),
+    },
+    "copay_over_cap": {
+        "de": (
+            "CHF {x} Selbstbehalt in einem Jahr ist leider nicht möglich: Der Selbstbehalt ist auf CHF 700 pro "
+            "Kalenderjahr begrenzt, für Kinder auf CHF 350 (KVV Art. 103). Können Sie den Betrag nochmals "
+            "prüfen? Wie viel davon war Selbstbehalt und wie viel Franchise?"
+        ),
+        "gsw": (
+            "CHF {x} Selbstbehalt in eim Jahr isch leider nöd möglich: De Selbstbehalt isch uf CHF 700 pro "
+            "Kaländerjahr begränzt, für Chind uf CHF 350 (KVV Art. 103). Chönd Si de Betrag nomal "
+            "prüefe? Wie vill devo isch Selbstbehalt gsi und wie vill Franchise?"
+        ),
+        "fr": (
+            "Une quote-part de CHF {x} en une année n'est malheureusement pas possible : elle est plafonnée à "
+            "CHF 700 par année civile, CHF 350 pour les enfants (art. 103 OAMal). Pouvez-vous vérifier le "
+            "montant ? Quelle part était la quote-part et quelle part la franchise ?"
+        ),
+        "it": (
+            "Un'aliquota percentuale di CHF {x} in un anno purtroppo non è possibile: è limitata a CHF 700 per "
+            "anno civile, CHF 350 per i bambini (art. 103 OAMal). Può verificare l'importo? Quanto era aliquota "
+            "percentuale e quanto franchigia?"
+        ),
+        "en": (
+            "Unfortunately, CHF {x} of co-payment (Selbstbehalt) in one year is not possible: it is capped at "
+            "CHF 700 per calendar year, CHF 350 for children (KVV Art. 103). Could you check the amount again? "
+            "How much of it was co-payment and how much deductible?"
+        ),
+    },
+    "share_over_bill": {
+        "de": (
+            "Ihr eigener Anteil kann nicht höher sein als die Rechnung selbst: Bei einer Rechnung von CHF {limit} "
+            "zahlen Sie aus Franchise und Selbstbehalt höchstens diesen Betrag, nicht CHF {x} (KVG Art. 64). "
+            "Können Sie die beiden Beträge nochmals prüfen? Wie hoch ist die Rechnung?"
+        ),
+        "gsw": (
+            "Ihre eigni Aateil cha nöd höcher si als d Rächnig sälber: Bi ere Rächnig vo CHF {limit} "
+            "zahled Si us Franchise und Selbstbehalt höchschtens dä Betrag, nöd CHF {x} (KVG Art. 64). "
+            "Chönd Si die beide Beträg nomal prüefe? Wie höch isch d Rächnig?"
+        ),
+        "fr": (
+            "Votre part ne peut pas être plus élevée que la facture elle-même : pour une facture de CHF {limit}, "
+            "franchise et quote-part comprises, vous payez au plus ce montant, et non CHF {x} (art. 64 LAMal). "
+            "Pouvez-vous vérifier les deux montants ? Quel est le montant de la facture ?"
+        ),
+        "it": (
+            "La sua parte non può essere più alta della fattura stessa: per una fattura di CHF {limit}, tra "
+            "franchigia e aliquota percentuale paga al massimo questo importo, non CHF {x} (art. 64 LAMal). "
+            "Può verificare i due importi? A quanto ammonta la fattura?"
+        ),
+        "en": (
+            "Your own share cannot be higher than the bill itself: for a bill of CHF {limit}, deductible and "
+            "co-payment together come to at most that amount, not CHF {x} (KVG Art. 64). Could you check both "
+            "amounts again? How high is the bill?"
+        ),
+    },
+    "negative_amount": {
+        "de": (
+            "Ein Betrag von minus CHF {x} ist hier nicht möglich: Rechnung, Franchise und Selbstbehalt sind "
+            "immer null oder mehr (KVG Art. 64). Welchen Betrag möchten Sie eingeben?"
+        ),
+        "gsw": (
+            "En Betrag vo minus CHF {x} isch da nöd möglich: Rächnig, Franchise und Selbstbehalt sind "
+            "immer null oder meh (KVG Art. 64). Weli Betrag möchted Si iigäh?"
+        ),
+        "fr": (
+            "Un montant de moins CHF {x} n'est pas possible ici : la facture, la franchise et la quote-part "
+            "sont toujours de zéro ou plus (art. 64 LAMal). Quel montant voulez-vous indiquer ?"
+        ),
+        "it": (
+            "Un importo di meno CHF {x} qui non è possibile: fattura, franchigia e aliquota percentuale sono "
+            "sempre zero o più (art. 64 LAMal). Quale importo vuole indicare?"
+        ),
+        "en": (
+            "An amount of minus CHF {x} is not possible here: the bill, the deductible and the co-payment are "
+            "always zero or more (KVG Art. 64). Which amount would you like to give?"
+        ),
+    },
+}
+
+# Sources behind the rules in IMPOSSIBLE, by source language (English cites the German ones).
+IMPOSSIBLE_SOURCES: dict[str, dict[str, tuple[str, ...]]] = {
+    "invalid_franchise": {
+        "de": ("priminfo-faq-kostenbeteiligung", "law-kvv-art-93-103-104"),
+        "fr": ("priminfo-fr-faq-participation-couts",),
+        "it": ("priminfo-it-faq-partecipazione-costi",),
+    },
+    "copay_over_cap": {
+        "de": ("bag-kostenbeteiligung", "law-kvv-art-93-103-104"),
+        "fr": ("bag-fr-participation-aux-couts",),
+        "it": ("bag-it-partecipazione-costi",),
+    },
+}
+for _kind in ("deductible_over_franchise", "share_over_bill", "negative_amount"):
+    IMPOSSIBLE_SOURCES[_kind] = {"de": ("bag-kostenbeteiligung", "law-kvg-art-64"),
+                                 "fr": ("bag-fr-participation-aux-couts",), "it": ("bag-it-partecipazione-costi",)}
+
+
+def swiss_amount(value: object) -> str:
+    """350 -> "350", 1500 -> "1'500", 12.5 -> "12.50", -200 -> "200" (the sign is said in words)."""
+    amount = abs(Decimal(str(value)))
+    text = f"{amount:,.0f}" if amount == amount.to_integral_value() else f"{amount:,.2f}"
+    return text.replace(",", "'")
+
+
+def impossible_reply(kind: str, language: str | None, value: object, limit: object = None,
+                     dialect: bool = False) -> str:
+    """The fixed text for one impossible number (CSS-108) in the caller's language (Swiss German with `dialect`)."""
+    lang = base_language(language)
+    key = "gsw" if dialect and lang == "de" else lang
+    return IMPOSSIBLE[kind][key].format(
+        x=swiss_amount(value), limit="" if limit is None else swiss_amount(limit))
+
+
+def impossible_sources(kind: str, language: str | None) -> tuple[str, ...]:
+    return IMPOSSIBLE_SOURCES[kind][source_language(language)]

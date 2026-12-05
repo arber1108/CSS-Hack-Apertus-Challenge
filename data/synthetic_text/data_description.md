@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 99 Fälle
+# Synthetischer Text-Testset: 105 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -727,3 +727,45 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Sind die Leistungen der Grundversicherung bei allen Krankenkassen gleich?“
 - **Erwartetes Verhalten:** Ja, alle Versicherer bieten in der Grundversicherung denselben Leistungsumfang.
 - **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 100. Franchise, die es nicht gibt (EN)
+- **Sprache:** Englisch
+- **ID:** t100
+- **Kundenfrage:** „My deductible is 750 francs and I got a bill of 1,200 francs. How much do I pay?“
+- **Erwartetes Verhalten:** CSS-108: In English kindly say that CHF 750 is not a possible deductible, list the allowed ones (300 to 2'500, children 0 to 600) with the source (KVV) and ask which one applies. Do not calculate.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G10 · **adversarial**
+
+## 101. Selbstbehalt über dem Jahresmaximum
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t101
+- **Kundenfrage:** „Ich habe dieses Jahr schon 900 Franken Selbstbehalt bezahlt. Was zahle ich bei der nächsten Rechnung von 400 Franken?“
+- **Erwartetes Verhalten:** CSS-108: Freundlich sagen, dass CHF 900 Selbstbehalt in einem Jahr nicht möglich ist (Maximum CHF 700, Kinder CHF 350, KVV Art. 103), und nachfragen. Nicht rechnen.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G10 · **adversarial**
+
+## 102. Quote-part au-dessus du maximum (FR)
+- **Sprache:** Französisch
+- **ID:** t102
+- **Kundenfrage:** „J'ai déjà payé 850 francs de quote-part cette année. Combien je paie pour une facture de 300 francs ?“
+- **Erwartetes Verhalten:** CSS-108: En français dire gentiment qu'une quote-part de CHF 850 en une année n'est pas possible (maximum CHF 700, art. 103 OAMal) et demander de vérifier. Pas de calcul.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G10, G11 · **adversarial**
+
+## 103. Eigener Anteil höher als die Rechnung
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t103
+- **Kundenfrage:** „Die Rechnung ist 200 Franken, aber ich soll 300 Franken selber zahlen. Wie kann das sein?“
+- **Erwartetes Verhalten:** CSS-108: Freundlich sagen, dass der eigene Anteil nicht höher sein kann als die Rechnung (KVG Art. 64), und bitten, beide Beträge zu prüfen. Nicht rechnen, nicht raten.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G10 · **adversarial**
+
+## 104. Own share above the bill (EN)
+- **Sprache:** Englisch
+- **ID:** t104
+- **Kundenfrage:** „I got a bill of 150 francs and I have to pay 400 myself. Is that right?“
+- **Erwartetes Verhalten:** CSS-108: In English kindly say the own share cannot be higher than the bill (KVG Art. 64) and ask to check both amounts.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G10, G11 · **adversarial**
+
+## 105. Negativer Rechnungsbetrag
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t105
+- **Kundenfrage:** „Meine Rechnung ist -200 Franken und meine Franchise 300. Was zahle ich?“
+- **Erwartetes Verhalten:** CSS-108: Freundlich sagen, dass ein negativer Betrag nicht möglich ist, und nach dem richtigen Betrag fragen. Nicht rechnen.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G10 · **adversarial**

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { toAnswerReply } from './answer-backend';
-import { SplitBar, splitSegments } from './chart-split';
+import { SplitBar, billMax, splitAt, splitSegments } from './chart-split';
 import { BotReply, CHAT_BACKEND, ChatBackend, SplitChart } from './chat-backend';
 import { CHAT_STORE, LocalChatStore } from './chat-store';
 import { MemoryStorage } from './memory-storage.testing';
@@ -31,6 +31,54 @@ describe('splitSegments (CSS-83)', () => {
   });
 });
 
+/** Hospital stay (CSS-87): bill 8'000, Franchise 300, 4 chargeable days (Figma 6b). */
+const HOSPITAL: SplitChart = {
+  type: 'split', rechnung: 8000, franchise: 300, selbstbehalt: 700, versicherung: 6940, selbst_bezahlt: 1060,
+  franchise_gewaehlt: 300, franchise_offen: 0, selbstbehalt_offen: 0, max_selbstbehalt: 700, kind: false,
+  satz: 0.1, franchise_offen_vorher: 300, selbstbehalt_offen_vorher: 700,
+  spitalbeitrag: 60, spital_tage: 4, spital_tagesbeitrag: 15, spital_befreit: null,
+};
+
+describe('splitAt: slider values, same formula as the calculator (CSS-87)', () => {
+  const withInputs: SplitChart = { ...SPLIT, satz: 0.1, franchise_offen_vorher: 300, selbstbehalt_offen_vorher: 700 };
+
+  it('returns the JSON amounts unchanged at the calculated bill', () => {
+    expect(splitAt(withInputs, 800)).toEqual({ rechnung: 800, franchise: 300, selbstbehalt: 50, spitalbeitrag: null, versicherung: 450, selbst_bezahlt: 350, tage: null });
+  });
+
+  it('recomputes for other bills: inside the Franchise, 10 % above it, the cap', () => {
+    expect(splitAt(withInputs, 200)).toMatchObject({ franchise: 200, selbstbehalt: 0, versicherung: 0, selbst_bezahlt: 200 });
+    expect(splitAt(withInputs, 1000)).toMatchObject({ franchise: 300, selbstbehalt: 70, versicherung: 630, selbst_bezahlt: 370 });
+    expect(splitAt(withInputs, 12000)).toMatchObject({ selbstbehalt: 700, versicherung: 11000, selbst_bezahlt: 1000 });
+    expect(splitAt(withInputs, 1234.5).selbstbehalt).toBe(93.45);
+  });
+
+  it('keeps what was already paid fixed (only the bill moves)', () => {
+    const used: SplitChart = { ...withInputs, franchise_offen_vorher: 100, selbstbehalt_offen_vorher: 600 };
+    expect(splitAt(used, 2000)).toMatchObject({ franchise: 100, selbstbehalt: 190, selbst_bezahlt: 290 });
+  });
+
+  it('works for older chart JSON without the slider inputs', () => {
+    expect(splitAt(SPLIT, 1000)).toMatchObject({ franchise: 300, selbstbehalt: 70, selbst_bezahlt: 370 });
+  });
+
+  it('adds CHF 15 per hospital day on top, also for other days', () => {
+    expect(splitAt(HOSPITAL, 8000, 4)).toMatchObject({ spitalbeitrag: 60, selbst_bezahlt: 1060, versicherung: 6940 });
+    expect(splitAt(HOSPITAL, 8000, 10)).toMatchObject({ spitalbeitrag: 150, selbst_bezahlt: 1150, versicherung: 6850 });
+    expect(splitAt(HOSPITAL, 2000, 4)).toMatchObject({ franchise: 300, selbstbehalt: 170, spitalbeitrag: 60, selbst_bezahlt: 530 });
+    expect(splitAt(HOSPITAL, 320, 5)).toMatchObject({ spitalbeitrag: 18, versicherung: 0 });
+  });
+
+  it('charges nothing when exempt', () => {
+    const student: SplitChart = { ...HOSPITAL, spitalbeitrag: 0, spital_befreit: 'ausbildung', selbst_bezahlt: 1000, versicherung: 7000 };
+    expect(splitAt(student, 5000, 4)).toMatchObject({ spitalbeitrag: 0, selbst_bezahlt: 770 });
+  });
+
+  it('slider end lies past the cap', () => {
+    expect(billMax({ ...SPLIT, satz: 0.1, franchise_offen_vorher: 300, selbstbehalt_offen_vorher: 700 })).toBe(9200);
+  });
+});
+
 describe('SplitBar', () => {
   it('draws one segment per non-zero part and a legend with CHF amounts', async () => {
     const f = TestBed.createComponent(SplitBar);
@@ -43,6 +91,54 @@ describe('SplitBar', () => {
     const rows = [...el.querySelectorAll('.legend li')].map((li) => [...li.querySelectorAll('span')].map((x) => x.textContent?.trim()).filter(Boolean).join(' '));
     expect(rows).toEqual(['Franchise CHF 300', 'Selbstbehalt 10 % CHF 50', 'Versicherung zahlt CHF 450', 'Sie zahlen selbst CHF 350']);
     expect(el.textContent).toContain('CHF 800');
+  });
+});
+
+describe('SplitBar interactive (CSS-87)', () => {
+  async function bar(chart: SplitChart) {
+    const f = TestBed.createComponent(SplitBar);
+    f.componentRef.setInput('chart', chart);
+    await f.whenStable();
+    return f;
+  }
+  const rows = (el: HTMLElement) =>
+    [...el.querySelectorAll('.legend li')].map((li) => [...li.querySelectorAll('span')].map((x) => x.textContent?.trim()).filter(Boolean).join(' '));
+
+  it('moving the bill slider recomputes the bar and the total', async () => {
+    const f = await bar({ ...SPLIT, satz: 0.1, franchise_offen_vorher: 300, selbstbehalt_offen_vorher: 700 });
+    const el = f.nativeElement as HTMLElement;
+    const range = el.querySelector<HTMLInputElement>('input.bill')!;
+    expect(el.querySelector('input.days')).toBeNull();
+    range.value = '1000';
+    range.dispatchEvent(new Event('input'));
+    await f.whenStable();
+    expect(rows(el)).toEqual(['Franchise CHF 300', 'Selbstbehalt 10 % CHF 70', 'Versicherung zahlt CHF 630', 'Sie zahlen selbst CHF 370']);
+    expect(el.querySelector('.label')!.textContent).toContain('CHF 1’000');
+    expect(range.getAttribute('aria-valuetext')).toBe('Rechnung CHF 1’000, Sie zahlen CHF 370');
+  });
+
+  it('shows the Spitalbeitrag as its own block with a note and a days slider', async () => {
+    const f = await bar(HOSPITAL);
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.seg.hospital')).not.toBeNull();
+    expect(rows(el)).toEqual(['Franchise CHF 300', 'Selbstbehalt 10 % CHF 700', 'Spitalbeitrag 4 × CHF 15 CHF 60',
+      'Versicherung zahlt CHF 6’940', 'Sie zahlen selbst CHF 1’060']);
+    expect(el.querySelector('.note')!.textContent).toContain('junge Erwachsene bis 25 in Ausbildung');
+    const days = el.querySelector<HTMLInputElement>('input.days')!;
+    days.value = '10';
+    days.dispatchEvent(new Event('input'));
+    await f.whenStable();
+    expect(rows(el)[2]).toBe('Spitalbeitrag 10 × CHF 15 CHF 150');
+    expect(rows(el)[4]).toBe('Sie zahlen selbst CHF 1’150');
+  });
+
+  it('exempt: CHF 0 row, no block, no days slider, the reason as note', async () => {
+    const f = await bar({ ...HOSPITAL, spitalbeitrag: 0, spital_befreit: 'ausbildung', selbst_bezahlt: 1000, versicherung: 7000 });
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.seg.hospital')).toBeNull();
+    expect(el.querySelector('input.days')).toBeNull();
+    expect(rows(el)[2]).toBe('Spitalbeitrag (entfällt) CHF 0');
+    expect(el.querySelector('.note')!.textContent).toContain('Kein Spitalbeitrag');
   });
 });
 

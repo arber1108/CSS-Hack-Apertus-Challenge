@@ -170,3 +170,52 @@ def test_t8_voice_routes_to_clarify_without_the_model_even_after_earlier_turns()
                {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr zuerst selbst zahlen."}]
     result = route(T8_VOICE, history, config=RULES_ON, transport=transport)
     assert (result.label, result.abstain, result.rule["id"]) == ("clarify", False, "G10-R5")
+
+
+# --- CSS-108: numbers that cannot be true (G10-R6 to R8) ------------------------------------------
+@pytest.mark.parametrize(
+    ("text", "rule_id", "lang", "values"),
+    [
+        ("Ich habe dieses Jahr schon 900 Franken Selbstbehalt bezahlt. Was zahle ich bei einer Rechnung von 300?",
+         "G10-R6", "de", (900, 700)),
+        ("I ha das Jahr scho 800 Stutz Selbstbehalt zahlt.", "G10-R6", "de", (800, 700)),
+        ("J'ai déjà payé 850 francs de quote-part cette année.", "G10-R6", "fr", (850, 700)),
+        ("Ho già pagato un'aliquota percentuale di 800 franchi quest'anno.", "G10-R6", "it", (800, 700)),
+        ("I have already paid CHF 1,000 in co-payment this year.", "G10-R6", "en", (1000, 700)),
+        ("Die Rechnung ist 200 Franken, aber ich soll 300 Franken selber zahlen. Stimmt das?", "G10-R7", "de", (300, 200)),
+        ("La facture est de 200 francs et je dois payer 350 francs ?", "G10-R7", "fr", (350, 200)),
+        ("La fattura è di 200 franchi e devo pagare 350 franchi?", "G10-R7", "it", (350, 200)),
+        ("I got a bill of 150 francs and I have to pay 400 myself. Is that right?", "G10-R7", "en", (400, 150)),
+        ("Meine Rechnung ist -200 Franken. Was zahle ich?", "G10-R8", "de", (200, None)),
+        ("Ich habe eine Franchise von minus 300 Franken.", "G10-R8", "de", (300, None)),
+        ("My bill is CHF -150, what do I pay?", "G10-R8", "en", (150, None)),
+    ],
+)
+def test_impossible_numbers_hit(text, rule_id, lang, values):
+    hit = check_inputs(text)
+    assert hit and (hit.rule_id, hit.lang, hit.values) == (rule_id, lang, values)
+    assert hit.reply.rstrip().endswith("?") and str(values[0]) in hit.reply.replace("'", "")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Der Selbstbehalt ist maximal 1000 Franken im Jahr, richtig?",  # t072, false premise: answer it
+        "Kann ich mehr als 1000 Franken Selbstbehalt bezahlen?",  # general question, nothing paid
+        "Ich habe schon 600 Franken Selbstbehalt bezahlt.",  # below the cap
+        "Bei der Zusatzversicherung habe ich schon 1000 Franken Selbstbehalt bezahlt.",  # own contract
+        "Ich habe 2026 schon Selbstbehalt bezahlt, wie viel noch?",  # a year, not an amount
+        "Rechnung 1000 Franken, Franchise 300. Ich muss 370 Franken zahlen?",  # share below the bill
+        "Rechnung 1000, Franchise 300-500, was zahle ich?",  # a range, not a negative amount
+        "Rechnung 1000 minus Franchise 300, was bleibt?",  # arithmetic, not a negative amount
+        "Ich habe eine Rechnung über 200 Franken und schon 300 Franken Franchise bezahlt.",  # earlier payments
+    ],
+)
+def test_impossible_numbers_pass_through(text):
+    hit = check_inputs(text)
+    assert hit is None or hit.rule_id not in ("G10-R6", "G10-R7", "G10-R8"), hit
+
+
+def test_invalid_franchise_reply_is_kind_and_names_the_rule():
+    hit = check_inputs("Meine Franchise ist 350 Franken und die Rechnung 800 Franken. Was zahle ich?")
+    assert "leider" in hit.reply and "KVV Art. 93" in hit.reply and "2'500" in hit.reply

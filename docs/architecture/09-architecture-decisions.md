@@ -177,7 +177,10 @@
   `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. A third rule (`src/router/inputs.py`,
   guardrails G10-R1..R4, `ROUTER_INPUT_RULES=false`) sends uncomputable numbers (invalid Franchise,
   contradiction, missing bill or Franchise) to `clarify`; with it the 8B routes all 72 synthetic text
-  cases and all 10 CSS cases correctly (4 Dec, CSS-47). Switching to the 70B:
+  cases and all 10 CSS cases correctly (4 Dec, CSS-47). Since CSS-108 (5 Dec) it also catches numbers
+  that cannot be true (G10-R6..R8: Selbstbehalt above CHF 700, own share above the bill, negative amount)
+  and answers them with fixed, sourced templates (`IMPOSSIBLE` in `src/safe_templates.py`); the calculator
+  checks the same rules (`impossible_input`), so the wording never depends on the 70B. Switching to the 70B:
   `ROUTER_MODEL=apertus-v1-5-70b` ([router-evaluation.md](../router-evaluation.md)).
 - **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
   the model needs `ROUTER_MODEL` only. The 8B is the router (decided 4 Dec); accuracy and latency of both
@@ -424,6 +427,13 @@
   `chart-curve.spec.ts`.
   Interactive (CSS-85): a cost slider and tap / drag on the chart; only the costs move, the Franchise stays
   fixed, so the chart never offers a Franchise choice (G1).
+- **Hospital stay and interactive bar (CSS-87, Arber 5 Dec):** of the backlog scenarios the hospital stay was
+  built first (builds on the bar, frequent question). The calculator adds the Spitalbeitrag (CHF 15 per
+  chargeable day, KVV Art. 104) when the caller names a stay; the days and the exemptions (child, education up
+  to 25, maternity) are read **by rule** from the caller's words (`src/hospital.py`), not by the 8B, because
+  they decide an amount (G4). The bar shows it as its own block. The bar is interactive like the curve: sliders
+  for the bill amount and the days, recomputed in the widget from the `*_vorher` balances with the
+  calculator's formula; the Franchise stays fixed (G1).
 
 ## AD19 — "Einfacher erklären" as a style flag
 

@@ -92,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-05 04:05 | branch css-108 (impossible numbers) | text (no STT) | apertus-v1-5-8b router | | | | | | | | | | 385 ms median | synthetic text, router only (`src.testset_router`): 96/96 (100 %), CSS gate passed (12/12 checks). New cases t100 to t105 (invalid Franchise EN, Selbstbehalt over CHF 700 DE/FR, own share over the bill DE/EN, negative bill) all caught by the input rules G10-R1/R6/R7/R8 without a model call |
 | 2026-12-04 22:01 | working tree CSS-57 | text (no STT) | apertus-v1-5-8b router | | | | | | | not measured | | | | CSS gate attempted; gateway DNS lookup failed (`getaddrinfo`), so 10 model-dependent checks returned no label. Two deterministic checks passed. Console also hit Windows cp1252 on an arrow after the gate. This is an infrastructure failure, not a measured regression. |
 | 2026-12-04 22:56 | main after PR 115, 116 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --set synthetic --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | | | | 6–11 s answer | audio control run after the mixed-bill fix: ElevenLabs 5/5; with T1–T10 from 22:47, audio end to end 15/15 |
 | 2026-12-04 22:47 | main after PR 114 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | | | 7.5–16 s answer | audio end to end: T1–T10 10/10, ElevenLabs 4/5 (SYN-EDGE-07 handover instead of clarify; SYN-EDGE-06 label fixed to answer) |
@@ -129,6 +130,17 @@ speaker). The JSON from `--out` has `dialect_kept` per case (`null` for other la
 |---|---|---|---|---|---|---|---|---|
 | pending | | apertus-v1-5-70b | | | | | | Baseline needs a run with `.env` (gateway key): `uv run python -m src.answer_eval --out results/answer-run.json`. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
 | pending | | apertus-v1-5-70b | | | | | | After CSS-94 (`dialect="gsw"` on the caller tag plus a dialect line after the calculator result and briefs). Compare with the baseline row; target: `calculate` and `recommendation_redirect` at least 80 %. |
+
+## Demo latency baseline (CSS-100)
+
+`uv run python scripts/demo_latency.py [--runs 2] [--stream]` sends T1–T10 through a running backend
+(`POST /api/answer`, after `/health` and one warm-up question) and prints per question the route, the
+total and the seconds per step (router, 8b, search, 70b), then median and max per step. The step times
+come from the `Server-Timing` header; the server log line has the same values under `steps`. Paste both
+runs here, with date, commit and machine. For time to first word only, `scripts/stream_latency.py` (CSS-97) is the
+dedicated tool.
+
+No baseline run yet (needs the gateway key in `.env` on the demo Mac).
 
 ## Extractor skip A/B (CSS-99)
 
