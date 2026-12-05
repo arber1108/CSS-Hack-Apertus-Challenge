@@ -395,7 +395,8 @@ async def answer_sample_bill(request: Request) -> dict:
         lang = payload.get("lang", "de")
         if not isinstance(question, str) or len(question) > 2000 or lang not in BILL_DEFAULT_QUESTION:
             raise ValueError("invalid question or language")
-    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
+    # RecursionError: deeply nested JSON ("[[[[..." within the body limit) gave a 500 before CSS-120.
+    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error, RecursionError):
         raise _bill_error(422, "invalid_pdf") from None
     try:
         bill = read_sample_bill(pdf)

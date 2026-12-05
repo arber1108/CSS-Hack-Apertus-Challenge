@@ -47,3 +47,44 @@ the detailed sample source, so names and treatment rows are absent.
 The next stage, if the team decides to accept real bills, needs a privacy decision,
 an explicit source rule for facts from a user's document, safe handling of many
 statement layouts, and possibly a self-hosted open-weights OCR model for images.
+
+## Security (CSS-120, 5 Dec)
+
+**Allowlist.** Only the two synthetic challenge statements are read. A PDF must: be JSON
+`{pdf_base64, text?, lang?}` with `Content-Type: application/json` (else 415); fit in a 140,000-byte
+body, checked while streaming and before JSON parsing (else 413); decode as strict base64 to at most
+100,000 bytes (else 413/422); start with `%PDF-`, open in pypdf strict mode, have exactly one page and
+carry the synthetic header and the ambulatory layout (else 422 `invalid_pdf`); and its labelled
+totals must reconcile with `src/calculator.py` (else 422 `unreadable_pdf`). Question at most 2,000
+characters, `lang` only de/fr/it. Real bills, scans, photos and other layouts are not accepted.
+
+**What reaches the model.** Only four labelled numbers (`safe_context()`) and the question; never the
+PDF text, names, metadata, notes, form fields, attachments or hidden text. The question is caller text
+like any other (L0 and every post-check run on it).
+
+**Tested** in `tests/test_bill_security.py` (pypdf builds every hostile PDF at runtime, no exploit file
+is committed), measured on the dev container:
+
+| Input | Result | Time | Peak memory |
+|---|---|---|---|
+| Not a PDF (random bytes, PNG, HTML, empty, truncated), garbage or `data:` base64 | 422 | < 10 ms | < 1 MB |
+| JSON list, string, `null`, deeply nested (`[[[[…`) | 422 (nested gave **500** before; fixed) | < 50 ms | |
+| 99,999-byte PDF / 100,001-byte PDF / 140,001-byte body | 200 / 413 / 413 before parsing | | |
+| Sample + 500 pages / + 50 pages | 413 / 422 (one page only) | 0 ms / < 50 ms | 0 MB |
+| Encrypted with a password | 422 | 13 ms | 0.1 MB |
+| Encrypted with an empty user password, embedded file, JavaScript open action, form field + XFA, metadata and note, invisible text | 200, only the numbers reach the model | ≈ 250 ms | ≈ 1.2 MB |
+| Stream bomb (88 KB file, ~90 MB inflated) | 422 `unreadable_pdf` | 1 ms | 0.1 MB |
+| Broken xref | 422 | 0 ms | 0 MB |
+| Changed, negative, non-numeric amounts | 422 `unreadable_pdf` | | |
+| Amount with 40 digits | 422 (gave **500** before, `decimal.InvalidOperation`; fixed) | | |
+
+**Nothing stored.** A test watches `open`, `Path.write_*` and `tempfile` during an upload: nothing is
+written. The log line is `turn_log()` only (route, checks, latency); no base64, name, question or PDF
+text reaches a log record. The widget keeps the file in memory only, checks `.pdf` and 100 KB before
+reading, and a saved chat (CSS-66) holds the question text only, not the file or its name
+(`frontend/src/app/chat-store.spec.ts`).
+
+**Residual risks.** A forged PDF that copies the synthetic header and layout with other, consistent
+numbers is accepted: the bot then explains those numbers (same as a caller typing them; the calculator
+checks they add up). pypdf is a parser of untrusted input: keep it updated (7.2.0 on 5 Dec, with its
+own decompression limits).
