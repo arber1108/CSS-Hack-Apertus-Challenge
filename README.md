@@ -39,7 +39,7 @@ Keep the files and directories as shown below — don't rename or move them.
 | `LICENSE` | Apache-2.0 |
 | `src/` | Your code |
 
-Project docs: [docs/scope.md](docs/scope.md) (what we build), [docs/security.md](docs/security.md) (allowlist, threat model, residual risks) and [docs/architecture/](docs/architecture/README.md) (arc42), at a glance: [six diagrams](docs/architecture/overview.md).
+Project docs: [docs/README.md](docs/README.md) (index), [docs/scope.md](docs/scope.md) (what we build), [docs/guardrails.md](docs/guardrails.md) (rules G1 to G15), [docs/security.md](docs/security.md) (allowlist, threat model, residual risks), [docs/eval.md](docs/eval.md) (results) and [docs/architecture/](docs/architecture/README.md) (arc42), at a glance: [six diagrams](docs/architecture/overview.md).
 
 ## Environment
 
@@ -81,7 +81,7 @@ The submission must:
 
 1. Click **Use this template** to create your own repository.
 
-### Run the backend (speech to text)
+### Run the backend (chat widget, speech to text, answers)
 
 Needs [uv](https://docs.astral.sh/uv/) and ffmpeg (uv installs Python 3.12 itself if missing):
 
@@ -96,8 +96,8 @@ uv sync
 uv run uvicorn src.api.main:app --port 8000
 ```
 
-Open http://localhost:8000 for the record page (click to record, or upload an audio file).
-`GET /health` shows the active speech model, `POST /api/stt` returns the transcript JSON.
+Open http://localhost:8000: it redirects to the chat widget at `/widget/` (needs the built `frontend/`, `uv run python -m manual_tests.chat_widget` builds it; the widget has no audio file upload). Without a build, `/` shows the plain record page, which is also at `/record` (click to record, or upload an audio file).
+`GET /health` shows the active speech and voice model, `POST /api/stt` returns the transcript JSON. The answers need `LLM_*` in `.env` (`POST /api/answer`, `POST /api/answer/stream`; spoken answers `POST /api/tts`; see `AGENTS.md` "Stack and commands").
 
 - The speech model downloads into the Hugging Face cache on the first start, and the server
   is ready once it is loaded. Which copy depends on the laptop:

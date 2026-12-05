@@ -251,7 +251,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   number → fail. For T2/T9 the set must contain 300, 70, 370, 630.
   Also fails when the text calls the calculator's bill a Franchise ("Franchise von CHF 2'000" while the
   bill is 2'000, CSS-141); the amount is tied to the word next to it (`src/amount_roles.py`). The G4
-  repair drops that sentence.
+  repair drops that sentence. When the bill equals the Franchise (t026: both 1'500), naming the Franchise is
+  right: an amount the calculator step names as the Franchise or the caller tied to "Franchise" passes (CSS-155).
   Also fails when the calculator limited the Selbstbehalt to its yearly maximum and a sentence gives that
   amount as "10 %" without naming the maximum (t027: "10 % Selbstbehalt, also CHF 20" for a rest of 400,
   CSS-148); the calculation brief asks for the cap sentence in that case.

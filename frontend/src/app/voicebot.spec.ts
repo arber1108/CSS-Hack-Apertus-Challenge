@@ -93,6 +93,8 @@ describe('Voicebot', () => {
 
   it('attaches a sample PDF and sends the default explanation question', async () => {
     const { fixture, backend, root } = await setup();
+    // No permanent sample-PDF hint below the text field (CSS-152).
+    expect(root().querySelector('footer')?.textContent).not.toContain('Keine echte Rechnung');
     const input = root().querySelector<HTMLInputElement>('input[accept="application/pdf,.pdf"]')!;
     const file = new File(['%PDF-demo'], 'synthetic_leistungsabrechnung.pdf', { type: 'application/pdf' });
     Object.defineProperty(input, 'files', { value: [file] });

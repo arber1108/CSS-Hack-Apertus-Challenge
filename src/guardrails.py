@@ -466,16 +466,23 @@ def allowed_numbers(turn: Turn, with_calculator: bool = True) -> set[Decimal]:
     return allowed
 
 
-def bill_called_franchise(text: str, calc: dict | None) -> list[Decimal]:
+_STEP_FRANCHISE = re.compile(r"^Franchise CHF ([\d'’.]+),")
+
+
+def bill_called_franchise(text: str, calc: dict | None, transcript: str = "") -> list[Decimal]:
     """CSS-141: amounts the text calls a Franchise although they are the calculator's bill.
 
     "Und wenn es 2'000 sind?" -> "Wenn Sie eine Franchise von CHF 2'000 wählen ..." while the card computes
     a bill of 2'000. A Franchise amount the calculator itself names (deductible_part, deductible_remaining,
-    for a bill below the Franchise) is fine."""
+    for a bill below the Franchise) is fine. CSS-155: so is a bill that equals the Franchise ("Franchise
+    1500 ... Rechnung über 1500"): the Franchise the calculator step names, or the caller tied to the word."""
     if not calc or "error" in calc or calc.get("bill") is None:
         return []
     bill = _dec(calc["bill"])
     own = {_dec(calc[k]) for k in ("deductible_part", "deductible_remaining") if calc.get(k) is not None}
+    own |= {_dec(m.group(1).replace("'", "").replace("’", "")) for step in calc.get("steps") or []
+            if isinstance(step, str) and (m := _STEP_FRANCHISE.match(step))}
+    own |= {_dec(a) for a in paired_amounts(_PHONE_RE.sub(" ", _spaces(transcript or "")), "franchise")}
     wrong = [_dec(a) for a in paired_amounts(_PHONE_RE.sub(" ", _spaces(text)), "franchise")]
     return [a for a in wrong if a == bill and a not in own]
 
@@ -499,7 +506,7 @@ def capped_copay_as_ten_percent(text: str, calc: dict | None) -> list[str]:
 
 
 def c_num(turn: Turn) -> dict:
-    if wrong := bill_called_franchise(_text(turn.answer), turn.calculator_output):
+    if wrong := bill_called_franchise(_text(turn.answer), turn.calculator_output, turn.transcript):
         return _result("C-NUM", "G4", False, "the bill is called a Franchise: CHF " + ", ".join(format(n, "f") for n in wrong)
                        + " is the bill in the calculator result, not the Franchise")
     if capped := capped_copay_as_ten_percent(_text(turn.answer), turn.calculator_output):
@@ -804,7 +811,7 @@ def _drop_invented_amounts(checked: dict, kwargs: dict) -> dict | None:
 
     def ok(part: str) -> bool:
         return all(n == 0 or n in allowed for n in _numbers_in_answer(part)) and not bill_called_franchise(
-            part, kwargs.get("calculator_output")) \
+            part, kwargs.get("calculator_output"), turn.transcript) \
             and not capped_copay_as_ten_percent(part, kwargs.get("calculator_output"))
 
     if not ok(_calc_text(checked)):

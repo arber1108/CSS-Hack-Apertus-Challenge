@@ -110,6 +110,13 @@ CURATED: list[dict[str, str]] = [
         "curated": True,
     },
     {
+        "id": "law-zgb-art-12-14",
+        "url": "https://www.fedlex.admin.ch/eli/cc/24/233_245_233/de#art_14",
+        "lang": "de",
+        "topic": "ZGB Art. 12 bis 14",
+        "curated": True,
+    },
+    {
         "id": "css-kostenbeteiligung",
         "url": "https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/kostenbeteiligung.html",
         "lang": "de",

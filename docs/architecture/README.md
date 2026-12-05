@@ -5,8 +5,8 @@ Architecture of this project, following the [arc42](https://arc42.org) template.
 - **Challenge partner:** CSS
 - **Challenge:** Voicebot for Swiss Health Insurance Customers
 - **Team:** RemontadAI
-- **Status:** `draft` — sections marked **TODO** still need filling in
-- **Last updated:** `YYYY-MM-DD`
+- **Status:** `draft` — brought up to date with `main` on 2026-12-05; the remaining **TODO**s are facts nobody has measured or named yet (GPU sizing, tool versions)
+- **Last updated:** 2026-12-05
 
 > **How to use these files.** One file per arc42 section, listed below. The
 > blockquoted text in each explains what belongs there and is meant to be
