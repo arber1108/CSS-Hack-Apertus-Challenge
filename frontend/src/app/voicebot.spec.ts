@@ -6,7 +6,7 @@ import { CONSENT_KEY, CONSENT_STORE, ConsentStore, LocalConsentStore } from './c
 import { MemoryStorage } from './memory-storage.testing';
 import { Recorder } from './recorder';
 import { TtsPlayer } from './tts-player';
-import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
+import { ChatMessage, Voicebot, confirmChips, dayPart, recentHistory } from './voicebot';
 
 class FakeBackend implements ChatBackend {
   calls: unknown[] = [];
@@ -1364,7 +1364,7 @@ describe('Voicebot "Stimmt das?" card (CSS-162)', () => {
   };
   const audio = { kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' };
   const heard: BotReply = {
-    text: '', transcript: 'Rechnung 1000 Franken, Franchise 300', amountsChf: [1000, 300],
+    text: '', transcript: 'Rechnung 1000 Franken, Franchise 300', amountsChf: [1000, 300], amountRoles: ['bill', 'franchise'],
     needsConfirmation: true, confirmReason: 'amounts',
   };
 
@@ -1385,7 +1385,9 @@ describe('Voicebot "Stimmt das?" card (CSS-162)', () => {
     expect(backend.calls).toHaveLength(1); // only speech to text
     expect(card(root)!.textContent).toContain('Ich habe verstanden');
     expect(card(root)!.querySelector('.confirm-text')!.textContent).toBe('«Rechnung 1000 Franken, Franchise 300»');
-    expect([...card(root)!.querySelectorAll('.confirm-tag')].map((t) => t.textContent)).toEqual(['CHF 1’000', 'CHF 300']);
+    // CSS-186: each chip says what the amount is, with the role word highlighted.
+    expect([...card(root)!.querySelectorAll('.confirm-tag')].map((t) => t.textContent)).toEqual(['Rechnung CHF 1’000', 'Franchise CHF 300']);
+    expect([...card(root)!.querySelectorAll('.confirm-tag .confirm-role')].map((t) => t.textContent)).toEqual(['Rechnung', 'Franchise']);
     expect(card(root)!.textContent).toContain('Stimmt das? Bitte prüfen Sie die Beträge.');
     expect(root().querySelector('.user .user-question')!.textContent).toBe('Rechnung 1000 Franken, Franchise 300');
     expect(bot.mode()).toBe('idle');
@@ -1400,8 +1402,19 @@ describe('Voicebot "Stimmt das?" card (CSS-162)', () => {
   });
 
   it('shows an amount heard twice only once', async () => {
-    const { root } = await speak({ ...heard, transcript: 'Franchise 200, j’ai payé 200', amountsChf: [200, 200] });
-    expect([...card(root)!.querySelectorAll('.confirm-tag')].map((t) => t.textContent)).toEqual(['CHF 200']);
+    const { root } = await speak({ ...heard, transcript: 'Franchise 200, j’ai payé 200', amountsChf: [200, 200], amountRoles: [null, null] });
+    expect([...card(root)!.querySelectorAll('.confirm-tag')].map((t) => t.textContent)).toEqual(['Betrag CHF 200']);
+  });
+
+  it('labels an amount without a known role "Betrag", also from an older backend without roles (CSS-186)', async () => {
+    const { root } = await speak({ ...heard, transcript: 'Ich habe 500 Franken bezahlt', amountsChf: [500], amountRoles: undefined });
+    expect([...card(root)!.querySelectorAll('.confirm-tag')].map((t) => t.textContent)).toEqual(['Betrag CHF 500']);
+  });
+
+  it('keeps one chip per role when the same amount is the Franchise and the bill (CSS-186)', () => {
+    expect(confirmChips([1000, 1000], ['franchise', 'bill'])).toEqual({ amounts: [1000, 1000], roles: ['franchise', 'bill'] });
+    expect(confirmChips([200, 200], ['bill', null])).toEqual({ amounts: [200], roles: ['bill'] });
+    expect(confirmChips([300, 300], ['franchise', 'franchise'])).toEqual({ amounts: [300], roles: ['franchise'] });
   });
 
   it('skips the card when no check is needed (no extra tap)', async () => {

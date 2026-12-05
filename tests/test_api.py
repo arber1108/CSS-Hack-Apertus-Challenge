@@ -29,10 +29,11 @@ def test_contract(client):
     r = post(c, wav_bytes(2.0))
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"request_id", "language", "transcript_raw", "transcript_de", "amounts_chf",
+    assert set(body) == {"request_id", "language", "transcript_raw", "transcript_de", "amounts_chf", "amount_roles",
                          "personal_data_detected", "confidence", "needs_repeat", "needs_confirmation",
                          "confirm_reason", "model", "duration_s", "latency_ms"}
     assert body["amounts_chf"] == [300]
+    assert body["amount_roles"] == ["franchise"]  # CSS-186
     assert body["personal_data_detected"] is True
     assert body["needs_repeat"] is False
     assert body["needs_confirmation"] is True and body["confirm_reason"] == "amounts"  # CSS-161

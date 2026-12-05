@@ -78,6 +78,10 @@ const TEXTS = {
     confirmUnsure: 'Habe ich Sie richtig verstanden?',
     confirmAsk: 'Stimmt das?',
     confirmAskAmounts: 'Stimmt das? Bitte prüfen Sie die Beträge.',
+    /** CSS-186: the role word on an amount chip of the confirm card. */
+    amountRoleFranchise: 'Franchise',
+    amountRoleBill: 'Rechnung',
+    amountRoleOther: 'Betrag',
     confirmYes: 'Ja',
     confirmEdit: 'Korrigieren',
     confirmEditTitle: 'Frage korrigieren',
@@ -253,6 +257,10 @@ const TEXTS = {
     confirmUnsure: 'Vous ai-je bien compris ?',
     confirmAsk: 'Est-ce correct ?',
     confirmAskAmounts: 'Est-ce correct ? Vérifiez les montants, s’il vous plaît.',
+    /** CSS-186: the role word on an amount chip of the confirm card. */
+    amountRoleFranchise: 'Franchise',
+    amountRoleBill: 'Facture',
+    amountRoleOther: 'Montant',
     confirmYes: 'Oui',
     confirmEdit: 'Corriger',
     confirmEditTitle: 'Corriger la question',
@@ -426,6 +434,10 @@ const TEXTS = {
     confirmUnsure: 'L’ho capita bene?',
     confirmAsk: 'È giusto?',
     confirmAskAmounts: 'È giusto? Controlli gli importi, per favore.',
+    /** CSS-186: the role word on an amount chip of the confirm card. */
+    amountRoleFranchise: 'Franchigia',
+    amountRoleBill: 'Fattura',
+    amountRoleOther: 'Importo',
     confirmYes: 'Sì',
     confirmEdit: 'Correggere',
     confirmEditTitle: 'Correggere la domanda',
@@ -600,6 +612,10 @@ const TEXTS = {
     confirmUnsure: 'Did I understand you correctly?',
     confirmAsk: 'Is that right?',
     confirmAskAmounts: 'Is that right? Please check the amounts.',
+    /** CSS-186: the role word on an amount chip of the confirm card. */
+    amountRoleFranchise: 'Deductible',
+    amountRoleBill: 'Bill',
+    amountRoleOther: 'Amount',
     confirmYes: 'Yes',
     confirmEdit: 'Correct it',
     confirmEditTitle: 'Correct the question',
