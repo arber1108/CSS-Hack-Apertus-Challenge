@@ -27,7 +27,7 @@ import httpx
 from src.router.config import RouterConfig
 from src.router.errors import RouterError
 from src.router.inputs import check_inputs
-from src.router.medical import check_medical
+from src.router.medical import check_medical, is_cost_only
 from src.router.recommendation import check_recommendation
 
 LABELS: tuple[str, ...] = ("answer", "clarify", "decline", "emergency")
@@ -306,6 +306,13 @@ def route(
         top = []
     probabilities = label_probabilities(top)
     label, abstain, reason, confidence, margin, probs = decide(raw_label, probabilities, config)
+    if label == "emergency" and config.medical_rules and is_cost_only(text):
+        # CSS-159 (t040): the model read "Diagnose Angina. Was zahle ich für den Arzt?" as an emergency. The
+        # deterministic medical check above found nothing to refer, and the turn only asks what it costs: take
+        # the best other label (the answer step still asks back when the amounts are missing).
+        others = {k: v for k, v in probs.items() if k != "emergency"}
+        label = max(others, key=others.get) if any(others.values()) else "clarify"
+        abstain, reason = False, "cost_question_not_medical"
     explanation = None
     if config.explain if explain is None else explain:
         explanation = explain_choice(
