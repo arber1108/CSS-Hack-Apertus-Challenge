@@ -135,6 +135,19 @@ def _flatten(value, key: str | None = None) -> Iterable[str]:
         yield value
 
 
+def allowed_phones(cited_ids: Iterable[str] = ()) -> frozenset[str]:
+    """Normalised phone numbers an answer may name: the contact sources plus every cited source (CSS-164)."""
+    texts = _texts()
+    return contact_phones() | phones_in(" ".join(texts[c] for c in cited_ids if c in texts))
+
+
+def strip_allowed_phones(text: str, cited_ids: Iterable[str] = ()) -> str:
+    """The text without the phone numbers allowed_phones() accepts: an office number written in a cited source
+    is not the caller's personal data (C-PII)."""
+    allowed = allowed_phones(cited_ids)
+    return PHONE_RE.sub(lambda m: " " if normalise_phone(m.group(0)) in allowed else m.group(0), text or "")
+
+
 def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
     """Everything in the answer that is not on the allowlist; an empty list means it may leave."""
     found: list[str] = []
@@ -145,7 +158,7 @@ def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
     texts = _texts()
     cited = [c for c in cited_ids if c in texts]
     cited_text = " ".join(texts[c] for c in cited)
-    phones = contact_phones() | phones_in(cited_text)
+    phones = allowed_phones(cited)
     emails = {e.lower() for e in _EMAIL_RE.findall(cited_text)}
     # CSS-164: a host written in a cited source (the cantonal IPV offices) may be named, like its e-mail addresses.
     cited_hosts = {_host(h) for h in _HOST_RE.findall(_EMAIL_RE.sub(" ", cited_text))}
