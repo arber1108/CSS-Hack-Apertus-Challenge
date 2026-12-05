@@ -87,3 +87,30 @@ def test_sources_in_the_prompt_keep_the_full_context_order(monkeypatch, index):
     order = re.findall(r'<source id="([^"]+)"', prompt)
     assert order == sorted(order) and len(order) == len(set(order))
     assert order.index(answer._CORE["de"]) < order.index("law-kvg-art-64")
+
+
+def test_topic_page_goes_in_whole_even_when_the_search_misses_it(monkeypatch, index):
+    # t082: the search did not find bag-zusatzversicherungen, so "keine Aufnahmepflicht" was missing (CSS-76).
+    monkeypatch.setenv("RETRIEVAL", "on")
+    q = "Mues mi e Krankekasse für d Zuesatzversicherig ufneh, au wenn i scho krank bi?"
+    monkeypatch.setattr(context, "retrieve", lambda text, lang: ("bag-kostenbeteiligung#0",))
+    ids, pieces = answer.select_context(q, "de")
+    assert "bag-zusatzversicherungen" in ids and "bag-fr-assurances-complementaires" not in ids
+    prompt = answer._system_prompt(tuple(ids), pieces)
+    assert "keine Aufnahmepflicht" in prompt
+
+
+def test_topic_page_only_when_its_words_match(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    ids, _ = answer.select_context("Was ist die Franchise?", "de")
+    assert not answer._TOPIC_PAGES & set(ids)
+
+
+@pytest.mark.parametrize("lang, contact", [("de", "css-kontakt-medizinischer-rat"), ("fr", "css-fr-contact"),
+                                           ("it", "css-it-contatto")])
+def test_contact_page_is_always_allowed(monkeypatch, index, lang, contact):
+    # A19, t093: a handover cites the contact page; with retrieval it was not in the allowed IDs (C-SRC).
+    monkeypatch.setenv("RETRIEVAL", "on")
+    monkeypatch.setattr(context, "retrieve", lambda text, lang: (answer._CORE[lang] + "#0",))
+    ids, pieces = answer.select_context("Franchise", lang)
+    assert pieces and contact in ids

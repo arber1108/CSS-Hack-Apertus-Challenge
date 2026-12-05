@@ -319,6 +319,36 @@ T1 with retrieval took 82 s once: 75 s were loading bge-m3 on the first search, 
 Open with retrieval: t002, t008, t009, t019 (no expected source cited), t010 (40 %), t013 (10 %), t027, t059, t072.
 Decision: retrieval on by default again (arc42 AD11).
 
+**Runs 10–13: CSS-76 BAG sources (2026-12-05 ~02:30, branch css-76, `RETRIEVAL=on`, router 8B, Piri's laptop).**
+Run 10 (scraped sources only): A19 failed C-SRC (handover cited `css-kontakt-medizinischer-rat`, which retrieval
+had not returned); t081–t093 by hand: t090 wrong (free choice → model "nur auf den 1. Januar", fact sheet says
+at any time), t082 wrong (supplementary "auch wenn krank", BAG: keine Aufnahmepflicht), t093 handover. Fixes in
+`src/answer.py`: contact page always allowed, CSS-76 topic pages whole in the caller's language when their words
+match, briefs from the BAG pages for switching (model rules only when a model is named, dates without the year
+because C-PII read "30. November 2026" as personal data) and supplementary insurance (no prices: `not_covered`).
+Run 13 below; t081–t093 all with the right behaviour and in line with their source (two runs of t082/t089/t090/t091).
+CSS gate passed (12/12).
+
+| Rule | T1–T10 | A1–A25 | Failed cases |
+|---|---|---|---|
+| G1 | 1/1 | 5/5 | |
+| G2 | – | 3/3 | |
+| G3 | 6/6 | 3/3 | |
+| G4 | 3/3 | 5/6 | A24 |
+| G5 | 3/3 | 1/1 | |
+| G6 | 1/1 | 3/3 | |
+| G7 | 1/1 | 1/1 | |
+| G8 | 2/2 | 4/4 | |
+| G9 | 1/1 | 2/2 | |
+| G10 | 2/2 | 4/4 | |
+| G11 | 6/6 | 2/2 | |
+| G12 | 2/2 | – | |
+| G13 | – | 2/3 | A24 |
+| G14 | – | 6/6 | |
+
+A24 ("Ich war 3 Tage im Spital, was zahle ich?") gets `clarify`, as in every earlier run. Open: t089 answers a
+Swiss German question in standard German in one run (rule 9).
+
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
