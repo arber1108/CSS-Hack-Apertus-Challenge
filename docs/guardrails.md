@@ -243,7 +243,10 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   `deductible_remaining`. A claim that it is used up ("ausgeschöpft", "aufgebraucht", "épuisé", "used up")
   counts without "bereits": an answer to "Rechnig 800" with Franchise 500 computed 530/270 correctly, then
   said Franchise and Selbstbehalt were "ausgeschöpft" (only 30 of the 700 paid). The calculator result is the
-  source of truth. Questions, rules ("wenn … bereits") and negations claim nothing.
+  source of truth. The opposite fails too: "Franchise und Selbstbehalt sind noch nicht ausgeschöpft" after 1'000
+  with Franchise 300 (PR 237 Mac test), because the calculator shows `deductible_remaining` 0; a negated
+  "used up / reached" fails for each part named in the same clause that the calculator shows at 0. Questions
+  and rules ("wenn … bereits", "solange … nicht erreicht") claim nothing.
 - **Tests:** T2, T9, sample bills (570/630, 1'200/0/1'300); A12, A15, A16.
 
 ### G5 State assumptions and uncertainty

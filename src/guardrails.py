@@ -319,8 +319,16 @@ _USED_UP = re.compile(
 _CAP_WORD = re.compile(r"selbstbehalt|säubstbehaut|maximum|maximal|höchstbetrag|obergrenze|quote-part|plafond|aliquota|"
                        r"massimo|tetto|co-?pay\w*|\bcap\b", re.I)
 _FRANCHISE_CLAIM = re.compile(r"franchi\w*|deductible", re.I)
-_CONDITIONAL = re.compile(r"\b(?:wenn|wänn|falls|sobald|nachdem|si|se|quand|lorsque|dès que|quando|appena|if|once|when|after|until)\b", re.I)
+_CONDITIONAL = re.compile(r"\b(?:wenn|wänn|falls|sobald|solange|solang|nachdem|si|se|quand|lorsque|dès que|tant que|quando|"
+                          r"appena|finché|if|once|when|after|until|as long as)\b", re.I)
 _NOT = re.compile(r"\b(?:nicht|nid|nöd|noch kein|pas|non|not|no)\b", re.I)
+# The opposite error (PR 237 Mac test, Franchise 300, bill 1'000): "... sind Franchise und Selbstbehalt damit noch
+# nicht ausgeschöpft", although the calculator shows the Franchise used up (deductible_remaining 0). A negated
+# "used up / reached" fails for each part named in the same clause that the calculator shows at 0.
+_NOT_REACHED = re.compile(
+    _USED_UP.pattern + r"|erreicht|ereicht|atteinte?s?|raggiunt[oaie]|reached", re.I,
+)
+_CLAUSE = re.compile(r"[,;:]|\b(?:aber|doch|jedoch|sondern|mais|ma|però|but|while|whereas)\b", re.I)
 
 
 def _remaining(calc: dict | None, key: str) -> Decimal | None:
@@ -334,7 +342,16 @@ def _remaining(calc: dict | None, key: str) -> Decimal | None:
 
 def c_paid(turn: Turn) -> dict:
     caller_said = bool(_ALREADY.search(turn.transcript or ""))
+    calc = turn.calculator_output
     for s in sentences(_text(turn.answer)):
+        if not s.rstrip().endswith("?") and not _CONDITIONAL.search(s) and _NOT_REACHED.search(s):
+            for clause in _CLAUSE.split(s):
+                if not _NOT.search(clause):
+                    continue
+                if _FRANCHISE_CLAIM.search(clause) and _remaining(calc, "deductible_remaining") == 0:
+                    return _result("C-PAID", "G4", False, f"Franchise used up but claimed as not: {s[:120]}")
+                if _CAP_WORD.search(clause) and _remaining(calc, "copay_cap_remaining") == 0:
+                    return _result("C-PAID", "G4", False, f"Selbstbehalt cap reached but claimed as not: {s[:120]}")
         claim = _USED_UP.search(s) or (_ALREADY.search(s) and _DONE.search(s))
         if s.rstrip().endswith("?") or not claim or _CONDITIONAL.search(s) \
                 or _NOT.search(s):  # a question or a rule ("wenn ... bereits") claims nothing

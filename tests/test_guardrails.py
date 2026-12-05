@@ -545,3 +545,29 @@ def test_c_paid_passes_when_the_calculator_shows_the_cap_reached():
     text = "Damit haben Sie den Selbstbehalt bis zum Maximum von CHF 700 bereits bezahlt."
     assert calc["copay_cap_remaining"] in ("0.00", "0")
     assert g.c_paid(turn(answer(answer_text=text), calc=calc))["passed"]
+
+
+@pytest.mark.parametrize("text", [
+    # PR 237 Mac test: Franchise 300, bill 1'000, the Franchise is fully used
+    "Im laufenden Kalenderjahr sind Franchise und Selbstbehalt damit noch nicht ausgeschöpft.",
+    "D'Franchise isch no nid erreicht.",
+    "Votre franchise n'est pas encore atteinte.",
+    "Your deductible is not used up yet.",
+])
+def test_c_paid_fails_on_a_franchise_claimed_as_not_used_up(text):
+    calc = run_tool({"bill": 1000, "deductible": 300})
+    assert calc["deductible_remaining"] in ("0.00", "0")
+    result = g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 1000, Franchise 300.", calc=calc))
+    assert not result["passed"] and "not" in result["detail"], result
+
+
+@pytest.mark.parametrize("text, bill", [
+    ("Damit ist Ihre Franchise ausgeschöpft, der Selbstbehalt aber noch nicht.", 1000),  # true for 1'000 / 300
+    ("Der Selbstbehalt ist noch nicht ausgeschöpft.", 1000),
+    ("Ihre Franchise ist noch nicht erreicht.", 200),  # true for 200 / 300
+    ("Solange die Franchise nicht erreicht ist, zahlen Sie die Rechnungen selbst.", 1000),  # a rule
+    ("Ist Ihre Franchise noch nicht erreicht?", 1000),  # a question
+])
+def test_c_paid_passes_true_not_used_up_claims(text, bill):
+    calc = run_tool({"bill": bill, "deductible": 300})
+    assert g.c_paid(turn(answer(answer_text=text), transcript=f"Rechnung {bill}, Franchise 300.", calc=calc))["passed"]
