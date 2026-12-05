@@ -79,7 +79,7 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
    If the second answer fails too, the bot answers with explicit uncertainty and points to
    official information.
 
-   **Streaming (CSS-62, arc42 AD19).** The widget asks `POST /api/answer/stream`. While Apertus
+   **Streaming (CSS-62, arc42 AD20).** The widget asks `POST /api/answer/stream`. While Apertus
    writes the first draft, every complete sentence that passes the sentence checks (C-REC, C-MED,
    C-BIND, C-PII, C-HAND, C-LANG, C-NUM) is sent as a `text` event; the first failing sentence stops
    the stream. The full checks of this step (also C-SRC, C-LEN, C-ASM) run on the finished draft,
