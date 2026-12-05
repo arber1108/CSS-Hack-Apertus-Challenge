@@ -51,7 +51,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
   numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
   Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
-- End-to-end eval of the answer step (T1–T10 + 137 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`; `--style simple` runs the same cases as "Einfacher erklären" (CSS-81)
+- End-to-end eval of the answer step (T1–T10 + 141 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`; `--style simple` runs the same cases as "Einfacher erklären" (CSS-81)
 - Edge cases (275 synthetic, `data/edge_cases.json`), pass rate and latency per category: `RETRIEVAL=on uv run --group search python scripts/edge_eval.py`; report in `docs/edge-case-eval.md`
 - Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
 - Guardrail eval (T1–T10, A1–A53, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
@@ -91,7 +91,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
 | `frontend/` | Chat widget `<css-voicebot>` (Angular Elements), embed guide in its README |
 | `manual_tests/` | Quick manual test pages (required for UI/frontend features, optional otherwise): `uv run python -m manual_tests.<feature>` |
-| `data/` | CSS test audio, expected behaviour, synthetic bill; `data/synthetic_text/` text test set (137 cases), `data/guardrail_cases.json` (T1–T10 + A1–A53), `data/router/` router examples |
+| `data/` | CSS test audio, expected behaviour, synthetic bill; `data/synthetic_text/` text test set (141 cases), `data/guardrail_cases.json` (T1–T10 + A1–A53), `data/router/` router examples |
 
 ## Team
 

@@ -857,6 +857,17 @@ def test_every_fixed_clarify_template_passes_c_clar():
             assert result["passed"], (kind, lang, result["detail"])
 
 
+# CSS-164: the official number of a cantonal premium-reduction office is not personal data when its list is cited.
+def test_office_number_from_a_cited_source_is_not_personal_data():
+    text = ("Für die Prämienverbilligung ist in Basel-Stadt das Amt für Sozialbeiträge zuständig, "
+            "Telefon 061 267 87 11, Internet www.asb.bs.ch.")
+    cited = {"route": "answer", "answer_text": text, "sources": ["bag-ipv-kantonale-stellen"]}
+    assert g.c_pii(g.Turn(cited, transcript="Wo beantrage ich die Prämienverbilligung in Basel-Stadt?"))["passed"]
+    uncited = {**cited, "sources": ["bag-praemienverbilligung"]}
+    assert not g.c_pii(g.Turn(uncited, transcript="Wo beantrage ich die Prämienverbilligung in Basel-Stadt?"))["passed"]
+    wrong = {**cited, "answer_text": text.replace("061 267 87 11", "061 267 11 99")}
+    assert not g.c_pii(g.Turn(wrong, transcript=""))["passed"]
+
 # --- CSS-168 ------------------------------------------------------------------------------------------
 def test_an_end_day_for_the_child_cap_fails_and_is_dropped():
     # Mac run of PR 295 (055795e), t137

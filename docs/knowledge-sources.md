@@ -71,6 +71,7 @@ Ziel: Differenzierung gegenüber generischen Assistenten. Entscheid Piri (5.12.)
 |---|---|---|---|
 | bag-zusatzversicherungen / bag-fr-assurances-complementaires | BAG | VVG, freiwillig, keine Aufnahmepflicht | t087, t088 |
 | bag-praemienverbilligung / bag-fr-reduction-des-primes | BAG, Dokumente bis 29.9.2026 | Kanton entscheidet, Antrag oder automatisch, Kinder 80 %, junge Erwachsene in Ausbildung 50 % | t089–t091 |
+| bag-ipv-kantonale-stellen | BAG-PDF «Für die Prämienverbilligung zuständige Stellen», September 2026 (nur deutsch; die FR/IT-Links liefern dieselbe Datei) | Zuständige kantonale Stelle pro Kanton mit Telefon, E-Mail, Internet; keine Einkommensgrenzen, keine Beträge. Wird bei IPV-Fragen in jeder Sprache mitgegeben (CSS-164) | t138–t141 |
 | bag-versicherungsmodelle / bag-fr-modeles-assurance | BAG | Hausarzt/HMO/Telmed; ab Prämien 2027 PRAXIS, TEL_DIG, PHARM, FLEX | t092–t094 |
 | bag-versichererwechsel-2027 / bag-fr-changement-assureur-2027 | BAG-Faktenblatt 29.9.2026 (PDF) | Kündigung bis 30.11., Franchise, Modellwechsel unterjährig, Zusatz separat | t066, t095–t097 |
 | bag-leistungen-tarife / bag-fr-prestations-tarifs | BAG | Leistungen bei Krankheit, Unfall, Mutterschaft | t098, t099 |

@@ -384,6 +384,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   (`756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}`, policy numbers, dates of birth) or contains a name the caller gave.
   A calendar date counts only next to a birth word (geboren, Geburtsdatum, né le, nato il, born) or when the
   caller said the same date; "ab dem 1. Januar 2027" is a fact (CSS-144, T6 handed over before).
+  A phone number written in a cited source (the office of a canton in `bag-ipv-kantonale-stellen`) or in a
+  contact source is not personal data (CSS-164, t139/t140 handed over before); any other number still fails.
 - **Privacy of logs and errors (CSS-121):** a 422 never echoes the rejected value (FastAPI's `input`
   is dropped); an unexpected error in `/api/answer`, `/api/bill/answer`, STT or TTS logs only its type
   and answers `{"code": "internal"}` (an exception message can carry the caller's text). Known residual:

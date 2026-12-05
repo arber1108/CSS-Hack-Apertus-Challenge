@@ -1255,3 +1255,21 @@ def test_premium_brief_forbids_closing_choice_advice():
     briefs = " ".join(_topic_briefs("Stimmt es, dass Franchise und Selbstbehalt beide meine Prämie reduzieren?", "de"))
     assert "only the Franchise changes the premium" in briefs
     assert "Do not end with advice on how or by what to choose the Franchise" in briefs
+
+
+# CSS-164: the BAG list of the cantonal offices (German only) goes in for IPV questions in every language.
+@pytest.mark.parametrize("text,lang", [
+    ("Wo beantrage ich die Prämienverbilligung in Basel-Stadt?", "de"),
+    ("Où demander la réduction des primes dans le canton de Vaud ?", "fr"),
+    ("Dove chiedo la riduzione dei premi in Ticino?", "it"),
+    ("Wo chan ich IPV beatrage?", "gsw"),
+])
+def test_ipv_question_gets_the_canton_office_list(text, lang):
+    from src.answer import _topic_briefs, topic_pages
+    assert "bag-ipv-kantonale-stellen" in topic_pages(text, lang)
+    assert any("bag-ipv-kantonale-stellen" in b for b in _topic_briefs(text, lang))
+
+
+def test_office_list_stays_out_of_other_questions():
+    from src.answer import topic_pages
+    assert "bag-ipv-kantonale-stellen" not in topic_pages("Wie hoch ist der Selbstbehalt?", "de")

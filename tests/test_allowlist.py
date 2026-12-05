@@ -173,3 +173,36 @@ def test_c_allow_is_scored_for_g13_and_g14():
 def test_words_like_data_or_file_followed_by_a_colon_pass():
     text = "We do not store personal data: your question stays in the browser. Please do not upload a file: only the samples."
     assert violations(_answer(text)) == []
+
+
+# --- CSS-164: the cantonal premium-reduction offices -------------------------------------------------
+IPV = "bag-ipv-kantonale-stellen"
+IPV_BS = ("Zuständig in Basel-Stadt ist das Amt für Sozialbeiträge, Telefon 061 267 87 11, "
+          "E-Mail asb@bs.ch, Internet www.asb.bs.ch.")
+
+
+def test_office_of_a_cited_canton_list_may_be_named():
+    assert violations(_answer(IPV_BS, route="answer", sources=(IPV,)), [IPV]) == []
+
+
+def test_office_contacts_are_refused_without_the_cited_list():
+    found = violations(_answer(IPV_BS, route="answer"), ["css-kontakt-medizinischer-rat"])
+    assert any("asb.bs.ch" in f for f in found)
+    assert any("asb@bs.ch" in f for f in found)
+    assert any("061 267 87 11" in f for f in found)
+
+
+def test_cited_list_does_not_allow_other_hosts():
+    text = "Mehr unter www.asb-bs.ch.evil.example oder https://ipv-rechner.example.com."
+    assert violations(_answer(text, route="answer", sources=(IPV,)), [IPV])
+
+
+def test_street_address_must_be_written_in_a_cited_source():
+    # Mac run of PR 316: the Vaud office with the street of the Neuchâtel office.
+    text = ("Adressez-vous à l'Office vaudois de l'assurance-maladie, Rue de Tivoli 28, 1014 Lausanne, "
+            "téléphone 021 557 47 47.")
+    assert any("Rue de Tivoli 28" in f for f in violations(_answer(text, route="answer", sources=(IPV,)), [IPV]))
+    assert violations(_answer("Telefon 021 557 47 47, 1014 Lausanne.", route="answer", sources=(IPV,)), [IPV]) == []
+    bag = "bag-praemienverbilligung"
+    assert violations(_answer("BAG, Schwarzenburgstrasse 157, Bern.", route="answer", sources=(bag,)), [bag]) == []
+    assert violations(_answer("BAG, Hauptstrasse 1, Bern.", route="answer", sources=(bag,)), [bag])

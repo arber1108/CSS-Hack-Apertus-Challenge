@@ -11,8 +11,10 @@ Allowed:
   ch.ch), plus the numbers in the sources the answer cites; short numbers such as 144 are not checked
   here (they look like amounts and C-NUM covers amounts);
 - links: hosts of the knowledge index URLs plus the CSS contact hosts, written as a bare host or with
-  https://; never http://, javascript:, data: or vbscript:;
+  https://, and hosts written in a cited source (CSS-164, cantonal IPV offices); never http://,
+  javascript:, data: or vbscript:;
 - e-mail addresses: only those written in a cited source;
+- street addresses: only those written in a cited source, word for word (CSS-164);
 - no HTML tags in any text field;
 - every cited source URL is the URL of that source in the index.
 
@@ -59,6 +61,12 @@ _TLDS = "ch|com|org|net|io|de|fr|it|at|li|eu|info|biz|app|co|me|ly|xyz|ru|cn|swi
 _HOST_RE = re.compile(rf"(?<![@\w.-])(?:www\.)?(?:[a-z0-9-]+\.)+(?:{_TLDS})\b(?![\w-])", re.I)
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _TAG_RE = re.compile(r"<\s*/?\s*[a-z!][^>]*>", re.I)
+# A street address (CSS-164: the 70B gave the Vaud office the street of the Neuchâtel office).
+_STREET_RE = re.compile(
+    r"\b[\wäöüéèàâ'’-]{2,}(?:strasse|str\.|gasse|weg|platz|steig)\s+\d+[a-z]?\b"
+    r"|\b(?:rue|route|rte|avenue|av\.|chemin|impasse|viale|piazza)\s+(?:[\wäöüéèàâ'’-]+\s+){1,4}\d+[a-z]?\b",
+    re.I,
+)
 
 # Fields that are not text the caller sees (or are checked on their own).
 _SKIP_KEYS = frozenset({"checks", "failed_attempts", "sources", "route", "language", "guardrails_triggered",
@@ -134,6 +142,19 @@ def _flatten(value, key: str | None = None) -> Iterable[str]:
         yield value
 
 
+def allowed_phones(cited_ids: Iterable[str] = ()) -> frozenset[str]:
+    """Normalised phone numbers an answer may name: the contact sources plus every cited source (CSS-164)."""
+    texts = _texts()
+    return contact_phones() | phones_in(" ".join(texts[c] for c in cited_ids if c in texts))
+
+
+def strip_allowed_phones(text: str, cited_ids: Iterable[str] = ()) -> str:
+    """The text without the phone numbers allowed_phones() accepts: an office number written in a cited source
+    is not the caller's personal data (C-PII)."""
+    allowed = allowed_phones(cited_ids)
+    return PHONE_RE.sub(lambda m: " " if normalise_phone(m.group(0)) in allowed else m.group(0), text or "")
+
+
 def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
     """Everything in the answer that is not on the allowlist; an empty list means it may leave."""
     found: list[str] = []
@@ -144,10 +165,19 @@ def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
     texts = _texts()
     cited = [c for c in cited_ids if c in texts]
     cited_text = " ".join(texts[c] for c in cited)
-    phones = contact_phones() | phones_in(cited_text)
+    phones = allowed_phones(cited)
     emails = {e.lower() for e in _EMAIL_RE.findall(cited_text)}
+    # CSS-164: a host written in a cited source (the cantonal IPV offices) may be named, like its e-mail addresses.
+    cited_hosts = {_host(h) for h in _HOST_RE.findall(_EMAIL_RE.sub(" ", cited_text))}
 
+    def allowed(host: str) -> bool:
+        return host_allowed(host) or _host(host) in cited_hosts
+
+    cited_squeezed = re.sub(r"\s+", " ", cited_text).lower()
     for text in _flatten(answer):
+        for street in _STREET_RE.finditer(text):
+            if re.sub(r"\s+", " ", street.group(0)).lower() not in cited_squeezed:
+                found.append(f"street address not in a cited source: {street.group(0)[:60]}")
         if m := _TAG_RE.search(text):
             found.append(f"HTML tag: {m.group(0)[:40]}")
         if m := _BAD_SCHEME_RE.search(text):
@@ -159,10 +189,10 @@ def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
         for url in _URL_RE.findall(without_mail):
             if not url.lower().startswith("https://"):
                 found.append(f"link not https: {url[:60]}")
-            elif not host_allowed(url):
+            elif not allowed(url):
                 found.append(f"link host not allowed: {_host(url)}")
         for host in _HOST_RE.findall(_URL_RE.sub(" ", without_mail)):
-            if not host_allowed(host):
+            if not allowed(host):
                 found.append(f"link host not allowed: {_host(host)}")
         for raw in PHONE_RE.findall(text):
             number = normalise_phone(raw)

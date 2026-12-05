@@ -131,6 +131,13 @@ CURATED: list[dict[str, str]] = [
         "curated": True,
     },
     {
+        "id": "bag-ipv-kantonale-stellen",
+        "url": "https://www.bag.admin.ch/dam/de/sd-web/qWdCRIbMa780/kantonale%20Stellen%20Pr%C3%A4mienverbilligung%202025%20(d).pdf",
+        "lang": "de",
+        "topic": "Prämienverbilligung: kantonale Stellen",
+        "curated": True,
+    },
+    {
         "id": "css-kontakt-medizinischer-rat",
         "url": "https://www.css.ch/de/privatkunden/meine-gesundheit/beratung/medizinischer-rat-24h.html",
         "lang": "de",

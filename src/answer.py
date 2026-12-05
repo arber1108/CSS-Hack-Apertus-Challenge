@@ -404,7 +404,7 @@ _ON_TOPIC = {
 # CSS-76: the Swiss health insurance system beyond cost sharing; each page only for its topic, so the
 # cost sharing prompt does not grow (retrieval off) and the topic words decide (Swiss German spellings too).
 _TOPIC_ZUSATZ = r"zusatz|zuesatz|halbprivat|privatabteil|\bvvg\b|compl[ée]mentaire|\blca\b|demi-priv"
-_TOPIC_IPV = r"verbillig|\bipv\b|subside|r[ée]duction (des|de) primes?"
+_TOPIC_IPV = r"verbillig|\bipv\b|subside|r[ée]duction (des|de) primes?|riduzion\w* (dei|del) premi|sussid"
 _TOPIC_MODEL = (r"modell|model|hmo|hausarzt|huusarzt|telmed|telemed|praxis|tel_dig|pharm|flex\b|"
                 r"m[ée]decin de famille|choix limit")
 _TOPIC_SWITCH = (r"wechs|wächs|kündig|kündung|r[ée]sili|chang\w* (de|d')\s?(caisse|assur)|"
@@ -427,13 +427,17 @@ _ON_TOPIC.update({
 _TOPIC_AGE = (r"volljährig|vollj[aä]hrig|mündig|18\.? (?:jahre|lebensjahr)|wie alt|welche[mn]? alter|ab wann.*(?:selb|eigen)|"
               r"eltern|elter\b|majeur|majorit|parents|maggiorenn|genitori|of age|adult|how old")
 _ON_TOPIC["law-zgb-art-12-14"] = re.compile(_TOPIC_AGE, re.I)
+# CSS-164: the BAG list of the cantonal premium-reduction offices (German only). It goes in for IPV questions in
+# every language: the office names, phones and websites are the same for every caller.
+_ON_TOPIC["bag-ipv-kantonale-stellen"] = re.compile(_TOPIC_IPV, re.I)
+_ANY_LANGUAGE_PAGES = frozenset({"bag-ipv-kantonale-stellen"})
 # With retrieval on, the search missed some of these pages (t088: no "keine Aufnahmepflicht", t099). A page
 # whose topic words match goes in whole, in the caller's language, whatever the search found.
 _TOPIC_PAGES = frozenset({
     "bag-zusatzversicherungen", "bag-fr-assurances-complementaires", "bag-praemienverbilligung",
     "bag-fr-reduction-des-primes", "bag-versicherungsmodelle", "bag-fr-modeles-assurance",
     "bag-versichererwechsel-2027", "bag-fr-changement-assureur-2027", "bag-leistungen-tarife",
-    "bag-fr-prestations-tarifs", "law-zgb-art-12-14",
+    "bag-fr-prestations-tarifs", "law-zgb-art-12-14", "bag-ipv-kantonale-stellen",
 })
 _SWITCH_SOURCE = {"de": "bag-versichererwechsel-2027", "fr": "bag-fr-changement-assureur-2027"}
 _SWITCH_RE = re.compile(_TOPIC_SWITCH, re.I)
@@ -458,6 +462,19 @@ _SWITCH_MODEL = (
 )
 # t088: the model said a sick person can always take out supplementary insurance; the BAG page says the opposite.
 # A19: the sources give no prices for supplementary insurance, so a price question must end in not_covered.
+_IPV_RE = re.compile(_TOPIC_IPV, re.I)
+# CSS-164: which office of which canton. The list gives offices and contacts only, never income limits or amounts.
+_IPV_BRIEF = (
+    "The caller asks about premium reduction (Prämienverbilligung, IPV). Explain what the sources say: the canton of "
+    "residence decides who gets it, how much and how to apply; the federal minimums for children and young adults in "
+    "education apply to households with low and middle incomes, as the premium-reduction page says. Do not judge "
+    "whether this caller gets it, and never name income limits or amounts the sources do not give; still answer, do "
+    "not hand over. If no canton is named in the question or the conversation, end with exactly one question: in "
+    "which canton they live, so you can name the office. If a canton is named, give that canton's office from "
+    "bag-ipv-kantonale-stellen exactly as listed: office name, telephone and website (and e-mail if listed), never a "
+    "street address; cite that source and do not ask for the canton again. A canton that is not in the list does not "
+    "exist: say so and ask again. Never invent an office, number, link, address, form or procedure."
+)
 _ZUSATZ_BRIEF = (
     "The caller asks about supplementary insurance. Rule of {source}: supplementary insurance falls under the "
     "VVG, is voluntary and there is no obligation for the insurer to accept a person (keine Aufnahmepflicht), "
@@ -506,12 +523,15 @@ def _topic_briefs(text: str, lang: str | None) -> list[str]:
             briefs.append(_SWITCH_MODEL.format(source=_SWITCH_SOURCE[lang]))
     if lang in _ZUSATZ_SOURCE and _ZUSATZ_RE.search(text):
         briefs.append(_ZUSATZ_BRIEF.format(source=_ZUSATZ_SOURCE[lang]))
+    if _IPV_RE.search(text):
+        briefs.append(_IPV_BRIEF)
     return briefs
 
 
 def topic_pages(text: str, lang: str) -> list[str]:
     """CSS-76 pages in the caller's language whose topic words match the question."""
-    return [s.id for s in _sources() if s.id in _TOPIC_PAGES and s.lang == lang and _ON_TOPIC[s.id].search(text)]
+    return [s.id for s in _sources() if s.id in _TOPIC_PAGES and (s.lang == lang or s.id in _ANY_LANGUAGE_PAGES)
+            and _ON_TOPIC[s.id].search(text)]
 
 
 def select_sources(text: str, lang: str) -> list[str]:
@@ -1415,7 +1435,10 @@ def respond(
     trace.emit("sources", ids=list(source_ids), pieces=len(pieces))
     if pieces:
         record["retrieved_pieces"] = list(pieces)
-    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None,
+    # CSS-164: the topic briefs follow the rewritten question ("Basel-Stadt" after the canton question is an IPV turn).
+    follow_up_briefs = ([b for b in _topic_briefs(standalone, lang) if b not in _topic_briefs(text, lang)]
+                        if standalone and behaviour == "answer" and not calc else [])
+    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, *follow_up_briefs,
                                      reading_hint(standalone) if standalone else None, _mood_brief(mood),
                                      _STYLE_BRIEF.get(style or "")) if b) or None
     gate = live_stream = None
