@@ -537,6 +537,9 @@ Exception (SYN-EDGE-07): a bill with basic **and** supplementary items plus a co
 `css-kostenbeteiligung` / `css-fr-participation-couts`), so the bot asks for the basic amount, the
 Franchise and the amount already used, and names customer service for the supplementary part. DE/FR
 only; IT has no source yet and keeps the handover.
+Handing in a bill ("Kann ich meine Rechnung einreichen?", CSS-172) is an own-bill topic: the bot cannot do it,
+so it hands over with myCSS and customer service, also right after a calculation. With a cost sharing word in
+the same turn it is still calculated.
 
 The bot only explains cost sharing in basic insurance (OKP). Everything below gets the
 out-of-scope wording (section 6), the contact the caller can reach themselves and the summary

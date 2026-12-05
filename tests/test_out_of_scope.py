@@ -184,3 +184,23 @@ def test_swiss_german_reply_keeps_language_sources_and_summary():
     assert gsw["handover"]["summary_for_caller"] == SUMMARY["accident"]["de"]  # staff reads it: standard German
     fr = ScopeHit("accident", ("accident",))
     assert out_of_scope_reply(fr, "fr", dialect=True) == out_of_scope_reply(fr, "fr")
+
+
+# CSS-172: handing in a bill is done in myCSS or with customer service, so the turn hands over.
+@pytest.mark.parametrize("text", [
+    "Kann ich meine Rechnung einreichen?", "Wie reiche ich die Rechnung ein?", "Wo kann ich die Rechnung hochladen?",
+    "Chan i d Rächnig iireiche?", "Comment envoyer ma facture ?", "Come posso inviare la fattura?",
+    "How do I submit my bill?",
+])
+def test_submitting_a_bill_hands_over(text):
+    hit = check_out_of_scope(text)
+    assert hit is not None and hit.topic == "own_bill", text
+
+
+@pytest.mark.parametrize("text", [
+    "Ich habe eine Rechnung über 1200 Franken, was zahle ich?",
+    "Rechnung 800 Franken, Franchise 300. Muss ich die Rechnung einreichen?",  # cost word: calculated
+    "Soll ich die Rechnung lieber selber zahlen oder einschicken?",
+])
+def test_bill_cost_questions_are_not_a_submission(text):
+    assert check_out_of_scope(text) is None, text
