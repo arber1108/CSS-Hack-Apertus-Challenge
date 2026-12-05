@@ -299,3 +299,15 @@ def test_source_ids_in_brackets_are_dropped_from_any_answer(monkeypatch):
     for sid in ("law-zgb-art-12-14", "bag-kostenbeteiligung", "law-kvg-art-64", "css-kontakt-medizinischer-rat"):
         assert sid not in answer["answer_text"]
     assert "volljährig." in answer["answer_text"] and "Kundenservice." in answer["answer_text"]
+
+
+@pytest.mark.parametrize("lang,word", [("de", "bereits selbst versichert"), ("fr", "déjà assuré"),
+                                       ("it", "già assicurato"), ("en", "already insured yourself")])
+def test_the_example_sentence_is_in_the_callers_language(lang, word):
+    """Mac re-test of PR 364: a German example pulled Italian and English answers into German (C-LANG)."""
+    from src.answer import _topic_briefs
+    text = dict(ALL)[lang] if lang != "de" else WIDGET_TURNS[2]
+    brief = next(b for b in _topic_briefs(text, lang) if "from what age they can take over" in b)
+    assert word in brief
+    if lang != "de":
+        assert "bereits selbst versichert" not in brief

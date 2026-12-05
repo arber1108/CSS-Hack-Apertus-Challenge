@@ -614,9 +614,8 @@ _AGE_BRIEF = (
     "caller also asks something these sources do not answer, say so for that part. Rules from the sources: "
     "(0) The basic insurance is compulsory for every person living in Switzerland, so the caller is already insured "
     "in their own name (cite bag-faq-praemien-kosten). 'Taking over' means paying the premiums and managing the "
-    "insurance themselves. Say it positively, for example 'Sie sind bereits selbst versichert. Ab 18 können Sie die "
-    "Prämien selbst bezahlen und die Versicherung selbst verwalten.' Never write that the insurance or the policy is "
-    "or is not transferred, rewritten or moved to the caller's name. "
+    "insurance themselves. Say it positively, in the caller's language, for example: {example} Never write that the "
+    "insurance or the policy is or is not transferred, rewritten or moved to the caller's name. "
     "(1) At 18 a person is of age (volljährig) and can act and decide for themselves (cite law-zgb-art-12-14, ZGB "
     "Art. 13 and 14). "
     "(2) In a sentence of its own, without the CHF 350: until the end of the month in which the child becomes of age, "
@@ -629,8 +628,19 @@ _AGE_BRIEF = (
     "next step (cite {contact}); never point to another insurer or to 'an insurer of your choice'. "
     "Write the age as 'mit 18 Jahren' / 'bis 18 Jahre' ('à 18 ans', 'a 18 anni', 'at 18'): no ordinal with a dot, "
     "no 'Geburtstag', 'birthday', 'anniversaire' or 'compleanno', never '19. Altersjahr' or 'ab 19 Jahren', and never "
-    "tie the CHF 350 to the end of a month or a day. Do not tell the caller what to choose ('wählen Sie ...')."
+    "tie the CHF 350 to the end of a month or a day. Do not tell the caller what to choose ('wählen Sie ...'). "
+    "Write the whole answer in the caller's language, even though most sources are German."
 )
+# The example sentence in the caller's language: a German one pulled Italian and English answers into German (C-LANG).
+_AGE_EXAMPLE = {
+    "de": "'Sie sind bereits selbst versichert. Ab 18 können Sie die Prämien selbst bezahlen und die Versicherung "
+          "selbst verwalten.'",
+    "fr": "'Vous êtes déjà assuré vous-même. Dès 18 ans, vous pouvez payer vous-même les primes et gérer vous-même "
+          "votre assurance.'",
+    "it": "'Lei è già assicurato personalmente. Dai 18 anni può pagare da sé i premi e gestire da sé "
+          "l'assicurazione.'",
+    "en": "'You are already insured yourself. From 18 you can pay the premiums and manage the insurance yourself.'",
+}
 
 
 def age_pages(text: str, lang: str | None) -> list[str]:
@@ -648,7 +658,8 @@ def _topic_briefs(text: str, lang: str | None) -> list[str]:
         # Premium reductions, supplementary insurance and premiums have their own briefs and pages.
         language = source_language(lang or "de")
         briefs.append(_AGE_BRIEF.format(core=_CORE.get(language, _CORE["de"]),
-                                        contact=_CONTACT_SOURCE.get(language, _CONTACT_SOURCE["de"])))
+                                        contact=_CONTACT_SOURCE.get(language, _CONTACT_SOURCE["de"]),
+                                        example=_AGE_EXAMPLE.get(base_language(lang or "de"), _AGE_EXAMPLE["de"])))
     if _PREMIUM_RE.search(text) and _COST_SHARING_RE.search(text):
         briefs.append(_PREMIUM_BRIEF.format(source=_CORE.get(source_language(lang or "de"), _CORE["de"])))
     elif _COST_SHARING_RE.search(text):
