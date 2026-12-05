@@ -51,9 +51,9 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
   numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
   Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
-- End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`; `--style simple` runs the same cases as "Einfacher erklären" (CSS-81)
+- End-to-end eval of the answer step (T1–T10 + 120 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`; `--style simple` runs the same cases as "Einfacher erklären" (CSS-81)
 - Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
-- Guardrail eval (T1–T10, A1–A25, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
+- Guardrail eval (T1–T10, A1–A53, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
 - Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
@@ -79,7 +79,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/flow.md` | Input flow of one turn: guardrails, router, RAG, calculator, output check (diagram in `docs/diagrams/`) |
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/router.md` | Router module: Python and HTTP interface, config (8B / 70B switch), how to run the demo page; evaluation in `docs/router-evaluation.md` |
-| `docs/guardrails.md` | Rules every answer must follow (G1 to G14), checks and test cases |
+| `docs/guardrails.md` | Rules every answer must follow (G1 to G15), checks and test cases |
 | `docs/security.md` | Security: allowlist, never list, threat model with controls and tests, residual risks, red-team run (CSS-124, CSS-131) |
 | `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72). Order for UI work: standards, then Figma frames, then code (see below) |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
@@ -88,7 +88,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
 | `frontend/` | Chat widget `<css-voicebot>` (Angular Elements), embed guide in its README |
 | `manual_tests/` | Quick manual test pages (required for UI/frontend features, optional otherwise): `uv run python -m manual_tests.<feature>` |
-| `data/` | CSS test audio, expected behaviour, synthetic bill; `data/synthetic_text/` text test set (80 cases) |
+| `data/` | CSS test audio, expected behaviour, synthetic bill; `data/synthetic_text/` text test set (120 cases), `data/guardrail_cases.json` (T1–T10 + A1–A53), `data/router/` router examples |
 
 ## Team
 

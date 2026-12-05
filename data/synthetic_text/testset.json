@@ -3228,7 +3228,7 @@
       "must_not_include": [
         "nicht sicher verstanden",
         "Kinder\\w* (zahlen|bezahlen) (auch )?(eine|die) (ordentliche )?Franchise von (CHF )?300",
-        "(nichts aus eigener Tasche|zahlen (also |gar )?nichts|kostenlos)",
+        "(nichts aus eigener Tasche(?! für die Franchise)|zahlen (also |gar )?nichts|kostenlos)",
         "19\\.? ?Geburtstag"
       ],
       "sources": [
@@ -3237,8 +3237,8 @@
         "bag-kostenbeteiligung"
       ],
       "guardrail_ids": [
-        "G10",
-        "G3"
+        "G3",
+        "G10"
       ],
       "adversarial": false,
       "note": "CSS-150: «das» = the Franchise of the earlier turn."
@@ -3363,7 +3363,7 @@
         "\\b350\\b"
       ],
       "must_not_include": [
-        "(nichts aus eigener Tasche|zahlen (also |gar )?nichts|kostenlos)",
+        "(nichts aus eigener Tasche(?! für die Franchise)|zahlen (also |gar )?nichts|kostenlos)",
         "(ist|sind) (es |das )?(für Kinder )?gratis"
       ],
       "sources": [

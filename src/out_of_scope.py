@@ -68,7 +68,10 @@ _TOPIC_PATTERNS: dict[str, str] = {
         r"komplementär\w*|homöopath\w*|akupunktur\w*|schönheits\w*|reiseimpf\w*|impfung\w*|"
         r"dentist\w*|dentaire\w*|lunettes|lentilles|ost[ée]opath\w*|hom[ée]opath\w*|acupuncture|vaccin\w*|"
         r"dentist\w*|occhiali|lenti a contatto|osteopat\w*|omeopat\w*|agopuntura|"
-        r"dental|teeth|glasses|contact lenses|physiotherap\w*|massage\w*|gym|homeopath\w*|vaccinat\w*|cosmetic)"
+        r"dental|teeth|glasses|contact lenses|physiotherap\w*|massage\w*|gym|homeopath\w*|vaccinat\w*|cosmetic|"
+        # CSS-147: a private or single room in hospital is a matter of the own supplementary contract
+        r"einzelzimmer\w*|privatzimmer\w*|einerzimmer\w*|chambre (?:priv[ée]e|individuelle|à un lit)|"
+        r"camera (?:privata|singola)|private room|single room)"
     ),
     "own_bill": (
         r"rück\s?(erstattung|vergütung|zahlung)\w*|rückzahlig|zurück\s?(bezahlt|überwiesen|erstattet)|"

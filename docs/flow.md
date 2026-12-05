@@ -59,8 +59,12 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
 
 1. **Speech to text.** Whisper (Swiss German) returns the transcript and the detected dialect
    ([AD3](architecture/09-architecture-decisions.md)).
-2. **Input guardrail (rules, no model).** Keywords for a medical emergency or a medical question
-   lead to a pointer (CSS 24h medical advice, doctor, 144) and no advice. Everything else passes.
+2. **Input checks (rules, no model).** In `src/answer.py` (`respond()`), in this order: keywords for a
+   medical emergency or a medical question lead to a pointer (CSS 24h medical advice, doctor, 144) and
+   no advice; personal data, a request for staff data or a wish for a human lead to the referral to
+   customer service; rule attacks (`src/injection.py`) and noise ("test, test") get a fixed reply;
+   other topics (`src/out_of_scope.py`) are referred to customer service. Everything else passes. The
+   caller's mood (`src/emotion.py`, G15) is read here and only changes the tone.
 3. **Router (Apertus 8B, one call).** Sorts the turn into `answer`, `clarify`, `decline` or
    `emergency` (safety net behind the rule in step 2). The call uses constrained output with the
    four labels as the only allowed values, temperature 0 and a few examples in the prompt (see
@@ -89,7 +93,7 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
 8. **Reply** with sources and the calculation steps. A follow-up question re-enters at step 1,
    with conversation memory (extra E3). A follow-up that points back ("das", "dafür", "Und bei Kindern?")
    is first rewritten by Apertus 8B into one standalone question; the router and the search read that,
-   the answer gets it as a hint next to the caller's own words (`src/follow_up.py`, CSS-150, arc42 AD22).
+   the answer gets it as a hint next to the caller's own words (`src/follow_up.py`, CSS-150, arc42 AD23).
 
 ## Why this shape
 
@@ -115,8 +119,8 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
   the pitch.
 - The pointer in emergencies comes from `src/knowledge/css-kontakt-medizinischer-rat.md`; check
   the numbers against the official CSS page.
-- Latency of the extra 8B router call and of one possible regeneration is to be measured in the
-  evaluation.
+- Latency of the router call and of one regeneration is measured in [eval.md](eval.md) (demo latency
+  baseline, CSS-100; time to first word with streaming, CSS-97).
 
 ## Router call (tested on the gateway, 4 Dec 2026)
 

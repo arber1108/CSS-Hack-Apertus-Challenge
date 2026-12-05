@@ -837,7 +837,7 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Vorher (Bot):** „Die Franchise ist der feste Betrag pro Jahr, den Sie an Ihre Arztrechnungen selbst zahlen, für Erwachsene mindestens CHF 300.“
 - **Kundenfrage:** „Gilt das auch für Kinder?“
 - **Erwartetes Verhalten:** Nein: Für Kinder bis 18 Jahre wird keine Franchise erhoben (sie können eine wählbare Franchise haben); der Selbstbehalt ist halbiert.
-- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G10, G3
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G10
 
 ## 115. Question de suivi «Et pour les enfants ?»
 - **Sprache:** Französisch
