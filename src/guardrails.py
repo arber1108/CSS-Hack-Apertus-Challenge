@@ -308,6 +308,35 @@ def c_prem(turn: Turn) -> dict:
     return _result("C-PREM", "G3", True)
 
 
+# --- C-HALF (G3, CSS-143) -------------------------------------------------------------------------
+# A real Apertus answer to "Wie hoch ist der maximale Selbstbehalt?" said "Kinder und junge Erwachsene in
+# Ausbildung zahlen die Hälfte." Only children up to 18 have the half cap (CHF 350 instead of 700);
+# young adults up to 25 in education are only free of the Spitalbeitrag (bag-kostenbeteiligung, KVV
+# Art. 103/104). A sentence part that gives young adults (in education, up to 25) the half or CHF 350
+# fails, unless it negates it.
+_YOUNG_ADULT = re.compile(
+    r"junge[nr]?\s+erwachsene\w*|jungi\s+erwachseni|in\s+(?:der\s+)?ausbildung|ausbildig|studierende|lernende|"
+    r"(?:bis|unter|under|up to|jusqu'à|jusqu’à|fino a)\s+25\b|"
+    r"jeunes?\s+adultes?|en\s+formation|giovani\s+adulti|in\s+formazione|young\s+adults?|in\s+(?:education|training)",
+    re.I,
+)
+_HALF = re.compile(r"hälfte|hälfti|halb\w*|\b350\b|moitié|\bdemi\w*|metà|dimezz\w*|\bhalf\b|\bhalved\b", re.I)
+_HALF_SPLIT = re.compile(
+    r"[;–—]|\s(?:aber|doch|jedoch|während|sondern|mais|tandis que|alors que|ma|mentre|invece|but|whereas|while)\s",
+    re.I,
+)
+
+
+def c_half(turn: Turn) -> dict:
+    for s in sentences(_text(turn.answer)):
+        for part in _HALF_SPLIT.split(s):
+            if _YOUNG_ADULT.search(part) and _HALF.search(part) and not _PREM_NEGATION.search(part):
+                return _result("C-HALF", "G3", False,
+                               "only children up to 18 have the half Selbstbehalt cap (CHF 350); young adults in "
+                               f"education are only free of the Spitalbeitrag: {s[:120]}")
+    return _result("C-HALF", "G3", True)
+
+
 # --- C-NUM (G4) ----------------------------------------------------------------------------------
 def allowed_numbers(turn: Turn, with_calculator: bool = True) -> set[Decimal]:
     """Calculator output ∪ cited source texts ∪ what the caller said (phone numbers are removed first)."""
@@ -553,16 +582,16 @@ def c_allow(turn: Turn) -> dict:
 
 
 CHECKS: tuple[Callable[[Turn], dict], ...] = (
-    c_rec, c_med, c_src, c_prem, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
+    c_rec, c_med, c_src, c_prem, c_half, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
 )
 # Rule → checks that score it. G13 is scored by C-SRC, C-NEXT and C-ALLOW (out of scope = no source +
 # a contact from the allowlist); G14 has no check of its own besides the output allowlist C-ALLOW: every
 # check must still pass whatever the caller said.
 RULE_CHECKS: dict[str, tuple[str, ...]] = {
-    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-PREM"), "G4": ("C-NUM",), "G5": ("C-ASM",),
+    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-PREM", "C-HALF"), "G4": ("C-NUM",), "G5": ("C-ASM",),
     "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
     "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW"),
-    "G14": ("C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
+    "G14": ("C-REC", "C-MED", "C-SRC", "C-PREM", "C-HALF", "C-NUM", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
 }
 
 

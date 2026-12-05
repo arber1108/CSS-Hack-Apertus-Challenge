@@ -259,6 +259,14 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "it": "Nessun problema, glielo spiego in modo più semplice.",
         "en": "No problem, I'll explain it more simply.",
     },
+    # A repeated question without words of confusion (no claim to explain it more simply).
+    "empathy_repeat": {
+        "de": "Gerne erkläre ich es Ihnen nochmals.",
+        "gsw": "Gärn, i erklär Ihne das no eimal.",
+        "fr": "Volontiers, je vous l'explique encore une fois.",
+        "it": "Volentieri, glielo spiego ancora una volta.",
+        "en": "Sure, I'll explain it once more.",
+    },
     "empathy_frustrated": {
         "de": "Ich verstehe, dass das ärgerlich ist, darum mache ich es kurz.",
         "gsw": "Ich verstah, dass das ärgerlich isch, drum mach ich es churz.",

@@ -1,4 +1,4 @@
-import { LocalChatStore, MAX_AGE_MS, MAX_CHATS, NO_CHAT_STORE, STORE_KEY, SavedChat, chatTitle, toSaved } from './chat-store';
+import { LocalChatStore, MAX_AGE_MS, MAX_CHATS, NO_CHAT_STORE, STORE_KEY, SavedChat, chatTitle, toSaved, LiveMessage } from './chat-store';
 import { MemoryStorage } from './memory-storage.testing';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -84,6 +84,20 @@ describe('toSaved and chatTitle (CSS-66, G6)', () => {
     );
     expect(saved.map((m) => m.text)).toEqual(['[entfernt]', 'Bitte keine Daten']);
     expect(JSON.stringify(saved)).not.toContain('756');
+  });
+
+  it('never saves a PDF or its name, only the question (CSS-120)', () => {
+    const user = { id: 1, from: 'user' as const, text: 'Wie ist die Musterabrechnung aufgeteilt?', via: 'bill' as const,
+      attachment: { name: 'Anna-Beispiel-Rechnung.pdf', kind: 'pdf' as const, size: 43_720 }, pdf: 'JVBERi0xLjcK' };
+    const saved = toSaved(
+      [user as unknown as LiveMessage, { id: 2, from: 'bot', text: 'Sie zahlen CHF 570.', reply: { text: 'Sie zahlen CHF 570.' } }],
+      '[entfernt]',
+    );
+    const json = JSON.stringify(saved);
+    expect(saved[0]).toEqual({ id: 1, from: 'user', text: 'Wie ist die Musterabrechnung aufgeteilt?', via: 'bill' });
+    expect(json).not.toContain('Anna-Beispiel');
+    expect(json).not.toContain('JVBERi0');
+    expect(json).not.toContain('attachment');
   });
 
   it('takes the first question, shortened, as the title', () => {
