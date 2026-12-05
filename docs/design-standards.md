@@ -3,7 +3,7 @@
 One look for the widget `<css-voicebot>`, the chat history `<css-voicebot-history>` and the demo page. **Every UI change follows this file.**
 It is the written summary of the Figma board, so nobody has to open Figma to follow it.
 
-- Figma, standards board: <https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd> (variables, text styles, components; the small button, source row and pop-up were added for CSS-78, the "Einfacher erklären" states and badge for CSS-81)
+- Figma, standards board: <https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd> (variables, text styles, components; the small button, source row and pop-up were added for CSS-78, the "Einfacher erklären" states and badge for CSS-81, the switch and switch row for CSS-133)
 - Figma, screens: <https://www.figma.com/design/UENbv5HfrsezBQmFrNfgmh> ("myCSS Voicebot – Mobile Board")
 - Code: tokens are CSS custom properties in the `:host` block of `frontend/src/app/tokens.css` (shared by both elements)
 
@@ -107,6 +107,7 @@ Screen padding 16, gap between chat rows 12, padding inside cards 16.
 | Badge "Einfacher erklärt" (CSS-81) | Pill on primary-tint, padding 4 / 8, 16 px light-bulb icon, Caption Strong/12 in primary. Sits above the bot bubble of a simpler re-explanation | |
 | Source row (CSS-78) | One source in the sources pop-up. The whole row is the link: min 56 px, radius 12, 24 px number badge (primary-tint), title Body Strong/15 in accent, sub-line Caption/12 muted with the domain, 20 px external-link icon. Opens in a new tab | link, pressed (surface-alt), plain (no valid URL: text colour, no icon, not clickable) |
 | Pop-up / modal (CSS-78) | Centered white card, 358 px wide (screen minus 16 px each side), max height screen minus 32 px, radius 16, border, `--vb-shadow-floating`, over a scrim of `--vb-text` at 40 %, drawn inside the widget (never the browser window), so it fits the widget frame. Header: title Heading/17 + 44 px close button (X), fixed. Body: only the list scrolls; the chat behind does not. `role="dialog"`, `aria-modal`, labelled by the title; the rest of the widget is `inert` while open | open; closes by X, a tap on the scrim and Escape; focus returns to the button that opened it |
+| Switch and switch row (CSS-133) | Switch: 52 × 32 track (pill) with a 24 px knob, 44 px tap height. Off: track `surface-alt` with a 1.5 px `border-strong` outline, knob `border-strong` on the left. On: track `primary`, knob `on-primary` on the right (position, not only colour). Switch row: title Body Strong/15, sub-line Caption/12 muted, switch trailing; the whole row is one `role="switch"` button with `aria-checked`. Used in the card "Experiment" on "So arbeitet der Assistent" (Figma 9b/9c), only with `?dialect=1` | off, on, focus |
 | Consent banner | White sheet at the bottom, Heading/17, secondary + primary button | |
 | Header | White, 56 px: back (44 px), title + subtitle, info button, language switch | |
 

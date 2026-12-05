@@ -29,6 +29,10 @@ LANGS = ("de", "fr", "it")
         ("Ho avuto un infortunio, chi paga?", "accident"),
         ("Zahlt die Krankenkasse meine Brille?", "coverage"),
         ("Est-ce que l'ostéopathe est remboursé?", "coverage"),
+        # CSS-147 (t085): a private room is part of the own supplementary contract
+        ("Does my supplementary insurance pay for a private room in hospital?", "coverage"),
+        ("Zahlt meine Zusatzversicherung ein Einzelzimmer im Spital?", "coverage"),
+        ("Est-ce que mon assurance complémentaire paie une chambre privée ?", "coverage"),
         ("Wann bekomme ich meine Rückerstattung?", "own_bill"),
         ("Ich habe eine Mahnung bekommen", "own_bill"),
         ("Kann ich die Arztrechnung von den Steuern abziehen?", "legal_tax"),

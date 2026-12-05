@@ -109,6 +109,14 @@ export class Voicebot implements OnDestroy {
   /** Past chats (CSS-66): saved in this browser only, after consent. */
   protected readonly store = computed(() => (this.saveChats() === 'off' ? NO_CHAT_STORE : this.chatStore));
   protected readonly saving = computed(() => this.store().enabled);
+  /**
+   * CSS-133 (experiment): the "Mundart (experimentell)" switch on the about page, shown only when the
+   * page is opened with `?dialect=1`. Off by default and kept in this window only (not stored). When on,
+   * every question is sent with `dialect: "gsw"`; the server then answers German turns in Swiss German.
+   */
+  protected readonly dialectAvailable =
+    typeof location !== 'undefined' && new URLSearchParams(location.search).get('dialect') === '1';
+  protected readonly dialectOn = signal(false);
   /** The saved chat this window continues; null until the first answer of a new chat is saved. */
   private current: { id: string; createdAt: number } | null = null;
   /** Which placeholder text is open in the banner when no URL is configured. */
@@ -357,6 +365,15 @@ export class Voicebot implements OnDestroy {
   protected showAbout(): void {
     if (this.mode() === 'listening') return;
     this.view.set('about');
+  }
+
+  protected toggleDialect(): void {
+    if (this.dialectAvailable) this.dialectOn.update((on) => !on);
+  }
+
+  /** The `dialect` request field: only while the switch is on (CSS-133). */
+  private dialect(): 'gsw' | undefined {
+    return this.dialectAvailable && this.dialectOn() ? 'gsw' : undefined;
   }
 
   protected closeAbout(): void {
@@ -666,6 +683,7 @@ export class Voicebot implements OnDestroy {
         apiBase: this.apiBase(),
         history,
         profile: toRequest(this.profile()),
+        dialect: this.dialect(),
         style: 'simple',
         onPartial: this.partialFor(pending.id),
         onReset: this.resetFor(pending.id),
@@ -707,6 +725,7 @@ export class Voicebot implements OnDestroy {
         apiBase: this.apiBase(),
         history,
         profile: toRequest(this.profile()),
+        dialect: this.dialect(),
         onPartial: this.partialFor(bot.id),
         onReset: this.resetFor(bot.id),
       });

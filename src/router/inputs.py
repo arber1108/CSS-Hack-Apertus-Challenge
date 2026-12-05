@@ -288,7 +288,8 @@ def _lang(text: str) -> str:
 def check_inputs(text: str, history: Sequence[Mapping[str, Any]] | None = None) -> InputCheck | None:
     """Return a hit when the numbers of a cost question cannot be calculated.
 
-    `history` (earlier turns) only matters for G10-R5: amounts the caller gave before are not missing."""
+    `history` (earlier turns) only matters for G10-R4 and G10-R5: a Franchise or amounts the caller gave
+    before are not missing (CSS-149)."""
     lang = _lang(text)
     used_matches = [
         m for m in [*_USED.finditer(text), *_USED_EN.finditer(text)]
@@ -336,18 +337,25 @@ def check_inputs(text: str, history: Sequence[Mapping[str, Any]] | None = None) 
         m for m in other_amounts
         if _amount(m.group(1)) >= 20 and not _NOT_MONEY.match(text, m.end())
     ]
-    if not franchises and money and asks and (not franchise_word or unknown):
+    earlier = " ".join(str(t.get("content") or "") for t in history or () if t.get("role") == "user")
+    # CSS-149: a Franchise the caller named in an earlier turn is not missing ("Meine Franchise ist 1500."
+    # -> "Und bei einer Rechnung von 3000, was zahle ich?"); the router and the calculator read the history.
+    if not franchises and money and asks and (not franchise_word or unknown) and not _franchise_in(earlier):
         return InputCheck(
             "G10-R4", "franchise_missing", lang, tuple(m.group(0) for m in money),
             _REPLIES["franchise_missing"][lang],
         )
-    earlier = " ".join(str(t.get("content") or "") for t in history or () if t.get("role") == "user")
     if (not franchises and not money and not used_matches and _BILL.search(text) and not franchise_word_amount(text)
             and (asks or (_ASKS_OWN.search(text) and not _GENERAL.search(text) and not _EXAMPLE.search(text)))
             and not _money_in(earlier)):
         bill = _BILL.search(text)
         return InputCheck("G10-R5", "amounts", lang, (bill.group(0),), _REPLIES["amounts_missing"][lang])
     return None
+
+
+def _franchise_in(text: str) -> bool:
+    """CSS-149: the text names a valid Franchise amount ("Franchise 1500", "Mini Franchise isch 2500")."""
+    return any(_amount(m.group(1)) in VALID for m in _FRANCHISE.finditer(text))
 
 
 def franchise_word_amount(text: str) -> bool:

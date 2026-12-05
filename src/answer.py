@@ -801,6 +801,11 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     bills = next((b for b in (paired_amounts(t, "bill") for t in reversed([*earlier_turns, text])) if b), [])
     if bills and (data.get("bill") is None or data.get("bill") == data.get("deductible")) and bills[0] != data.get("deductible"):
         data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
+    # CSS-145: the 8B took the amount already counted as the bill ("schon 1000 angerechnet ... Rechnung über
+    # 1500"): the amount tied to the bill word wins, also when it equals the Franchise.
+    elif bills and data.get("bill") is not None and data.get("bill") != bills[0] \
+            and data.get("bill") in (data.get("deductible_used"), data.get("copay_used")):
+        data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
     # CSS-148 (t027): "schon 680 Franken Selbstbehalt bezahlt" is co-payment paid, not Franchise counted.
     # The 8B put it into deductible_used, so the calculator refused 680 > 300 and the bot asked back.
     copay_paid = _copay_paid([*earlier_turns, text])
@@ -1251,6 +1256,10 @@ def respond(
             known = latest_franchise([text])
             if known is None and profile and profile.deductible is not None:
                 known = profile.deductible
+            if known is None and extract_amounts(text):
+                # CSS-149: "Und bei einer Rechnung von 3000?" after "Meine Franchise ist 1500": the Franchise
+                # of an earlier caller turn counts; the calculator reads those turns too.
+                known = latest_franchise(caller_turns(history))
             bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
             if known is not None and not bills and Decimal(known) in all_numbers(text):
                 # CSS-142: "Ich habe eigentlich 1500" corrects the Franchise after "Rechnung 1000?" in an

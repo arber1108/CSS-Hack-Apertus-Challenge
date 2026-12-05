@@ -19,7 +19,7 @@ export interface AnswerResult {
 /**
  * Questions go to `POST {apiBase}/api/answer` as `{text, lang, history, profile}` (history only when
  * there is one, CSS-27; profile only when the context bar is set, CSS-71; style "simple" only for
- * "Einfacher erklären", CSS-81). Voice and audio files go to speech to text first (`POST /api/stt`);
+ * "Einfacher erklären", CSS-81; dialect "gsw" only when the Mundart switch is on, CSS-133). Voice and audio files go to speech to text first (`POST /api/stt`);
  * the transcript is then sent to /api/answer like a typed question. With `ctx.onPartial` (CSS-96) the
  * question goes to `/api/answer/stream` instead and the text so far is passed on while it is written. Behind the `?answer-api`
  * the default in main.ts (`?stt-only` switches back to transcripts only).
@@ -74,6 +74,7 @@ export class AnswerChatBackend implements ChatBackend {
       ...(ctx.history?.length ? { history: ctx.history } : {}),
       ...(ctx.profile ? { profile: ctx.profile } : {}),
       ...(ctx.style ? { style: ctx.style } : {}),
+      ...(ctx.dialect ? { dialect: ctx.dialect } : {}),
     });
     const post = (path: string) =>
       this.fetchFn(`${ctx.apiBase}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });

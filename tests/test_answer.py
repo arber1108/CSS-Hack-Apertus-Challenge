@@ -1135,6 +1135,25 @@ def test_franchise_counted_stays_when_no_copay_is_said():
     assert args["deductible_used"] == 600 and "copay_used" not in args
 
 
+def test_the_amount_already_counted_is_not_taken_as_the_bill():
+    """CSS-145 (t026): the 8B put "schon 1000 angerechnet" into the bill; the bill is 1500."""
+    from src.calculator import run_tool
+    text = ("Ich habe eine Franchise von 1500 Franken, davon sind dieses Jahr schon 1000 angerechnet. "
+            "Jetzt habe ich eine Rechnung über 1500 Franken. Wie viel zahle ich?")
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 1500,
+                                           "deductible_used": 1000}
+    args = calculator_inputs(text, fake)
+    assert args["bill"] == 1500 and args["deductible"] == 1500 and args["deductible_used"] == 1000
+    out = run_tool(args)
+    assert out["insured_pays"] == "600.00" and out["insurer_pays"] == "900.00"
+
+
+def test_reckon_verbs_are_not_bill_words():
+    from src.amount_roles import paired_amounts
+    assert paired_amounts("Franchise 1500, schon 1000 angerechnet. Rechnung über 1500 Franken.", "bill") == [1500]
+    assert paired_amounts("Spitalrechnung von 800 Franken", "bill") == [800]
+
+
 def test_a_new_bill_in_this_turn_wins_over_an_earlier_one():
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 300, "deductible": 300}
     args = calculator_inputs("Franchise 300, und jetzt eine Rechnung von 2000", fake, _BILL_EARLIER)
@@ -1170,4 +1189,38 @@ def test_bare_amount_without_an_earlier_bill_still_asks():
     from src.profile import Profile
     answer = respond("Ich habe eigentlich 1500", "de", profile=Profile(deductible=1500), llm=llm(),
                      router=router("clarify", abstain=True))["answer"]
+    assert answer["route"] == "clarify"
+
+
+# CSS-149: the Franchise is named in one turn, the bill in the next turn without the word "Franchise".
+_FRANCHISE_EARLIER = [{"role": "user", "content": "Meine Franchise ist 1500 Franken. Wie funktioniert das?"},
+                      {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen."}]
+_FOLLOW_UP_BILL = "Und wenn ich eine Rechnung von 3000 Franken habe, was muss ich zahlen?"
+
+
+def test_follow_up_bill_uses_the_franchise_of_an_earlier_turn():
+    calc = {"needs_calculation": True, "bill": 3000, "deductible": 1500, "deductible_used": None,
+            "copay_used": None, "is_child": False}
+    good = {**GOOD_T2, "answer_text": "Sie zahlen die Franchise von CHF 1500 und 10 % von CHF 1500, das sind CHF 150. "
+                                      "Zusammen CHF 1650, die Versicherung CHF 1350.",
+            "sources": ["bag-kostenbeteiligung"]}
+    fake = router("clarify")
+    record = respond(_FOLLOW_UP_BILL, "de", _FRANCHISE_EARLIER, llm=llm(calc, good), router=fake)
+    assert fake.calls, "the router is asked, no fixed rule asks for the Franchise again"
+    assert record["router"]["overridden"] == "amounts_known"
+    assert record["calculator_output"]["insured_pays"] == "1650.00"
+    assert "Wie hoch ist Ihre Franchise" not in record["answer"]["answer_text"]
+
+
+def test_follow_up_bill_with_the_real_input_rules_reaches_the_model():
+    """The deterministic input rules of the real router no longer ask for a Franchise given earlier."""
+    from src.router.inputs import check_inputs
+    assert check_inputs(_FOLLOW_UP_BILL, _FRANCHISE_EARLIER) is None
+    assert check_inputs(_FOLLOW_UP_BILL).rule_id == "G10-R4"  # without history it still asks
+
+
+def test_follow_up_bill_without_an_earlier_franchise_still_asks():
+    earlier = [{"role": "user", "content": "Was ist eine Franchise?"},
+               {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen."}]
+    answer = respond(_FOLLOW_UP_BILL, "de", earlier, llm=llm(), router=router("clarify"))["answer"]
     assert answer["route"] == "clarify"

@@ -94,6 +94,8 @@ def test_home_opens_the_widget_when_built(client, monkeypatch, tmp_path):
     monkeypatch.setattr(main, "WIDGET", tmp_path)
     r = client(FakeBackend()).get("/", follow_redirects=False)
     assert r.status_code == 307 and r.headers["location"] == "/widget/"
+    r = client(FakeBackend()).get("/?dialect=1", follow_redirects=False)  # CSS-133: the query stays
+    assert r.headers["location"] == "/widget/?dialect=1"
     monkeypatch.setattr(main, "WIDGET", tmp_path / "missing")
     assert "/api/stt" in client(FakeBackend()).get("/").text
 
