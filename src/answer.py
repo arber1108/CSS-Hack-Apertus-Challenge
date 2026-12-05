@@ -603,10 +603,19 @@ _AGE_PAGES = {
     "it": ("law-zgb-art-12-14", "law-kvg-art-64"),
 }
 _AGE_WHOLE = frozenset(p for pages in _AGE_PAGES.values() for p in pages)
+# Mac test of PR 364: the answers said the insurance is "auf den eigenen Namen umgeschrieben", another said a policy
+# cannot be transferred. The basic insurance is compulsory for every person (BAG FAQ): the caller is already insured,
+# "übernehmen" means paying the premiums and managing it oneself. Only that piece of the long FAQ page goes in.
+_AGE_OKP_SOURCE = "bag-faq-praemien-kosten"
+_AGE_OKP_RULE = re.compile(r"für alle in der Schweiz wohnhaften Personen obligatorisch", re.I)
 _AGE_BRIEF = (
     "The caller asks from what age they can take over or manage their own basic insurance instead of their parents, "
     "or from what age the adult rules apply. The sources answer the age part: answer it and do not ask back. If the "
     "caller also asks something these sources do not answer, say so for that part. Rules from the sources: "
+    "(0) The basic insurance is compulsory for every person living in Switzerland, so the caller is already insured "
+    "in their own name (cite bag-faq-praemien-kosten). 'Taking over' means paying the premiums and managing the "
+    "insurance themselves. Never write that the insurance is transferred, rewritten or moved to the caller's name, "
+    "and never that it cannot be. "
     "(1) At 18 a person is of age (volljährig) and can act and decide for themselves (cite law-zgb-art-12-14, ZGB "
     "Art. 13 and 14). "
     "(2) In a sentence of its own, without the CHF 350: until the end of the month in which the child becomes of age, "
@@ -615,8 +624,8 @@ _AGE_BRIEF = (
     "(3) Children up to 18 pay no ordinary Franchise and at most CHF 350 Selbstbehalt per calendar year; after that "
     "the rules for adults apply: Franchise from CHF 300, at most CHF 700 Selbstbehalt per year (cite {core} for these "
     "amounts). "
-    "(4) For moving the policy or the premium bill to the caller's own name, name the CSS customer service as the next "
-    "step (cite {contact}). "
+    "(4) For starting to pay the premiums and manage the insurance themselves, name the CSS customer service as the "
+    "next step (cite {contact}). "
     "Write the age as 'mit 18 Jahren' / 'bis 18 Jahre' ('à 18 ans', 'a 18 anni', 'at 18'): no ordinal with a dot, "
     "no 'Geburtstag', 'birthday', 'anniversaire' or 'compleanno', never '19. Altersjahr' or 'ab 19 Jahren', and never "
     "tie the CHF 350 to the end of a month or a day. Do not tell the caller what to choose ('wählen Sie ...')."
@@ -629,7 +638,7 @@ def age_pages(text: str, lang: str | None) -> list[str]:
         return []
     language = source_language(lang or "de")
     return [*_AGE_PAGES.get(language, _AGE_PAGES["de"]), _CORE.get(language, _CORE["de"]),
-            _CONTACT_SOURCE.get(language, _CONTACT_SOURCE["de"])]
+            _CONTACT_SOURCE.get(language, _CONTACT_SOURCE["de"]), _AGE_OKP_SOURCE]
 
 
 def _topic_briefs(text: str, lang: str | None) -> list[str]:
@@ -745,6 +754,8 @@ def select_context(text: str, lang: str, history: Sequence[Message] | None = Non
                 if _MISCARRIAGE_RE.search(text):
                     rules += retrieval.pieces_matching(maternity, _MISCARRIAGE_RULE)
                 pieces = tuple(dict.fromkeys([*pieces, *rules]))
+            if is_age_question(text):  # the piece that says the basic insurance is compulsory for every person
+                pieces = tuple(dict.fromkeys([*pieces, *retrieval.pieces_matching(_AGE_OKP_SOURCE, _AGE_OKP_RULE)]))
             also = [_CORE_ALSO[lang]] if lang in _CORE_ALSO else []
             ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, *also, contact,
                                       *topic_pages(text, lang), *edge, *([maternity] if maternity else []),

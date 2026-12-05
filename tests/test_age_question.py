@@ -143,7 +143,7 @@ def test_the_age_pages_are_in_the_full_context(lang):
     text = dict(ALL)[lang] if lang != "de" else WIDGET_TURNS[2]
     chosen = set(select_sources(text, lang))
     assert set(age_pages(text, lang)) <= chosen
-    assert {"law-zgb-art-12-14", "law-kvg-art-64"} <= chosen
+    assert {"law-zgb-art-12-14", "law-kvg-art-64", "bag-faq-praemien-kosten"} <= chosen
     assert age_pages("Was ist eine Franchise?", lang) == []
 
 
@@ -259,6 +259,7 @@ def test_the_brief_keeps_to_the_wording_the_checks_accept():
     from src.answer import _AGE_BRIEF, _topic_briefs
     assert "Geburtstag" in _AGE_BRIEF and "no 'Geburtstag'" in _AGE_BRIEF
     assert "usually the parents" not in _AGE_BRIEF
+    assert "already insured" in _AGE_BRIEF and "Never write that the insurance is transferred" in _AGE_BRIEF
     assert any("from what age they can take over" in b for b in _topic_briefs(WIDGET_TURNS[2], "de"))
     # Premium reductions have their own brief and pages.
     ipv = "Bis zu welchem Alter bekomme ich in Ausbildung Prämienverbilligung bei der Krankenkasse meiner Eltern?"
