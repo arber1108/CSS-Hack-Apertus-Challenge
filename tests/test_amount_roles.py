@@ -54,6 +54,33 @@ def test_c_num_fails_when_the_bill_is_called_a_franchise():
     assert check(right)["passed"]
 
 
+# CSS-155 (Mac test of PR 268, t026): Franchise 1'500 and a bill of 1'500, so naming the Franchise is right.
+@pytest.mark.parametrize("transcript", [
+    "Ich habe eine Franchise von 1500 Franken, davon sind dieses Jahr schon 1000 angerechnet. "
+    "Jetzt habe ich eine Rechnung über 1500 Franken.",
+    "",  # the calculator step "Franchise CHF 1'500.00, davon ..." names it too
+])
+def test_c_num_passes_when_the_bill_equals_the_franchise(transcript):
+    from src.calculator import run_tool
+    from src.guardrails import check_answer
+    calc = run_tool({"bill": 1500, "deductible": 1500, "deductible_used": 1000})
+    answer = {"answer_text": "Bei einer Franchise von CHF 1'500, davon CHF 1'000 angerechnet, und einer Rechnung von "
+                             "CHF 1'500 zahlen Sie CHF 600.", "sources": [], "calculation": []}
+    c_num = next(c for c in check_answer(answer, calculator_output=calc, transcript=transcript)["checks"]
+                 if c["id"] == "C-NUM")
+    assert c_num["passed"], c_num["detail"]
+
+
+def test_c_num_still_fails_when_only_the_bill_matches():
+    from src.calculator import run_tool
+    from src.guardrails import check_answer
+    calc = run_tool({"bill": 1500, "deductible": 300, "deductible_used": 100})
+    wrong = {"answer_text": "Mit einer Franchise von CHF 1'500 zahlen Sie CHF 320.", "sources": [], "calculation": []}
+    c_num = next(c for c in check_answer(wrong, calculator_output=calc, transcript="Franchise 300, schon 100 angerechnet, "
+                                         "Rechnung 1500")["checks"] if c["id"] == "C-NUM")
+    assert not c_num["passed"] and "Franchise" in c_num["detail"]
+
+
 def test_c_num_allows_a_bill_below_the_franchise():
     from src.calculator import run_tool
     from src.guardrails import check_answer
