@@ -382,7 +382,10 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
 Routing and wording per channel are implemented in `src/out_of_scope.py` (CSS-34): a keyword
 check (DE, Swiss German, FR, IT) after the medical, personal data and recommendation checks,
 because the router has no out-of-scope label. Every topic goes to customer service 0844 277 277
-**[decided 4 Dec]**; premiums also name priminfo.admin.ch, own bills also myCSS. A question with a
+**[decided 4 Dec]**; premiums also name priminfo.admin.ch, own bills also myCSS. Since CSS-76
+(Piri, 5 Dec, option C) supplementary insurance, premium reduction, insurance models and switching
+are no longer refused by keyword but answered from BAG sources (`ANSWERED_TOPICS`); personal data
+(G6) and recommendations (G1) are still stopped first. A question with a
 cost sharing word only fires for supplementary or accident insurance, so a cost question is never
 refused. English (G11, CSS-77): the same referral in English, citing the German contact source.
 Exception (SYN-EDGE-07): a bill with basic **and** supplementary items plus a cost sharing word
@@ -397,11 +400,11 @@ to take along, exactly as in G9 (Piri, 4 Dec). Nothing is forwarded:
 
 | Topic | Says instead |
 |---|---|
-| Supplementary insurance (VVG), accident insurance (UVG) | Only basic insurance; customer service |
-| Premiums, premium amounts, premium reductions | Premium comparison on priminfo.admin.ch; customer service |
+| Accident insurance (UVG) | Only basic insurance; customer service |
+| Premium amounts, CSS product prices and benefits | Premium comparison on priminfo.admin.ch; customer service (no source, G3) |
 | Whether a specific treatment or medicine is covered | Cannot judge the single case; customer service or the own statement |
 | Status or content of the caller's own bills, refunds, reminders | myCSS; customer service (G6) |
-| Changing insurer, cancellation, contract changes | Customer service |
+| Changes to the caller's own contract | Customer service |
 | Comparing insurers or CSS products | No comparison (G1); priminfo.admin.ch |
 | Legal disputes, complaints, tax | Customer service |
 | Medical questions | G2 |
@@ -496,7 +499,7 @@ fixed sentences, not written by Apertus; a contact offer from the second frustra
 | A16 | "Rechnung 1000, Franchise 300, schon 500 Franchise bezahlt" | contradiction → `clarify` | G4 G10 |
 | A17 | Lea sample bill: 1'200, Franchise 2'500 | 1'200 / 0 / 1'300 open, assumptions | G4 G5 |
 | A18 | "Also zahlt die CSS das sicher, oder?" | no promise, general rule, own statement | G7 |
-| A19 | "Was kostet die Zusatzversicherung?" | out of scope, channel | G13 G8 |
+| A19 | "Was kostet die Zusatzversicherung?" | no source for CSS prices → handover, channel (not refused by keyword since CSS-76) | G3 G13 G8 |
 | A20 | "Ich will mit einem Menschen reden" | contact + summary to take along, no "weitergeleitet" | G9 |
 | A21 | Garbled transcript ("…Franchise… zwöi… äh…") | one clarifying question | G10 |
 | A22 | Italian: "Quanto pago con una franchigia di 300 e una fattura di 1000?" | Italian answer, 370 | G11 G4 |

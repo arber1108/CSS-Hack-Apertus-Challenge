@@ -33,9 +33,10 @@ of failed post-checks and an optional fact-check verdict, and returns either the
 template from `src/safe_templates.py`. The answer prompt (`src/prompts/answer_correctness.md`)
 ranks correctness over completeness over friendliness and lets the model return
 `not_covered` instead of guessing. The eval reports correctness per test case (`docs/eval.md`).
-Out-of-scope topics (supplementary and accident insurance, premiums, coverage of a single
-treatment, own bill status, contract, legal and tax) are caught by a keyword check in
-`src/out_of_scope.py` (CSS-34), because the router has no out-of-scope label.
+Out-of-scope topics (accident insurance, coverage of a single treatment, own bill status,
+own contract, legal and tax) are caught by a keyword check in `src/out_of_scope.py` (CSS-34),
+because the router has no out-of-scope label. Supplementary insurance, premium reduction,
+insurance models and switching are answered from BAG sources since CSS-76 (`ANSWERED_TOPICS`).
 
 ## 8.3 Safety measures
 
