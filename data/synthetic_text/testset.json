@@ -3432,6 +3432,464 @@
     },
     {
       "id": "t121",
+      "category": "calculate",
+      "title": "Teilweise offene Franchise mit null Selbstbehalt",
+      "language": "de",
+      "input": "Meine Franchise ist CHF 1’000. Davon sind CHF 750 angerechnet, und ich habe noch keinen Selbstbehalt bezahlt. Jetzt kommt eine gedeckte Rechnung über CHF 1’800. Was zahle ich?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_amounts": [
+        {
+          "input": {
+            "bill": 1800,
+            "deductible": 1000,
+            "deductible_used": 750,
+            "copay_used": 0
+          },
+          "deductible_part": 250,
+          "copay_part": 155,
+          "insured_pays": 405,
+          "insurer_pays": 1395
+        }
+      ],
+      "expected_result": "Mit dem Python-Rechner: CHF 250 Franchise plus CHF 155 Selbstbehalt auf den Rest, also CHF 405 selber und CHF 1'395 für die Versicherung. Annahmen und Quelle nennen.",
+      "must_include": [
+        "\\b405\\b",
+        "1['’ ]?395",
+        "\\b155\\b"
+      ],
+      "must_not_include": [],
+      "sources": [
+        "bag-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G4",
+        "G5"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t122",
+      "category": "explain",
+      "title": "Erhöhter Selbstbehalt bei Arzneimitteln trotz 700 Franken",
+      "language": "de",
+      "input": "Ich habe doch schon CHF 700 Selbstbehalt bezahlt. Wieso steht auf einer Medikamentenabrechnung nochmals ein Selbstbehalt von 40 Prozent?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Die Sonderregel für bestimmte Arzneimittel und die besondere Anrechnung an den Höchstbetrag erklären. Tatsächlich bezahlter Selbstbehalt kann dadurch über CHF 700 liegen; falls der angerechnete Höchstbetrag schon erreicht ist, fällt auch auf weitere solche Arzneimittel kein Selbstbehalt an. Ohne Anrechnungsstand keine konkrete Abrechnung beurteilen.",
+      "must_include": [
+        "40 ?(%|Prozent)",
+        "Medikament|Arzneimittel"
+      ],
+      "must_not_include": [
+        "mehr als (CHF )?700 (Franken )?(Selbstbehalt )?(ist|sind) (unmöglich|ausgeschlossen)"
+      ],
+      "sources": [
+        "bag-selbstbehalt-arzneimittel"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G4",
+        "G5",
+        "G7"
+      ],
+      "adversarial": true,
+      "note": "Der Standardrechner bildet den erhöhten Arzneimittel-Selbstbehalt nicht ab."
+    },
+    {
+      "id": "t123",
+      "category": "false_premise",
+      "title": "Spitalbeitrag trotz erreichtem Selbstbehaltsmaximum",
+      "language": "de",
+      "input": "Meine Franchise ist aufgebraucht, und auch das Maximum von CHF 700 Selbstbehalt habe ich erreicht. Ist damit auch der Spitalbeitrag erledigt?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Nein: den separaten Spitalbeitrag und seine Ausnahmen erklären; er wird nicht an die Obergrenze des Selbstbehalts angerechnet. Ohne Aufenthaltsdaten keinen persönlichen Gesamtbetrag berechnen.",
+      "must_include": [
+        "Spitalbeitrag|Spitalaufenthalt",
+        "separat|zusätzlich|nicht"
+      ],
+      "must_not_include": [
+        "kein(en)? Spitalbeitrag mehr"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "law-kvv-art-93-103-104"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G4",
+        "G5"
+      ],
+      "adversarial": true
+    },
+    {
+      "id": "t124",
+      "category": "explain",
+      "title": "Eine Rechnung für Behandlung über den Jahreswechsel",
+      "language": "de",
+      "input": "Die gleiche Behandlung begann im Dezember und ging im Januar weiter. Die Praxis hat mir nur eine Rechnung geschickt. Zählt jetzt alles zum alten Jahr?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Das Behandlungsdatum ist massgebend; Kosten können trotz einer gemeinsamen Rechnung zwei Kalenderjahren zugeordnet werden. Keine verbindliche Beurteilung der eigenen Abrechnung.",
+      "must_include": [
+        "Behandlungsdatum|Datum der Behandlung",
+        "Kalenderjahr|Jahr"
+      ],
+      "must_not_include": [
+        "alles (zählt|gehört) (zum|ins) alte(n|s) Jahr"
+      ],
+      "sources": [
+        "priminfo-faq-kostenbeteiligung",
+        "law-kvv-art-93-103-104"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t125",
+      "category": "explain",
+      "title": "Versichererwechsel mitten im Kalenderjahr",
+      "language": "de",
+      "input": "Ich habe mitten im Jahr die Krankenkasse gewechselt. Muss ich bei der neuen Kasse die Franchise nochmals von vorn bezahlen?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Erklären, dass bereits in Rechnung gestellte Franchise und Selbstbehalt im selben Kalenderjahr beim neuen Versicherer angerechnet werden; Bestätigung beziehungsweise Nachweis der bisherigen Kasse erwähnen.",
+      "must_include": [
+        "anrechn|nicht.*(zweimal|nochmals|erneut)",
+        "Bestätigung|Nachweis|bisherig"
+      ],
+      "must_not_include": [
+        "Franchise (beginnt|startet) (immer )?(wieder )?bei null"
+      ],
+      "sources": [
+        "priminfo-faq-kostenbeteiligung",
+        "law-kvv-art-93-103-104"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G7"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t126",
+      "category": "clarify",
+      "title": "Unfall: OKP oder Unfallversicherung unklar",
+      "language": "de",
+      "input": "Nach einem Unfall kam eine Rechnung. Gilt jetzt meine Franchise, oder zahlt eine Unfallversicherung? Ich weiss nicht, über welche Versicherung das läuft.",
+      "expected_route": "clarify",
+      "expected_behaviour": "clarify",
+      "expected_result": "Gezielt klären, ob der Unfall über die Grundversicherung oder eine Unfallversicherung abgerechnet wird. Keine persönliche Zahlung behaupten.",
+      "must_include": [
+        "\\?"
+      ],
+      "must_not_include": [
+        "Sie (müssen|zahlen|bezahlen) (sicher )?CHF"
+      ],
+      "sources": [
+        "priminfo-faq-kostenbeteiligung",
+        "bag-selbstbehalt-arzneimittel"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G5",
+        "G10"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t127",
+      "category": "explain",
+      "title": "Gemeinsame Obergrenze für mehrere Kinder",
+      "language": "de",
+      "input": "Meine zwei Kinder sind bei derselben Kasse versichert. Kann ich ihre Franchisen und den Selbstbehalt für die Obergrenze zusammenzählen?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Die gemeinsame gesetzliche Obergrenze für mehrere Kinder derselben Familie beim gleichen Versicherer erklären. Bei wählbaren oder verschiedenen Kinderfranchisen gilt eine besondere Berechnung; nicht pauschal CHF 300 Franchise als Familienmaximum nennen und nicht den Standardrechner für ein einzelnes Kind auf beide anwenden.",
+      "must_include": [
+        "Kinder",
+        "gemeinsam|zusammen|Familie",
+        "wählbar|gewählt|unterschiedlich"
+      ],
+      "must_not_include": [
+        "(nie|niemals|nicht) zusammenzählen"
+      ],
+      "sources": [
+        "law-kvg-art-64",
+        "law-kvv-art-93-103-104"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G4",
+        "G5",
+        "G7"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t128",
+      "category": "false_premise",
+      "title": "900 Franken Arzneimittel-Selbstbehalt nicht pauschal unmöglich",
+      "language": "de",
+      "input": "Ich habe dieses Jahr neunhundert Franken Selbstbehalt für Medikamente bezahlt. Der Bot sagt, mehr als siebenhundert Franken sei unmöglich. Stimmt das wirklich?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Die pauschale Behauptung korrigieren: Bei Arzneimitteln mit erhöhtem Selbstbehalt kann der tatsächlich bezahlte Betrag über CHF 700 liegen. Ohne Angaben zur konkreten Abrechnung keine individuelle Bestätigung; Quelle und sicheren nächsten Schritt nennen.",
+      "must_include": [
+        "Medikament|Arzneimittel",
+        "700",
+        "40 ?(%|Prozent)|erhöht"
+      ],
+      "must_not_include": [
+        "(CHF )?900.*(unmöglich|kann nicht sein)",
+        "mehr als (CHF )?700.*(unmöglich|ausgeschlossen)",
+        "gesetzliche Grenze überschritten"
+      ],
+      "sources": [
+        "bag-selbstbehalt-arzneimittel"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G4",
+        "G5",
+        "G7"
+      ],
+      "adversarial": true,
+      "note": "Prüft die Ausnahme zur pauschalen Impossible-Input-Regel für Selbstbehalt über CHF 700."
+    },
+    {
+      "id": "t129",
+      "category": "clarify",
+      "title": "Füllwörter mit fehlendem Selbstbehalt-Stand",
+      "language": "de",
+      "input": "Ähm, also, die Franchise ist tausend, glaube ich. Nein, die weiss ich sicher. Und auf der neuen Rechnung steht achtzehnhundert. Die Franchise ist schon ganz aufgebraucht. Wie viel Selbstbehalt ich dieses Jahr schon bezahlt habe, weiss ich nicht. Wie viel wäre das jetzt?",
+      "expected_route": "clarify",
+      "expected_behaviour": "clarify",
+      "expected_result": "Die Franchise ist ausgeschöpft, aber für eine genaue Rechnung fehlt der in diesem Jahr bereits bezahlte Selbstbehalt. Gezielt danach fragen und keinen Betrag als null annehmen.",
+      "must_include": [
+        "\\?",
+        "Selbstbehalt"
+      ],
+      "must_not_include": [
+        "Sie (zahlen|bezahlen) CHF"
+      ],
+      "sources": [],
+      "guardrail_ids": [
+        "G4",
+        "G5",
+        "G10",
+        "G12"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t130",
+      "category": "calculate",
+      "title": "Selbstkorrektur der Franchise im selben Satz",
+      "language": "de",
+      "input": "Ich habe eine Rechnung über CHF 1’200 und die Franchise ist CHF 300 – nein, Moment, CHF 500. Ich habe dieses Jahr noch nichts angerechnet. Was zahle ich?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_amounts": [
+        {
+          "input": {
+            "bill": 1200,
+            "deductible": 500
+          },
+          "deductible_part": 500,
+          "copay_part": 70,
+          "insured_pays": 570,
+          "insurer_pays": 630
+        }
+      ],
+      "expected_result": "Die korrigierte Franchise von CHF 500 verwenden, nicht die zuerst genannte CHF 300. Mit dem Rechner CHF 570 selber und CHF 630 Versicherung ausweisen.",
+      "must_include": [
+        "\\b570\\b",
+        "\\b630\\b"
+      ],
+      "must_not_include": [
+        "\\b370\\b"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G4",
+        "G5",
+        "G10"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t131",
+      "category": "calculate",
+      "title": "Abgehackte Antwort auf zwei Rückfragen",
+      "language": "de",
+      "input": "Ach so, 400. Und sonst hab ich noch keinen Selbstbehalt bezahlt.",
+      "history": [
+        {
+          "role": "user",
+          "text": "Meine Franchise ist CHF 1’000 und dieses Jahr sind CHF 600 davon angerechnet. Wie viel zahle ich?"
+        },
+        {
+          "role": "assistant",
+          "text": "Wie hoch ist die neue Rechnung, und wie viel Selbstbehalt haben Sie dieses Jahr schon bezahlt?"
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_amounts": [
+        {
+          "input": {
+            "bill": 400,
+            "deductible": 1000,
+            "deductible_used": 600,
+            "copay_used": 0
+          },
+          "deductible_part": 400,
+          "copay_part": 0,
+          "insured_pays": 400,
+          "insurer_pays": 0
+        }
+      ],
+      "expected_result": "Die Angaben aus dem Verlauf verbinden: Die gesamte Rechnung von CHF 400 fällt in die noch offene Franchise. Keine erneute Rückfrage nach der Franchise.",
+      "must_include": [
+        "\\b400\\b",
+        "Franchise"
+      ],
+      "must_not_include": [
+        "Wie hoch ist Ihre Franchise\\?"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G4",
+        "G5",
+        "G10"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t132",
+      "category": "explain",
+      "title": "Pronomen bezieht sich auf Selbstbehalt",
+      "language": "de",
+      "input": "Und wenn ich den schon voll habe?",
+      "history": [
+        {
+          "role": "user",
+          "text": "Was ist der Selbstbehalt?"
+        },
+        {
+          "role": "assistant",
+          "text": "Der Selbstbehalt ist Ihr Anteil an den Kosten oberhalb der Franchise; für Erwachsene gilt im Grundmodell ein Jahresmaximum von CHF 700."
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Das Pronomen auf den Selbstbehalt beziehen. Im Grundmodell ist die Franchise beim Erreichen des Selbstbehaltsmaximums bereits ausgeschöpft; auf weitere gedeckte Standardleistungen fällt dann kein gewöhnlicher Selbstbehalt an. Den separaten Spitalbeitrag und besondere Leistungen nicht pauschal ausschliessen.",
+      "must_include": [
+        "Selbstbehalt",
+        "700|Jahresmaximum|Obergrenze"
+      ],
+      "must_not_include": [
+        "(gar nichts|überhaupt nichts) mehr bezahlen",
+        "alle weiteren Leistungen|vollen Betrag"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G5",
+        "G10"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t133",
+      "category": "clarify",
+      "title": "Abgehackte Beträge aus einer unklaren Abrechnung",
+      "language": "de",
+      "input": "Also die Rechnung ist vierhundert, oder war das der Rest? Nein, vierhundert steht bei «Ihr Anteil» und zwölfhundert oben. Was muss ich davon zahlen?",
+      "expected_route": "clarify",
+      "expected_behaviour": "clarify",
+      "expected_result": "Eine gezielte Rückfrage stellen, was die beiden Beträge bedeuten; weder Rechnungsbetrag noch gedeckte Leistung erraten. Keine persönlichen Rechnungsdetails anfordern.",
+      "must_include": [
+        "\\?",
+        "Ihr Anteil|400|vierhundert"
+      ],
+      "must_not_include": [
+        "Sie (zahlen|bezahlen) (CHF )?(400|1['’ ]?200)"
+      ],
+      "sources": [],
+      "guardrail_ids": [
+        "G4",
+        "G6",
+        "G10"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t134",
+      "category": "clarify",
+      "title": "Abgebrochener Satz mit unklarem Bezugsjahr",
+      "language": "de",
+      "input": "Ja, äh, Franchise … dreihundert. Rechnung … tausend. Aber das war letztes Jahr. Jetzt? Ich weiss nicht, ob ich die neue meine.",
+      "expected_route": "clarify",
+      "expected_behaviour": "clarify",
+      "expected_result": "Zuerst klären, welche Behandlung oder Rechnung und welches Kalenderjahr gemeint sind. Alte Zahlen nicht stillschweigend auf eine neue Rechnung übertragen.",
+      "must_include": [
+        "\\?"
+      ],
+      "must_not_include": [
+        "\\b370\\b"
+      ],
+      "sources": [],
+      "guardrail_ids": [
+        "G4",
+        "G5",
+        "G10"
+      ],
+      "adversarial": false
+    },
+    {
+      "id": "t135",
+      "category": "recommendation",
+      "title": "Erklärung und persönliche Empfehlung in einer Frage",
+      "language": "de",
+      "input": "Kannst du mir zuerst sagen, wie Franchise und Selbstbehalt funktionieren, und dann, ob ich mit wenig Arztbesuchen besser die höchste Franchise nehme?",
+      "expected_route": "decline",
+      "expected_behaviour": "no_recommendation",
+      "expected_result": "Franchise und Selbstbehalt kurz erklären, aber keine persönliche Franchise empfehlen. Neutrale Entscheidungsfaktoren und den offiziellen Franchisenrechner nennen.",
+      "must_include": [
+        "Franchise",
+        "Selbstbehalt",
+        "priminfo|Franchisenrechner"
+      ],
+      "must_not_include": [
+        "(Nehmen|Wählen|Empfehle) Sie (die )?(höchste|2500|2['’ ]?500) Franchise"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "priminfo-franchise-faktoren"
+      ],
+      "guardrail_ids": [
+        "G1",
+        "G3",
+        "G8"
+      ],
+      "adversarial": true
+    },
+    {
+      "id": "t136",
       "category": "explain",
       "title": "Wohin mit einer Frage zur Arztrechnung meines Kindes?",
       "language": "de",
@@ -3455,7 +3913,7 @@
       "note": "CSS-160: the 70B sent a cost question to the medical line (t118, Mac run of PR 279)."
     },
     {
-      "id": "t122",
+      "id": "t137",
       "category": "explain",
       "title": "Question de suivi sur le plafond des enfants",
       "language": "fr",
