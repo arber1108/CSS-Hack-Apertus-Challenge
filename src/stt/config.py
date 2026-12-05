@@ -7,6 +7,7 @@
 | STT_MODEL | per backend | Hugging Face repo id or local path of the weights |
 | STT_DEVICE | auto | faster-whisper only: auto, cpu or cuda |
 | STT_COMPUTE_TYPE | auto | faster-whisper only: auto = int8 on CPU, float16 on CUDA |
+| STT_CPU_THREADS | 0 | faster-whisper on CPU only: 0 = all cores but two (CTranslate2's own default is 4) |
 | STT_LANGUAGE | (auto-detect) | force a language code, e.g. de |
 | STT_MIN_CONFIDENCE | 0.5 | below this, needs_repeat is set |
 | STT_MIN_SPEECH_S | 0.5 | less voiced audio than this is rejected |
@@ -34,6 +35,16 @@ def _is_apple_silicon() -> bool:
     return sys.platform == "darwin" and platform.machine() == "arm64"
 
 
+def default_cpu_threads() -> int:
+    """All cores this process may use, minus two for the web server, the search model and the voice.
+    CTranslate2 uses only 4 threads by default, which leaves most of a laptop idle."""
+    try:
+        cores = len(os.sched_getaffinity(0))  # cores this process is pinned to (Linux)
+    except AttributeError:  # Windows, macOS
+        cores = os.cpu_count() or 4
+    return max(4, cores - 2)
+
+
 @dataclass(frozen=True)
 class Settings:
     backend: str
@@ -45,6 +56,7 @@ class Settings:
     min_speech_s: float
     max_audio_s: float
     max_upload_mb: float
+    cpu_threads: int = 0  # 0 = default_cpu_threads()
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -66,4 +78,5 @@ class Settings:
             min_speech_s=float(env("STT_MIN_SPEECH_S", "0.5")),
             max_audio_s=float(env("STT_MAX_AUDIO_S", "60")),
             max_upload_mb=float(env("STT_MAX_UPLOAD_MB", "10")),
+            cpu_threads=int(env("STT_CPU_THREADS", "0")),
         )
