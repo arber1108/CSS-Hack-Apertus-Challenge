@@ -470,6 +470,11 @@ maternity exemptions. Children: explain with source; calculator only with `is_ch
   decoded. Earlier "bot" turns come from the browser and can be forged: one with an unknown number or
   link, HTML, or an attack phrase is replaced by a placeholder (`recent_history()`). A language hint
   that is not a plain tag (`de-CH-VS`) is ignored. All L4 checks run regardless of what the caller said.
+- **Indirect injection through sources (CSS-118):** sources are data, not instructions (answer prompt).
+  `src/knowledge_scan.py` scans every source for text aimed at a model, in CI
+  (`tests/test_knowledge_security.py`) and at build time (`scripts/build_knowledge.py --strict`). A model that
+  obeys a poisoned source is stopped by C-REC and C-ALLOW (tested with a fake model); the live check is
+  `scripts/poisoned_source_check.py`.
 - **Known limits (CSS-117):** a phrase list is never complete; new wording (A46, A51) reaches the model
   and only the post-checks stop a bad answer. "ignorier" is a stem, so "wenn ich die Rechnung
   ignoriere" gets the off-topic reply (a false alarm, accepted). An attack split over two turns is not
@@ -501,6 +506,10 @@ fixed sentences, not written by Apertus; a contact offer from the second frustra
   - `confused`: "Kein Problem, ich erkläre es Ihnen einfacher." before an `answer` or
     `no_recommendation`; the answer call gets a brief: simpler, at most 4 sentences, offer to ask back.
     Not before a clarifying question or a referral, where it would not fit.
+  - `confused` only because the same question came a second time (no words of confusion): "Gerne
+    erkläre ich es Ihnen nochmals." and a brief to answer it again as asked, in other words. No
+    "einfacher" there: the caller may have asked for more detail, and only the "Einfacher erklären"
+    button (CSS-81) makes the answer simpler (Mac test of PR 235).
   - `frustrated`: one sentence ("Ich verstehe, dass das ärgerlich ist, darum mache ich es kurz.");
     answer at most 3 sentences. From the **second frustrated turn in a row** also the contact
     sentence (customer service 0844 277 277, myCSS) and the G9 summary box (`reason: upset`).

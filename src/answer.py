@@ -200,6 +200,22 @@ _STYLE_BRIEF = {
     ),
 }
 _MOOD_TEMPLATE = {CONFUSED: "empathy_confused", FRUSTRATED: "empathy_frustrated", DISTRESSED: "empathy_distressed"}
+# The same question again, without words of confusion: answer it again as asked. "I explain it more
+# simply" would be untrue there (the caller may even ask for more detail); only the button simplifies (CSS-81).
+_REPEAT_BRIEF = (
+    "The caller asked the same question again. Answer it again as asked, in other words than before. "
+    "Do not start with an apology; the app adds the first sentence."
+)
+
+
+def _mood_template(mood: Mood) -> str | None:
+    if mood.state == NEUTRAL:
+        return None
+    return "empathy_repeat" if mood.repeated else _MOOD_TEMPLATE[mood.state]
+
+
+def _mood_brief(mood: Mood) -> str | None:
+    return _REPEAT_BRIEF if mood.repeated else _MOOD_BRIEF.get(mood.state)
 # Routes where "I explain it more simply" fits; before a question or a referral it would be wrong.
 _EXPLAINING = ("explain", "calculate", "recommendation_redirect")
 
@@ -977,7 +993,7 @@ def with_empathy(answer: dict, mood: Mood, lang: str, dialect: bool = False) -> 
         return answer
     if mood.state == CONFUSED and route_ not in _EXPLAINING:
         return answer
-    text = template(_MOOD_TEMPLATE[mood.state], lang, dialect) + " " + (answer.get("answer_text") or "")
+    text = template(_mood_template(mood), lang, dialect) + " " + (answer.get("answer_text") or "")
     handover = answer.get("handover")
     if mood.offer_contact and route_ != "handover":
         text += " " + template("empathy_contact", lang, dialect)
@@ -1148,6 +1164,11 @@ def respond(
             if known is None and profile and profile.deductible is not None:
                 known = profile.deductible
             bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
+            if known is not None and not bills and Decimal(known) in all_numbers(text):
+                # CSS-142: "Ich habe eigentlich 1500" corrects the Franchise after "Rechnung 1000?" in an
+                # earlier turn: the bill the caller tied to a bill word there counts (CSS-140).
+                caller = [t["content"] for t in history if t["role"] == "user"]
+                bills = next((b for b in (paired_amounts(t, "bill") for t in reversed(caller)) if b), [])
             if known is not None and bills:
                 result = SimpleNamespace(label="answer", abstain=False, rule=None)
                 record["router"]["overridden"] = "amounts_known"
@@ -1203,13 +1224,13 @@ def respond(
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)
-    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _MOOD_BRIEF.get(mood.state),
+    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _mood_brief(mood),
                                      _STYLE_BRIEF.get(style or "")) if b) or None
     gate = live_stream = None
     if on_text and stream:
         live_stream = _timed_stream(steps, stream)
         gate = SentenceGate(
-            on_text, prefix=template(_MOOD_TEMPLATE[mood.state], lang, dialect) if mood.state != NEUTRAL else "",
+            on_text, prefix=template(_mood_template(mood), lang, dialect) if mood.state != NEUTRAL else "",
             allowed_sources=source_ids, calculator_output=calc, transcript=text, input_language=language,
             max_factor_lines=4 if behaviour == "no_recommendation" else None)
         gate.start()

@@ -182,8 +182,32 @@ def test_mood_is_never_in_the_record_or_the_log(caplog):
         assert word not in flat
 
 
-@pytest.mark.parametrize("kind", ["empathy_confused", "empathy_frustrated", "empathy_distressed"])
+@pytest.mark.parametrize("kind", ["empathy_confused", "empathy_repeat", "empathy_frustrated", "empathy_distressed"])
 def test_acknowledgement_is_one_short_sentence(kind):
     """G12 budget: 1 acknowledgement + at most 4 answer sentences + 1 contact sentence <= 6."""
     for text in TEMPLATES[kind].values():
         assert text.count(".") == 1 and len(text.split()) <= 15
+
+
+def test_repeated_question_does_not_claim_a_simpler_answer():
+    """Mac test of PR 235: the same long question twice started with "ich erkläre es Ihnen einfacher"
+    without the "Einfacher erklären" button. A repeat alone is answered again as asked (CSS-81 stays the
+    only way to a simpler answer)."""
+    question = "Erkläre mir ausführlich Franchise, Selbstbehalt und Prämie"
+    history = [{"role": "user", "content": question},
+               {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie zuerst selbst zahlen."}]
+    mood = detect(question, history)
+    assert mood.state == CONFUSED and mood.repeated
+    fake = llm()
+    answer = respond(question, "de", history, llm=fake, router=router("answer"))["answer"]
+    assert "einfacher" not in answer["answer_text"].lower()
+    assert answer["answer_text"].startswith(TEMPLATES["empathy_repeat"]["de"])
+    assert "Explain more simply" not in fake.seen[0] and "same question again" in fake.seen[0]
+    assert failed(answer) == []
+
+
+def test_confusion_words_still_get_the_simpler_sentence():
+    history = [{"role": "user", "content": "Was ist der Selbstbehalt?"},
+               {"role": "assistant", "content": "Der Selbstbehalt ist Ihr Anteil über der Franchise."}]
+    mood = detect("Was ist der Selbstbehalt? Ich verstehe das nicht.", history)
+    assert mood.state == CONFUSED and not mood.repeated
