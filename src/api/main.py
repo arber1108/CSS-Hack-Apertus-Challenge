@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import anyio.to_thread
-from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -243,7 +243,8 @@ class PartialOut(BaseModel):
 
 
 @app.post("/api/stt/partial", response_model=PartialOut)
-def speech_to_text_partial(request: Request, audio: UploadFile = File(...)) -> PartialOut:
+def speech_to_text_partial(request: Request, audio: UploadFile = File(...),
+                           lang: str | None = Form(None)) -> PartialOut:
     """CSS-171: provisional transcript while recording. Best effort: 409 when the model is busy
     (the widget just waits for the next try), 404 when switched off (STT_PARTIAL=0). Nothing is logged."""
     stt: SttService | None = getattr(request.app.state, "stt", None)
@@ -256,7 +257,7 @@ def speech_to_text_partial(request: Request, audio: UploadFile = File(...)) -> P
     if len(data) > limit:
         raise _error(413, "too_large")
     try:
-        return PartialOut(text=stt.transcribe_partial(data))
+        return PartialOut(text=stt.transcribe_partial(data, lang))
     except SttBusy:
         raise HTTPException(status_code=409, detail="busy") from None
     except AudioError as e:

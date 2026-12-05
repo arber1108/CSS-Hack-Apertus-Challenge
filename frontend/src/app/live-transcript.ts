@@ -9,11 +9,13 @@ export async function fetchPartial(
   apiBase: string,
   audio: Blob,
   filename: string,
+  lang: string,
   signal: AbortSignal,
   fetchFn: typeof fetch = (...a) => fetch(...a),
 ): Promise<Partial> {
   const form = new FormData();
   form.append('audio', audio, filename);
+  form.append('lang', lang); // the widget language as a hint, so Swiss German is not shown as French
   try {
     const res = await fetchFn(`${apiBase}/api/stt/partial`, { method: 'POST', body: form, signal });
     // 404: an older backend or STT_PARTIAL=0. Stop asking for this page.
@@ -28,5 +30,5 @@ export async function fetchPartial(
 }
 
 /** Every this many ms at most one provisional request, the first one after MIN_MS of recording. */
-export const PARTIAL_EVERY_MS = 2500;
-export const PARTIAL_MIN_MS = 1500;
+export const PARTIAL_EVERY_MS = 2000;
+export const PARTIAL_MIN_MS = 1000;

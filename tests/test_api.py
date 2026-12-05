@@ -375,28 +375,43 @@ def post_partial(client, data: bytes):
     return client.post("/api/stt/partial", files={"audio": ("q.webm", data, "audio/webm")})
 
 
-def test_partial_returns_text_only(client):
-    r = post_partial(client(FakeBackend("Ich ha e Franchise vo dreihundert Franke")), wav_bytes(2.0))
+@pytest.fixture
+def partial_client(settings):
+    from dataclasses import replace
+
+    def make(backend):
+        app.state.stt = SttService(backend, replace(settings, partial=True))
+        return TestClient(app)
+
+    yield make
+    app.state.stt = None
+
+
+class LangBackend(FakeBackend):
+    def transcribe(self, audio, language):
+        self.language_hint = language
+        return super().transcribe(audio, language)
+
+
+def test_partial_returns_text_only(partial_client):
+    backend = LangBackend("Ich ha e Franchise vo dreihundert Franke")
+    c = partial_client(backend)
+    r = c.post("/api/stt/partial", files={"audio": ("q.webm", wav_bytes(2.0), "audio/webm")}, data={"lang": "de"})
     assert r.status_code == 200
     assert r.json() == {"text": "Ich ha e Franchise vo dreihundert Franke"}
+    assert backend.language_hint == "de"  # Swiss German is not detected as French on short clips
 
 
-def test_partial_is_skipped_while_the_model_is_busy(client):
+def test_partial_is_skipped_while_the_model_is_busy(partial_client):
     import threading
 
     backend = FakeBackend("egal")
     backend._lock = threading.Lock()
-    c = client(backend)
+    c = partial_client(backend)
     with backend._lock:  # another caller's final transcription is running
         r = post_partial(c, wav_bytes(2.0))
     assert r.status_code == 409
 
 
-def test_partial_can_be_switched_off(settings):
-    from dataclasses import replace
-
-    app.state.stt = SttService(FakeBackend("x"), replace(settings, partial=False))
-    try:
-        assert post_partial(TestClient(app), wav_bytes(2.0)).status_code == 404
-    finally:
-        app.state.stt = None
+def test_partial_is_off_by_default(client):
+    assert post_partial(client(FakeBackend("x")), wav_bytes(2.0)).status_code == 404

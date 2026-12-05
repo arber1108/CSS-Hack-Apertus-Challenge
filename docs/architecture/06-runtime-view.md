@@ -81,10 +81,10 @@ being made, the input is locked; interrupting that step is not built yet.
 
 Cases 2 and 9 ("Franchise 300, Rechnung 1'000, was zahle ich?"): the widget records the audio and
 sends it to `POST /api/stt`; Whisper returns the transcript. While the caller speaks, the widget sends
-the audio so far every 2.5 s to `POST /api/stt/partial` and shows the text as «Vorläufig» (CSS-171,
-Chrome/Firefox webm only). That text is never sent on; a provisional request is skipped (409), not
+the audio so far every 2 s to `POST /api/stt/partial` with the widget language as a hint and shows the
+text as «Vorläufig» (CSS-171, Chrome/Firefox webm only; off by default, `STT_PARTIAL=1` turns it on). That text is never sent on; a provisional request is skipped (409), not
 queued, when the model is busy, so it delays a final transcription by one inference at most
-(`STT_PARTIAL=0` turns it off on a slow CPU). A pause of 2.2 s after at least 1 s of speech ends the
+(leave it off on a slow CPU). A pause of 2.2 s after at least 1 s of speech ends the
 recording by itself (local level meter, `end-of-speech.ts`); «Fertig» and «Abbrechen» stay. A spoken amount or a confidence below
 `STT_CONFIRM_CONFIDENCE` sets `needs_confirmation` (CSS-161): the widget shows the transcript and the
 amounts and asks «Stimmt das?»; only after «Ja» (or a corrected text) does it go on (CSS-162). The text goes to `POST /api/answer/stream`

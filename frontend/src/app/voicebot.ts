@@ -400,7 +400,7 @@ export class Voicebot implements OnDestroy {
     if (!snap) return;
     this.partialAt = now;
     const ctrl = (this.partialAbort = new AbortController());
-    void fetchPartial(this.apiBase(), snap.audio, snap.filename, ctrl.signal).then((r) => {
+    void fetchPartial(this.apiBase(), snap.audio, snap.filename, this.activeLang(), ctrl.signal).then((r) => {
       if (ctrl.signal.aborted || this.mode() !== 'listening') return;
       this.partialAbort = undefined;
       if (r === 'off') this.partialOff = true;

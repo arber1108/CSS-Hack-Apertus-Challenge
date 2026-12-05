@@ -157,13 +157,16 @@ class SttService:
             latency_ms=round((time.perf_counter() - t0) * 1000),
         )
 
-    def transcribe_partial(self, data: bytes) -> str:
+    def transcribe_partial(self, data: bytes, language: str | None = None) -> str:
         """CSS-171: provisional text of the audio recorded so far, shown while the caller still speaks.
 
         Best effort only. It is skipped (SttBusy) when the model is busy or another provisional request
         runs, so it never makes a caller's final transcription wait in a queue. The text is never sent
         to the answer step: the final recording still goes through `transcribe` and its checks.
+        `language` is the widget's language: short clips of Swiss German are otherwise often detected
+        as French (Mac test, 5 Dec). The final transcription keeps auto-detection.
         """
+        hint = language if language in ("de", "fr", "it", "en") else self.settings.language
         model_lock = getattr(self.backend, "_lock", None)
         if model_lock is not None and model_lock.locked():
             raise SttBusy
@@ -171,7 +174,7 @@ class SttService:
             raise SttBusy
         try:
             audio, _ = prepare(data, self.settings.min_speech_s, self.settings.max_audio_s)
-            result = self.backend.transcribe(audio, self.settings.language)
+            result = self.backend.transcribe(audio, hint)
             del audio
         finally:
             self._partial_slot.release()
