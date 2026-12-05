@@ -6,7 +6,7 @@ Rating: **ok** (no action), **note** (minor, documented), **decide** (the team d
 | Area | Finding | Rating |
 | --- | --- | --- |
 | Repo licence | `LICENSE` is Apache-2.0, unmodified text; `pyproject.toml` says the same. Matches the template (README: Hack Apertus projects are open source, T&C section 6). Apertus is Apache-2.0 too. | ok |
-| Code dependencies | npm (437 packages, `package-lock.json`): MIT, ISC, BSD, Apache-2.0, 0BSD, BlueOak; MPL-2.0 (lightningcss, build tool only); CC-BY-4.0 (caniuse-lite data). Python (installed environment): MIT, BSD, Apache-2.0, PSF, ISC. No GPL or AGPL found. | ok |
+| Code dependencies | npm (451 packages, `package-lock.json`): MIT, ISC, BSD, Apache-2.0, 0BSD, BlueOak; MPL-2.0 (lightningcss, build tool only); CC-BY-4.0 (caniuse-lite data). Python (installed environment): MIT, BSD, Apache-2.0, PSF, ISC. No GPL or AGPL found. | ok |
 | `num2words` | LGPL-2.1. Imported unmodified, not copied or bundled into our code. Allowed with Apache-2.0 code; listed in `NOTICE`. | note |
 | `sox` (Python wrapper, via `qwen-tts`) | Wrapper only; the GPL SoX program is not installed in the Docker image. Not shipped by us. | ok |
 | `ffmpeg` | Installed from Debian in the image, called as a separate process. No linking. | ok |
