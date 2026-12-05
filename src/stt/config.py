@@ -59,6 +59,7 @@ class Settings:
     max_upload_mb: float
     cpu_threads: int = 0  # 0 = default_cpu_threads()
     confirm_confidence: float = 0.75  # CSS-161: below this, the caller confirms the transcript
+    partial: bool = True  # CSS-171: provisional text while recording (POST /api/stt/partial)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -82,4 +83,5 @@ class Settings:
             max_upload_mb=float(env("STT_MAX_UPLOAD_MB", "10")),
             cpu_threads=int(env("STT_CPU_THREADS", "0")),
             confirm_confidence=float(env("STT_CONFIRM_CONFIDENCE", "0.75")),
+            partial=env("STT_PARTIAL", "1") != "0",
         )

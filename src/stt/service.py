@@ -7,6 +7,7 @@ duration of the call.
 from __future__ import annotations
 
 import re
+import threading
 import time
 import uuid
 from typing import Literal
@@ -112,10 +113,16 @@ def _language(code: str) -> Language:
     return code if code in ("de", "fr", "it", "en") else "other"  # type: ignore[return-value]
 
 
+class SttBusy(Exception):
+    """The model is working on another request: a provisional transcript is skipped, never queued."""
+
+
 class SttService:
     def __init__(self, backend: Backend, settings: Settings) -> None:
         self.backend = backend
         self.settings = settings
+        # CSS-171: at most one provisional request at a time across all callers.
+        self._partial_slot = threading.Lock()
 
     def warm_up(self) -> None:
         """Load the weights and compile kernels before the first real request."""
@@ -149,3 +156,24 @@ class SttService:
             duration_s=round(duration, 2),
             latency_ms=round((time.perf_counter() - t0) * 1000),
         )
+
+    def transcribe_partial(self, data: bytes) -> str:
+        """CSS-171: provisional text of the audio recorded so far, shown while the caller still speaks.
+
+        Best effort only. It is skipped (SttBusy) when the model is busy or another provisional request
+        runs, so it never makes a caller's final transcription wait in a queue. The text is never sent
+        to the answer step: the final recording still goes through `transcribe` and its checks.
+        """
+        model_lock = getattr(self.backend, "_lock", None)
+        if model_lock is not None and model_lock.locked():
+            raise SttBusy
+        if not self._partial_slot.acquire(blocking=False):
+            raise SttBusy
+        try:
+            audio, _ = prepare(data, self.settings.min_speech_s, self.settings.max_audio_s)
+            result = self.backend.transcribe(audio, self.settings.language)
+            del audio
+        finally:
+            self._partial_slot.release()
+        text = collapse_repeats(result.text)
+        return "" if looks_hallucinated(text) else text

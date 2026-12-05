@@ -47,6 +47,7 @@ from src.profile import from_request
 from src.router import RouterError
 from src.sample_bill import SampleBillError, read_sample_bill
 from src.stt import AudioError, Settings, SttResult, SttService
+from src.stt.service import SttBusy
 from src.stt.backends import load_backend
 from src.tts import TtsService, TtsSettings
 from src.tts.backends import load_backend as load_tts_backend
@@ -234,6 +235,34 @@ def speech_to_text(request: Request, audio: UploadFile = File(...)) -> SttResult
         raise _error(422, e.code) from None
     except Exception as error:
         log.error("STT failed: %s", type(error).__name__)  # type only: no audio or transcript in logs (CSS-121)
+        raise _error(503, "stt_unavailable") from None
+
+
+class PartialOut(BaseModel):
+    text: str
+
+
+@app.post("/api/stt/partial", response_model=PartialOut)
+def speech_to_text_partial(request: Request, audio: UploadFile = File(...)) -> PartialOut:
+    """CSS-171: provisional transcript while recording. Best effort: 409 when the model is busy
+    (the widget just waits for the next try), 404 when switched off (STT_PARTIAL=0). Nothing is logged."""
+    stt: SttService | None = getattr(request.app.state, "stt", None)
+    if stt is None:
+        raise _error(503, "stt_unavailable")
+    if not stt.settings.partial:
+        raise HTTPException(status_code=404)
+    limit = int(stt.settings.max_upload_mb * 2**20)
+    data = audio.file.read(limit + 1)
+    if len(data) > limit:
+        raise _error(413, "too_large")
+    try:
+        return PartialOut(text=stt.transcribe_partial(data))
+    except SttBusy:
+        raise HTTPException(status_code=409, detail="busy") from None
+    except AudioError as e:
+        raise _error(422, e.code) from None
+    except Exception as error:
+        log.error("STT partial failed: %s", type(error).__name__)  # type only (CSS-121)
         raise _error(503, "stt_unavailable") from None
 
 
