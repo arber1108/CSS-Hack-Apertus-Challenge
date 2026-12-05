@@ -105,3 +105,15 @@ def test_g15_contact_offer_on_a_generated_answer_carries_the_facts():
     assert answer["route"] == "explain" and answer["handover"]["reason"] == "upset" and failed(answer) == []
     assert answer["handover"]["facts"][0] == "Thema: Die Erklärung des Assistenten hat nicht gereicht"
     assert "Franchise: CHF 2'500, erwachsen" in answer["handover"]["facts"]
+
+
+def test_bill_submission_topic():
+    """CSS-174: "Kann ich meine Rechnung einreichen?" (out of scope, own_bill) -> topic "submit a bill", not "status"."""
+    from src.out_of_scope import check_out_of_scope, out_of_scope_reply
+
+    reply = out_of_scope_reply(check_out_of_scope(QUESTION), "de")
+    facts = case_facts(reply, text=QUESTION)
+    assert facts[0] == "Thema: Möchte eine Rechnung einreichen"
+    status = out_of_scope_reply(check_out_of_scope("Wann bekomme ich meine Rückerstattung?"), "de")
+    assert case_facts(status, text="Wann bekomme ich meine Rückerstattung?")[0] == (
+        "Thema: Fragt nach dem Stand einer eigenen Rechnung oder Rückerstattung")

@@ -63,7 +63,7 @@ def fake_answer(text: str) -> dict:
                               "contact": "Kundenservice 0844 277 277", "reason": "upset", "facts": []})
     answer = base("handover", "Demo (kein Modell): Ob und wie Ihre eigene Rechnung bezahlt wird, kann nur der "
                   "Kundenservice prüfen.", ["css-kontakt-medizinischer-rat"],
-                  handover={"summary_for_caller": "Ich habe eine Frage zum Stand einer meiner Rechnungen oder Rückerstattungen.",
+                  handover={"summary_for_caller": "Ich möchte eine Rechnung einreichen.",
                             "contact": "Kundenservice 0844 277 277", "reason": "own_bill"},
                   guardrails_triggered=["G9"])
     answer["handover"]["facts"] = case_facts(answer, text=text, history=LEA_HISTORY, profile=Profile(deductible=2500))

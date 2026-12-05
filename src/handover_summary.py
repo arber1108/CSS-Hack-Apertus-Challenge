@@ -21,6 +21,7 @@ from decimal import Decimal, InvalidOperation
 from src.amount_roles import paired_amounts
 from src.calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, run_tool
 from src.guardrails import Turn, c_pii
+from src.out_of_scope import mentions_bill_submission
 from src.profile import Profile
 from src.safe_templates import CONTACT_SOURCES
 
@@ -44,6 +45,8 @@ _SCOPE_TOPIC = {
     "contract": "Fragt nach Vertrag, Kündigung oder Wechsel",
     "legal_tax": "Fragt nach Beschwerde, Recht oder Steuern",
 }
+# CSS-174: an own_bill hit where the caller wants to hand in a bill, not ask about its status.
+_SUBMIT_TOPIC = "Möchte eine Rechnung einreichen"
 _FRANCHISES = {int(v) for v in DEDUCTIBLES_ADULT | DEDUCTIBLES_CHILD}
 # A calendar date ("3.11.2026", "3.11.", "2026-11-03", "12. März 2026", "3 novembre", "November 3, 2026"): its
 # numbers are no amount ("Rechnung vom 3.11.2026 über 1200" is a bill of 1200, not of 3.11), and a date of
@@ -101,6 +104,8 @@ def case_facts(answer: dict, *, text: str, history: Sequence[dict] | None = None
     reason = handover.get("reason") or ""
     facts: list[str] = []
     topic = _SCOPE_TOPIC.get(handover.get("topic") or "") or _REASON_TOPIC.get(reason)
+    if handover.get("topic") == "own_bill" and mentions_bill_submission(text):
+        topic = _SUBMIT_TOPIC
     if topic:
         facts.append(f"Thema: {topic}")
     main = next((s for s in answer.get("sources") or [] if s.get("id") not in CONTACT_SOURCES and s.get("title")), None)

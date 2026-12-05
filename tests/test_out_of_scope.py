@@ -204,3 +204,55 @@ def test_submitting_a_bill_hands_over(text):
 ])
 def test_bill_cost_questions_are_not_a_submission(text):
     assert check_out_of_scope(text) is None, text
+
+
+# CSS-174: the summary and the channel say "hand in a bill", not "status of a bill".
+@pytest.mark.parametrize(("text", "lang"), [
+    ("Kann ich meine Rechnung einreichen?", "de"), ("Chan i d Rächnig iireiche?", "de-CH-BE"),
+    ("Comment envoyer ma facture ?", "fr"), ("Come posso inviare la fattura?", "it"), ("How do I submit my bill?", "en"),
+])
+def test_bill_submission_summary_and_channel(text, lang):
+    from src.out_of_scope import SUBMIT_SUMMARY, is_bill_submission
+    from src.safe_templates import base_language
+
+    hit = check_out_of_scope(text)
+    assert hit is not None and is_bill_submission(hit), text
+    reply = out_of_scope_reply(hit, lang)
+    base = base_language(lang)
+    assert reply["handover"]["summary_for_caller"] == SUBMIT_SUMMARY[base]
+    assert reply["handover"]["topic"] == "own_bill" and reply["handover"]["reason"] == "out_of_scope"
+    assert "myCSS" in reply["answer_text"] and "0844 277 277" in reply["answer_text"]
+    assert "Stand" not in reply["handover"]["summary_for_caller"]
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_bill_submission_wording_passes_checks(lang):
+    from src.out_of_scope import SUBMIT_SUMMARY
+    from src.safe_templates import base_language
+
+    text = out_of_scope_text("own_bill", lang, submit=True)
+    assert not FORWARDED.search(text)
+    assert len(re.findall(r"[.?!](\s|$)", text)) <= 6 and len(text.split()) <= 120
+    assert not re.search(r"CHF|Fr\.|%|\d{3} \d{3}", text.replace("0844 277 277", ""))
+    summary = SUBMIT_SUMMARY[base_language(lang)]
+    assert not detect_personal_data(summary) and not re.search(r"\d", summary)
+
+
+def test_bill_submission_in_swiss_german():
+    from src.dialect import is_swiss_german
+    from src.guardrails import check_answer
+
+    gsw = out_of_scope_text("own_bill", "de", dialect=True, submit=True)
+    assert is_swiss_german(gsw) and "myCSS" in gsw
+    answer = {"route": "handover", "language": "de", "answer_text": gsw, "calculation": [], "sources": []}
+    checks = {c["id"]: c["passed"] for c in check_answer(answer, None, None, "", "de")["checks"]}
+    assert checks["C-REC"] and checks["C-NUM"] and checks["C-LEN"], checks
+
+
+@pytest.mark.parametrize("text", ["Wann bekomme ich meine Rückerstattung?", "Ich habe eine Mahnung bekommen"])
+def test_bill_status_keeps_the_status_summary(text):
+    from src.out_of_scope import is_bill_submission
+
+    hit = check_out_of_scope(text)
+    assert hit is not None and hit.topic == "own_bill" and not is_bill_submission(hit)
+    assert out_of_scope_reply(hit, "de")["handover"]["summary_for_caller"] == SUMMARY["own_bill"]["de"]
