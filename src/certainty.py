@@ -126,8 +126,10 @@ def assess(signals: Signals, valid_ids: frozenset[str] | None = None) -> Verdict
     return Verdict(False, behaviour, tuple(reasons), key, rules)
 
 
-def safe_reply(verdict: Verdict, language: str | None) -> dict:
-    """Answer JSON (stage-2 §6) with the fixed template instead of a generated text."""
+def safe_reply(verdict: Verdict, language: str | None, dialect: bool = False) -> dict:
+    """Answer JSON (stage-2 §6) with the fixed template instead of a generated text.
+
+    `dialect=True`: the caller writes Swiss German, the template comes in Swiss German (CSS-92)."""
     if verdict.certain or verdict.template is None:
         raise ValueError("safe_reply is only for a verdict that is not certain")
     lang = base_language(language)
@@ -142,7 +144,7 @@ def safe_reply(verdict: Verdict, language: str | None) -> dict:
     return {
         "route": verdict.behaviour,
         "language": language or "de",
-        "answer_text": template(verdict.template, lang),
+        "answer_text": template(verdict.template, lang, dialect),
         "calculation": [],
         "assumptions": [],
         "sources": sources,

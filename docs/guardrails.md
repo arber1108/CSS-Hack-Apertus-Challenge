@@ -356,6 +356,11 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
   quote-part / aliquota).
 - **Other languages:** English → the whole answer in English, citing the German sources **[decided
   5 Dec, CSS-77, AD17; replaces the standard German fallback of 4 Dec]**; no other languages promised.
+- **Fixed replies (CSS-92):** when the caller writes Swiss German (`src/dialect.py`: a region hint
+  such as `de-CH-VS`, or two or more Swiss German marker words; for a very short turn the last caller
+  turn decides), every fixed reply (templates, medical, out of scope, empathy) comes in one neutral
+  written Swiss German variant with the same numbers and sources; per region texts are a later step.
+  The summaries for customer service stay standard German.
 - **C-LANG (L4):** language ID of the answer equals the detected input language (de/fr/it/en).
   Dialect quality is scored by L5 and by a native speaker per dialect, not a hard fail.
 - **Tests:** T3, T4 (FR), T1/T2 (Basel), T5/T6 (Bern), T7/T8 (Valais), T9/T10 (Central CH); A22, A23.

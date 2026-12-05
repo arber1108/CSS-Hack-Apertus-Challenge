@@ -605,6 +605,7 @@ def answer_with_fallback(
     calculator_output: dict | None = None,
     transcript: str = "",
     input_language: str | None = None,
+    dialect: bool = False,
 ) -> dict:
     """L4 loop: check, regenerate once with the failures named, then the fixed template.
 
@@ -612,6 +613,7 @@ def answer_with_fallback(
     text of `feedback()` on the second. The result always carries `checks`; after two failures it is
     `certainty.safe_reply()` (handover template, reason post_check_failed) with the failed rule IDs
     added to `guardrails_triggered` and the failed checks of both attempts in `failed_attempts`.
+    `dialect=True`: that template comes in Swiss German (CSS-92).
     """
     kwargs = dict(
         retrieved_sources=retrieved_sources,
@@ -664,7 +666,7 @@ def answer_with_fallback(
         post_check_failures=2,
     )
     verdict = assess(signals)
-    reply = safe_reply(verdict, input_language or last.get("language"))
+    reply = safe_reply(verdict, input_language or last.get("language"), dialect)
     checked = check_answer(reply, calculator_output=None, transcript=transcript, input_language=input_language)
     rules = [c["rule"] for a in attempts for c in failed(a)]
     checked["guardrails_triggered"] = list(dict.fromkeys([*checked["guardrails_triggered"], *rules]))
