@@ -699,9 +699,36 @@ _BIRTH = re.compile(r"geboren|geburt|jahrgang|gebore|né(e)? le|naissance|nato i
 def _personal_date(clean: str, heard: str) -> str | None:
     for m in _DATE.finditer(clean):
         near = clean[max(0, m.start() - 60):m.end() + 60]
-        if _BIRTH.search(near) or (heard and m.group(0).lower() in heard.lower()):
+        if heard and m.group(0).lower() in heard.lower():
+            return m.group(0)
+        # CSS-176: "ab dem 1. Januar 2027 ... bis acht Wochen nach der Geburt" is the date of a rule, not a birth
+        # date: a date that a knowledge source states is a fact even next to a birth word.
+        if _BIRTH.search(near) and not _source_states_date(m.group(0)):
             return m.group(0)
     return None
+
+
+_MONTHS = ("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober",
+           "november", "dezember")
+
+
+def _date_key(date: str) -> tuple[int, int, int] | None:
+    """(day, month, year) of a `_DATE` match: "1. Januar 2027" and "1.1.2027" are the same date."""
+    m = re.match(r"(\d{1,2})\.\s?(\d{1,2}\.|[^\W\d_]+)\s?(\d{4})", date)
+    if not m:
+        return None
+    month = m.group(2).rstrip(".").lower()
+    number = int(month) if month.isdigit() else (_MONTHS.index(month) + 1 if month in _MONTHS else 0)
+    return int(m.group(1)), number, int(m.group(3))
+
+
+@lru_cache(maxsize=1)
+def _source_dates() -> frozenset[tuple[int, int, int]]:
+    return frozenset(k for text in _source_texts().values() for m in _DATE.finditer(text) if (k := _date_key(m.group(0))))
+
+
+def _source_states_date(date: str) -> bool:
+    return _date_key(date) in _source_dates()
 
 
 def _pii_in(text: str, names: Iterable[str], heard: str = "") -> str | None:

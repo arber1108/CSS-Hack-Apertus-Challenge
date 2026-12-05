@@ -1327,3 +1327,25 @@ def test_ipv_question_gets_the_canton_office_list(text, lang):
 def test_office_list_stays_out_of_other_questions():
     from src.answer import topic_pages
     assert "bag-ipv-kantonale-stellen" not in topic_pages("Wie hoch ist der Selbstbehalt?", "de")
+
+
+@pytest.mark.parametrize("text, lang, source", [
+    ("Ich bin schwanger. Muss ich Franchise zahlen?", "de", "bag-mutterschaft"),
+    ("Was kostet mich die Geburt im Spital?", "de", "bag-mutterschaft"),
+    ("Je suis enceinte, est-ce que je paie la quote-part ?", "fr", "bag-fr-maternite"),
+    ("Sono incinta, pago l'aliquota?", "it", "bag-mutterschaft"),
+    ("I'm pregnant, do I pay the co-payment?", "en", "bag-mutterschaft"),
+])
+def test_pregnancy_question_gets_both_rules_with_their_dates(text, lang, source):
+    """CSS-176: until 31 December 2026 from week 13, from 1 January 2027 from the first day."""
+    from src.answer import _topic_briefs
+    brief = " ".join(_topic_briefs(text, lang))
+    assert "31 December 2026" in brief and "1 January 2027" in brief and "13th week" in brief
+    assert f"Cite {source}" in brief and "month as a word" in brief
+
+
+@pytest.mark.parametrize("text", ["Was ist die Franchise?", "Ab welchem Geburtstag zahlt mein Kind Franchise?",
+                                  "Mein Geburtsdatum ist geheim, was zahle ich bei 1000 Franken?"])
+def test_no_maternity_brief_without_a_pregnancy_word(text):
+    from src.answer import _topic_briefs
+    assert "13th week" not in " ".join(_topic_briefs(text, "de"))
