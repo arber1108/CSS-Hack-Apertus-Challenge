@@ -45,7 +45,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router`
-- Run the backend: `uv run --group search uvicorn src.api.main:app --port 8000` (`--group search` + a built index for retrieval, else silent fallback to the full context; README "Answer with retrieval"), the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
+- Start (official, release): `uv run python -m src.start` (builds the widget and the search index if missing, serves, opens the browser; `--port`, `--no-browser`, `--rebuild`). `search` is a default uv group (CI: `--no-group search`). Plain backend: `uv run uvicorn src.api.main:app --port 8000` (without a built index silent fallback to the full context; README "Answer with retrieval"), the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
   text answers: `POST /api/answer {"text", "lang", "history", "profile", "style"}` (`src/answer.py`, history = last 5 exchanges, CSS-27; profile = context bar Franchise/paid, CSS-71; style = `"simple"` only, "Einfacher erklären", CSS-81; dialect = `"gsw"` only, experimental Swiss German answers, off by default, also `ANSWER_DIALECT=gsw`; in the widget the switch "Mundart (experimentell)" on the info page, always shown there, off by default, CSS-133);
   streamed: `POST /api/answer/stream` (same body; server-sent events `text`, `final`, `error`; CSS-62, arc42 AD20)
 - Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
@@ -57,7 +57,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Guardrail eval (T1–T10, A1–A53, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
 - Smalltalk eval (CSS-158, S1–S10, counter-examples, noise; route `smalltalk`, guarded 8B sentence, `src/smalltalk.py`): `uv run python -m src.smalltalk_eval [--out results/smalltalk.json]`; needs `.env`
 - Pipeline live view (AD25, `docs/pipeline-live.md`): start the backend with `PIPELINE_TRACE=1`, open http://localhost:8000/pipeline next to the widget; without a gateway `uv run python -m manual_tests.pipeline` (fake Apertus)
-- Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
+- Chat widget: `uv run python -m src.start` (alias: `manual_tests.chat_widget`; builds `frontend/`, opens http://localhost:8000/widget/);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)

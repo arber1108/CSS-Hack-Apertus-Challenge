@@ -92,11 +92,12 @@ Needs [uv](https://docs.astral.sh/uv/) and ffmpeg (uv installs Python 3.12 itsel
 Then, from the repo root:
 
 ```bash
-uv sync
-uv run uvicorn src.api.main:app --port 8000
+uv run python -m src.start
 ```
 
-Open http://localhost:8000: it redirects to the chat widget at `/widget/` (needs the built `frontend/`, `uv run python -m manual_tests.chat_widget` builds it; the widget has no audio file upload). Without a build, `/` shows the plain record page, which is also at `/record` (click to record, or upload an audio file).
+This is the official start: it builds the widget if needed (Node.js), builds the search index if it is missing (downloads bge-m3, ~2.3 GB, once), starts the server and opens http://localhost:8000/widget/. Options: `--port`, `--no-browser`, `--rebuild`. `uv sync` installs the hybrid search (`search` group) by default. Plain server without the extras: `uv run uvicorn src.api.main:app --port 8000`.
+
+Open http://localhost:8000: it redirects to the chat widget at `/widget/` (needs the built `frontend/`, which `src.start` builds; the widget has no audio file upload). Without a build, `/` shows the plain record page, which is also at `/record` (click to record, or upload an audio file).
 `GET /health` shows the active speech and voice model, `POST /api/stt` returns the transcript JSON. The answers need `LLM_*` in `.env` (`POST /api/answer`, `POST /api/answer/stream`; spoken answers `POST /api/tts`; see `AGENTS.md` "Stack and commands"). Answer fields, including the `chart` schema: `docs/stage-2-answer-and-speech.md` §6 and §6.1.
 
 - The speech model downloads into the Hugging Face cache on the first start, and the server
@@ -135,12 +136,11 @@ The answer step passes only the matching pieces of `src/knowledge/` to Apertus (
 BM25 + bge-m3, arc42 AD11). Natively this needs two things once per machine:
 
 ```bash
-uv sync --group search                                  # sentence-transformers for bge-m3
-uv run --group search python -m src.retrieval build     # builds .search_index/ (downloads bge-m3, ~2.3 GB, once)
-uv run --group search uvicorn src.api.main:app --port 8000
+uv run python -m src.retrieval build     # builds .search_index/ (downloads bge-m3, ~2.3 GB, once); `src.start` does this itself
+uv run python -m src.start
 ```
 
-- Start the server **with `--group search`**. Without it, or without a built index, the bot does not
+- The `search` group is a default group, so plain `uv run` has it (CI uses `--no-group search`). Without it, or without a built index, the bot does not
   fail: it logs `hybrid search unavailable, using the full context` and sends the whole knowledge base
   (slower, 63/80 instead of 71/80 in `docs/eval.md`). The log line `hybrid search ready` confirms it is on.
 - Rebuild the index after every change in `src/knowledge/` (same `build` command).

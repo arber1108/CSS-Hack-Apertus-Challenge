@@ -282,6 +282,7 @@ wheels = [
 name = "css-voicebot"
 version = "0.1.0"
 source = { virtual = "." }
+default-groups = ["dev", "search"]
 dependencies = [
     { name = "fastapi" },
     { name = "faster-whisper" },

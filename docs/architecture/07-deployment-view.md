@@ -30,7 +30,7 @@ Diagram: [overview §5 Deployment](overview.md#5-deployment).
 | Keera Gateway (`gateway.keera.ch`) | OpenAI-compatible API in front of the model | Outbound HTTPS from the application host | Shared by about 150 hackathon participants |
 | CSCS | Apertus v1.5, 8B and 70B | None on our side | Operated by CSCS; we have no access beyond the API |
 | Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), TTS (`src/tts`, Qwen3-TTS on PyTorch CPU wheels), one uvicorn worker | CPU: ~2 GB RAM for STT plus ~3 GB for TTS (float32); image before TTS 3.2 GB to download, 4.2 GB on disk (3.1 GB of it weights), with TTS the image is 7.1 GB, 6.2 GB of it model weights (team measurement 5 Dec, **TODO** record with commit in §7.4); RAM with TTS loaded 8–10 GB (estimate); optional NVIDIA GPU. TTS on CPU is much slower than real time: working, but for the demo use the Mac | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
-| Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit), TTS via mlx-audio (bf16) | ~2 GB RAM for STT, ~2.5 GB for TTS, Metal GPU | `uv run uvicorn src.api.main:app` |
+| Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit), TTS via mlx-audio (bf16) | ~2 GB RAM for STT, ~2.5 GB for TTS, Metal GPU | `uv run python -m src.start` |
 
 **Where Apertus runs now.** During the hackathon the model runs at CSCS and we
 reach it through the Keera Gateway. It is the only call that leaves the
@@ -71,7 +71,7 @@ deployed. The live demo runs natively on a Mac with MLX (AD3), not from the imag
 
 | Job | When | What | Timeout |
 | --- | --- | --- | --- |
-| `test` | always | `uv sync --frozen`, `uv run pytest` (skips `-m model`: the real STT model never runs in CI, runners are CPU-only); uv cache keyed on `uv.lock` | 10 min |
+| `test` | always | `uv sync --frozen --no-group search`, `uv run --no-group search pytest` (skips `-m model`: the real STT model never runs in CI, runners are CPU-only); uv cache keyed on `uv.lock` | 10 min |
 | `changes` | always | Decides whether the change touches anything but `docs/**` and `*.md` (`*.md` under `src/`, prompts and knowledge base, counts as code); if not, the image jobs are skipped | 5 min |
 | `docker` | pull requests | Builds the image (`linux/amd64`, no push), reads the registry build cache, smoke test | 20 min |
 | `publish` | push to `main` | Same build and smoke test, writes the registry cache, then pushes `:<commit SHA>` and `:latest` to GHCR | 30 min |
