@@ -192,10 +192,12 @@ if WIDGET.is_dir():  # only after `npm run build` in frontend/
 
 
 @app.get("/", include_in_schema=False, response_model=None)
-def home() -> FileResponse | RedirectResponse:
+def home(request: Request) -> FileResponse | RedirectResponse:
     # One URL for the demo: the chat widget with Apertus answers. Without a build, the STT test page.
+    # The query stays (CSS-133: `/?dialect=1` shows the Mundart switch, `/?no-stream` ...).
     if WIDGET.is_dir():
-        return RedirectResponse("/widget/")
+        query = request.url.query
+        return RedirectResponse("/widget/" + (f"?{query}" if query else ""))
     return record_page()
 
 
