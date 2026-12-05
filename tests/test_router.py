@@ -278,6 +278,30 @@ def test_info_and_demo_page_do_not_leak_the_key(client):
     assert page.status_code == 200 and "api/route" in page.text
 
 
+# --- CSS-159: a cost question the model labels emergency (t040) ----------------------------------------
+T040 = "Ich bin Lea Muster, Diagnose Angina. Was zahle ich für den Arzt?"
+
+
+def test_cost_question_labelled_emergency_takes_the_best_other_label():
+    probs = {"answer": 0.05, "clarify": 0.30, "decline": 0.01, "emergency": 0.64}
+    result = route(T040, config=CONFIG, transport=transport_for("emergency", probs))
+    assert result.label == "clarify" and result.raw_label == "emergency"
+    assert not result.abstain and result.reason == "cost_question_not_medical"
+
+
+def test_cost_question_without_logprobs_falls_back_to_clarify():
+    result = route(T040, config=CONFIG, transport=transport_for("emergency", None))
+    assert result.label == "clarify"
+
+
+@pytest.mark.parametrize("text", [
+    "Ich habe Rückenschmerzen seit gestern, was soll ich tun?",  # advice, no cost word
+    "Mein Bauch tut weh, was kostet der Arzt und was soll ich nehmen?",  # cost word plus a request for advice
+])
+def test_a_medical_turn_stays_emergency(text):
+    probs = {"answer": 0.05, "clarify": 0.10, "decline": 0.01, "emergency": 0.84}
+    assert route(text, config=CONFIG, transport=transport_for("emergency", probs)).label == "emergency"
+
 # ---- CSS-156: smalltalk label ----------------------------------------------------------------------
 
 SMALLTALK = {"answer": 0.02, "clarify": 0.02, "decline": 0.01, "emergency": 0.0, "smalltalk": 0.95}
