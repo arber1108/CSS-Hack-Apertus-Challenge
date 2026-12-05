@@ -18,7 +18,7 @@ import numpy as np
 from .config import TtsSettings
 
 # Language names the model expects.
-MODEL_LANGUAGE = {"de": "german", "fr": "french", "it": "italian"}
+MODEL_LANGUAGE = {"de": "german", "fr": "french", "it": "italian", "en": "english"}
 SAMPLE_RATE = 24_000
 
 

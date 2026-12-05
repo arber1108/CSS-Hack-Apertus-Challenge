@@ -558,6 +558,8 @@ export class Voicebot implements OnDestroy {
       }),
     );
     if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
+    // CSS-77: an English caller gets an English answer; the labels around it follow.
+    if (!reply.error && toLang(reply.lang) === 'en') this.activeLang.set('en');
     this.mode.set('idle');
     this.persist();
     // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.

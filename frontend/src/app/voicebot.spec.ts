@@ -67,6 +67,18 @@ describe('Voicebot', () => {
     expect(fr.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('has an EN button that switches the labels and sends English as the language (CSS-77)', async () => {
+    const { fixture, backend, root } = await setup();
+    const en = [...root().querySelectorAll<HTMLButtonElement>('.langs button')].find((b) => b.textContent?.trim() === 'EN')!;
+    en.click();
+    await fixture.whenStable();
+    expect(en.getAttribute('aria-pressed')).toBe('true');
+    expect(root().querySelector('.shell')!.getAttribute('lang')).toBe('en');
+    expect(root().textContent).toContain('Questions about cost sharing');
+    await askSuggestion(fixture, root);
+    expect(backend.contexts.at(-1)!.lang).toBe('en');
+  });
+
   it('takes the language from the lang attribute', async () => {
     const { root } = await setup('it');
     expect(root().querySelector('h1')?.textContent).toContain('Assistente');
@@ -274,6 +286,27 @@ describe('Voicebot', () => {
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
     await fixture.whenStable();
   }
+
+  it('switches the labels to English when the answer is English (CSS-77)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'You pay CHF 370.',
+      route: 'calculate',
+      lang: 'en',
+      speech: 'You pay CHF 370.',
+      sources: [{ title: 'BAG: Kostenbeteiligung', url: 'https://www.bag.admin.ch/de/kostenbeteiligung' }],
+      calculation: [
+        { step: 'Deductible (Franchise)', chf: 300 }, { step: '10 % co-payment', chf: 70 },
+        { step: 'Your share', chf: 370 }, { step: 'Insurance', chf: 630 },
+      ],
+    };
+    await ask(fixture, root);
+    expect(root().querySelector('.sources')!.textContent).toContain('Sources');
+    expect(root().textContent).toContain('Calculated by the calculator');
+    expect(root().querySelector('.listen')?.textContent).toMatch(/Listen|Stop/);
+    expect(root().querySelector('.shell')!.getAttribute('lang')).toBe('en');
+    expect(root().querySelector('.calc-row.total')?.textContent).toContain('370');
+  });
 
   it('shows the calculator table with "Ihr Anteil" highlighted (Figma screen 5)', async () => {
     const { fixture, backend, root } = await setup();

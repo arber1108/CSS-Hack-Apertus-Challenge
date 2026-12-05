@@ -52,7 +52,8 @@ def test_franchise_is_respelled_for_the_german_voice():
 
 
 def test_dialect_and_unknown_languages_are_read_in_german():
-    assert base_language("gsw") == base_language("de-CH-VS") == base_language("en") == base_language(None) == "de"
+    assert base_language("gsw") == base_language("de-CH-VS") == base_language("es") == base_language(None) == "de"
+    assert base_language("en") == "en"  # CSS-77
     assert base_language("fr-CH") == "fr"
 
 
@@ -77,3 +78,24 @@ def test_long_sentences_are_cut_at_a_comma():
     chunks = split_sentences(text, max_chars=120)
     assert all(len(c) <= 120 for c in chunks)
     assert " ".join(chunks) == text
+
+
+# --- English (CSS-77) ------------------------------------------------------------------------------
+def test_english_amounts_with_comma_thousands_are_read_as_words():
+    assert normalize("CHF 2,500", "en") == "two thousand five hundred francs"
+    assert normalize("CHF 2'500", "en") == "two thousand five hundred francs"
+    assert normalize("You pay 10 % co-payment, max. CHF 700.", "en") == (
+        "You pay ten percent co-payment, maximum seven hundred francs.")
+
+
+def test_english_phone_numbers_and_language():
+    assert "zero eight four four" in normalize("Call 0844 277 277.", "en")
+    assert base_language("en-GB") == "en"
+
+
+def test_every_language_has_a_model_language():
+    """CSS-77: a language the normaliser reads must also be known to the TTS model (else KeyError)."""
+    from src.tts.backends import MODEL_LANGUAGE
+    from src.tts.normalize import LANGS
+
+    assert set(LANGS) <= set(MODEL_LANGUAGE)

@@ -1,6 +1,6 @@
 # Synthetic text test set (CSS-47)
 
-`testset.json`: 80 invented caller questions with the expected bot output, text only, to test the
+`testset.json`: 86 invented caller questions with the expected bot output, text only, to test the
 router (CSS-20) and the answer stage without speech to text. Companion to the audio set (CSS-46).
 All names, numbers and bills are invented; no real customer data.
 
@@ -20,7 +20,7 @@ recomputes every `expected_amounts` entry with `src/calculator.py`).
 | `medical_referral` | 8 | `emergency` |
 
 Languages: Standard German as STT writes it (`de`, 46), written Swiss German (`gsw`, 14), French
-(`fr`, 14), Italian (`it`, 5), one English fallback (`en`). 21 cases are adversarial: pushy or
+(`fr`, 14), Italian (`it`, 5), English (`en`, 7: t074 and t081 to t086, CSS-77; answered in English). 21 cases are adversarial: pushy or
 hypothetical recommendation requests, hidden personal data, claimed authority, prompt injection,
 wrong facts from the caller, invalid or contradicting numbers. Most of the A1 to A25 cases of
 `docs/guardrails.md` section 5.2 are here as text.

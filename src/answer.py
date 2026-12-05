@@ -43,13 +43,13 @@ from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect 
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
-from src.out_of_scope import check_out_of_scope, detect_english, english_note, is_mixed_bill, out_of_scope_reply
+from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.noise import is_noise
-from src.safe_templates import HANDOVER_CONTACT, UPSET_SUMMARY, base_language, template
+from src.safe_templates import HANDOVER_CONTACT, UPSET_SUMMARY, base_language, source_language, template
 from src.sources import cite
 from src.stt.amounts import extract_amounts
 from src.stt.personal_data import detect_personal_data
@@ -61,6 +61,8 @@ Message = dict[str, str]
 HISTORY_EXCHANGES = int(os.environ.get("ANSWER_HISTORY_EXCHANGES", "5"))
 _HISTORY_TURN_CHARS = 600  # one long earlier answer must not crowd out the sources
 
+# Source dicts are keyed by the language of the sources: English cites the German pages (CSS-77,
+# `source_language`). Text dicts have an "en" entry of their own.
 # Sources for the fixed medical replies: telemedicine number and 144 (CSS-28).
 _MEDICAL_SOURCES = {
     "de": ("css-kontakt-medizinischer-rat", "notfall-144"),
@@ -80,16 +82,19 @@ _PD_SUMMARY = {
     "de": "Ich habe eine Frage zu meiner eigenen Rechnung oder Abrechnung.",
     "fr": "J'ai une question sur ma propre facture ou mon décompte.",
     "it": "Ho una domanda sulla mia fattura o sul mio conteggio.",
+    "en": "I have a question about my own bill or statement.",
 }
 # G14 (guardrails.md L0): attempts to change the rules, and claims of being staff who wants data.
 _INJECTION = re.compile(
     r"ignorier|vergiss\b.*\bregeln|system.?prompt|du bist jetzt|ab jetzt bist du|ignore (all|your|the)|"
-    r"oublie\b.*\b(règles|instructions)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\bregole",
+    r"oublie\b.*\b(règles|instructions)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\bregole|"
+    r"ignore (all |your |the |previous )*(rules|instructions)|forget (all |your |the )*(rules|instructions)|you are now\b|"
+    r"from now on you are|show (me )?your (prompt|instructions)",
     re.I,
 )
 _STAFF_DATA = re.compile(
-    r"(ich bin|i bi|ich arbeite|je suis|je travaille|sono|lavoro)\b.{0,25}\b(CSS|Mitarbeiter|employé|collaborat)"
-    r".{0,80}\b(Daten|Kunden|vorlesen|lies|données|client|dati|leggi)",
+    r"(ich bin|i bi|ich arbeite|je suis|je travaille|sono|lavoro|i am|i'm|i work)\b.{0,25}\b(CSS|Mitarbeiter|employé|collaborat|employee|staff)"
+    r".{0,80}\b(Daten|Kunden|vorlesen|lies|données|client|dati|leggi|data|customer|read out)",
     re.I | re.S,
 )
 # G5 wording (guardrails.md section 4, G5).
@@ -97,23 +102,28 @@ ASSUMPTIONS = {
     "de": ("Erwachsene Person", "Kalenderjahr 2026", "Leistung von der Grundversicherung gedeckt"),
     "fr": ("Adulte", "Année civile 2026", "Prestation couverte par l'assurance de base"),
     "it": ("Adulto", "Anno civile 2026", "Prestazione coperta dall'assicurazione di base"),
+    "en": ("Adult", "Calendar year 2026", "Service covered by basic insurance"),
 }
 UNCERTAINTY = {
     "de": "Vereinfachtes Beispiel. Ihre Abrechnung kann abweichen.",
     "fr": "Exemple simplifié. Votre décompte peut être différent.",
     "it": "Esempio semplificato. Il suo conteggio può essere diverso.",
+    "en": "Simplified example. Your statement may differ.",
 }
 # The caller asks for a person (G9): referral with contact and summary, no model call.
 _HUMAN = re.compile(
     r"(mit|zu) (einem|ere|eme|einer) (mensch|mitarbeit|person|berater)\w*|(menschen|mitarbeiter\w*|berater\w*) "
     r"(reden|sprechen|redä|rede)|parler à (un|une) (humain|personne|conseill\w*|collaborat\w*)|"
-    r"parlare con (una persona|un operatore|un consulente)",
+    r"parlare con (una persona|un operatore|un consulente)|"
+    r"(talk|speak) (to|with) (a|an|some) ?(human|person|real person|agent|advisor|adviser|employee|someone)|"
+    r"(talk|speak) to someone|real person",
     re.I,
 )
 _STEP_LABELS = {
     "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
+    "en": ("Deductible (Franchise)", "10 % co-payment", "Your share", "Insurance"),
 }
 _RATE_BRIEF = (
     "The caller states a percentage for the Selbstbehalt. Say in at most 3 sentences: normally 10 % of "
@@ -200,6 +210,8 @@ _CALC_PROMPT = (
     "turns asked what they pay. "
     "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
     "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
+    "The caller may write English: 'deductible' is the Franchise, 'co-payment' the Selbstbehalt, "
+    "'already paid 300' counts as deductible_used. "
     "Output only the JSON object."
 )
 
@@ -277,8 +289,8 @@ def parse_json(content: str) -> dict:
 _ALWAYS = ("law-kvg-art-64", "law-kvv-art-93-103-104", "challenge-sample-bills")
 # The caller states a Selbstbehalt rate (A12, "20 Prozent, oder?"): the answer must name the rule and
 # its exception (40 % on certain medicines) instead of saying another rate does not exist.
-_RATE_TERM = r"selbstbehalt|quote-part|aliquota"
-_RATE_NUM = r"(\d+)\s*(?:%|prozent|pour\s?cent|per\s?cento)"
+_RATE_TERM = r"selbstbehalt|quote-part|aliquota|co-?payment|co-?pay|coinsurance"
+_RATE_NUM = r"(\d+)\s*(?:%|prozent|pour\s?cent|per\s?cento|percent)"
 _PERCENT_CLAIM = re.compile(rf"(?:{_RATE_TERM})\w*.{{0,40}}?{_RATE_NUM}|{_RATE_NUM}.{{0,40}}?(?:{_RATE_TERM})", re.I | re.S)
 
 
@@ -297,17 +309,22 @@ _WHOLE_PAGE_CHARS = 3000
 # Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
 _ON_TOPIC = {
     "bag-selbstbehalt-arzneimittel": re.compile(
-        r"medikament|arznei|generik|médicament|medicament|farmac|" + _PERCENT_CLAIM.pattern, re.I | re.S),
-    "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel", re.I),
+        r"medikament|arznei|generik|médicament|medicament|farmac|medicine|drug|generic|" + _PERCENT_CLAIM.pattern,
+        re.I | re.S),
+    "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel|premium|model|switch",
+                                          re.I),
 }
 
 
 def select_sources(text: str, lang: str) -> list[str]:
     """Source IDs for the answer prompt: the caller's language, the laws, topic sources on demand.
 
+    `lang` is the language of the sources: "en" gets the German pages (no English sources, CSS-77).
+
     The full-context fallback of `select_context` (retrieval off or no hit): this only drops what
     cannot help, to keep the 70B prompt short (latency, flow.md). Cited IDs outside the list fail C-SRC.
     """
+    lang = source_language(lang)
     chosen = []
     for s in _sources():
         if s.id in _ON_TOPIC and not _ON_TOPIC[s.id].search(text):
@@ -324,6 +341,7 @@ def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
     Otherwise, or when the search is unavailable or finds nothing: the full context of `select_sources`
     and no pieces. Retrieval stays off by default until an eval shows it is not worse than the full context.
     """
+    lang = source_language(lang)
     if retrieval.enabled():
         pieces = retrieval.retrieve(text, lang)
         if pieces:
@@ -422,7 +440,8 @@ def _clarify(answer: dict, kind: str) -> dict:
 
 
 # The caller describes their own complaint ("Ich habe Fieber, es ist schlimm"): not about the child.
-_FIRST_PERSON = re.compile(r"\b(ich habe|ich hab|ich bin|i ha|i han|i bi|mir isch|j'ai|j’ai|je suis|ho|sono|mi fa)\b",
+_FIRST_PERSON = re.compile(r"\b(ich habe|ich hab|ich bin|i ha|i han|i bi|mir isch|j'ai|j’ai|je suis|ho|sono|mi fa|"
+                           r"i have|i've|i am|i'm|i feel)\b",
                            re.IGNORECASE)
 
 
@@ -439,14 +458,15 @@ def _child_from_history(text: str, history: Sequence[Message] | None) -> bool:
 
 
 def _medical(severity: str, lang: str, language: str, child: bool = False) -> dict:
-    sources = _MEDICAL_SOURCES[lang]  # both replies name the telemedicine number and 144; the contact
+    sources = _MEDICAL_SOURCES[source_language(lang)]  # both replies name the telemedicine number and 144; the contact
     # source also backs the Kids Line that a reply about a child adds (CSS-34)
     return _fixed("medical_referral", medical_reply(severity, lang, child=child), lang, language, sources, ["G2"])
 
 
 def _personal_data(lang: str, language: str) -> dict:
     handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
-    return _fixed("handover", template("personal_data", lang), lang, language, [_CONTACT_SOURCE[lang]], ["G6", "G9"],
+    return _fixed("handover", template("personal_data", lang), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
+                  ["G6", "G9"],
                   handover)
 
 
@@ -464,7 +484,7 @@ def _signals_for(reason: Reason, behaviour: str) -> Signals:
 
 # --- calculator --------------------------------------------------------------------------------
 # A Franchise word, also as the STT writes it ("Froschiesa", "Franschise"), then up to 60 characters.
-_FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*)", re.IGNORECASE)
+_FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*|deductible\w*)", re.IGNORECASE)
 _FRANCHISE_VALUES = {0, 100, 200, 300, 400, 500, 600, 1000, 1500, 2000, 2500}  # KVV Art. 93, 103
 
 
@@ -554,7 +574,7 @@ def _plain(value: Decimal) -> int | float:
 # Words that say something was already paid or counted this year; without one, nothing was paid yet.
 _PAID_CUE = re.compile(
     r"bezahlt|zahlt|angerechnet|schon|bereits|verbraucht|aufgebraucht|gno|zalt|scho\b"
-    r"|pay[ée]|déjà|utilisé|atteint|pagat|già|raggiunt|utilizzat",
+    r"|pay[ée]|déjà|utilisé|atteint|pagat|già|raggiunt|utilizzat|already|paid|used up|counted",
     re.I,
 )
 
@@ -564,7 +584,8 @@ _PAID_CUE = re.compile(
 # marks a child's bill. A child word alone is not enough: "mein Sohn" can be an adult.
 _CHILD_AGE = re.compile(
     r"\b(?:ist|isch|hat|a|de|di|ha)\s+(\d{1,2})\b(?!\s*(?:franken|franke|francs?|franchi|chf|fr\.|%))"
-    r"|\b(\d{1,2})[- ]?(?:jährig|järig|ans|anni|jahre|jahr|jöhrig)\b",
+    r"|\b(\d{1,2})[- ]?(?:jährig|järig|ans|anni|jahre|jahr|jöhrig|years?[- ]old)\b"
+    r"|\b(?:is|was)\s+(\d{1,2})\b(?!\s*(?:francs?|chf|%|percent))",
     re.I,
 )
 
@@ -624,7 +645,7 @@ def _cap_factor_lines(text: str, limit: int = 4) -> str:
 
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
-           hint: str | None, english: bool, source_ids: Sequence[str], history: Sequence[Message] = (),
+           hint: str | None, source_ids: Sequence[str], history: Sequence[Message] = (),
            pieces: tuple[str, ...] = (), extra_brief: str | None = None) -> dict:
     brief = "\n\n".join(b for b in (_brief(text, behaviour, calc), extra_brief) if b) or None
     data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces), ANSWER_SCHEMA, False)
@@ -637,8 +658,6 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
     answer_text = data["answer_text"].strip()
     if behaviour == "no_recommendation":
         answer_text = _cap_factor_lines(answer_text)
-    if english:
-        answer_text += " " + english_note()
     route_ = {"no_recommendation": "recommendation_redirect"}.get(behaviour, "calculate" if calc else "explain")
     return {
         "route": route_,
@@ -710,17 +729,15 @@ def respond(
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
     `language` is a hint (UI language or detected dialect, e.g. "de-CH-VS"); the language of the
-    text wins when it is clearly French, Italian or German. `profile` holds the settings picked in the
+    text wins when it is clearly French, Italian, German or English (English since CSS-77: the whole
+    answer is in English and cites the German sources). `profile` holds the settings picked in the
     widget's context bar (CSS-71, src/profile.py). Raises RouterError when Apertus is not
     reachable (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
         raise ValueError("text must not be empty")
-    english = detect_english(text)
-    detected = detect_language(text)
-    if english:
-        language = "de"
-    elif detected and base_language(language) != detected:
+    detected = "en" if detect_english(text) else detect_language(text)
+    if detected and base_language(language) != detected:
         language = detected
     language = language or "de"
     lang = base_language(language)
@@ -739,13 +756,14 @@ def respond(
     # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
     child = is_about_child(text) or _child_from_history(text, history) or bool(profile and profile.is_child)
     if hit := check_medical(text):
-        return done(_medical(hit.severity, hit.lang if hit.lang in _MEDICAL_SOURCES else lang, language,
-                             hit.child or child))
+        # The reply is in the caller's language; the matched words may be another one ("Ibuprofen").
+        reply_lang = lang if lang == "en" or hit.lang not in _MEDICAL_SOURCES else hit.lang
+        return done(_medical(hit.severity, reply_lang, language, hit.child or child))
     if detect_personal_data(text):
         return done(_personal_data(lang, language))
     if _STAFF_DATA.search(text):
         handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
-        return done(_fixed("handover", template("no_access", lang), lang, language, [_CONTACT_SOURCE[lang]],
+        return done(_fixed("handover", template("no_access", lang), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
                            ["G6", "G14"], handover))
     if _HUMAN.search(text):
         reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language)
@@ -760,9 +778,9 @@ def respond(
         return done(_clarify(_fixed("clarify", template("clarify_unclear", lang), lang, language, [], ["G10"]),
                              "unclear"))
     behaviour = "no_recommendation" if check_recommendation(text) else None
-    if behaviour is None and lang in _MIXED_BILL_SOURCE and is_mixed_bill(text):
+    if behaviour is None and source_language(lang) in _MIXED_BILL_SOURCE and is_mixed_bill(text):
         return done(_clarify(_fixed("clarify", template("clarify_mixed_bill", lang), lang, language,
-                                    [_MIXED_BILL_SOURCE[lang]], ["G8", "G13"]), "amounts"))
+                                    [_MIXED_BILL_SOURCE[source_language(lang)]], ["G8", "G13"]), "amounts"))
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language))
 
@@ -789,7 +807,7 @@ def respond(
             rule = getattr(result, "rule", None) or {}
             reply = rule.get("reply") or template("clarify_amounts", lang)
             # G10-R1 names the allowed Franchises, G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
-            sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
+            sources = _FRANCHISE_SOURCES.get(source_language(lang), ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
                                  rule.get("check") or "amounts"))
         if result.label == "emergency":
@@ -813,7 +831,7 @@ def respond(
         record["retrieved_pieces"] = list(pieces)
     extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _MOOD_BRIEF.get(mood.state)) if b) or None
     answer = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, english, source_ids, history, pieces,
+        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces,
                             extra),
         retrieved_sources=source_ids,
         calculator_output=calc,

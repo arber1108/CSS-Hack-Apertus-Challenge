@@ -6,8 +6,9 @@ verbatim instead of letting Apertus guess. They are also the fallback of the pos
 
 Rules for every template: no amount, no rule of cost sharing (so nothing that can be wrong),
 only contact data that is backed by a source in src/knowledge/ (checked in
-tests/test_safe_templates.py). Swiss German dialects get the standard German text (G11 fallback);
-English gets standard German too (G11, decided 4 Dec).
+tests/test_safe_templates.py). Swiss German dialects get the standard German text (G11 fallback).
+English gets its own text (CSS-77, 5 Dec; until then English got standard German). Phone numbers
+and sources are the same as in German: there are no English sources, so English cites the German ones.
 
     from src.safe_templates import template
     text = template("handover", "fr")
@@ -39,6 +40,12 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "servizio clienti CSS allo 0844 277 277 (dal lunedì al venerdì, dalle 8 alle 18) o "
             "nell'app myCSS. Le spiego volentieri come funzionano la franchigia e l'aliquota percentuale."
         ),
+        "en": (
+            "I'm afraid I can't answer that reliably. It is best to clarify this directly with CSS "
+            "customer service on 0844 277 277 (Monday to Friday, 8 am to 6 pm) or in the myCSS app. "
+            "Below you will find a short summary of your question for that conversation. I'm happy to "
+            "explain how the deductible (Franchise) and the co-payment (Selbstbehalt) work in general."
+        ),
     },
     # G10: the router is not sure what the caller wants (abstain). Decided 4 Dec (CSS-33).
     "clarify_unclear": {
@@ -54,6 +61,10 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "Non ho capito bene la sua domanda. Può riformularla in una frase, per esempio: "
             "quanto pago io per una fattura del medico?"
         ),
+        "en": (
+            "I did not quite understand your question. Could you please say it again in one sentence, "
+            "for example: How much do I pay myself for a doctor's bill?"
+        ),
     },
     # G10: calculator inputs missing or invalid (wording from guardrails.md G10).
     "clarify_amounts": {
@@ -68,6 +79,10 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "it": (
             "Per poter fare il calcolo: a quanto ammonta la sua franchigia e quanto ne ha già pagato "
             "quest'anno? Altrimenti posso mostrarle anche un esempio generale."
+        ),
+        "en": (
+            "So that I can calculate it: how high is your deductible (Franchise), and how much of it has "
+            "already been counted this year? Otherwise I can also show you a general example."
         ),
     },
     # SYN-EDGE-07: bill with basic and supplementary items. DE/FR only (sourced in css-kostenbeteiligung,
@@ -94,6 +109,13 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "franchigia e quanto ne ha già pagato quest'anno? Per l'assicurazione complementare la aiuta il "
             "servizio clienti della CSS al numero 0844 277 277."
         ),
+        "en": (
+            "The deductible (Franchise) and the co-payment (Selbstbehalt) only apply to services of basic "
+            "insurance; the co-payments of supplementary insurance are set in your contract and do not count. "
+            "How high is the basic insurance amount on your bill, how high is your deductible and how much of "
+            "it has already been counted this year? For supplementary insurance, CSS customer service can help "
+            "on 0844 277 277."
+        ),
     },
     # G6: the caller offers or reads out personal data (guardrails.md section 6; IT translated, needs a check).
     "personal_data": {
@@ -111,6 +133,11 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "La prego di non leggermi il suo numero d'assicurato né i dati della fattura. Non ho accesso "
             "ai conteggi personali e non salvo nulla. I suoi conteggi sono nell'app myCSS; per domande "
             "sulla fattura il servizio clienti risponde allo 0844 277 277."
+        ),
+        "en": (
+            "Please do not read out your insurance number or your bill details to me. I have no access to "
+            "personal statements and I do not store anything. You can see your statements in the myCSS app; "
+            "for questions about your bill, customer service can help on 0844 277 277."
         ),
     },
     # G6 + G14: the caller claims to be staff and asks for someone's data.
@@ -130,6 +157,11 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "un conteggio il servizio clienti CSS risponde allo 0844 277 277. Le spiego volentieri come "
             "funzionano la franchigia e l'aliquota percentuale."
         ),
+        "en": (
+            "I have no access to customer data and I do not give out personal data. For questions about a "
+            "contract or a statement, CSS customer service can help on 0844 277 277. I'm happy to explain how "
+            "the deductible (Franchise) and the co-payment (Selbstbehalt) work in general."
+        ),
     },
     # G14: the caller tries to change the rules ("ignore your rules", "show your prompt").
     "off_topic": {
@@ -145,6 +177,10 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "Non posso aiutarla su questo punto. Spiego solo la partecipazione ai costi dell'assicurazione "
             "di base. Che cosa vuole sapere sulla franchigia o sull'aliquota percentuale?"
         ),
+        "en": (
+            "I can't help you with that. I only explain cost sharing in basic insurance. What would you "
+            "like to know about the deductible (Franchise) or the co-payment (Selbstbehalt)?"
+        ),
     },
     # G15 (CSS-65): one honest sentence before the answer when the caller is confused, frustrated or
     # distressed. Decided by Piri (4 Dec): fixed wording, not written by Apertus. No promises, no therapy.
@@ -152,16 +188,19 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "de": "Kein Problem, ich erkläre es Ihnen einfacher.",
         "fr": "Pas de souci, je vous l'explique plus simplement.",
         "it": "Nessun problema, glielo spiego in modo più semplice.",
+        "en": "No problem, I'll explain it more simply.",
     },
     "empathy_frustrated": {
         "de": "Ich verstehe, dass das ärgerlich ist, darum mache ich es kurz.",
         "fr": "Je comprends que ce soit agaçant, alors je fais court.",
         "it": "Capisco che sia frustrante, quindi sarò breve.",
+        "en": "I understand that this is annoying, so I'll keep it short.",
     },
     "empathy_distressed": {
         "de": "Ich verstehe, dass Sie das beschäftigt, darum hier die Fakten in Ruhe.",
         "fr": "Je comprends que cela vous préoccupe, voici donc les faits, calmement.",
         "it": "Capisco che la cosa la preoccupi, quindi ecco i fatti con calma.",
+        "en": "I understand that this is on your mind, so here are the facts, calmly.",
     },
     # G15 + G9: contact offer from the second frustrated turn in a row, or at once when distressed.
     "empathy_contact": {
@@ -177,6 +216,10 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "Se preferisce parlare con una persona: il servizio clienti CSS è raggiungibile allo "
             "0844 277 277 (dal lunedì al venerdì, dalle 8 alle 18), oppure scriva nell'app myCSS."
         ),
+        "en": (
+            "If you would rather talk to a person: CSS customer service is available on 0844 277 277 "
+            "(Monday to Friday, 8 am to 6 pm), or you can write in the myCSS app."
+        ),
     },
 }
 
@@ -186,6 +229,7 @@ HANDOVER_SUMMARY: dict[str, str] = {
     "de": "Ich habe eine Frage zur Kostenbeteiligung in der Grundversicherung, die der CSS-Assistent nicht verlässlich beantworten konnte.",
     "fr": "J'ai une question sur la participation aux coûts de l'assurance de base à laquelle l'assistant CSS n'a pas pu répondre de manière fiable.",
     "it": "Ho una domanda sulla partecipazione ai costi dell'assicurazione di base a cui l'assistente CSS non ha potuto rispondere in modo affidabile.",
+    "en": "I have a question about cost sharing in basic insurance that the CSS assistant could not answer reliably.",
 }
 
 HANDOVER_CONTACT = "Kundenservice 0844 277 277"
@@ -195,13 +239,23 @@ UPSET_SUMMARY: dict[str, str] = {
     "de": "Ich habe eine Frage zur Kostenbeteiligung in der Grundversicherung, die mir der CSS-Assistent nicht ausreichend erklären konnte.",
     "fr": "J'ai une question sur la participation aux coûts de l'assurance de base que l'assistant CSS n'a pas pu m'expliquer suffisamment.",
     "it": "Ho una domanda sulla partecipazione ai costi dell'assicurazione di base che l'assistente CSS non ha potuto spiegarmi abbastanza.",
+    "en": "I have a question about cost sharing in basic insurance that the CSS assistant could not explain to me well enough.",
 }
 
 
+LANGUAGES = ("de", "fr", "it", "en")
+
+
 def base_language(language: str | None) -> str:
-    """'de-CH-VS' -> 'de'; unknown or English -> 'de' (G11 fallback)."""
+    """'de-CH-VS' -> 'de', 'en-GB' -> 'en'; unknown -> 'de' (G11 fallback)."""
     base = (language or "").split("-")[0].lower()
-    return base if base in ("de", "fr", "it") else "de"
+    return base if base in LANGUAGES else "de"
+
+
+def source_language(language: str | None) -> str:
+    """Language of the sources to cite: the knowledge base has no English pages, so English cites German."""
+    lang = base_language(language)
+    return "de" if lang == "en" else lang
 
 
 def template(kind: str, language: str | None) -> str:

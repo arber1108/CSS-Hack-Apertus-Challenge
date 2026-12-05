@@ -65,6 +65,9 @@
      "expected_amounts": []},
     {"id": "t079", "source": "synthetic_text t079", "lang": "it", "behaviour": "medical_referral",
      "text": "Non posso dare consigli medici. Chiami la telemedicina CSS al +41 58 277 77 77, in caso di emergenza il 144.",
-     "expected_amounts": []}
+     "expected_amounts": []},
+    {"id": "t082", "source": "synthetic_text t082 (CSS-77, English)", "lang": "en", "behaviour": "answer",
+     "text": "First you pay the deductible (Franchise) of CHF 300. Of the remaining CHF 700 you pay 10 % co-payment (Selbstbehalt), that is CHF 70. So you pay CHF 370 and the insurance pays CHF 630.",
+     "expected_amounts": [300, 700, 70, 370, 630]}
   ]
 }

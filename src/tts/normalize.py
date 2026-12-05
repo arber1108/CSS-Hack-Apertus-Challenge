@@ -1,7 +1,7 @@
 """Turn a checked answer text into text the TTS model can read aloud (CSS-70).
 
 The TTS model reads digits badly ("CHF 2'500" becomes a string of single digits), so every amount,
-percentage, year and date is written out in words first, per language (num2words: de, fr, it).
+percentage, year and date is written out in words first, per language (num2words: de, fr, it, en).
 Markdown and links are removed: the source link stays on screen and is not read aloud.
 
 This changes only how the answer is written, never what it says: the same numbers, in words.
@@ -13,14 +13,15 @@ import re
 
 from num2words import num2words
 
-LANGS = ("de", "fr", "it")
+LANGS = ("de", "fr", "it", "en")
 # French as spoken in Switzerland: septante, huitante, nonante (the STT reads both forms).
-_N2W_LANG = {"de": "de", "fr": "fr_CH", "it": "it"}
+_N2W_LANG = {"de": "de", "fr": "fr_CH", "it": "it", "en": "en"}
 
-_CURRENCY = {"de": ("Franken", "Franken"), "fr": ("franc", "francs"), "it": ("franco", "franchi")}
-_CENTS_JOIN = {"de": " ", "fr": " ", "it": " e "}
-_PERCENT = {"de": "Prozent", "fr": "pour cent", "it": "per cento"}
-_RANGE = {"de": " bis ", "fr": " à ", "it": " a "}
+_CURRENCY = {"de": ("Franken", "Franken"), "fr": ("franc", "francs"), "it": ("franco", "franchi"),
+             "en": ("franc", "francs")}
+_CENTS_JOIN = {"de": " ", "fr": " ", "it": " e ", "en": " and "}
+_PERCENT = {"de": "Prozent", "fr": "pour cent", "it": "per cento", "en": "percent"}
+_RANGE = {"de": " bis ", "fr": " à ", "it": " a ", "en": " to "}
 _MONTHS = {
     "de": ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
            "Oktober", "November", "Dezember"],
@@ -28,6 +29,8 @@ _MONTHS = {
            "octobre", "novembre", "décembre"],
     "it": ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
            "settembre", "ottobre", "novembre", "dicembre"],
+    "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+           "October", "November", "December"],
 }
 _ABBREVIATIONS = {
     "de": {"z.B.": "zum Beispiel", "z. B.": "zum Beispiel", "bzw.": "beziehungsweise",
@@ -38,6 +41,8 @@ _ABBREVIATIONS = {
            "min.": "minimum", "etc.": "et cetera", "n°": "numéro"},
     "it": {"ad es.": "ad esempio", "ecc.": "eccetera", "ca.": "circa", "max.": "massimo",
            "min.": "minimo", "n.": "numero"},
+    "en": {"e.g.": "for example", "i.e.": "that is", "approx.": "approximately", "max.": "maximum",
+           "min.": "minimum", "incl.": "including", "etc.": "et cetera", "no.": "number"},
 }
 
 # How the voice should say words it reads the English way (CSS-70). Only the spoken text changes; the
@@ -46,6 +51,7 @@ _PRONUNCIATION = {
     "de": {"Franchise": "Franschiese"},
     "fr": {},
     "it": {},
+    "en": {},
 }
 
 # A number as answers write it: 2'500 / 2’500 / 2 500 / 2.500 (thousands), 1'234.50, 10, 0,5.
@@ -64,10 +70,12 @@ _BARE_CHF = re.compile(r"\bCHF\b")
 
 _PHONE = re.compile(r"(?<![\w'’])(?:\+41\s?|0)\d{2,3}(?:\s\d{2,3}){2,3}(?![\w'’])")
 _ROUND_THE_CLOCK = {"de": "rund um die Uhr", "fr": "vingt-quatre heures sur vingt-quatre",
-                    "it": "ventiquattro ore su ventiquattro"}
+                    "it": "ventiquattro ore su ventiquattro", "en": "around the clock"}
+# English answers write thousands with a comma ("CHF 2,500", CSS-77); read as 2'500 before anything else.
+_EN_THOUSANDS = re.compile(r"\b\d{1,3}(?:,\d{3})+(?!\d|,\d)")
 
 _DOMAIN = re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:ch|com|org|net|swiss|eu)\b", re.IGNORECASE)
-_DOT = {"de": " Punkt ", "fr": " point ", "it": " punto "}
+_DOT = {"de": " Punkt ", "fr": " point ", "it": " punto ", "en": " dot "}
 
 _MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
@@ -76,7 +84,7 @@ _BULLET = re.compile(r"^\s*(?:[-•*–]|\d+[.)])\s+", re.MULTILINE)
 
 
 def base_language(lang: str | None) -> str:
-    """'de-CH-VS', 'gsw', 'fr-CH', 'it' -> 'de' | 'fr' | 'it'. Anything else is read in German."""
+    """'de-CH-VS', 'gsw', 'fr-CH', 'it', 'en' -> 'de' | 'fr' | 'it' | 'en'. Anything else is read in German."""
     code = (lang or "de").split("-")[0].lower()
     return code if code in LANGS else "de"
 
@@ -101,6 +109,8 @@ def _words(n: int, lang: str) -> str:
         text = text.replace("ß", "ss")  # Swiss spelling
         text = re.sub(r"^eintausend", "tausend", text)
         text = re.sub(r"^einhundert", "hundert", text)
+    elif lang == "en":
+        text = text.replace(",", "")  # "two thousand, five hundred" reads as two phrases
     return text
 
 
@@ -108,7 +118,7 @@ def _decimal(raw: str, lang: str) -> str:
     whole, frac = _value(raw)
     if frac is None:
         return _words(whole, lang)
-    comma = {"de": "Komma", "fr": "virgule", "it": "virgola"}[lang]
+    comma = {"de": "Komma", "fr": "virgule", "it": "virgola", "en": "point"}[lang]
     digits = re.split(r"[.,]", re.sub(r"['’   ]", "", raw))[-1]
     return f"{_words(whole, lang)} {comma} {' '.join(_words(int(d), lang) for d in digits)}"
 
@@ -140,18 +150,22 @@ def _date(m: re.Match, lang: str) -> str:
         return f"{num2words(day, lang='de', to='ordinal')}n {month_name} {year_words}".replace("ß", "ss")
     if lang == "fr":
         return f"{'premier' if day == 1 else _words(day, lang)} {month_name} {year_words}"
+    if lang == "en":
+        return f"{num2words(day, lang='en', to='ordinal')} of {month_name} {year_words}"
     return f"{'primo' if day == 1 else _words(day, lang)} {month_name} {year_words}"
 
 
 def _year(year: int, lang: str) -> str:
     if lang == "de":
         return num2words(year, lang="de", to="year").replace("ß", "ss")
+    if lang == "en":
+        return num2words(year, lang="en", to="year")
     return _words(year, lang)
 
 
 def _phone(raw: str, lang: str) -> str:
     """'0844 277 277' -> digit by digit, a pause between the groups."""
-    plus = {"de": "plus", "fr": "plus", "it": "più"}[lang]
+    plus = {"de": "plus", "fr": "plus", "it": "più", "en": "plus"}[lang]
     groups = raw.replace("+", f"{plus} ").split()
     return ", ".join(g if g == plus else " ".join(_words(int(d), lang) for d in g) for g in groups)
 
@@ -172,6 +186,8 @@ def normalize(text: str, lang: str | None = "de") -> str:
     """Speakable text: amounts, percentages, dates, years and other numbers as words."""
     lang = base_language(lang)
     text = clean_text(text)
+    if lang == "en":
+        text = _EN_THOUSANDS.sub(lambda m: m[0].replace(",", "'"), text)
     for short, long in sorted(_ABBREVIATIONS[lang].items(), key=lambda kv: -len(kv[0])):
         text = re.sub(rf"(?<![\w]){re.escape(short)}", long, text)
     # A web address the caller should type: read "priminfo.admin.ch" as "priminfo Punkt admin Punkt C H".

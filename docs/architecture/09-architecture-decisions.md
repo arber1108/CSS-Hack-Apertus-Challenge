@@ -21,6 +21,7 @@
 | AD14 | Context bar (CSS-71): the widget lets the caller pick adult/child, the Franchise (fixed steps) and the amount already paid this year; it is sent as `profile` with each question and kept in browser memory only. The pipeline reads it like the caller's own words (router input rules, calculator inputs, answer prompt); what the caller says in the current turn wins, and the widget fills the bar from what the caller says. The Selbstbehalt is not selectable (fixed by law) | accepted | 2026-12-04 | Saves the clarifying question for the Franchise (G10-R4) and makes multi-turn calculations stable. Not stored or logged (AD10); `turn_log` stays a whitelist |
 | AD15 | UI design standards (CSS-72): one token set (`--vb-*`) in the style of the public css.ch look; font **Nunito Sans** (OFL 1.1) inlined in the widget bundle instead of CSS's Museo Sans, whose licence does not allow bundling | accepted | 2026-12-04 | One consistent look that agents can follow from `docs/design-standards.md`; no CDN or font request at runtime; bundle +41 kB; the look is close to CSS but not identical |
 | AD16 | Saved chats (CSS-66): past chats are kept **in the user's browser only** (`localStorage`, key `css-voicebot:chats:v1`), after consent, at most 20 chats and 30 days, with delete one / delete all; questions flagged as personal data are saved as a placeholder. **Partly supersedes AD10** (chat memory no longer gone when the page closes); the server side of AD10 is unchanged | accepted | 2026-12-04 | Users can reopen and continue a chat; nothing new reaches the server (no cookie, no endpoint, logs unchanged); the chat sits in plain text on the device, so it is readable by anyone using that browser profile until deleted |
+| AD17 | English (CSS-77, Samuel, 5 Dec): a caller who writes or speaks English gets the **whole answer in English** (text, fixed replies, widget labels, voice) instead of the standard German fallback of G11. No new model: Apertus, Whisper large-v3 and Qwen3-TTS all know English. The knowledge base stays DE/FR/IT; English answers cite the German sources. **Supersedes** the English fallback of G11 (4 Dec) | accepted | 2026-12-05 | English callers are served in their language; all keyword checks (medical, recommendation, personal data, out of scope, amounts like `CHF 2,500`) needed English words; English STT accuracy of the Swiss German fine-tune is not measured yet (§11 R9) |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -383,6 +384,23 @@
   that browser profile can read them until they are deleted or expire. That is the reason for the
   consent text, the 30-day limit and the delete buttons. To be revisited when CSS-18 reports on the
   law, and for myCSS (logged-in users on shared devices may need it off: `save-chats="off"`).
+
+## AD17 — English callers get English answers
+
+- **Context:** CSS asked for a multilingual bot. Until 5 Dec an English question got a short standard
+  German answer plus the customer service number (G11 fallback, 4 Dec), which is unfriendly for
+  expats and students in Switzerland.
+- **Decision (Samuel, 5 Dec, CSS-77):** English is a fifth input language next to Swiss German,
+  German, French and Italian. `respond()` detects English (`detect_english`) and answers in English;
+  every fixed reply has an English text with the same phone numbers and sources as the German one;
+  the router has English few-shots; the post-checks know English words; Qwen3-TTS reads English with
+  the voice Serena at tempo 1.15 like the other languages; the widget switches its labels to English
+  when an answer comes back in English (no new button in the header, so the Figma layout stays).
+- **Sources:** there are no English pages in `src/knowledge/`. English answers translate the facts and
+  cite the German (or French) source IDs; `source_language("en") == "de"` picks them.
+- **Consequences:** no new model, no new licence. English amounts may be written `CHF 2,500`; the
+  number checks and the STT amount parser read this as 2500. The STT model is a Swiss German
+  fine-tune: its English accuracy is not measured yet (risk R9).
 
 ---
 

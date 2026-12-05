@@ -66,7 +66,7 @@ def test_real_index_is_used_by_default():
     assert assess(_answer()).certain
 
 
-@pytest.mark.parametrize("language, expected", [("de-CH-VS", "verlässlich"), ("fr", "fiable"), ("it", "affidabile"), ("en", "verlässlich")])
+@pytest.mark.parametrize("language, expected", [("de-CH-VS", "verlässlich"), ("fr", "fiable"), ("it", "affidabile"), ("en", "reliably")])
 def test_safe_reply_handover(language, expected):
     reply = safe_reply(assess(_answer(not_covered=True), VALID), language)
     assert reply["route"] == "handover"

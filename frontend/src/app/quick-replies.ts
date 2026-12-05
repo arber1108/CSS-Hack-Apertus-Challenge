@@ -94,7 +94,28 @@ const it = (() => {
   } satisfies ReplySet;
 })();
 
-const SETS: Record<Lang, ReplySet> = { de, fr, it };
+const en = (() => {
+  const first: QuickReply = {
+    label: 'No, first doctor’s visit this year',
+    send: 'No, nothing has been counted towards my deductible this year yet.',
+  };
+  const counted: QuickReply = { label: 'Yes, some has already been counted', fill: 'Already counted towards the deductible: CHF ' };
+  const unknown: QuickReply = {
+    label: 'I don’t know',
+    send: 'I don’t know. Please show me a general example.',
+  };
+  const franchise: QuickReply[] = FRANCHISES.map((f) => ({ label: `CHF ${f}`, send: `My deductible is CHF ${f}.` }));
+  return {
+    caption: 'Question · please choose',
+    amounts: [first, counted, unknown],
+    franchise_missing: [first, counted, unknown],
+    contradiction: [first, counted, unknown],
+    bill_missing: [{ label: 'Enter the bill amount', fill: 'The bill is CHF ' }, unknown],
+    invalid_franchise: [...franchise, unknown],
+  } satisfies ReplySet;
+})();
+
+const SETS: Record<Lang, ReplySet> = { de, fr, it, en };
 
 /** Chips for a clarifying question, or [] when the kind has none (unclear / off_topic keep the generic ones). */
 export function quickReplies(kind: string | null | undefined, lang: Lang): QuickReply[] {

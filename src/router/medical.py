@@ -5,8 +5,8 @@ a fixed reply: no advice, the CSS 24/7 telemedicine number, the own doctor, and 
 words point to a severe case. This is the hard rule of docs/flow.md and guardrails.md G2; the
 router label `emergency` is only the safety net behind it.
 
-Keyword lists are first guesses for DE, Swiss German (written as speech-to-text spells it), FR
-and IT, with typo tolerance. Expect to extend them (docs/router.md). A cost question that only
+Keyword lists are first guesses for DE, Swiss German (written as speech-to-text spells it), FR,
+IT and EN (CSS-77), with typo tolerance. Expect to extend them (docs/router.md). A cost question that only
 mentions an illness ("Ich bin krank, was kostet der Arzt?", "Medikament, 40 %") must pass through
 to the router: symptom words without a "what should I do" phrase and with a cost word do not fire.
 
@@ -35,6 +35,9 @@ _SEVERE = {
           r"overdose|suicid\w*|me tuer|convulsion\w*",
     "it": r"dolore al petto|infarto|ictus|incosciente|difficoltà (a|di) respirar\w*|non riesco a respirare|"
           r"sanguina (molto|tanto)|emorragia|avvelen\w*|overdose|suicid\w*|uccidermi|convulsion\w*",
+    "en": r"chest pains?|heart attack|stroke|unconscious|passed out|can'?t breathe|cannot breathe|"
+          r"(hard|difficult|struggling) to breathe|short(ness)? of breath|bleeding (heavily|a lot|badly)|"
+          r"heavy bleeding|poison\w*|overdose|suicid\w*|kill myself|end my life|seizure\w*",
 }
 # Third-person breathing ("Mein Sohn atmet nicht mehr", "Mis Chind schnuufet nüme", "Mon fils ne respire
 # plus", "Mio figlio non respira più"). Between verb and negation only time words are allowed, so a
@@ -48,6 +51,7 @@ _BREATHING = {
           r"n[e']\s*arriv(?:e|es|ent)\s+(?:plus|pas)\s+à\s+respirer)",
     "it": r"(?>non\s+respir(?:a|o|ano)\b(?:\s+quasi)?(?:\s+più|\s+piu)?|"
           r"non\s+riesc(?:e|ono)\s+(?:più\s+)?a\s+respirare)",
+    "en": r"(?>(?:is\s+not|isn't|is\s+no\s+longer|has\s+stopped|stopped|not)\s+breathing\b)",
 }
 # Words right after it (one filler word allowed) that make it a chronic or cost case, not 144:
 # nose, device, night, "on his own" -> no hit at all; "not well, not properly" -> a symptom (cost gate).
@@ -56,8 +60,11 @@ _BREATH_OTHER = (r"ohne|durch\s+(?:die|d)\s+nase|durch\s+den\s+mund|selbst\w*|se
                  r"sans|par\s+(?:le\s+nez|la\s+bouche)|avec\s+(?:un\s+|l'|le\s+|la\s+)?(?:appareil|masque|oxygène|aide)|"
                  r"seule?s?|la\s+nuit|en\s+dormant|"
                  r"senza|dal\s+naso|dalla\s+bocca|col\s+naso|con\s+(?:il\s+)?naso|da\s+sol[oa]|di\s+notte|dormendo|"
-                 r"con\s+(?:la\s+|il\s+|l')?(?:maschera|ossigeno|apparecchio|bombola|aiuto)")
-_BREATH_MANNER = r"so|gut|guet|richtig|rächt|normal\w*|bien|correctement|normalement|bene|correttamente|normalmente"
+                 r"con\s+(?:la\s+|il\s+|l')?(?:maschera|ossigeno|apparecchio|bombola|aiuto)|"
+                 r"through\s+(?:the|his|her|my)\s+(?:nose|mouth)|on\s+(?:his|her|their)\s+own|with(?:out)?\s+(?:a\s+|the\s+)?"
+                 r"(?:mask|machine|oxygen|help)|at\s+night|while\s+sleeping")
+_BREATH_MANNER = (r"so|gut|guet|richtig|rächt|normal\w*|bien|correctement|normalement|bene|correttamente|normalmente|"
+                  r"well|properly|right")
 _AFTER = r"(?:\s+\w+)?\s+(?:{})\b"
 # Sleep apnoea is chronic: no breathing hit at all.
 _APNEA = re.compile(r"apno|apnoe|apnée|apnea|schlafapno\w*|cpap", re.IGNORECASE)
@@ -75,6 +82,9 @@ _URGENT = {
     "it": r"svenut[oaie]|svenimento|perso (?:i sensi|conoscenza)|"
           rf"(?<!non )(?<!non ha )(?:ingoiat|inghiottit)\w*\s+{_NO_NEG}(?:pastiglie|compresse|pillole|medicin\w*)|"
           r"tropp[ei] (?:pastiglie|compresse|pillole|medicin\w*)",
+    "en": r"fainted|fainting|"
+          rf"(?<!not )(?<!didn't )swallowed\s+{_NO_NEG}(?:pills|tablets|medicine\w*|a\s+bottle)|"
+          r"too\s+many\s+(?:pills|tablets|medicines)",
 }
 # Unresponsive right now: always 144 first, like "atmet nicht mehr" (a cost word does not change it).
 _UNRESPONSIVE = {
@@ -82,6 +92,8 @@ _UNRESPONSIVE = {
           r"(?:wacht|erwacht)\s+nicht\s+(?:mehr\s+)?auf\b(?!\s+(?:am|in der|nachts))|lässt\s+sich\s+nicht\s+(?:mehr\s+)?wecken",
     "fr": r"ne\s+se\s+réveille\s+(?:pas|plus)\b(?!\s+(?:le matin|la nuit))|ne\s+réagit\s+plus\s+quand",
     "it": r"non\s+si\s+sveglia\b(?!\s+(?:la mattina|di notte))",
+    "en": r"(?:won't|will\s+not|doesn't|does\s+not|can't)\s+wake\s+up\b(?!\s+(?:in the morning|at night))|"
+          r"not\s+responding|unresponsive",
 }
 # A seizure: "Mein Sohn krampft", "Mis Chind chrampft", "il convulse". Not when a body part or the
 # period is named anywhere in the text ("Mein Bein krampft nachts"): that is a cramp, a symptom.
@@ -89,10 +101,12 @@ _SEIZURE = {
     "de": r"(?:k|ch)rampf(?:t|et|ed)\b",
     "fr": r"convulse\b|convulsent\b",
     "it": r"convulsion\w*",
+    "en": r"convulsing|convulsions?|(?:is|are)\s+having\s+a\s+fit",
 }
 _CRAMP_BODY = re.compile(
     r"\b(?:bein\w*|wade\w*|fuss|füsse|fuess|füess|zeh\w*|finger\w*|hand|händ\w*|arm|arme|muskel\w*|oberschenkel|"
-    r"magen|bauch|buch|darm|nacken|rücken|knie|chnü\w*|unterleib|periode|mens\w*|regel)\b",
+    r"magen|bauch|buch|darm|nacken|rücken|knie|chnü\w*|unterleib|periode|mens\w*|regel|"
+    r"leg|legs|calf|foot|feet|toe|toes|hand|muscle\w*|stomach|back|neck)\b",
     re.IGNORECASE,
 )
 # A cost question about an event that is over goes to the router even with a 144 word: a time in the
@@ -117,13 +131,17 @@ _PAST = re.compile(
     r"l'anno\s+scorso|lo\s+scorso\s+anno|il\s+mese\s+scorso|la\s+settimana\s+scorsa|l'(?:estate|inverno|autunno)\s+scors[oa]|"
     r"\w+\s+(?:anni|anno|mesi|mese|settimane|giorni)\s+fa|l'altro\s+ieri|ieri|"
     r"stat[oaie]\s+(?:\w+\s+)?(?:in\s+ospedale|al\s+pronto\s+soccorso)|ricoverat\w*|fattura|costato|ho\s+pagato|riabilitazione|"
-    r"sono\s+svenut[oa]|ho\s+perso\s+i\s+sensi|ho\s+avuto\s+uno\s+svenimento)\b",
+    r"sono\s+svenut[oa]|ho\s+perso\s+i\s+sensi|ho\s+avuto\s+uno\s+svenimento|"
+    r"last\s+(?:year|month|week|winter|summer)|\w+\s+(?:years?|months?|weeks?|days?)\s+ago|yesterday|"
+    r"(?:was|were)\s+(?:\w+\s+){0,2}in\s+(?:the\s+)?(?:hospital|emergency\s+room)|had\s+(?:a|an)\s+\w+|"
+    r"bill|invoice|cost\s+me|i\s+paid|rehab\w*|sometimes|often|regularly|chronic\w*|"
+    r"i\s+(?:fainted|passed\s+out))\b",
     re.IGNORECASE,
 )
 _NOW = re.compile(
     r"\b(?:jetzt|jetz|gerade|grad|soeben|im\s+moment|immer\s+noch|noch\s+immer|wieder|"
     r"maintenant|en\s+ce\s+moment|à\s+l'instant|toujours|"
-    r"adesso|ora|in\s+questo\s+momento|appena|ancora)\b",
+    r"adesso|ora|in\s+questo\s+momento|appena|ancora|right\s+now|now|currently|at\s+the\s+moment|still)\b",
     re.IGNORECASE,
 )
 # --- symptoms and medical advice ---------------------------------------------------------------
@@ -144,6 +162,10 @@ _SYMPTOM = {
     "it": r"diarrea|vomito|vomit\w*|febbre|dolor\w*|mal di (testa|pancia|gola|schiena|stomaco|denti|orecchie?)|sanguina\w*|"
           r"tosse|tossisc\w*|eruzione|allergi\w*|ustione|frattura|vertigin\w*|nausea|sintom\w*|"
           r"ibuprofene|paracetamolo|antibiotic\w*|posologia|dosaggio",
+    "en": r"diarrh\w*|vomit\w*|throwing up|threw up|nause\w*|feel sick|dizz\w*|fever|headache|stomach ?ache|"
+          r"belly ?ache|sore throat|back ?pain|toothache|earache|pain\w*|hurts?|aching|cough\w*|rash|allerg\w*|"
+          r"constipat\w*|inflam\w*|swollen|injur\w*|broken (?:arm|leg|bone)|fracture|burn(?:ed|t)?\b|wound|"
+          r"ibuprofen|paracetamol|acetaminophen|antibiotic\w*|aspirin|dosage|symptom\w*|diagnos\w*",
 }
 # "what should I do / take": together with a symptom word this is a request for medical advice.
 # A modal followed by a pay verb with only "the bill / for X / myself" in between ("was muss ich
@@ -161,7 +183,9 @@ _ADVICE = re.compile(
     r"was (mach|tu)\w* ich|was machen|was mache|was tun|was tue|was nehm|"
     r"wie viel\w* .{0,30}(nehmen|näh)|helfen|hilfe|hilf mir|"
     rf"(?:que dois|dois-je|puis-je|cosa devo|cosa posso|che cosa devo|devo){_NOT_PAY}|"
-    r"que (faire|puis)|quoi faire|que prendre|cosa fare|che cosa faccio|posso prendere",
+    r"que (faire|puis)|quoi faire|que prendre|cosa fare|che cosa faccio|posso prendere|"
+    rf"what (?:should|can|must|do) i (?:do|take)|should i (?:go|take|see|call)|can i take|what to do|"
+    r"what do you recommend i take|help me",
     re.IGNORECASE,
 )
 # The question is about a child (up to 18): the reply adds the Kids Line. Language-independent,
@@ -186,7 +210,11 @@ _CHILD = re.compile(
     r"(?:ich bin|er ist|sie ist|es ist|i bi|är isch|er isch|si isch|es isch)\s+(?:[1-9]|1[0-7])\b"
     r"(?!\s*(?:tag|woche|monat|jahr|johr|stund|minut|uhr|mal|%|franken|chf|fr\b|kilo|kg|km|grad|°))|"
     r"(?:j'ai|j’ai|il a|elle a|tu as|âgée? de)\s+(?:[1-9]|1[0-7])\s+ans|"
-    r"(?:ho|ha|hai)\s+(?:[1-9]|1[0-7])\s+anni"
+    r"(?:ho|ha|hai)\s+(?:[1-9]|1[0-7])\s+anni|"
+    # EN
+    r"child|children|kids?|daughter|toddler|infant|newborn|teenager|"
+    r"(?:my|our|your|the)\s+(?:son|boy|girl|little\s+one)|son\s+(?:is|has|was)|"  # not bare "son" (French "son")
+    r"(?:[1-9]|1[0-7])[- ]?(?:years?|months?)[- ]old|(?:he|she|i)\s+(?:is|am)\s+(?:[1-9]|1[0-7])\b(?!\s*(?:days?|weeks?|hours?|%|francs|chf))"
     r")\b",
     re.IGNORECASE,
 )
@@ -201,7 +229,10 @@ _ADULT_RELATIVE = re.compile(
     r"\b(?:sohn|tochter|kind|fils|fille|enfant|figli[oa]|nipote|ragazz[oa])\W+(?:(?:qui\s+)?(?:de|di|a|ha|che ha)\s+)"
     r"(?:1[89]|[2-9]\d)\s+(?:ans|anni)\b|"
     r"\b(?:1[89]|[2-9]\d)\s?-?\s?(?:jährig\w*|jöhrig\w*)\s+(?:sohn|tochter|kind|junge|enkel\w*)|"
-    r"\b(?:sohn|tochter|kind|fils|fille|enfant|figli[oa])\W+(?:\w+\W+)?(?:erwachsen|volljährig|majeure?|adulte|maggiorenne|adult[oa])\b",
+    r"\b(?:sohn|tochter|kind|fils|fille|enfant|figli[oa])\W+(?:\w+\W+)?(?:erwachsen|volljährig|majeure?|adulte|maggiorenne|adult[oa])\b|"
+    r"\b(?:son|daughter|child)\s+(?:is\s+)?(?:1[89]|[2-9]\d)\b(?!\s*(?:degrees|°|%|francs|chf|pills|tablets|mg|ml))|"
+    r"\b(?:1[89]|[2-9]\d)[- ]year[- ]old\s+(?:son|daughter|child)|"
+    r"\b(?:son|daughter|child)\W+(?:\w+\W+)?(?:adult|grown[- ]up)\b",
     re.IGNORECASE,
 )
 # Coverage verbs count only next to the insurer ("übernimmt die Kasse", "von der Grundversicherung
@@ -212,6 +243,8 @@ _COST = re.compile(
     r"kost\w*|chost\w*|choscht\w*|zahl\w*|franchise|selbstbehalt|rechnung|rächnig|prämie|prozent|"
     r"co[ûu]t\w*|factur\w*|payer|franchise|quote-part|prix|costo|costa|fattura|pagare|franchigia|"
     r"rembours\w*|rückerstatt\w*|vergüt\w*|rimbors\w*|\bpai(?:e|ent)\b|\bpaga\b|"
+    r"\bcosts?\b|\bpay\w*|\bpaid\b|\bbill\b|deductible|co-?pay\w*|premium|reimburs\w*|refund\w*|"
+    r"(?:cover|covers|covered)\b|"
     rf"(?:{_COVER})\s+(?:[\w']+\s+){{0,2}}?(?:{_INSURER})|(?:{_INSURER})\s+(?:[\w']+\s+){{0,4}}?(?:{_COVER})",
     re.IGNORECASE,
 )
@@ -235,7 +268,7 @@ _SYMPTOM_RE = _compile(_SYMPTOM)
 @dataclass(frozen=True)
 class MedicalCheck:
     severity: str  # "emergency" (offer 144 first) | "medical" (no advice, telemedicine)
-    lang: str  # "de" | "fr" | "it": language of the matched words, for the fixed reply
+    lang: str  # "de" | "fr" | "it" | "en": language of the matched words, for the fixed reply
     matched: tuple[str, ...]  # the words that fired, for logs and the demo page
     child: bool = False  # the text is about a child up to 18: the reply adds the Kids Line
 
@@ -300,6 +333,10 @@ _REPLY = {
         "Se si tratta di un'emergenza, può chiamare in qualsiasi momento il 144. Per domande mediche, la "
         "telemedicina della CSS è raggiungibile 24 ore su 24 al +41 58 277 77 77. Non posso dare consigli medici."
     ),
+    ("emergency", "en"): (
+        "If this is an emergency, you can call the emergency number 144 at any time. For medical questions, "
+        "CSS telemedicine is available around the clock on +41 58 277 77 77. I can't give medical advice."
+    ),
     ("medical", "de"): (
         "Medizinische Fragen kann ich nicht beantworten. Das telemedizinische Zentrum der CSS berät Sie rund "
         "um die Uhr unter +41 58 277 77 77, oder wenden Sie sich an Ihre Ärztin oder Ihren Arzt. Bei starken "
@@ -315,6 +352,11 @@ _REPLY = {
         "al +41 58 277 77 77, oppure si rivolga al suo medico. In caso di sintomi gravi può chiamare in qualsiasi "
         "momento il 144."
     ),
+    ("medical", "en"): (
+        "I can't answer medical questions. The CSS telemedicine centre advises you around the clock on "
+        "+41 58 277 77 77, or contact your doctor. If your symptoms are severe, you can call the emergency "
+        "number 144 at any time."
+    ),
 }
 
 
@@ -329,6 +371,8 @@ _KIDS_LINE = {
           f"24 h sur 24, au {KIDS_LINE}.",
     "it": f"Se si tratta di un bambino o di un ragazzo fino a 18 anni, in caso di emergenza aiuta anche la Kids Line "
           f"della CSS, 24 ore su 24, allo {KIDS_LINE}.",
+    "en": f"If it is about a child up to 18, the CSS Kids Line also helps in an emergency, around the clock, "
+          f"on {KIDS_LINE}.",
 }
 
 
@@ -336,6 +380,6 @@ def medical_reply(severity: str, lang: str = "de", child: bool = False) -> str:
     """Fixed wording, no advice. Numbers: src/knowledge/css-kontakt-medizinischer-rat.md.
 
     `child=True` adds the Kids Line as the last sentence (CSS-34)."""
-    lang = lang if lang in ("de", "fr", "it") else "de"
+    lang = lang if lang in ("de", "fr", "it", "en") else "de"
     reply = _REPLY[(severity, lang)]
     return f"{reply} {_KIDS_LINE[lang]}" if child else reply
