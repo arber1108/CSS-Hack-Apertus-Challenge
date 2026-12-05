@@ -1377,3 +1377,22 @@ def test_maternity_brief_names_the_contribution_to_birth_preparation():
     from src.answer import _topic_briefs
     brief = " ".join(_topic_briefs("Ich bin schwanger, zahlt die Kasse den Geburtsvorbereitungskurs?", "de"))
     assert "contribution of CHF 150" in brief and "ignore this note" in brief
+
+
+@pytest.mark.parametrize("text, lang, source", [
+    ("Ich hatte eine Fehlgeburt. Muss ich Franchise zahlen?", "de", "bag-mutterschaft"),
+    ("J'ai fait une fausse couche, je paie la franchise ?", "fr", "bag-fr-maternite"),
+    ("Ho avuto un aborto spontaneo, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("I had a miscarriage, do I pay the deductible?", "en", "bag-mutterschaft"),
+])
+def test_miscarriage_question_gets_the_rule_that_exempts_it(text, lang, source):
+    """CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise" contradicted the source."""
+    from src.answer import _topic_briefs
+    brief = " ".join(_topic_briefs(text, lang))
+    assert "linked to a miscarriage" in brief and "Never write that the ordinary Franchise" in brief
+    assert f"Cite {source}" in brief
+
+
+def test_pregnancy_question_without_a_miscarriage_gets_no_miscarriage_rule():
+    from src.answer import _topic_briefs
+    assert "miscarriage" not in " ".join(_topic_briefs("Ich bin schwanger, zahle ich Franchise?", "de"))

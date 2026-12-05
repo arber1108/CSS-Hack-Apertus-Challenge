@@ -511,8 +511,8 @@ _MATERNITY_RE = re.compile(
     r"schwanger\w*|mutterschaft\w*|\w*geburt\w*|entbindung\w*|niederkunft|wochenbett\w*|hebamme\w*|kaiserschnitt\w*|"
     r"grossesse|enceinte|maternit\w*|accouch\w*|naissance|sages?-femmes?|fausse[- ]couche|c[ée]sarienne|"
     r"gravidanz\w*|incinta|(?:il|del|al|dal|nel|un|dopo il|prima del|per il) parto\b|partori\w*|nascita|"
-    r"levatric\w*|ostetric\w*|aborto spontaneo|cesareo|"
-    r"pregnan\w*|\w*birth\b|midwi\w*|miscarriage|c-section|ca?esarean", re.I)
+    r"levatric\w*|ostetric\w*|abort\w*|abtreibung\w*|avortement|cesareo|"
+    r"pregnan\w*|\w*birth\b|midwi\w*|miscarr\w*|c-section|ca?esarean", re.I)
 # CSS-176 review: a birth that is not a pregnancy ("seit meiner Geburt versichert", "Geburtsdatum",
 # "Geburtsgebrechen", "date de naissance", "data di nascita", "date of birth") does not bring the brief.
 _NOT_MATERNITY_RE = re.compile(
@@ -535,6 +535,20 @@ _MATERNITY_BRIEF = (
     "('31. Dezember 2026', '1. Januar 2027'), never as digits only ('31.12.2026' reads as an ID number). "
     "Cite {source}. No medical advice. If the question is not about a pregnancy or a birth (for example 'seit "
     "meiner Geburt versichert'), ignore this note."
+)
+
+
+# CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise ..." contradicted bag-mutterschaft,
+# which exempts services directly linked to a miscarriage or a legal abortion (bag-fr-maternite says the same).
+_MISCARRIAGE_RE = re.compile(r"fehlgeburt\w*|schwangerschaftsabbruch\w*|abtreibung\w*|fausse[- ]couche|avortement|"
+                             r"interruption de (?:la )?grossesse|aborto|interruzione (?:di|della) gravidanza|"
+                             r"miscarr\w*|abortion", re.I)
+_MISCARRIAGE_RULE = re.compile(r"direktem Zusammenhang mit einer Fehlgeburt|lien directs? avec la fausse couche", re.I)
+_MISCARRIAGE_BRIEF = (
+    "The caller mentions a miscarriage or an abortion. Rule of {source}: services directly linked to a miscarriage "
+    "or to a legal or medically indicated abortion (for example a curettage or the medical check-up after it) are "
+    "free of Franchise and Selbstbehalt. Say this first. Never write that the ordinary Franchise and Selbstbehalt "
+    "apply to these services. Cite {source}."
 )
 
 
@@ -601,6 +615,8 @@ def _topic_briefs(text: str, lang: str | None) -> list[str]:
         briefs.append(_IPV_BRIEF)
     if source := maternity_source(text, lang):
         briefs.append(_MATERNITY_BRIEF.format(source=source))
+        if _MISCARRIAGE_RE.search(text):
+            briefs.append(_MISCARRIAGE_BRIEF.format(source=source))
     return briefs
 
 
@@ -665,10 +681,14 @@ def select_context(text: str, lang: str, history: Sequence[Message] | None = Non
             # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t099).
             contact = _CONTACT_SOURCE.get(lang, _CONTACT_SOURCE["de"])
             edge = [sid for sid, pattern in _EDGE_TOPIC_PAGES.items() if lang == "de" and pattern.search(text)]
-            # CSS-176: the pieces with the two maternity rules (until 2026 / from 2027), whatever the search ranked.
+            # CSS-176: the pieces with the two maternity rules (until 2026 / from 2027), whatever the search ranked,
+            # and for a miscarriage the piece that exempts the services linked to it.
             maternity = maternity_source(text, lang)
             if maternity:
-                pieces = tuple(dict.fromkeys([*pieces, *retrieval.pieces_matching(maternity, _MATERNITY_RULE)]))
+                rules = [*retrieval.pieces_matching(maternity, _MATERNITY_RULE)]
+                if _MISCARRIAGE_RE.search(text):
+                    rules += retrieval.pieces_matching(maternity, _MISCARRIAGE_RULE)
+                pieces = tuple(dict.fromkeys([*pieces, *rules]))
             also = [_CORE_ALSO[lang]] if lang in _CORE_ALSO else []
             ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, *also, contact,
                                       *topic_pages(text, lang), *edge, *([maternity] if maternity else [])]))
