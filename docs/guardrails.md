@@ -368,7 +368,13 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
     test", "äh", "Hallo?", "123", keyboard mash) or one word repeated ("Tach, tach, tach.") gets `clarify_unclear` at once, no model call. After a bot
     turn, yes/no and numbers count as answers and go on.
   The calculator (L3) stays the second net for anything the patterns miss.
-- **Tests:** T4, T8; A15, A16, A21.
+- **A Franchise picked in the context bar counts as given** (CSS-71, verified in CSS-111): the widget sends
+  it as `profile` on `/api/answer` and `/api/answer/stream`, also after voice input; the router reads it as
+  the caller's sentence, so G10-R4 does not fire, and the calculator uses it (adult or child). Checked
+  for DE, Swiss German, FR, IT, a vague "Was zahle ich bei 800?" and a follow-up turn
+  (`tests/test_profile_context.py`). A Franchise the caller names in the turn wins; without a profile
+  the bot still asks; "Soll ich eine höhere Franchise wählen?" stays a no-recommendation question.
+- **Tests:** T4, T8; A15, A16, A21; `tests/test_profile_context.py`.
 
 ### G11 Caller's language and dialect
 
