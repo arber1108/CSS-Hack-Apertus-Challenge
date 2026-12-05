@@ -84,22 +84,11 @@ describe('Voicebot', () => {
     expect(root().querySelector('h1')?.textContent).toContain('Assistente');
   });
 
-  it('sends an uploaded audio file, shows the transcription as the user message, then the answer', async () => {
-    const { fixture, backend, root } = await setup();
-    const input = root().querySelector<HTMLInputElement>('input[type=file]')!;
-    const file = new File(['abc'], 'frage.wav', { type: 'audio/wav' });
-    Object.defineProperty(input, 'files', { value: [file] });
-    input.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-
-    expect(backend.calls).toEqual([{ kind: 'audio', audio: file, filename: 'frage.wav' }]);
-    expect(root().querySelector('.user .bubble')?.textContent).toContain('Hallo');
-    expect(root().querySelector('.user .via')?.textContent).toContain('Audiodatei');
-    expect(root().querySelector('.user .sent-attachment .attachment-icon svg')).not.toBeNull();
-    expect(root().querySelector('.user .sent-attachment .attachment-details strong')?.textContent).toBe(file.name);
-    expect(root().querySelector('.bot-col .bubble')?.textContent).toContain('Ich habe verstanden');
-    expect(root().querySelector('.chip')?.textContent).toBe('CHF 1’200');
-    expect(root().querySelectorAll('.suggestion').length).toBe(0);
+  it('has no audio file upload, only the PDF input (CSS-113)', async () => {
+    const { root } = await setup();
+    expect(root().querySelector('input[type=file][accept="audio/*"]')).toBeNull();
+    const files = [...root().querySelectorAll<HTMLInputElement>('.input-row input[type=file]')];
+    expect(files.map((f) => f.accept)).toEqual(['application/pdf,.pdf']);
   });
 
   it('attaches a sample PDF and sends the default explanation question', async () => {
@@ -799,6 +788,21 @@ describe('Voicebot saved chats (CSS-66)', () => {
     expect(chats.map((c) => c.id)).toEqual(['old']);
     expect(chats[0].createdAt).toBe(5);
     expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('opens an old saved chat with an audio file message without errors (CSS-113)', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save({
+      ...saved,
+      messages: [
+        { id: 1, from: 'user', text: 'Was ist die Franchise?', via: 'file' },
+        { id: 2, from: 'bot', text: 'Der Betrag, den Sie zuerst selber zahlen.', reply: { text: 'Der Betrag, den Sie zuerst selber zahlen.' } },
+      ],
+    });
+    const { root } = await setup('de', true, { chatId: 'old' }, store);
+    expect(root().querySelector('.user .bubble')?.textContent).toContain('Was ist die Franchise?');
+    expect(root().querySelector('.user .via')?.textContent).toContain('Audiodatei');
+    expect(root().querySelector('.bot-col .bubble')?.textContent).toContain('Der Betrag');
   });
 
   it('starts a new chat for an unknown chat-id, and "Neues Gespräch" saves under a new id', async () => {
