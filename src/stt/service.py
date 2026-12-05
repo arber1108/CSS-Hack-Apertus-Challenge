@@ -21,6 +21,7 @@ from .config import SAMPLE_RATE, Settings
 from .personal_data import detect_personal_data
 
 Language = Literal["gsw", "de", "fr", "it", "en", "other"]
+ConfirmReason = Literal["low_confidence", "amounts"]
 
 # Whisper invents subtitle credits on silence, noise or music. Treat them as "not understood".
 _HALLUCINATIONS = re.compile(
@@ -78,9 +79,31 @@ class SttResult(BaseModel):
     personal_data_detected: bool
     confidence: float
     needs_repeat: bool
+    # CSS-161: the middle state between "not understood" (needs_repeat) and "sure". The widget shows
+    # the transcript and asks "Stimmt das?" before the question goes to /api/answer.
+    needs_confirmation: bool
+    confirm_reason: ConfirmReason | None
     model: str
     duration_s: float
     latency_ms: int
+
+
+def confirmation(needs_repeat: bool, confidence: float, amounts: list[int | float],
+                 threshold: float) -> tuple[bool, ConfirmReason | None]:
+    """Should the caller check the transcript before the bot answers? (CSS-161)
+
+    needs_repeat wins: a transcript that was not understood is never offered for confirmation.
+    Otherwise a confidence below `threshold` (STT_CONFIRM_CONFIDENCE) or any spoken amount asks for a
+    check, because a misheard amount ends in a wrong calculation. Low confidence is named first when
+    both apply, since then the whole sentence, not only the amounts, may be wrong.
+    """
+    if needs_repeat:
+        return False, None
+    if confidence < threshold:
+        return True, "low_confidence"
+    if amounts:
+        return True, "amounts"
+    return False, None
 
 
 def _language(code: str) -> Language:
@@ -108,15 +131,20 @@ class SttService:
         if looks_hallucinated(text):
             text = ""
         needs_repeat = not text or result.confidence < self.settings.min_confidence
+        amounts = extract_amounts(text)
+        needs_confirmation, confirm_reason = confirmation(
+            needs_repeat, result.confidence, amounts, self.settings.confirm_confidence)
         return SttResult(
             request_id=str(uuid.uuid4()),
             language=_language(result.language),
             transcript_raw=text,
             transcript_de=text,  # the model already outputs Standard German (or French, Italian, English)
-            amounts_chf=extract_amounts(text),
+            amounts_chf=amounts,
             personal_data_detected=detect_personal_data(text),
             confidence=result.confidence,
             needs_repeat=needs_repeat,
+            needs_confirmation=needs_confirmation,
+            confirm_reason=confirm_reason,
             model=self.backend.name,
             duration_s=round(duration, 2),
             latency_ms=round((time.perf_counter() - t0) * 1000),
