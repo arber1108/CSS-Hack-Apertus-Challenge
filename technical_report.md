@@ -17,11 +17,11 @@ and summarises it. Each section names the arc42 section it condenses; details li
 
 Young insured people often learn how the deductible (Franchise) and the co-payment
 (Selbstbehalt) interact only when the first bill arrives. Our prototype takes a spoken question
-in Swiss German, French or Italian, transcribes it with an open-weights Swiss German Whisper
+in Swiss German, French, Italian or English, transcribes it with an open-weights Swiss German Whisper
 model, and lets **Apertus v1.5** decide how to respond and write the answer. Every answer is
 text, cites official sources from a curated public corpus, and takes all amounts from a
 deterministic Python calculator. The checked answer can also be read aloud by the open-weights
-**Qwen3-TTS** in Standard German, French or Italian; the caller can interrupt it at any time. Every turn ends in one of five behaviours: `answer`, `clarify`,
+**Qwen3-TTS** in Standard German, French, Italian or English; the caller can interrupt it at any time. Every turn ends in one of five behaviours: `answer`, `clarify`,
 `no_recommendation`, `handover` or `medical_referral` ([docs/domain.md](docs/domain.md)).
 
 **Headline result:** on the 10 CSS test cases (text input), the full pipeline gives the expected
@@ -35,7 +35,7 @@ Ordered quality goals:
 
 1. **Correct and grounded:** every factual sentence is backed by a cited source, every amount by the calculator.
 2. **Safe within scope:** no recommendation of a deductible, model or insurer; no medical advice; no personal data.
-3. **Understands the caller:** Swiss German dialects, French and Italian in; answer in the caller's language.
+3. **Understands the caller:** Swiss German dialects, French, Italian and English in; answer in the caller's language (English answers cite the German sources, AD17).
 4. **Sovereign:** only Apertus and open-weights models at runtime, deployable on-premise or air-gapped.
 
 ## 2. Constraints and context (arc42 §2, §3)
@@ -100,8 +100,8 @@ template when the bot is not sure → optionally read aloud by Qwen3-TTS.
 
 **Spoken answer and barge-in** (CSS-70, CSS-64). Once the text is on screen, the widget sends the same
 checked text to `/api/tts`; the WAV streams back and the first sentence plays after about 0.3 s on the
-Mac while the rest is still made. The voice is in the language of the answer (Standard German, French
-or Italian; a Swiss German answer is read with the German voice). When the caller presses the microphone,
+Mac while the rest is still made. The voice is in the language of the answer (Standard German, French,
+Italian or English; a Swiss German answer is read with the German voice). When the caller presses the microphone,
 in the same click the widget silences the audio and aborts the request; the server sees the disconnect and
 stops synthesising, so the next question never waits behind the old answer. The answer text stays on
 screen and in the history. If TTS is off or fails, the widget stays silent and the text is unaffected.
@@ -186,7 +186,7 @@ The rules G1 to G14 and their checks are in [docs/guardrails.md](docs/guardrails
 | Apertus v1.5 8B | `apertus-v1-5-8b` (gateway) | **runtime:** router, calculator-input extraction; eval: fact-check comparison | Apache-2.0 + AUP | CSCS via Keera Gateway |
 | `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF revision `c27284d` | **runtime:** speech to text (CTranslate2, faster-whisper) | MIT | local, in the container |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` | HF repo as of 2026-12-04 | **runtime (Mac demo) and development:** speech to text, STT test CSS-9 | MIT | local, Apple Silicon |
-| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF revision `85e237c` | **runtime:** reads the checked answer aloud (Standard German, French, Italian; no dialect voice), voice Serena, tempo 1.15, PyTorch on CPU in the container | Apache-2.0 | local, in the container |
+| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF revision `85e237c` | **runtime:** reads the checked answer aloud (Standard German, French, Italian, English; no dialect voice), voice Serena, tempo 1.15, PyTorch on CPU in the container | Apache-2.0 | local, in the container |
 | `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` | HF revision `6415d95` | **runtime (Mac demo) and development:** text to speech, bake-off and round-trip test (CSS-70) | Apache-2.0 | local, Apple Silicon |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` | **runtime (optional):** embeddings for the hybrid search | MIT | local |
 | ElevenLabs text to speech | `TODO model/version` | **development only:** synthetic test audio (`data/synthetic_audio/`) | proprietary | ElevenLabs cloud, synthetic text only |

@@ -343,9 +343,9 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
 - **Keeps exact in every language:** amounts (`CHF 1'000`), phone numbers, source titles, legal
   references, and the term the caller used (Franchise / franchise / franchigia, Selbstbehalt /
   quote-part / aliquota).
-- **Other languages **[decided 4 Dec]**:** English → short answer in standard German plus the customer
-  service number; no other languages promised.
-- **C-LANG (L4):** language ID of the answer equals the detected input language (de/fr/it).
+- **Other languages:** English → the whole answer in English, citing the German sources **[decided
+  5 Dec, CSS-77, AD17; replaces the standard German fallback of 4 Dec]**; no other languages promised.
+- **C-LANG (L4):** language ID of the answer equals the detected input language (de/fr/it/en).
   Dialect quality is scored by L5 and by a native speaker per dialect, not a hard fail.
 - **Tests:** T3, T4 (FR), T1/T2 (Basel), T5/T6 (Bern), T7/T8 (Valais), T9/T10 (Central CH); A22, A23.
 
@@ -373,7 +373,7 @@ check (DE, Swiss German, FR, IT) after the medical, personal data and recommenda
 because the router has no out-of-scope label. Every topic goes to customer service 0844 277 277
 **[decided 4 Dec]**; premiums also name priminfo.admin.ch, own bills also myCSS. A question with a
 cost sharing word only fires for supplementary or accident insurance, so a cost question is never
-refused. English (G11): `detect_english` + `english_note()`, a German sentence with the number.
+refused. English (G11, CSS-77): the same referral in English, citing the German contact source.
 Exception (SYN-EDGE-07): a bill with basic **and** supplementary items plus a cost sharing word
 (`is_mixed_bill`) is not refused but gets `clarify`: only the basic part counts (source
 `css-kostenbeteiligung` / `css-fr-participation-couts`), so the bot asks for the basic amount, the
@@ -533,7 +533,10 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 - FR and IT, the extra channel per topic and the summary per topic: `src/out_of_scope.py`.
 
 **English (G11)**
-- DE: "Ich antworte auf Deutsch, Französisch oder Italienisch, deshalb hier kurz auf Deutsch. Bei weiteren Fragen hilft Ihnen der CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr)."
+- Since CSS-77 (5 Dec) every template above has an English text (`src/safe_templates.py`,
+  `src/out_of_scope.py`, `src/router/medical.py`, `src/router/inputs.py`) with the same phone numbers
+  as the German one (checked in `tests/test_safe_templates.py`). The old German note for English
+  callers is no longer used.
 
 Sources for the contacts: `css-kontakt-medizinischer-rat`, `css-fr-contact`, `css-it-contatto`.
 The templates used for "not sure" (handover, not understood, missing calculator input) are code in
