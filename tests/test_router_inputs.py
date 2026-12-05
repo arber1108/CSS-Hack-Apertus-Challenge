@@ -107,3 +107,66 @@ def test_english_thousands_comma_is_one_amount():
     assert check_inputs(text) is None
     hit = check_inputs("My deductible is CHF 1,000 and I have already paid 1,200 francs of it.")
     assert hit and hit.name == "contradiction"
+
+
+# --- G10-R5: own bill, no amount at all (CSS case T8 and its rewordings) ---------------------------
+T8_VOICE = ("Ich habe gerade eine Rechnung bekommen und will wissen, wie viel ich davon selber bezahlen muss. "
+            "Ich kenne aber die Unterschiede zwischen Franchise und Selbstbehalten nicht so gut. "
+            "Kannst du mir sagen, was ich bezahlen muss?")
+
+
+@pytest.mark.parametrize(
+    ("text", "lang"),
+    [
+        (T8_VOICE, "de"),  # widget transcript that got the "nicht sicher verstanden" fallback (5 Dec)
+        ("Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. "
+         "Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. "
+         "Könnt ihr mir sagen, was ich bezahlen muss?", "de"),  # T8 as in data/guardrail_cases.json
+        ("Ich habe eine Rechnung bekommen. Wie viel muss ich davon selber bezahlen?", "de"),  # t033
+        ("I han e Rächnig übercho und wett wüsse, wie viel ich säuber muess zahle.", "de"),
+        ("Je viens de recevoir une facture et je voudrais savoir combien je dois payer.", "fr"),
+        ("Ho ricevuto una fattura, quanto devo pagare io?", "it"),
+        ("I just got a bill. How much do I have to pay myself?", "en"),  # CSS-77
+    ],
+)
+def test_amounts_missing_hits(text, lang):
+    hit = check_inputs(text)
+    assert hit and (hit.rule_id, hit.name, hit.lang) == ("G10-R5", "amounts", lang)
+    assert "?" in hit.reply and "700" in hit.reply and "10 %" in hit.reply
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Was ist der Unterschied zwischen Franchise und Selbstbehalt?",  # no bill: general answer
+        "Nehmen wir an, ich habe eine Rechnung. Wie viel muss ich zahlen?",  # example
+        "Wie viel Selbstbehalt muss ich pro Jahr maximal zahlen, wenn eine Rechnung kommt?",  # general maximum
+        "Meine Franchise habe ich dieses Jahr bereits erreicht. Jetzt habe ich eine weitere Rechnung von der "
+        "Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen, oder kommt trotzdem "
+        "noch ein Selbstbehalt dazu?",  # T5
+        "Ich habe eine Rechnung, meine Franchise ist dreihundert. Was zahle ich?",  # spelled-out Franchise
+        "I got a bill and my deductible is three hundred. How much do I pay?",  # CSS-77, spelled out
+        "What is the difference between the deductible and the co-payment?",  # CSS-77, general
+    ],
+)
+def test_amounts_missing_passes_through(text):
+    assert check_inputs(text) is None
+
+
+def test_amounts_missing_respects_amounts_from_earlier_turns():
+    history = [{"role": "user", "content": "Meine Franchise ist 300 Franken, schon 100 angerechnet."},
+               {"role": "assistant", "content": "Danke. Wie hoch ist die Rechnung?"}]
+    assert check_inputs("Ich habe eine Rechnung bekommen. Wie viel muss ich zahlen?", history) is None
+    # An amount only the bot said is not the caller's (G4): still ask.
+    bot_only = [{"role": "assistant", "content": "Zum Beispiel bei einer Franchise von 300 Franken ..."}]
+    assert check_inputs("Ich habe eine Rechnung bekommen. Wie viel muss ich zahlen?", bot_only).rule_id == "G10-R5"
+
+
+def test_t8_voice_routes_to_clarify_without_the_model_even_after_earlier_turns():
+    def transport(config, payload):  # pragma: no cover - must not be called
+        raise AssertionError("the model must not be called")
+
+    history = [{"role": "user", "content": "Was ist eine Franchise?"},
+               {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr zuerst selbst zahlen."}]
+    result = route(T8_VOICE, history, config=RULES_ON, transport=transport)
+    assert (result.label, result.abstain, result.rule["id"]) == ("clarify", False, "G10-R5")

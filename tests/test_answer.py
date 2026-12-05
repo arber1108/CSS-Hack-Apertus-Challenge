@@ -527,3 +527,24 @@ def test_english_decline_gets_the_brief_and_english_route():
     answer = respond("Which deductible should I choose, I am rarely sick?", "de", llm=fake, router=router("answer"))["answer"]
     assert answer["route"] == "recommendation_redirect" and answer["language"] == "en"
     assert "Do not recommend" in fake.seen["answer"][0]
+
+
+def test_t8_voice_gets_explanation_and_targeted_question_not_the_unclear_fallback():
+    """Widget transcript of T8 (5 Dec): the 8B abstained and the caller saw "nicht sicher verstanden".
+    G10-R5 now answers before the model with a short sourced explanation and the three questions."""
+    from dataclasses import replace
+
+    from src.router import route
+    from tests.test_router import CONFIG
+    from tests.test_router_inputs import T8_VOICE
+
+    def transport(config, payload):  # pragma: no cover - must not be called
+        raise AssertionError("the router model must not be called")
+
+    rule_router = lambda t, h=None: route(t, h, config=replace(CONFIG, input_rules=True), transport=transport)
+    answer = respond(T8_VOICE, "de-CH-VS", llm=llm(), router=rule_router)["answer"]
+    assert answer["route"] == "clarify" and answer["clarify_kind"] == "amounts"
+    assert answer["answer_text"] != TEMPLATES["clarify_unclear"]["de"]
+    assert "Rechnung" in answer["answer_text"] and "angerechnet" in answer["answer_text"]
+    assert {s["id"] for s in answer["sources"]} == {"priminfo-faq-kostenbeteiligung"}
+    assert failed(answer) == [], failed(answer)

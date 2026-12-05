@@ -72,3 +72,22 @@ def test_timings_are_recorded_and_reported():
     assert "70b" in timing_line(record["timings"])
     report = timing_report([{"timings": record["timings"], "seconds": 1.0}])
     assert "| 70b | 1 |" in report and "Cases with 1 answer call(s): 1" in report
+
+
+def test_t8_fails_with_the_unclear_fallback_and_passes_with_the_targeted_question():
+    """The unclear fallback is route clarify too, so behaviour alone let it pass T8 (5 Dec)."""
+    from src.answer_eval import official_cases, score
+    from src.router.inputs import check_inputs
+    from src.safe_templates import TEMPLATES
+
+    t8 = next(c for c in official_cases() if c["id"] == "T8")
+
+    def record(text: str, kind: str) -> dict:
+        return {"answer": {"route": "clarify", "language": "de-CH-VS", "answer_text": text, "calculation": [],
+                           "assumptions": [], "sources": [], "uncertainty": None, "handover": None,
+                           "guardrails_triggered": ["G10"], "not_sure_reasons": [], "clarify_kind": kind},
+                "calculator_output": None, "retrieved_sources": None}
+
+    assert not score(t8, record(TEMPLATES["clarify_unclear"]["de"], "unclear"))["passed"]
+    reply = check_inputs(t8["input"]).reply
+    assert score(t8, record(reply, "amounts"))["text_failures"] == []

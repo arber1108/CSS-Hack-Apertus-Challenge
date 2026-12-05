@@ -12,6 +12,12 @@ routed these to `answer` on the synthetic text test set (data/synthetic_text, CS
   ("Ma franchise est de 500 francs. Combien je vais payer ?").
 - **G10-R4 Franchise missing:** the caller asks what they pay and gives amounts, but no Franchise
   amount ("I ha e Rächnig vo 500 Stutz. Was muess i zahle?", "Ich habe 300 und 1000. Was zahle ich?").
+- **G10-R5 amounts missing:** the caller asks what they pay for their own bill and gives no amount at
+  all, here and in their earlier turns (CSS case T8: "Ich habe gerade eine Rechnung bekommen ... Können
+  Sie mir sagen, was ich bezahlen muss?"). The reply explains the order in two sentences (Franchise, then
+  10 % up to CHF 700, sourced in priminfo-faq-kostenbeteiligung) and asks for bill, Franchise and what is
+  already counted. Before this rule the 8B was unsure on a slight rewording of T8 and the bot gave the
+  generic "nicht sicher verstanden" fallback.
 
 A hit gives label `clarify` and a fixed clarifying question in the caller's language in
 `rule.reply`. Patterns are first guesses for DE, Swiss German, FR, IT and EN: extend them with a
@@ -21,7 +27,9 @@ positive and a negative test in tests/test_router_inputs.py.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from src.out_of_scope import detect_english
 
@@ -50,6 +58,14 @@ _ASKS_AMOUNT = re.compile(
     r"how much (?:is|does) (?:the insurance|my insurance|the insurer|it) (?:pay|cover)|how much (?:do|will) i have to pay",
     re.IGNORECASE,
 )
+# Own bill, asked in a subordinate clause ("wie viel ich davon selber bezahlen muss", "was ich zahlen muss").
+_ASKS_OWN = re.compile(
+    r"wie ?viel ich\b|was ich (?:\w+ ){0,2}(?:be)?zahlen (?:muss|soll)|wie ?vill i\b|was i (?:\w+ ){0,2}zahle? muess|"
+    r"combien je (?:dois|vais|paie)|ce que je (?:dois|vais) payer|quanto (?:devo|pago|dovrò)|cosa devo pagare|"
+    r"how much (?:do|will|must|should) i (?:\w+ ){0,2}pay|what (?:do|will) i (?:\w+ ){0,2}pay",
+    re.IGNORECASE,
+)
+_BILL = re.compile(r"rechnung|rächnig|rechnig|facture|fattura|\bbills?\b|\binvoice", re.IGNORECASE)
 # General questions about the maximum are answerable without a bill.
 # Numbers that are not money: days, years, ages, percentages.
 _NOT_MONEY = re.compile(
@@ -96,6 +112,28 @@ _REPLIES = {
         "en": "So that I can calculate it: how high is your deductible (Franchise), and how much of it has already been "
               "counted this year? I can also show you a general example.",
     },
+    "amounts_missing": {
+        "de": "Kurz erklärt: Von einer Rechnung zahlen Sie zuerst selbst, bis Ihre Franchise für dieses Jahr "
+              "aufgebraucht ist. Danach zahlen Sie vom Rest noch 10 % Selbstbehalt, als Erwachsener höchstens "
+              "CHF 700 im Jahr; den Rest übernimmt die Krankenversicherung. Damit ich Ihren Betrag ausrechnen kann: "
+              "Wie hoch ist die Rechnung, welche Franchise haben Sie, und wie viel davon ist dieses Jahr schon "
+              "angerechnet? Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen.",
+        "fr": "En bref : sur une facture, vous payez d'abord vous-même jusqu'à ce que votre franchise de l'année "
+              "soit atteinte. Ensuite, vous payez encore 10 % du reste (quote-part), au maximum CHF 700 par année "
+              "pour un adulte ; l'assurance prend en charge le reste. Pour que je puisse calculer votre montant : "
+              "quel est le montant de la facture, quelle est votre franchise et combien en avez-vous déjà payé "
+              "cette année ? Je peux aussi vous montrer un exemple général.",
+        "it": "In breve: su una fattura paga prima lei stesso finché la sua franchigia dell'anno non è esaurita. "
+              "Poi paga ancora il 10 % del resto (aliquota percentuale), al massimo CHF 700 all'anno per un adulto; "
+              "il resto lo assume l'assicurazione. Per poter calcolare il suo importo: a quanto ammonta la fattura, "
+              "qual è la sua franchigia e quanta ne ha già pagato quest'anno? Posso anche mostrarle un esempio "
+              "generale.",
+        "en": "In short: of a bill, you first pay yourself until your deductible (Franchise) for this year is used "
+              "up. After that you pay 10 % of the rest as co-payment (Selbstbehalt), at most CHF 700 a year as an "
+              "adult; the insurance covers the rest. So that I can work out your amount: how high is the bill, "
+              "which deductible do you have, and how much of it has already been counted this year? I can also "
+              "show you a general example.",
+    },
     "bill_missing": {
         "de": "Damit ich das ausrechnen kann: Wie hoch ist die Rechnung, und wie viel Franchise ist dieses Jahr schon angerechnet? "
               "Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen.",
@@ -111,8 +149,8 @@ _REPLIES = {
 
 @dataclass(frozen=True)
 class InputCheck:
-    rule_id: str  # "G10-R1" | "G10-R2" | "G10-R3" | "G10-R4"
-    name: str  # "invalid_franchise" | "contradiction" | "bill_missing" | "franchise_missing"
+    rule_id: str  # "G10-R1" .. "G10-R5"
+    name: str  # "invalid_franchise" | "contradiction" | "bill_missing" | "franchise_missing" | "amounts"
     lang: str
     matched: tuple[str, ...]
     reply: str
@@ -130,8 +168,10 @@ def _lang(text: str) -> str:
     return "fr" if _FR.search(text) else "de"
 
 
-def check_inputs(text: str) -> InputCheck | None:
-    """Return a hit when the numbers of a cost question cannot be calculated."""
+def check_inputs(text: str, history: Sequence[Mapping[str, Any]] | None = None) -> InputCheck | None:
+    """Return a hit when the numbers of a cost question cannot be calculated.
+
+    `history` (earlier turns) only matters for G10-R5: amounts the caller gave before are not missing."""
     lang = _lang(text)
     used_matches = [
         m for m in [*_USED.finditer(text), *_USED_EN.finditer(text)]
@@ -177,4 +217,21 @@ def check_inputs(text: str) -> InputCheck | None:
             "G10-R4", "franchise_missing", lang, tuple(m.group(0) for m in money),
             _REPLIES["franchise_missing"][lang],
         )
+    earlier = " ".join(str(t.get("content") or "") for t in history or () if t.get("role") == "user")
+    if (not franchises and not money and not used_matches and _BILL.search(text) and not franchise_word_amount(text)
+            and (asks or (_ASKS_OWN.search(text) and not _GENERAL.search(text) and not _EXAMPLE.search(text)))
+            and not _money_in(earlier)):
+        bill = _BILL.search(text)
+        return InputCheck("G10-R5", "amounts", lang, (bill.group(0),), _REPLIES["amounts_missing"][lang])
     return None
+
+
+def franchise_word_amount(text: str) -> bool:
+    """A Franchise word with a spelled-out amount ("Franchise dreihundert"): the caller gave a number."""
+    return bool(re.search(r"\b(?:franchise|franchigia|deductible)\w*\s+(?:von\s+|de\s+|di\s+|isch\s+|ist\s+|est\s+|è\s+|is\s+|of\s+)?"
+                          r"(?:drei|fünf|tausend|zwei|trois|cinq|mille|deux|tre|cinque|mille|due|three|five|one|two|thousand)",
+                          text, re.IGNORECASE))
+
+
+def _money_in(text: str) -> bool:
+    return any(_amount(m.group(1)) >= 20 and not _NOT_MONEY.match(text, m.end()) for m in _ANY_NUM.finditer(text))
