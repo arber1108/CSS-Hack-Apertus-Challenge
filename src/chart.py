@@ -5,7 +5,8 @@ applies, and the code decides which, never Apertus:
 
 - `split` (CSS-83, stacked bar): the turn was calculated (`route == "calculate"`). Every number is
   copied from the calculator result (`src/calculator.py`), the same values the text and the
-  calculation table use.
+  calculation table use. A hospital stay (CSS-87) adds the Spitalbeitrag (CHF 15 per day) as its
+  own block; the widget's sliders recompute the bar for another bill amount or other days.
 - `curve` (CSS-84, explainer curve "costs in the year -> paid yourself"): an explain answer
   (`route == "explain"`) to a question about how Franchise and Selbstbehalt work. It carries the
   parameters of the law (Franchise, 10 %, annual cap), not precomputed points: the widget draws
@@ -56,8 +57,13 @@ def _num(value: Decimal | str) -> int | float:
 
 
 def split_chart(calc: dict, deductible: Decimal | int | str, is_child: bool = False) -> dict:
-    """Stacked bar for one calculated bill, from the calculator result (`CostSplit.as_dict()`)."""
-    return {
+    """Stacked bar for one calculated bill, from the calculator result (`CostSplit.as_dict()`).
+
+    The `*_vorher` values and `satz` let the widget's sliders recompute the bar for another bill
+    amount (or other hospital days) with the calculator's formula (CSS-87); the Franchise stays fixed.
+    A hospital stay adds `spitalbeitrag` and its inputs (CSS-87).
+    """
+    chart = {
         "type": "split",
         "rechnung": _num(calc["bill"]),
         "franchise": _num(calc["deductible_part"]),
@@ -69,7 +75,19 @@ def split_chart(calc: dict, deductible: Decimal | int | str, is_child: bool = Fa
         "selbstbehalt_offen": _num(calc["copay_cap_remaining"]),
         "max_selbstbehalt": _num(COPAY_CAP_CHILD if is_child else COPAY_CAP_ADULT),
         "kind": is_child,
+        "satz": float(COPAY_RATE),
+        # Still open this year *before* this bill: the slider recomputes from here.
+        "franchise_offen_vorher": _num(Decimal(calc["deductible_remaining"]) + Decimal(calc["deductible_part"])),
+        "selbstbehalt_offen_vorher": _num(Decimal(calc["copay_cap_remaining"]) + Decimal(calc["copay_part"])),
     }
+    if calc.get("hospital_days") is not None:
+        chart |= {
+            "spitalbeitrag": _num(calc["hospital_contribution"]),
+            "spital_tage": calc["hospital_days"],
+            "spital_tagesbeitrag": _num(calc["hospital_day_fee"]),
+            "spital_befreit": calc.get("hospital_exempt"),
+        }
+    return chart
 
 
 def curve_chart(deductible: Decimal | int | None = None, is_child: bool = False) -> dict:

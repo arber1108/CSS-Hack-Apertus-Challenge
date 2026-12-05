@@ -62,6 +62,16 @@ export interface SplitChart {
   selbstbehalt_offen: number;
   max_selbstbehalt: number;
   kind: boolean;
+  /** Inputs of the bill slider (CSS-87): Selbstbehalt rate and what was still open before this bill. */
+  satz?: number;
+  franchise_offen_vorher?: number;
+  selbstbehalt_offen_vorher?: number;
+  /** Hospital stay only (CSS-87): CHF 15 per chargeable day, as its own block. */
+  spitalbeitrag?: number;
+  spital_tage?: number;
+  spital_tagesbeitrag?: number;
+  /** Why no contribution is due, or null. */
+  spital_befreit?: 'kind' | 'ausbildung' | 'mutterschaft' | null;
 }
 
 export interface CurveChart {

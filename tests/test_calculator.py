@@ -110,7 +110,8 @@ def test_tool_definition_matches_function():
     assert function["name"] == "calculate_cost_sharing"
     params = function["parameters"]
     assert set(params["required"]) == {"bill", "deductible"}
-    assert set(params["properties"]) == {"bill", "deductible", "deductible_used", "copay_used", "is_child"}
+    assert set(params["properties"]) == {"bill", "deductible", "deductible_used", "copay_used", "is_child",
+                                           "hospital_days", "hospital_exempt"}
 
 
 def test_run_tool_returns_amounts_and_errors_as_text():
@@ -120,3 +121,41 @@ def test_run_tool_returns_amounts_and_errors_as_text():
     assert "error" in error and "400" in error["error"]
     missing = run_tool({"bill": 1000})
     assert "error" in missing
+
+
+# --- CSS-87: hospital contribution (KVV Art. 104) -------------------------------------------------
+def test_hospital_contribution_is_added_on_top():
+    r = calculate(bill=8000, deductible=300, hospital_days=4)
+    assert r.hospital_contribution == Decimal("60.00") and r.copay_part == Decimal("700.00")
+    assert r.insured_pays == Decimal("1060.00") and r.insurer_pays == Decimal("6940.00")
+    assert r.as_dict()["hospital_day_fee"] == "15.00"
+    assert any("Spitalbeitrag 4 Tage" in s for s in r.steps)
+
+
+def test_hospital_contribution_does_not_count_towards_franchise_or_cap():
+    r = calculate(bill=1000, deductible=300, copay_used=700, hospital_days=10)
+    assert r.copay_part == 0 and r.hospital_contribution == Decimal("150.00")
+    assert r.deductible_remaining == 0 and r.copay_cap_remaining == 0
+
+
+def test_no_hospital_contribution_for_children_and_young_adults_in_education():
+    child = calculate(bill=2000, deductible=0, is_child=True, hospital_days=3)
+    assert child.hospital_contribution == 0 and child.hospital_exempt == "kind"
+    student = calculate(bill=2000, deductible=300, hospital_days=3, hospital_exempt="ausbildung")
+    assert student.hospital_contribution == 0 and student.insured_pays == Decimal("470.00")
+    assert any("Ausbildung" in s for s in student.steps)
+
+
+def test_hospital_contribution_never_exceeds_the_rest_of_the_bill():
+    r = calculate(bill=320, deductible=300, hospital_days=5)
+    assert r.hospital_contribution == Decimal("18.00") and r.insurer_pays == 0
+
+
+def test_without_hospital_days_the_result_is_unchanged():
+    assert "hospital_days" not in calculate(bill=800, deductible=300).as_dict()
+
+
+@pytest.mark.parametrize("days", [-1, 1.5, 400, True])
+def test_invalid_hospital_days(days):
+    with pytest.raises(ValueError):
+        calculate(bill=800, deductible=300, hospital_days=days)

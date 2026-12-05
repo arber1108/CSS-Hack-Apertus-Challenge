@@ -39,6 +39,7 @@ import httpx
 
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
+from src.hospital import hospital_days, hospital_exempt
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect as detect_mood
@@ -127,6 +128,8 @@ _STEP_LABELS = {
     "it": ("Franchigia", "Aliquota 10 %", "La sua parte", "Assicurazione"),
     "en": ("Deductible (Franchise)", "10 % co-payment", "Your share", "Insurance"),
 }
+_HOSPITAL_LABEL = {"de": "Spitalbeitrag", "fr": "Contribution hospitalière", "it": "Contributo ospedaliero",
+                   "en": "Hospital contribution"}
 _RATE_BRIEF = (
     "The caller states a percentage for the Selbstbehalt. Say in at most 3 sentences: normally 10 % of "
     "the costs above the Franchise (max CHF 700 adults / CHF 350 children); for certain medicines 40 % "
@@ -223,8 +226,9 @@ _CALC_PROMPT = (
     "('ich habe schon 500 Franken Rechnung bekommen') count as deductible_used. A follow-up that only "
     "adds the missing amount ('mein Betrag ist 2500') still needs_calculation true when the earlier "
     "turns asked what they pay. "
-    "is_child true only if the caller says the bill is for a child. A hospital stay (days in hospital, "
-    "Spitalbeitrag) or a medicine with 40 % co-payment is not a calculation: needs_calculation false. "
+    "is_child true only if the caller says the bill is for a child. A hospital bill is a bill like any "
+    "other (the code reads the days in hospital itself, do not output them). A medicine with 40 % "
+    "co-payment is not a calculation: needs_calculation false. "
     "The caller may write English: 'deductible' is the Franchise, 'co-payment' the Selbstbehalt, "
     "'already paid 300' counts as deductible_used. "
     "Output only the JSON object."
@@ -693,6 +697,14 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
         return {"error": "bill or deductible missing"}
     if data.get("is_child") or _bill_for_child(text, args):
         args["is_child"] = True
+    # CSS-87: a hospital stay adds CHF 15 per chargeable day; the days come from the caller's words
+    # by rule (src/hospital.py), never from the model, the newest turn that names a stay wins.
+    turns = [*earlier, text]
+    days = next((d for d in map(hospital_days, reversed(turns)) if d is not None), None)
+    if days is not None:
+        args["hospital_days"] = days
+        if not args.get("is_child") and (exempt := hospital_exempt(turns)):
+            args["hospital_exempt"] = exempt
     return args
 
 
@@ -731,7 +743,10 @@ def _bill_for_child(text: str, args: dict) -> bool:
 def calculation_table(calc: dict, lang: str) -> list[dict]:
     labels = _STEP_LABELS[lang]
     keys = ("deductible_part", "copay_part", "insured_pays", "insurer_pays")
-    return [{"step": label, "chf": _num(calc[key])} for label, key in zip(labels, keys)]
+    rows = [{"step": label, "chf": _num(calc[key])} for label, key in zip(labels, keys)]
+    if calc.get("hospital_contribution") is not None:  # CSS-87: own row after the Selbstbehalt
+        rows.insert(2, {"step": _HOSPITAL_LABEL[lang], "chf": _num(calc["hospital_contribution"])})
+    return rows
 
 
 def _num(value: str) -> int | float:

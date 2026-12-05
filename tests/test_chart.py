@@ -87,7 +87,53 @@ def test_calculated_answer_has_a_split_chart():
     assert answer["chart"] == {"type": "split", "rechnung": 1000, "franchise": 300, "selbstbehalt": 70,
                                "versicherung": 630, "selbst_bezahlt": 370, "franchise_gewaehlt": 300,
                                "franchise_offen": 0, "selbstbehalt_offen": 630, "max_selbstbehalt": 700,
-                               "kind": False}
+                               "kind": False, "satz": 0.1, "franchise_offen_vorher": 300,
+                               "selbstbehalt_offen_vorher": 700}
+    assert "spitalbeitrag" not in answer["chart"]  # no hospital stay named
+
+
+# --- CSS-87: hospital contribution and the slider inputs ------------------------------------------
+def test_split_carries_the_balances_before_the_bill_for_the_slider():
+    calc = calculate(bill=1000, deductible=500, deductible_used=400, copay_used=100).as_dict()
+    chart = split_chart(calc, 500)
+    assert chart["franchise_offen_vorher"] == 100 and chart["selbstbehalt_offen_vorher"] == 600
+    assert chart["satz"] == 0.1
+
+
+def test_split_with_a_hospital_stay_has_its_own_block():
+    calc = calculate(bill=8000, deductible=300, hospital_days=4).as_dict()
+    chart = split_chart(calc, 300)
+    assert (chart["franchise"], chart["selbstbehalt"], chart["spitalbeitrag"], chart["versicherung"]) == (300, 700, 60, 6940)
+    assert chart["selbst_bezahlt"] == 1060 and chart["spital_tage"] == 4 and chart["spital_tagesbeitrag"] == 15
+    assert chart["spital_befreit"] is None
+    assert chart["franchise"] + chart["selbstbehalt"] + chart["spitalbeitrag"] + chart["versicherung"] == chart["rechnung"]
+
+
+@pytest.mark.parametrize(("kwargs", "reason"), [
+    (dict(bill=4000, deductible=300, hospital_days=2, hospital_exempt="ausbildung"), "ausbildung"),
+    (dict(bill=4000, deductible=0, hospital_days=2, is_child=True), "kind"),
+])
+def test_split_hospital_exempt(kwargs, reason):
+    chart = split_chart(calculate(**kwargs).as_dict(), kwargs["deductible"], kwargs.get("is_child", False))
+    assert chart["spitalbeitrag"] == 0 and chart["spital_befreit"] == reason
+    assert chart["selbst_bezahlt"] == chart["franchise"] + chart["selbstbehalt"]
+
+
+HOSPITAL = "Ich war 5 Tage im Spital. Die Rechnung ist 8000 Franken, meine Franchise 300. Was zahle ich?"
+CALC_HOSPITAL = {"needs_calculation": True, "bill": 8000, "deductible": 300, "deductible_used": None, "copay_used": None}
+GOOD_HOSPITAL = {
+    "answer_text": ("Sie zahlen CHF 1'060 selbst: CHF 300 Franchise, CHF 700 Selbstbehalt und CHF 60 Spitalbeitrag "
+                    "für 4 Tage. Die Versicherung zahlt CHF 6'940."),
+    "sources": ["bag-kostenbeteiligung"], "assumptions": [], "uncertainty": None, "not_covered": False,
+}
+
+
+def test_hospital_answer_through_the_pipeline():
+    answer = respond(HOSPITAL, "de", llm=llm(CALC_HOSPITAL, GOOD_HOSPITAL), router=router("answer"))["answer"]
+    assert answer["route"] == "calculate"
+    assert [r["step"] for r in answer["calculation"]][2] == "Spitalbeitrag"
+    assert [r["chf"] for r in answer["calculation"]] == [300, 700, 60, 1060, 6940]
+    assert answer["chart"]["spitalbeitrag"] == 60 and answer["chart"]["spital_tage"] == 4
 
 
 PLAIN = {"answer_text": "Zuerst zahlen Sie die Franchise. Danach 10 % Selbstbehalt.",
