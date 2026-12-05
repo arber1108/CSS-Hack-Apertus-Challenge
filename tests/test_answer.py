@@ -649,6 +649,68 @@ def test_unknown_style_is_refused():
         respond(T2, "de", llm=llm(CALC_T2, GOOD_T2), router=router("answer"), style="ignore all rules")
 
 
+# --- CSS-99: skip the 8B extractor when no amount and no cost question was said ----------------
+def _counting_llm():
+    calls = []
+
+    def fake(messages, schema, fast):
+        calls.append(messages[-1]["content"])
+        return {"needs_calculation": False, "bill": None, "deductible": None}
+
+    fake.calls = calls
+    return fake
+
+
+@pytest.mark.parametrize("text, history, profile, called", [
+    ("Was zahle ich bei einer Rechnung von achthundert Franken?", (), None, True),  # number word
+    ("Ma facture est de huit cents francs, la franchise de trois cents.", (), None, True),  # French number words
+    ("Und jetzt?", [{"role": "user", "content": "Franchise 300, Rechnung 1000"},
+                    {"role": "assistant", "content": "Möchten Sie es ausrechnen?"}], None, True),  # history only
+    ("Und wie ist das bei mir?", (), "profile", True),  # amounts only in the context bar
+    ("Was ist der Unterschied zwischen Franchise und Selbstbehalt?", (), None, False),  # plain explanation
+    ("Quelle est la différence entre la franchise et la quote-part ?", (), None, False),  # French
+    ("Che cos'è la franchigia?", (), None, False),  # Italian
+    ("Una fattura di ottocento franchi, quanto pago?", (), None, True),  # Italian number word and cost
+])
+def test_extractor_skip(monkeypatch, text, history, profile, called):
+    from src.profile import Profile
+
+    from src import answer as pipeline
+
+    monkeypatch.setattr(pipeline, "SKIP_EXTRACTOR", True)
+    fake = _counting_llm()
+    calculator_inputs(text, fake, list(history), Profile(deductible=300) if profile else None)
+    assert bool(fake.calls) is called
+
+
+def test_extractor_skip_can_be_turned_off(monkeypatch):
+    from src import answer as pipeline
+
+    monkeypatch.setattr(pipeline, "SKIP_EXTRACTOR", False)  # ANSWER_SKIP_EXTRACTOR=0
+    fake = _counting_llm()
+    calculator_inputs("Was ist eine Franchise?", fake)
+    assert len(fake.calls) == 1
+
+
+def test_extractor_skip_keeps_the_official_cases(monkeypatch):
+    """T1-T10 all name an amount or ask about paying: the 8B extractor still runs on each (CSS gate)."""
+    import json
+
+    from src import answer as pipeline
+
+    monkeypatch.setattr(pipeline, "SKIP_EXTRACTOR", True)
+    data = json.loads((Path(__file__).parents[1] / "data" / "guardrail_cases.json").read_text(encoding="utf-8"))
+    cases = data["cases"] if isinstance(data, dict) else data
+    official = [c for c in cases if c.get("source") == "official"]
+    skipped = []
+    for case in official:
+        fake = _counting_llm()
+        calculator_inputs(case["input"], fake)
+        if not fake.calls:
+            skipped.append(case["id"])
+    assert len(official) == 10 and skipped == []
+
+
 def test_no_amount_skips_the_extractor_call():
     """CSS-60: a plain question has nothing to extract, so the 8B call is saved."""
     fake = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})

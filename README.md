@@ -147,6 +147,10 @@ uv run --group search uvicorn src.api.main:app --port 8000
 - `RETRIEVAL=off` in `.env` switches back to the full context on purpose.
 - `uv run --group search python -m src.context_check` checks that an expected source of each text-set case
   reaches the answer prompt (search hits plus the main page that always goes in whole, CSS-104).
+- The 8B calculator extractor (about 2 s) is skipped when the caller said no amount, no number word and
+  did not ask about paying (CSS-60, CSS-99). **Default: on** (since the streaming change, CSS-95);
+  `ANSWER_SKIP_EXTRACTOR=0` turns it off. Keep it on only if the A/B run in `docs/eval.md`
+  ("Extractor skip A/B") shows T1–T10 at 10/10 and no drop on the text set.
 - The Docker image downloads bge-m3 and builds the index itself; nothing to do there.
 
 ### Run with Docker
