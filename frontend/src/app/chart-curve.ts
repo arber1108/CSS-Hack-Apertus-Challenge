@@ -283,13 +283,14 @@ export function curveTexts(lang: string): CurveTexts {
         <text [attr.x]="R" [attr.y]="B + 28" text-anchor="end">{{ tx.axis }}</text>
         <text class="max" [attr.x]="L + 8" [attr.y]="g.points[2][1] - 8">{{ tx.max(fmt(c.max_selbst_bezahlt)) }}</text>
         <line class="marker-line" [attr.x1]="marker()[0]" [attr.y1]="marker()[1]" [attr.x2]="marker()[0]" [attr.y2]="B" />
-        <circle class="marker" [attr.cx]="marker()[0]" [attr.cy]="marker()[1]" r="7" />
         @for (b of badges(); track b.n) {
           <g class="badge" aria-hidden="true">
             <circle [attr.cx]="b.x" [attr.cy]="b.y" r="9" />
             <text [attr.x]="b.x" [attr.y]="b.y + 4" text-anchor="middle">{{ b.n }}</text>
           </g>
         }
+        <!-- marker line under the badges, marker dot on top: the badges stay visible while the slider moves -->
+        <circle class="marker" [attr.cx]="marker()[0]" [attr.cy]="marker()[1]" r="7" />
       </svg>
       @let s = split();
       <div class="result" aria-live="polite">
@@ -381,7 +382,7 @@ export class CostCurve {
     return c.franchise > 0 && g.points[1][1] - g.points[2][1] > 18 && B - g.points[1][1] > 18;
   });
 
-  /** Numbered markers on the line, matching the legend rows. */
+  /** Numbered markers on the line, matching the legend rows. Always shown, also while the slider moves. */
   protected readonly badges = computed(() => {
     const c = this.chart();
     const [p0, p1, p2, p3] = this.geo().points;
@@ -389,8 +390,7 @@ export class CostCurve {
     if (c.franchise > 0) out.push({ n: 1, x: p1[0] + 16, y: Math.min((p0[1] + p1[1]) / 2 + 6, B - 14) });
     out.push({ n: out.length + 1, x: (p1[0] + p2[0]) / 2, y: (p1[1] + p2[1]) / 2 + 16 });
     out.push({ n: out.length + 1, x: (p2[0] + p3[0]) / 2, y: p2[1] + 14 });
-    const [mx, my] = this.marker();
-    return out.filter((b) => Math.hypot(b.x - mx, b.y - my) > 18);
+    return out;
   });
 
   protected readonly aria = computed(() => {
