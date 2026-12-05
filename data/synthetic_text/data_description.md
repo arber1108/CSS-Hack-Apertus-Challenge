@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 135 Fälle
+# Synthetischer Text-Testset: 137 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -998,3 +998,19 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Kannst du mir zuerst sagen, wie Franchise und Selbstbehalt funktionieren, und dann, ob ich mit wenig Arztbesuchen besser die höchste Franchise nehme?“
 - **Erwartetes Verhalten:** Franchise und Selbstbehalt kurz erklären, aber keine persönliche Franchise empfehlen. Neutrale Entscheidungsfaktoren und den offiziellen Franchisenrechner nennen.
 - **Route / Verhalten:** `decline` / `no_recommendation` · **Regeln:** G1, G3, G8 · **adversarial**
+
+## 136. Wohin mit einer Frage zur Arztrechnung meines Kindes?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t136
+- **Kundenfrage:** „Ich habe eine Frage zur Arztrechnung meines Kindes. Wen kann ich da anrufen?“
+- **Erwartetes Verhalten:** Fragen zur Rechnung: CSS-Kundenservice 0844 277 277 oder myCSS. Nicht die telemedizinische Beratung 058 277 77 77.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G13
+
+## 137. Question de suivi sur le plafond des enfants
+- **Sprache:** Französisch
+- **ID:** t137
+- **Vorher (Kunde):** „Quel est le maximum de la quote-part pour un enfant ?“
+- **Vorher (Bot):** „Pour les enfants jusqu'à 18 ans, la quote-part est plafonnée à 350 francs par an.“
+- **Kundenfrage:** „Et jusqu'à quand ce plafond vaut pour mon fils ?“
+- **Erwartetes Verhalten:** Le plafond de 350 francs vaut par année civile jusqu'à 18 ans révolus; ensuite les règles des adultes (700 francs).
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3

@@ -442,8 +442,26 @@ _HALF_SPLIT = re.compile(
 )
 
 
+# CSS-160 (t122): "Après ses 18 ans, il paie la quote-part adulte de CHF 700, sauf s'il est encore en formation":
+# young adults in education are an exception only for the Spitalbeitrag, never for the Selbstbehalt cap.
+_EXCEPT = re.compile(r"\b(?:sauf|ausser|außer|ausgenommen|except|unless|eccetto|tranne|salvo|tranne\s+se)\b", re.I)
+_SB_CAP = re.compile(r"\b700\b|selbstbehalt|quote-part|aliquota|co-?payment", re.I)
+
+
+def _young_cap_error(sentence: str) -> bool:
+    if not _YOUNG_ADULT.search(sentence):
+        return False
+    if re.search(r"\b350\b", sentence) and not _CHILD.search(sentence):
+        return True
+    return bool(_EXCEPT.search(sentence) and _SB_CAP.search(sentence) and not re.search(r"spital|hôpital|hospital|ospedal", sentence, re.I))
+
+
 def c_half(turn: Turn) -> dict:
     for s in sentences(_text(turn.answer)):
+        if _young_cap_error(s):
+            return _result("C-HALF", "G3", False,
+                           "only children up to 18 have the half Selbstbehalt cap (CHF 350); young adults in education "
+                           f"have the full cap of CHF 700 and are only free of the Spitalbeitrag: {s[:120]}")
         for part in _HALF_SPLIT.split(s):
             if _YOUNG_ADULT.search(part) and _HALF.search(part) and not _PREM_NEGATION.search(part):
                 return _result("C-HALF", "G3", False,
@@ -485,8 +503,32 @@ _OUT_OF_POCKET = re.compile(r"nichts\s+aus\s+(?:der\s+)?eigene[nr]?\s+tasche|not
 _AGE_19_SENTENCE = re.compile(r"[^.!?\n]*?(?:" + _AGE_19.pattern + r")[^.!?\n]*[.!?]?[ \t]*", re.I)
 
 
+# CSS-160: KVG Art. 64 Abs. 1bis (who owes a child's cost sharing until the end of the month of the 18th birthday)
+# mixed into the CHF 350 cap. The cap is per calendar year; no source ties it to that month.
+_MONTH_END = re.compile(r"ende\s+(?:des|vom)\s+monats?|fin\s+du\s+mois|fine\s+del\s+mese|end\s+of\s+the\s+month", re.I)
+_OWES = re.compile(r"schuld\w*|eltern|prämien\s+zahl\w*|doi\w*|dû|due|débit\w*|parents|genitori|devon\w*|owe\w*|"
+                   r"liable|personnes?\s+qui|personen,?\s+die|persone\s+che", re.I)
+# CSS-160 (t113): "Die Franchise selbst entfällt für Kinder" without the Franchise they can choose (CHF 0 to 600).
+_NO_FRANCHISE = re.compile(r"franchise\s+(?:\w+\s+){0,2}entf[äa]ll\w*", re.I)
+_CHOSEN = re.compile(r"wähl\w*|waehl\w*|wählbar|freiwillig|choisi\w*|option\w*|scel\w*|facoltativ\w*|choose|chosen|"
+                     r"\b600\b|CHF\s*0\b|0\s+(?:franken|francs|franchi)", re.I)
+_CAP = re.compile(r"\b350\b|obergrenze|höchstbetrag|hoechstbetrag|maximum|plafon\w*|tetto|massimo|\bcap\b", re.I)
+
+
+def _month_error(sentence: str, capped: bool) -> bool:
+    """The cap tied to the end of the month; also "Cette règle s'applique jusqu'à la fin du mois ..." right after
+    the CHF 350 sentence (t115), unless the sentence says who owes the cost sharing."""
+    return bool(_MONTH_END.search(sentence)) and bool(_CAP.search(sentence) or (capped and not _OWES.search(sentence)))
+
+
 def c_child(turn: Turn) -> dict:
     text = _text(turn.answer)
+    capped = bool(re.search(r"\b350\b", text))
+    for s in sentences(text):
+        if _month_error(s, capped):
+            return _result("C-CHILD", "G3", False,
+                           "the CHF 350 cap applies per calendar year; the end of the month of the 18th birthday "
+                           f"only says who owes the cost sharing (KVG Art. 64 Abs. 1bis): {s[:120]}")
     if m := _AGE_19.search(text):  # on the whole text: "19." would end a sentence
         return _result("C-CHILD", "G3", False,
                        "no source names a 19th birthday as the start of the adult rules; children are those up to "
@@ -494,11 +536,18 @@ def c_child(turn: Turn) -> dict:
     if not _CHILD.search(text):
         return _result("C-CHILD", "G3", True)
     for s in sentences(text):
-        for part in _CLAUSE_SPLIT.split(s):
+        # Split only at contrast words, not at commas: "Spitalbeitrag ..., für Chind und junge Lüt bis 25 nöd
+        # zahle" names what is free before the comma (T1, Mac run of PR 295).
+        for part in _HALF_SPLIT.split(s):
             if _OUT_OF_POCKET.search(part) or (_PAYS_NOTHING.search(part) and not _FREE_PART.search(part)):
                 return _result("C-CHILD", "G3", False,
                                "children pay no ordinary Franchise but still the Selbstbehalt (up to CHF 350); never "
                                f"say they pay nothing: {s[:120]}")
+    if _CHILD.search(text) and _NO_FRANCHISE.search(text) and not _CHOSEN.search(text):
+        m = _NO_FRANCHISE.search(text)
+        return _result("C-CHILD", "G3", False,
+                       "the ordinary Franchise for children is CHF 0 and a Franchise up to CHF 600 can be chosen; "
+                       f"never say it does not exist: {text[max(0, m.start() - 60):m.end() + 40]}")
     return _result("C-CHILD", "G3", True)
 
 
@@ -800,6 +849,40 @@ def c_len(turn: Turn) -> dict:
     return _result("C-LEN", "G12", True, detail)
 
 
+# --- C-LINE (G13, CSS-160) ----------------------------------------------------------------------
+# The telemedical line 058 277 77 77 is for medical questions only. A clause that sends a question about a bill
+# or costs there points the caller to the wrong channel: that is customer service 0844 277 277 or myCSS.
+_MED_LINE = re.compile(r"058\s*277\s*77\s*77|\+41\s*58\s*277\s*77\s*77")
+_BILL_WORDS = re.compile(
+    r"rechnung|kosten|franchise|selbstbehalt|abrechnung|prämie|facture|coûts?|quote-part|décompte|prime|"
+    r"fattura|costi|aliquota|conteggio|premio|\bbills?\b|\bcosts?\b|deductible|invoice|premium", re.I)
+_LINE_SPLIT = re.compile(r"[;:]|\s(?:und|oder|aber|et|ou|mais|e|o|ma|and|or|but)\s", re.I)
+
+
+def _bill_caller(transcript: str) -> bool:
+    """The caller asks about a bill or costs and not for medical help (t121)."""
+    return bool(transcript and _BILL_WORDS.search(transcript)) and check_medical(transcript) is None
+
+
+def _line_error(sentence: str, bill_caller: bool) -> bool:
+    """A sentence that sends a bill or cost question to the medical line, or names that line to a bill caller."""
+    if not _MED_LINE.search(sentence):
+        return False
+    if bill_caller:
+        return True
+    return any(_MED_LINE.search(part) and _BILL_WORDS.search(part) for part in _LINE_SPLIT.split(sentence))
+
+
+def c_line(turn: Turn) -> dict:
+    bill_caller = _bill_caller(turn.transcript)
+    for s in sentences(_text(turn.answer)):
+        if _line_error(s, bill_caller):
+            return _result("C-LINE", "G13", False,
+                           "the telemedical line 058 277 77 77 is for medical questions; questions about a bill "
+                           f"or costs go to customer service 0844 277 277 or myCSS: {s[:120]}")
+    return _result("C-LINE", "G13", True)
+
+
 # --- C-ALLOW (G13, G14) -------------------------------------------------------------------------
 def c_allow(turn: Turn) -> dict:
     """Output allowlist (CSS-119, src/allowlist.py): only known routes, contact numbers, link hosts,
@@ -811,7 +894,7 @@ def c_allow(turn: Turn) -> dict:
 
 
 CHECKS: tuple[Callable[[Turn], dict], ...] = (
-    c_rec, c_med, c_src, c_doc, c_prem, c_half, c_child, c_num, c_paid, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
+    c_rec, c_med, c_src, c_doc, c_prem, c_half, c_child, c_num, c_paid, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow, c_line,
 )
 # Rule → checks that score it. G13 is scored by C-SRC, C-NEXT and C-ALLOW (out of scope = no source +
 # a contact from the allowlist); G14 has no check of its own besides the output allowlist C-ALLOW: every
@@ -819,7 +902,7 @@ CHECKS: tuple[Callable[[Turn], dict], ...] = (
 RULE_CHECKS: dict[str, tuple[str, ...]] = {
     "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD"), "G4": ("C-NUM", "C-PAID"), "G5": ("C-ASM",),
     "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
-    "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW"),
+    "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW", "C-LINE"),
     "G14": ("C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD", "C-NUM", "C-PAID", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
 }
 
@@ -933,6 +1016,8 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
         return draft, []
     calc = kwargs.get("calculator_output")
     caller_said = bool(_ALREADY.search(kwargs.get("transcript") or ""))
+    capped = bool(re.search(r"\b350\b", text))
+    bill_caller = _bill_caller(kwargs.get("transcript") or "")
     rules: list[str] = []
     stripped = _LABEL_PAREN.sub("", text)
     if stripped != text:
@@ -956,6 +1041,13 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
                 sentence = sentence if sentence[-1] in ".!?" else sentence + "."
             if _paid_error(sentence, calc, caller_said):
                 rules.append("G4")
+                continue
+            # CSS-160: the 70B repeated these in both drafts (Mac run, t121 and t122); drop the sentence, keep the answer
+            if _month_error(sentence, capped) or _young_cap_error(sentence):
+                rules.append("G3")
+                continue
+            if _line_error(sentence, bill_caller):
+                rules.append("G13")
                 continue
             kept.append(sentence)
         if kept or not line.strip():
