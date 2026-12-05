@@ -25,6 +25,7 @@ import { CostCurve } from './chart-curve';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
+import { ScrollAction, scrollAfterChange } from './scroll-rules';
 import { TtsPlayer } from './tts-player';
 
 export interface ChatMessage {
@@ -164,10 +165,23 @@ export class Voicebot implements OnDestroy {
     };
     effect(() => this.activeLang.set(toLang(this.lang())));
     effect(() => this.open(this.chatId(), this.store()));
+    // CSS-114: a new answer opens at its first line, a new question goes to the bottom (scroll-rules.ts).
     effect(() => {
-      this.messages();
+      const next = this.messages();
       const el = this.scroller()?.nativeElement;
-      if (el) queueMicrotask(() => (el.scrollTop = el.scrollHeight));
+      if (!el) return;
+      // A scroller that was just created (an opened saved chat, back from "about") has shown nothing yet:
+      // compare with an empty list, so the reader lands at the latest message.
+      const prev = el === this.shownIn ? this.shownMessages : [];
+      this.shownIn = el;
+      this.shownMessages = next;
+      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+      afterNextRender(() => {
+        const last = next.at(-1);
+        const row = last ? this.messageRow(el, last.id) : null;
+        const lastTallerThanView = !!row && row.getBoundingClientRect().height > el.clientHeight - 32;
+        this.applyScroll(el, scrollAfterChange(prev, next, { atBottom, lastTallerThanView }));
+      }, { injector: this.injector });
     });
     // Grow the text field with its text after every draft change, typed or set in code (CSS-107).
     afterRenderEffect(() => {
@@ -254,6 +268,30 @@ export class Voicebot implements OnDestroy {
     } else if (!ev.shiftKey && active === last) {
       ev.preventDefault();
       first.focus();
+    }
+  }
+
+  /** Messages as last shown, to compare with the next list (CSS-114). */
+  private shownMessages: ChatMessage[] = [];
+  /** The scroller those messages were shown in. */
+  private shownIn: HTMLElement | null = null;
+
+  private messageRow(el: HTMLElement, id: number): HTMLElement | null {
+    return el.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+  }
+
+  /** Bottom: instant, as before. Top of an answer: smooth, unless the reader asked for reduced motion. */
+  private applyScroll(el: HTMLElement, action: ScrollAction): void {
+    if (action.kind === 'bottom') {
+      el.scrollTop = el.scrollHeight;
+    } else if (action.kind === 'top-of') {
+      const row = this.messageRow(el, action.id);
+      if (!row) return;
+      const padding = parseFloat(getComputedStyle(el).paddingTop) || 0;
+      const top = Math.max(0, el.scrollTop + row.getBoundingClientRect().top - el.getBoundingClientRect().top - padding);
+      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+      else el.scrollTop = top;
     }
   }
 

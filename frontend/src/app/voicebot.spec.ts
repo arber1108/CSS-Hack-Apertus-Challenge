@@ -412,6 +412,39 @@ describe('Voicebot', () => {
     expect(note?.textContent).toContain('Vereinfachtes Beispiel.');
   });
 
+  it('scrolls to the start of a new long answer, not to its end (CSS-114)', async () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    // jsdom has no layout: the scroller starts at 100, the new answer row is 900 px tall and starts at 600.
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'log') return { top: 100, height: 400, bottom: 500, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON() {} } as DOMRect;
+      if (this.classList.contains('row') && this.classList.contains('bot')) return { top: 600, height: 900, bottom: 1500, left: 0, right: 0, width: 0, x: 0, y: 600, toJSON() {} } as DOMRect;
+      return rect.call(this);
+    });
+    try {
+      const { fixture, backend, root } = await setup();
+      const scroller = root().querySelector<HTMLElement>('.scroller[role=log]')!;
+      const scrollTo = vi.fn();
+      Object.defineProperty(scroller, 'scrollTo', { value: scrollTo });
+      backend.reply = { text: 'Eine lange Antwort.\n'.repeat(40), route: 'explain' };
+      const send = backend.send.bind(backend);
+      backend.send = async (input, ctx) => {
+        await new Promise((r) => setTimeout(r, 20)); // the loading bubble is shown first, as with a real backend
+        return send(input, ctx);
+      };
+      await askSuggestion(fixture, root);
+      expect(scrollTo).not.toHaveBeenCalled(); // question + loading bubble: to the bottom (scrollTop)
+      await new Promise((r) => setTimeout(r, 40));
+      await fixture.whenStable();
+      expect(root().querySelectorAll('.row.bot[data-message-id]').length).toBe(1);
+      expect(scrollTo).toHaveBeenCalled();
+      const top = scrollTo.mock.calls.at(-1)![0].top as number;
+      expect(top).toBeGreaterThan(400); // 600 - 100 minus the padding: the start of the answer, not the end
+      expect(top).toBeLessThanOrEqual(500);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('shows summary and contact rows on a handover, no live transfer (Figma screen 7)', async () => {
     const { fixture, backend, root } = await setup();
     backend.reply = {
@@ -910,6 +943,27 @@ describe('Voicebot saved chats (CSS-66)', () => {
     expect(chats.map((c) => c.id)).toEqual(['old']);
     expect(chats[0].createdAt).toBe(5);
     expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('opens a saved chat at its latest message, not at the greeting (CSS-114)', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save(saved);
+    // jsdom has no layout: the log is 1200 px high; record what the widget writes to its scrollTop.
+    const writes: number[] = [];
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      return this.getAttribute('role') === 'log' ? 1200 : 0;
+    });
+    const top = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, v: number) {
+      if (this.getAttribute('role') === 'log') writes.push(v);
+    });
+    try {
+      const { fixture } = await setup('de', true, { chatId: 'old' }, store);
+      await fixture.whenStable();
+      expect(writes).toContain(1200);
+    } finally {
+      height.mockRestore();
+      top.mockRestore();
+    }
   });
 
   it('opens an old saved chat with an audio file message without errors (CSS-113)', async () => {
