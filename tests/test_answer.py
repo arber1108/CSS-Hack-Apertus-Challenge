@@ -1247,3 +1247,11 @@ def test_c_num_fails_when_the_capped_copay_is_called_ten_percent():
     right = c_num("10 % Selbstbehalt wären CHF 40.00, aber das Jahresmaximum von CHF 700.00 begrenzt ihn auf "
                   "CHF 20.00. Die Krankenkasse übernimmt CHF 380.00.")
     assert right["passed"], right["detail"]
+
+
+# CSS-170 (A36): the premium answer ended with "Wählen Sie die Franchise daher nach ..." and C-REC handed over.
+def test_premium_brief_forbids_closing_choice_advice():
+    from src.answer import _topic_briefs
+    briefs = " ".join(_topic_briefs("Stimmt es, dass Franchise und Selbstbehalt beide meine Prämie reduzieren?", "de"))
+    assert "only the Franchise changes the premium" in briefs
+    assert "Do not end with advice on how or by what to choose the Franchise" in briefs

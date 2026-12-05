@@ -477,7 +477,12 @@ _PREMIUM_BRIEF = (
     "The caller asks about the premium. Rule of {source}: only the Franchise changes the premium (a higher "
     "Franchise, a lower premium, but more own costs when ill). The Selbstbehalt (10 %, capped per year) and the "
     "Spitalbeitrag are fixed by law and do not change the premium. Never write that both, or cost sharing as a "
-    "whole, lower the premium. Do not recommend a Franchise. Cite {source}."
+    "whole, lower the premium. Do not recommend a Franchise. Cite {source}. "
+    # CSS-170 (A36): both drafts ended with "Wählen Sie die Franchise daher nach Ihrer finanziellen Situation";
+    # C-REC fails that, so the answer handed over in 4 of 5 runs.
+    "Do not end with advice on how or by what to choose the Franchise: no 'Wählen Sie ... daher nach ...', "
+    "'Choisissez ...', 'Scelga ...', 'Choose ...'. If you name what the choice depends on, say it neutrally "
+    "('Die Wahl hängt von ... ab') without telling the caller what to do."
 )
 # The real case (CSS-134): "Was ist der Unterschied zwischen Franchise und Selbstbehalt?" named no premium; the 70B
 # added the premium as an unasked side topic, with the wrong fact. So a cost sharing question without a premium word
