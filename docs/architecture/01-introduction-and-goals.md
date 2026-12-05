@@ -25,6 +25,7 @@
 | R10 | *Extra:* reads the answer aloud (Standard German, French, Italian, English; no dialect voice) | Challenge "voicebot", CSS clarification 4 Dec (text is enough) | done: E4, CSS-70 · round trip on all 10 cases (§10) |
 | R11 | *Extra:* English in, English out (text, fixed replies, labels, voice), citing the German sources | CSS: multilingual bot (CSS-77, 5 Dec) | done: AD17 · text set t074, t081–t086 |
 | R9 | *Bonus:* answers in the caller's own dialect (Valais German in, Valais German out; not Bernese, not standard German) | CSS clarification, 4 Dec 2026 ("Max Pro") | planned: E1 · dialect cases 1, 2, 5–10 |
+| R10 | Explain and independently recalculate one of the two synthetic ambulatory sample statements from a PDF | CSS-57, synthetic `data/` PDFs | implemented as demo only; real bills and scans remain outside scope |
 
 Status column: M = must-have, E = extra, as defined in [scope.md](../scope.md); case numbers refer to
 [data_description.md](../../data/data_description.md). Scope for the hackathon (must-haves M1 to M8, extras, out of scope) and the mapping to the

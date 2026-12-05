@@ -19,6 +19,8 @@ and hands over to a human when it cannot answer reliably.
 3. **No medical advice.** Refer to the 24/7 medical advice line.
 4. **No personal data** accepted or stored (insurance number, bill details). The server stores no
    conversation; logs keep only route, check results and latency (CSS-30, arc42 AD10).
+   CSS-57 permits only the two wholly synthetic challenge PDFs for the demo;
+   real bills, photos and other PDFs remain forbidden.
 5. **All arithmetic in the Python calculator**, never in the LLM.
 6. **Every factual statement needs a source** from `src/knowledge/`. No source: say so and hand over.
 7. **The repo is public:** no keys, no internal CSS information, no real customer data.

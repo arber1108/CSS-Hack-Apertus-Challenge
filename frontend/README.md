@@ -5,6 +5,9 @@ CSS can drop it into the myCSS Angular / Ionic app, or any other page, with one 
 Look: design standards in `docs/design-standards.md` (CSS-72, arc42 AD15); screens from the Figma board (CSS-12). Decision: arc42 AD5.
 
 The bot answers with Apertus via `POST /api/answer` (voice goes through `POST /api/stt` first).
+The separate PDF button is for the two synthetic challenge samples and calls
+`POST /api/bill/answer`; see [CSS-57](../docs/file-upload.md). The question field can be left
+empty to ask for an explanation and a recalculation together. Do not select a real bill.
 Answer cards follow the Figma mockup: calculator table (screen 5), factors with priminfo / CSS buttons
 (screen 6), handover summary with contact rows (screen 7, no live transfer), "not sure" card with
 quick replies (screen 8), medical line + 144 on a medical referral, sources behind a "Quellen (n)" button next to "Anhören" that opens a pop-up with the numbered list (CSS-78).

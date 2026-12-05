@@ -92,11 +92,12 @@ Screen padding 16, gap between chat rows 12, padding inside cards 16.
 | Quick reply | Pill, 44 px, 1.5 px primary outline, Body Strong | default, hover/selected (primary-tint), disabled |
 | Source chip | 32 px high, border, accent text with external-link icon, 44 px tap area | link, plain (no URL, muted) |
 | Language switch | Segmented pill, 36 × 32 segments | active segment filled primary |
-| Input / composer | White bar. Text field: pill, 48 px, border-strong; then audio-file button; then mic (field empty) or send (text typed) | empty, focus (focus colour, 2 px), filled, disabled |
+| Input / composer | White bar. Text field: pill, 48 px, border-strong; then 44 px audio-file and PDF buttons; then mic (field empty without a selected PDF) or send (text typed or PDF selected). The PDF button uses the document outline. | empty, focus (focus colour, 2 px), filled, PDF selected, disabled |
 | Bubble | Radius 16, one 4 px corner towards the speaker. User: primary, right. Bot: white with border, left, 32 px avatar on primary-tint | user, bot, pending (dots + step text), error (error-tint, error border and text), live transcript |
 | Card | White, radius 16, border, padding 16, card shadow, Caption Strong label | calculation (result row on primary-tint, tabular numbers), factors (numbered), summary (primary-tint, primary border), not sure (warning-tint, warning border, icon) |
 | Split bar card (CSS-83) | Card under the calculation card when the answer has `chart.type = split`. Caption Strong label "So teilt sich die Rechnung auf · CHF n"; a 28 px stacked bar (radius 8, 2 px gaps): Franchise `primary`, Selbstbehalt `accent`, insurance `primary-tint` with a `border-strong` outline. Amounts (Number/12, 700) inside a segment only when it is at least 20 % wide; a legend row per part (12 px swatch, name, CHF amount) plus "Sie zahlen selbst" in bold under a divider, so colour is never the only cue. Bar is `aria-hidden`, the legend carries the text. Amounts only from the chart JSON, never computed in the widget | one to three segments (parts of CHF 0 have no segment but keep their legend row) |
-| List row | White, radius 12, border, min 56 px, title + optional sub-line, chevron | default, hover, pressed. Used for suggestions and handover options |
+| List row | White, radius 12, border, min 56 px, title + optional sub-line, chevron | default, hover, pressed. Used for suggestions, handover options, later the chat list (CSS-66) |
+| Attachment card | White, radius 12, border, padding 8, gap 8. A 44 px primary-tint icon tile holds a 20 px outline document or audio icon. Filename: Body Strong/15, single line with ellipsis; full name stays in the DOM. Type and size: Caption/12. The remove control has a 44 px tap area and a visible focus ring. | PDF selected above the composer (remove enabled), PDF sent and audio sent inside the user bubble (no remove). The sent card precedes the separate question or transcription. |
 | Chat row (CSS-66) | A list row for one past chat: white, radius 12, border, min 64 px. Title Body Strong/15 on at most 2 lines, sub-line Caption/12 muted (date, or date · snippet on one line with the search word in Caption Strong). Trailing: chevron (opens the chat) or a 44 px delete button in error red | Trailing = Chevron, Trailing = Delete; hover (background), pressed (surface-alt) |
 | Search field (CSS-66) | Pill, 48 px, border-strong, 20 px search icon, Body/15, placeholder muted; a clear button (×) when filled | empty, focus / filled (focus colour, 2 px) |
 | Small button (CSS-78) | Pill, 32 px visual with an invisible 44 px tap area, 1 px border, Caption Strong/12, 16 px icon, primary text. Sits in one row under a bot answer: "Anhören" and "Quellen (n)" | default, pressed (primary border), active: Listen = playing (primary fill, "Stopp"), Sources = pop-up open (primary-tint) |
@@ -110,6 +111,9 @@ Screen padding 16, gap between chat rows 12, padding inside cards 16.
 One own outline set: 24 px grid, stroke 1.75, round caps and joins, no fill, inline SVG with
 `stroke="currentColor"`. 24 px in the header, 20 px in buttons and rows. Decorative icons get
 `aria-hidden="true"`, icon-only buttons get an `aria-label`. No icon font, no icon CDN.
+The PDF attachment uses the document outline with a folded corner and two short content lines;
+the audio attachment uses the existing mic outline. Use the same document icon before and after
+sending. Do not use a text glyph or a PDF-page preview as the icon.
 
 ## Accessibility rules
 

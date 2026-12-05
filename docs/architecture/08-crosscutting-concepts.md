@@ -74,8 +74,10 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
 - Logs: one line per turn with route, router label and confidence, triggered rules, check
   results, cited source IDs and latency (`turn_log()` in `src/api/main.py`, tested in
   `tests/test_api.py`). No transcript, no answer text; errors log only their type.
-- The summary to take along is not saved on the server; in the browser it is part of a saved chat
-  (AD16). No uploads for now (CSS-38).
+- The summary to take along is shown on screen and may be saved in a browser chat after consent
+  (AD16); it is never saved on the server. CSS-57 demonstrates the two synthetic challenge PDFs.
+  The server checks their synthetic header and layout, parses them in memory and logs no file
+  content. Real bills, photos, scans and other uploads remain prohibited (AD18).
 - Everything sent leaves the machine only to Apertus on the Keera Gateway (Switzerland).
 
 ## 8.5 Multilingualism and dialect
@@ -103,6 +105,9 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
 | ElevenLabs text to speech | **TODO** model/version | development only: synthetic test audio (`data/synthetic_audio/`, CSS-46); never at runtime (AD2) | proprietary | ElevenLabs cloud, invented text only |
 | Claude (Anthropic), via Claude Code | **TODO** exact model versions per team member | development only: coding assistant for code, docs and tests; never at runtime | proprietary | Anthropic cloud, public repo content only |
 | **TODO** other development assistants used by team members | | development only | | |
+
+`pypdf` in CSS-57 is a deterministic text extraction library, not a model. No OCR
+model is used in this version because the two allowed PDFs contain selectable text.
 
 ## 8.7 Configuration
 

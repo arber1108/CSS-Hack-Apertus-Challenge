@@ -180,18 +180,30 @@
       @if (m.from === 'user') {
         <div class="row user">
           <div class="bubble">
-            @if (m.via === 'voice' || m.via === 'file') {
+            @if (m.attachment; as attachment) {
+              <div class="attachment-card sent-attachment">
+                <span class="attachment-icon" aria-hidden="true">
+                  @if (attachment.kind === 'pdf') {
+                    <svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" /><path d="M14 3v5h5M8.5 12.5h7m-7 4h5" /></svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
+                  }
+                </span>
+                <span class="attachment-details"><strong [title]="attachment.name">{{ attachment.name }}</strong><small>{{ attachment.kind === 'pdf' ? 'PDF' : t().audioFile }} · {{ formatBytes(attachment.size) }}</small></span>
+              </div>
+            }
+            @if (m.via === 'voice' || m.via === 'file' || m.via === 'bill') {
               <span class="via">
                 @if (m.via === 'voice') {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
                   {{ t().voiceMessage }}
                 } @else {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
-                  {{ t().audioFile }}
+                  {{ m.via === 'bill' ? t().samplePdf : t().audioFile }}
                 }
               </span>
             }
-            {{ m.text }}
+            <span class="user-question">{{ m.text }}</span>
           </div>
         </div>
       } @else {
@@ -409,6 +421,13 @@
         </button>
         <p class="hint">{{ t().tapToSpeak }}</p>
       }
+      @if (selectedBill(); as bill) {
+        <div class="attachment-card selected-pdf" role="status">
+          <span class="attachment-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" /><path d="M14 3v5h5M8.5 12.5h7m-7 4h5" /></svg></span>
+          <span class="attachment-details"><strong [title]="bill.name">{{ bill.name }}</strong><small>PDF · {{ formatBytes(bill.size) }}</small></span>
+          <button type="button" (click)="selectedBill.set(null)" [attr.aria-label]="t().removePdf" [title]="t().removePdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg></button>
+        </div>
+      }
       <form class="input-row" (submit)="$event.preventDefault(); submitText()">
         <input #textInput type="text" [value]="draft()" (input)="draft.set(textInput.value)"
                [placeholder]="t().placeholder" [attr.aria-label]="t().placeholder" [disabled]="mode() !== 'idle'"
@@ -417,18 +436,23 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
           <input type="file" accept="audio/*" (change)="onFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
         </label>
-        @if (canRecord && messages().length && !draft().trim()) {
+        <label class="icon-btn pdf-btn" [attr.aria-label]="t().samplePdf" [title]="t().samplePdf" [class.disabled]="mode() !== 'idle'">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" /><path d="M14 3v5h5M8.5 12.5h7m-7 4h5" /></svg>
+          <input type="file" accept="application/pdf,.pdf" (change)="onBillFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
+        </label>
+        @if (canRecord && messages().length && !draft().trim() && !selectedBill()) {
           <button type="button" class="mic small" (click)="startRecording()" [disabled]="mode() !== 'idle'"
                   [attr.aria-label]="t().mic" [title]="t().mic">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
           </button>
         } @else {
           <button type="submit" class="icon-btn send" [attr.aria-label]="t().send" [title]="t().send"
-                  [disabled]="!draft().trim() || mode() !== 'idle'">
+                  [disabled]="(!draft().trim() && !selectedBill()) || mode() !== 'idle'">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" /></svg>
           </button>
         }
       </form>
+      <p class="pdf-hint">{{ t().sampleOnly }}</p>
       <p class="disclaimer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
         {{ t().disclaimer }}

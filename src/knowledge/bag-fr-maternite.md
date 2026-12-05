@@ -41,7 +41,7 @@ Art. 13 à 16*b* OPAS
 
 ## Prestations spécifiques en cas de maternité
 
-- En cas de maternité, les prestations spécifiques suivantes sont prises en charge par l’assurance obligatoire des soins (AOS) : 
+- En cas de maternité, les prestations spécifiques suivantes sont prises en charge par l’assurance obligatoire des soins (AOS) :
   - les examens de contrôle effectués par un médecin ou une sage-femme, pendant et après la grossesse,
   - certaines analyses, moyens et appareils diagnostiques ou thérapeutiques et certains médicaments, prescrits et ou administrés par un médecin ou une sage-femme,
   - une contribution aux frais de cours de préparation à l’accouchement,
@@ -54,7 +54,7 @@ Art. 13 à 16*b* OPAS
 - Oui, ce test est pris en charge pour l’analyse prénatale du risque de trisomie 21, 18 et 13 en mesurant la clarté nucale par échographie (entre la 12<sup>ème</sup> et la 14<sup>ème</sup> semaine), par dosage de certains facteurs dans le sang maternel et sur la base d’autres facteurs liés au fœtus et à la mère (p. ex. l’âge de la mère).
 - L’AOS rembourse ce test en vue de détecter une trisomie 21, 18 ou 13 à partir de la 12<sup>ème</sup> semaine de grossesse, lorsqu’il y a un risque élevé de trisomie 21, 18 ou 13.
 Le risque est considéré comme élevé lorsque celui-ci est de 1:1000 ou plus. Un résultat positif du DPNI doit être confirmé par une amniocentèse (cf. question suivante).
-- L’amniocentèse, le prélèvement des villosités choriales (biopsie du placenta) ou une cordocentèse (ponction du cordon ombilical) sont pris en charge : 
+- L’amniocentèse, le prélèvement des villosités choriales (biopsie du placenta) ou une cordocentèse (ponction du cordon ombilical) sont pris en charge :
   - pour confirmer un résultat positif chez les femmes enceintes dont le test de diagnostic prénatal non invasif (DPNI) laisse fortement supposer que le fœtus est atteint d’une trisomie 21, 18 ou 13 ou dont le test du premier semestre indique qu’elles présentent un risque de 1:380 ou plus que le fœtus soit atteint d’une telle maladie;
   - pour les femmes enceintes chez lesquelles le résultat de l’échographie, l’anamnèse familiale ou toute autre raison laisse supposer un risque de 1:380 ou plus que le fœtus soit atteint d’une maladie due à des facteurs exclusivement génétiques;
   - en cas de mise en danger du fœtus par une complication, une maladie de la femme enceinte, une maladie qui n’est pas due à des facteurs génétiques ou par des troubles du développement du fœtus.
@@ -79,7 +79,7 @@ La prescription de la sage-femme doit être remise à l’assureur par la person
 - Une sage-femme peut administrer les médicaments que son canton l’autorise à utiliser dans le cadre de son activité professionnelle. Ces médicaments figurent sur la liste établie du canton dans lequel elle exerce. Les autres médicaments nécessitent une prescription médicale et relèvent de la responsabilité du médecin. Les règles applicables en la matière sont régies par la règlementation fédérale sur les produits thérapeutiques (LPTh ; RS 812.21). Les questions relatives à la prise en charge par l’AOS sont régies par la loi fédérale sur l’assurance-maladie (LAMal ; RS 832.10) (cf. voir question 2.6). Partant, des médicaments pourraient être administrés par une sage-femme sous propre responsabilité professionnelle mais ne pas être pris en charge par l’AOS.
 - À partir du 1<sup>er</sup> janvier 2027, l’AOS prend en charge certains médicaments administrés par des sages-femmes sans prescription médicale. Les médicaments concernés sont énumérés dans l’ordonnance sur les prestations de l’assurance des soins (art. 16*b* OPAS), qui fixe également les conditions de leur prise en charge. Les limitations indiquées dans la liste des spécialités (BAG SL) continuent de s’appliquer.
 Les limitations spécifiques à la prise en charge des médicaments prestation sont détaillées dans le commentaire des modifications de l’OPAS du 27 novembre 2026 pour le 1<sup>er</sup>janvier 2027 (lien OPAS).
-- L’AOS prend en charge un suivi post-partum à domicile en général durant 56 jours après l’accouchement en vue de soins et de la surveillance de l’état de santé de la mère et de l’enfant en bonne santé. Les visites à domicile suivantes effectuées par les sages-femmes sont comprises : 
+- L’AOS prend en charge un suivi post-partum à domicile en général durant 56 jours après l’accouchement en vue de soins et de la surveillance de l’état de santé de la mère et de l’enfant en bonne santé. Les visites à domicile suivantes effectuées par les sages-femmes sont comprises :
   - en cas de naissance prématurée, de naissance multiple, de premier enfant ou de césarienne, 16 visites au plus, et au maximum 5 fois une deuxième visite le même jour. Une prescription médicale est requise pour des visites à domicile supplémentaires.
   - dans les autres situations, au maximum 10 visites à domicile et durant les 10 jours après l’accouchement, au maximum 5 fois une deuxième visite le même jour. Une prescription médicale est requise pour des visites à domicile supplémentaires.
   - une prescription médicale est requise pour des visites à domicile après les 56 jours suivant l’accouchement.

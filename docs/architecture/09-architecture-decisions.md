@@ -22,6 +22,7 @@
 | AD15 | UI design standards (CSS-72): one token set (`--vb-*`) in the style of the public css.ch look; font **Nunito Sans** (OFL 1.1) inlined in the widget bundle instead of CSS's Museo Sans, whose licence does not allow bundling | accepted | 2026-12-04 | One consistent look that agents can follow from `docs/design-standards.md`; no CDN or font request at runtime; bundle +41 kB; the look is close to CSS but not identical |
 | AD16 | Saved chats (CSS-66): past chats are kept **in the user's browser only** (`localStorage`, key `css-voicebot:chats:v1`), after consent, at most 20 chats and 30 days, with delete one / delete all; questions flagged as personal data are saved as a placeholder. **Partly supersedes AD10** (chat memory no longer gone when the page closes); the server side of AD10 is unchanged | accepted | 2026-12-04 | Users can reopen and continue a chat; nothing new reaches the server (no cookie, no endpoint, logs unchanged); the chat sits in plain text on the device, so it is readable by anyone using that browser profile until deleted |
 | AD17 | English (CSS-77, Samuel, 5 Dec): a caller who writes or speaks English gets the **whole answer in English** (text, fixed replies, widget labels, voice) instead of the standard German fallback of G11. No new model: Apertus, Whisper large-v3 and Qwen3-TTS all know English. The knowledge base stays DE/FR/IT; English answers cite the German sources. **Supersedes** the English fallback of G11 (4 Dec) | accepted | 2026-12-05 | English callers are served in their language; all keyword checks (medical, recommendation, personal data, out of scope, amounts like `CHF 2,500`) needed English words; English STT accuracy of the Swiss German fine-tune is not measured yet (§11 R9) |
+| AD18 | CSS-57 demonstrates the two synthetic sample PDFs; synthetic header and layout check in the API, in-memory text extraction, calculator reconciliation, numeric-only Apertus context | accepted for demo | 2026-12-04 | Demonstrates upload without changing the prohibition on real personal bills; scans and other layouts require a later privacy and product decision |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -420,3 +421,16 @@
 ---
 
 [← 8. Cross-cutting Concepts](08-crosscutting-concepts.md) · [Overview](README.md) · [10. Quality Requirements →](10-quality-requirements.md)
+
+## AD18 — Synthetic PDF demo only
+
+The user chose to begin with the two challenge PDFs, while keeping photos and
+other bills for later. A general upload endpoint would conflict with G6 and AD10.
+The UI states that only the two samples may be selected, and the API requires
+their synthetic header and layout. The endpoint reads
+bounded JSON into memory rather than using multipart spooling. `pypdf` reads the
+text; the Python calculator reconciles printed totals and the annual balance.
+Apertus remains the router and answer model, but it sees only labelled amounts,
+the question, calculator output and sources. The detailed sample source is replaced
+by a numeric-only source on this path. The code and HTTP contract are in
+[file-upload.md](../file-upload.md). Real bill support requires a separate decision.

@@ -30,7 +30,8 @@ export interface ChatMessage {
   from: 'user' | 'bot';
   text: string;
   /** How the user sent it; shown as a small label on the bubble. */
-  via?: 'voice' | 'file' | 'text';
+  via?: 'voice' | 'file' | 'bill' | 'text';
+  attachment?: { name: string; kind: 'audio' | 'pdf'; size: number };
   pending?: boolean;
   reply?: BotReply;
   /** Thumbs up/down under an answer (CSS-69). Kept in this window only, never sent or stored. */
@@ -79,6 +80,7 @@ export class Voicebot implements OnDestroy {
   protected readonly messages = signal<ChatMessage[]>([]);
   protected readonly mode = signal<Mode>('idle');
   protected readonly draft = signal('');
+  protected readonly selectedBill = signal<File | null>(null);
   protected readonly canRecord = Recorder.supported();
   /**
    * Consent banner (CSS-38): shown every time the widget opens, nothing can be sent before
@@ -289,6 +291,10 @@ export class Voicebot implements OnDestroy {
     this.activeLang.set(lang);
   }
 
+  protected formatBytes(size: number): string {
+    return size < 1_000_000 ? `${Math.max(1, Math.round(size / 1_000))} KB` : `${(size / 1_000_000).toFixed(1)} MB`;
+  }
+
   protected showAbout(): void {
     if (this.mode() === 'listening') return;
     this.view.set('about');
@@ -354,14 +360,31 @@ export class Voicebot implements OnDestroy {
     const file = el.files?.[0];
     el.value = '';
     if (!file || this.mode() !== 'idle' || !this.consented()) return;
-    await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file');
+    await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file', { name: file.name, kind: 'audio', size: file.size });
+  }
+
+  protected onBillFile(event: Event): void {
+    const el = event.target as HTMLInputElement;
+    const file = el.files?.[0];
+    el.value = '';
+    if (!file || this.mode() !== 'idle' || !this.consented()) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.size > 100_000) {
+      const message = file.size > 100_000 ? this.t().sampleTooLarge : this.t().sampleOnly;
+      this.push({ from: 'bot', text: message, reply: { text: message, error: true } });
+      return;
+    }
+    this.selectedBill.set(file);
+    queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
   protected async submitText(text = this.draft()): Promise<void> {
-    const q = text.trim();
+    const bill = this.selectedBill();
+    const q = text.trim() || (bill ? this.t().sampleDefaultQuestion : '');
     if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
-    await this.send({ kind: 'text', text: q }, q, 'text');
+    this.selectedBill.set(null);
+    if (bill) await this.send({ kind: 'bill', pdf: bill, text: q }, q, 'bill', { name: bill.name, kind: 'pdf', size: bill.size });
+    else await this.send({ kind: 'text', text: q }, q, 'text');
   }
 
   /** Option rows under a handover or medical answer (Figma screen 7): contacts only, no live handover. */
@@ -497,6 +520,7 @@ export class Voicebot implements OnDestroy {
   protected reset(): void {
     this.stopAudio();
     this.messages.set([]);
+    this.selectedBill.set(null);
     this.current = null;
   }
 
@@ -528,12 +552,12 @@ export class Voicebot implements OnDestroy {
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
-  async send(input: ChatInput, userText: string, via: ChatMessage['via']): Promise<void> {
+  async send(input: ChatInput, userText: string, via: ChatMessage['via'], attachment?: ChatMessage['attachment']): Promise<void> {
     this.stopAudio();
     this.player.unlock(); // still inside the user's click or key press
     this.mode.set('busy');
     const history = recentHistory(this.messages());
-    const user = this.push({ from: 'user', text: userText, via });
+    const user = this.push({ from: 'user', text: userText, via, attachment });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, via, pending: true });
     this.waited.set(0);
     clearInterval(this.waitTimer);
@@ -555,7 +579,9 @@ export class Voicebot implements OnDestroy {
       list.map((m) => {
         if (m.id === bot.id) return { ...m, text: reply.text, pending: false, reply };
         // Voice turns show what we understood in the user's own bubble, as in the mockup.
-        if (m.id === user.id && reply.transcript) return { ...m, text: reply.transcript };
+        if (m.id === user.id && (via === 'voice' || via === 'file') && reply.transcript) {
+          return { ...m, text: reply.transcript };
+        }
         return m;
       }),
     );
