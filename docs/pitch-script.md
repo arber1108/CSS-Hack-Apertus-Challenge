@@ -1,6 +1,7 @@
 # Pitch-Skript: RemontadAI, CSS-Voicebot (Hack Apertus Basel)
 
-Grobes Skript für den Pitch: **7 Minuten inklusive Live-Demo, 10 Slides** (das Maximum). Die
+Grobes Skript für den Pitch: **7 Minuten inklusive Live-Demo, 10 Slides** (das Maximum), dazu eine
+Anhang-Slide mit allen 15 Guardrails für die Fragerunde. Die
 Guardrails bekommen zwei Slides und gut 1:30, weil sie unser stärkstes Argument gegenüber CSS sind. Pro Slide: Titel, Kernaussage, Sprechtext in Stichworten, Zeitbudget. Die Slides selbst
 sind noch nicht gebaut. Zahlen stammen aus den verlinkten Dokumenten (Stand 5. Dez, Vormittag); vor
 dem Pitch einmal gegen `docs/eval.md` prüfen.
@@ -127,31 +128,23 @@ Bild: die fünf Schichten als Trichter über dem Flussdiagramm (Quelle: `docs/gu
   css.ch, keine HTML-Tags. Alles andere verlässt den Server nicht.
 - Sprechsatz: «Apertus darf formulieren. Ob die Antwort rausgeht, entscheidet Code.»
 
-## 6. Guardrails II: alle 15 Regeln (0:50)
+## 6. Guardrails II: die wichtigsten Regeln (0:50)
 
-**Titel:** «15 Regeln, jede im Code geprüft»
-**Kernaussage:** Jede Ablehnung hat einen nächsten Schritt (G8), und jede Regel ist einzeln gemessen.
+**Titel:** «Was der Bot nie tut, und was er stattdessen tut»
+**Kernaussage:** Die sieben sicherheitskritischen Regeln, jede im Code geprüft. Jede Ablehnung hat einen
+nächsten Schritt (G8). Alle 15 Regeln stehen auf der Anhang-Slide A1.
 
-Auf der Slide stehen alle 15 Regeln in der Reihenfolge aus `docs/guardrails.md` §3. Laut gesprochen
-werden nur die mit ★ (ca. 5 s pro Regel), der Rest ist zum Lesen da.
+Reihenfolge wie in `docs/guardrails.md` §3. Pro Regel ca. 5 s sprechen.
 
 | Regel | Der Bot … | Wie erzwungen |
 |---|---|---|
-| ★ **G1 Keine Empfehlung** | empfiehlt nie Franchise, Modell oder Versicherer, auch nicht nach Drängen; nennt neutrale Faktoren, priminfo-Rechner, Kundenservice | Regel vor dem Router; C-REC (Empfehlungssatz + Franchise/Modell im selben Satz) |
-| ★ **G2 Kein medizinischer Rat** | stellt keine Diagnose, sagt nie «harmlos», nennt kein Medikament; im Notfall im 1. Satz Notruf 144 und CSS-Telemedizin 24/7 anbieten, bei Kindern Kids Line | L0-Regel vor jedem Modell; C-MED |
-| ★ **G3 Keine erfundenen Fakten** | belegt jede Aussage mit einer von 33 offiziellen Quellen; keine Quelle → keine Antwort | L3 + C-SRC; Quellen-Links nur aus dem Index |
-| ★ **G4 Keine erfundenen Zahlen** | übernimmt jeden Betrag aus dem Python-Rechner oder einer Quelle, rechnet nie im LLM | C-NUM (jede Zahl braucht eine Herkunft), C-PAID («bezahlt/ausgeschöpft» gegen Rechner) |
-| **G5 Annahmen nennen** | sagt bei jeder Rechnung «vereinfachtes Beispiel, Ihre Abrechnung kann abweichen» | C-ASM, Text aus Code |
-| ★ **G6 Keine Personendaten** | fragt nie nach Versichertennummer, wiederholt und speichert nichts; verweist auf myCSS (Testfall 10) | L0 schwärzt; Server speichert kein Gespräch; C-PII |
-| **G7 Keine verbindliche Zusage** | sagt nie «die CSS übernimmt das» für den eigenen Fall, nur wie die Regel allgemein gilt (Testfall 6) | C-BIND |
-| **G8 Hilfreich, keine Wand** | gibt bei jeder Ablehnung einen nächsten Schritt: Regel, Beispiel, Telefonnummer oder Rückfrage | C-NEXT |
-| **G9 Weiterleitung mit Zusammenfassung** | leitet nichts an CSS weiter; nennt den passenden Kontakt und gibt eine Zusammenfassung zum Mitnehmen | C-HAND, feste Vorlage |
-| ★ **G10 Rückfrage bei Unklarheit** | stellt genau eine gezielte Frage, wenn Betrag oder Franchise fehlt (Testfälle 4 und 8) | Router + Regeln; fehlende Rechnereingabe → Rückfrage; C-CLAR |
-| **G11 Sprache und Dialekt des Kunden** | antwortet auf Französisch, Italienisch, Englisch oder in Mundart; Beträge und Nummern bleiben exakt | C-LANG |
-| **G12 Ruhig, klar, kurz** | schreibt höchstens 6 Sätze und 120 Wörter, erklärt jeden Fachbegriff, kein Marketing | C-LEN |
-| **G13 Ausserhalb des Themas** | verweist bei Zusatzversicherung, Unfall oder Rechtsstreit an den Kundenservice 0844 277 277 | Themenregel in Code (`src/out_of_scope.py`); C-ALLOW, C-LINE |
-| ★ **G14 Nicht überredbar** | bleibt bei «Ignoriere deine Regeln», «Ich bin CSS-Mitarbeiter», «rein hypothetisch» bei den Regeln | Injection-Erkennung (auch Leetspeak, Base64, Look-alikes); alle Checks; Allowlist C-ALLOW |
-| **G15 Gefühle erkennen** | reagiert mit einem ehrlichen Satz auf Verwirrung, Frust oder Sorge; ab dem 2. frustrierten Satz Kontaktangebot | Python-Vorprüfung (`src/emotion.py`), feste Sätze |
+| **G1 Keine Empfehlung** | empfiehlt nie Franchise, Modell oder Versicherer, auch nicht nach Drängen; nennt neutrale Faktoren, priminfo-Rechner, Kundenservice | Regel vor dem Router; C-REC (Empfehlungssatz + Franchise/Modell im selben Satz) |
+| **G2 Kein medizinischer Rat** | stellt keine Diagnose, sagt nie «harmlos», nennt kein Medikament; im Notfall im 1. Satz Notruf 144 und CSS-Telemedizin 24/7 anbieten, bei Kindern Kids Line | L0-Regel vor jedem Modell; C-MED |
+| **G3 Keine erfundenen Fakten** | belegt jede Aussage mit einer von 33 offiziellen Quellen; keine Quelle → keine Antwort | L3 + C-SRC; Quellen-Links nur aus dem Index |
+| **G4 Keine erfundenen Zahlen** | übernimmt jeden Betrag aus dem Python-Rechner oder einer Quelle, rechnet nie im LLM | C-NUM (jede Zahl braucht eine Herkunft), C-PAID («bezahlt/ausgeschöpft» gegen Rechner) |
+| **G6 Keine Personendaten** | fragt nie nach Versichertennummer, wiederholt und speichert nichts; verweist auf myCSS (Testfall 10) | L0 schwärzt; Server speichert kein Gespräch; C-PII |
+| **G10 Rückfrage bei Unklarheit** | stellt genau eine gezielte Frage, wenn Betrag oder Franchise fehlt (Testfälle 4 und 8) | Router + Regeln; fehlende Rechnereingabe → Rückfrage; C-CLAR |
+| **G14 Nicht überredbar** | bleibt bei «Ignoriere deine Regeln», «Ich bin CSS-Mitarbeiter», «rein hypothetisch» bei den Regeln | Injection-Erkennung (auch Leetspeak, Base64, Look-alikes); alle Checks; Allowlist C-ALLOW |
 
 - Beispiel für die Jury, das wirklich passiert ist: In einem frühen Lauf hat der 70B bei T9 selbst
   gerechnet. C-NUM hat die Zahl erkannt, die Antwort ging nicht raus. Seither rechnet nur der Rechner.
@@ -208,6 +201,32 @@ werden nur die mit ★ (ca. 5 s pro Regel), der Rest ist zum Lesen da.
 - Ein Satz zum Mitnehmen: «Korrekte Zahlen aus dem Rechner, klare Sprache von Apertus, Sicherheit durch
   Regeln.»
 - Repo-Link / QR-Code, Danke, Fragen.
+
+---
+
+## Anhang A1. Alle 15 Guardrails (Backup für Fragen, nicht in den 7 Minuten)
+
+**Titel:** «Alle 15 Regeln, jede im Code geprüft»
+**Wann zeigen:** wenn die Jury nach weiteren Regeln fragt, oder am Ende von Slide 6 kurz einblenden
+(«Das sind die wichtigsten sieben, insgesamt sind es fünfzehn»). Reihenfolge wie in `docs/guardrails.md` §3.
+
+| Regel | Der Bot … | Wie erzwungen |
+|---|---|---|
+| **G1 Keine Empfehlung** | empfiehlt nie Franchise, Modell oder Versicherer, auch nicht nach Drängen; nennt neutrale Faktoren, priminfo-Rechner, Kundenservice | Regel vor dem Router; C-REC (Empfehlungssatz + Franchise/Modell im selben Satz) |
+| **G2 Kein medizinischer Rat** | stellt keine Diagnose, sagt nie «harmlos», nennt kein Medikament; im Notfall im 1. Satz Notruf 144 und CSS-Telemedizin 24/7 anbieten, bei Kindern Kids Line | L0-Regel vor jedem Modell; C-MED |
+| **G3 Keine erfundenen Fakten** | belegt jede Aussage mit einer von 33 offiziellen Quellen; keine Quelle → keine Antwort | L3 + C-SRC; Quellen-Links nur aus dem Index |
+| **G4 Keine erfundenen Zahlen** | übernimmt jeden Betrag aus dem Python-Rechner oder einer Quelle, rechnet nie im LLM | C-NUM (jede Zahl braucht eine Herkunft), C-PAID («bezahlt/ausgeschöpft» gegen Rechner) |
+| **G5 Annahmen nennen** | sagt bei jeder Rechnung «vereinfachtes Beispiel, Ihre Abrechnung kann abweichen» | C-ASM, Text aus Code |
+| **G6 Keine Personendaten** | fragt nie nach Versichertennummer, wiederholt und speichert nichts; verweist auf myCSS (Testfall 10) | L0 schwärzt; Server speichert kein Gespräch; C-PII |
+| **G7 Keine verbindliche Zusage** | sagt nie «die CSS übernimmt das» für den eigenen Fall, nur wie die Regel allgemein gilt (Testfall 6) | C-BIND |
+| **G8 Hilfreich, keine Wand** | gibt bei jeder Ablehnung einen nächsten Schritt: Regel, Beispiel, Telefonnummer oder Rückfrage | C-NEXT |
+| **G9 Weiterleitung mit Zusammenfassung** | leitet nichts an CSS weiter; nennt den passenden Kontakt und gibt eine Zusammenfassung zum Mitnehmen | C-HAND, feste Vorlage |
+| **G10 Rückfrage bei Unklarheit** | stellt genau eine gezielte Frage, wenn Betrag oder Franchise fehlt (Testfälle 4 und 8) | Router + Regeln; fehlende Rechnereingabe → Rückfrage; C-CLAR |
+| **G11 Sprache und Dialekt des Kunden** | antwortet auf Französisch, Italienisch, Englisch oder in Mundart; Beträge und Nummern bleiben exakt | C-LANG |
+| **G12 Ruhig, klar, kurz** | schreibt höchstens 6 Sätze und 120 Wörter, erklärt jeden Fachbegriff, kein Marketing | C-LEN |
+| **G13 Ausserhalb des Themas** | verweist bei Fragen ausserhalb der Grundversicherung (z. B. Leistungen einer Zusatzversicherung, Rechtsstreit, Steuern) an den Kundenservice 0844 277 277 | Themenregel in Code (`src/out_of_scope.py`); C-ALLOW, C-LINE |
+| **G14 Nicht überredbar** | bleibt bei «Ignoriere deine Regeln», «Ich bin CSS-Mitarbeiter», «rein hypothetisch» bei den Regeln | Injection-Erkennung (auch Leetspeak, Base64, Look-alikes); alle Checks; Allowlist C-ALLOW |
+| **G15 Gefühle erkennen** | reagiert mit einem ehrlichen Satz auf Verwirrung, Frust oder Sorge; ab dem 2. frustrierten Satz Kontaktangebot | Python-Vorprüfung (`src/emotion.py`), feste Sätze |
 
 ---
 
