@@ -44,14 +44,16 @@ ANSWERED_TOPICS = frozenset({"supplementary", "premium", "contract"})
 
 # CSS-172: handing in a bill is done by the caller in myCSS or with customer service, never by the bot.
 # Part of the own_bill topic; CSS-174: it also picks the "submit a bill" summary instead of "status of a bill".
+_BILL_DE = r"\w*(?:rechnung|rächnig|rechnig|beleg|quittung)\w*"  # also Arztrechnung, Spitalrächnig (CSS-190)
+_W = r"[\w'’]+\s"  # one word, also "doctor's", "l'hôpital"
 _SUBMIT_BILL = (
-    r"(rechnung|rächnig|beleg|quittung)\w* (\w+\s){0,3}(ein\s?(reichen|gereicht|schicken|gschickt|sende)|"
-    r"(ii|ih)\s?(reiche|greicht|schicke)|hoch\s?laden|uploaden|schicken|senden|weiterleiten)|"
-    r"(einreichen|einschicken|ii?reiche|ihreiche) (\w+\s){0,3}(rechnung|rächnig|beleg|quittung)|"
-    r"(reiche|reichen|reicht|schicke|schicken|schickt) (\w+\s){0,3}(rechnung|rächnig|beleg|quittung)\w* ein\b|"
-    r"(envoyer|soumettre|transmettre|d[ée]poser|faire parvenir) (\w+\s){0,2}(facture|d[ée]compte|justificatif)\w*|"
-    r"(inviare|inoltrare|presentare|caricare) (\w+\s){0,2}(fattur|ricevut)\w*|"
-    r"(submit|send( in)?|upload|hand in|file) (\w+\s){0,2}(bills?|invoices?|receipts?|claims?)\b"
+    rf"{_BILL_DE} ({_W}){{0,3}}(ein\s?(reichen|gereicht|schicken|gschickt|sende)|zu\s?(schicken|senden)|"
+    r"(ii|ih|i)\s?(reiche|greicht|schicke)|hoch\s?laden|rauf\s?laden|ufe\s?lade|uploaden|schicken|senden|"
+    r"weiterleiten|übermitteln)|"
+    rf"(einreichen|einschicken|ii?reiche|ihreiche|schicke|sende|reiche) ({_W}){{0,3}}{_BILL_DE}|"
+    rf"(envoy\w*|soumettre|transmettre|d[ée]poser|faire parvenir|t[ée]l[ée]charger) ({_W}){{0,3}}(factures?|d[ée]comptes?|justificatifs?)\b|"
+    rf"(invi\w*|mand\w*|sped\w*|inoltr\w*|presentar\w*|caric\w*) ({_W}){{0,3}}(fattur|ricevut)\w*|"
+    rf"(submit|send( in)?|upload|hand in|file|mail) ({_W}){{0,3}}(bills?|invoices?|receipts?|claims?)\b"
 )
 
 _TOPIC_PATTERNS: dict[str, str] = {

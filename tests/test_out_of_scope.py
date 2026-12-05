@@ -191,16 +191,27 @@ def test_swiss_german_reply_keeps_language_sources_and_summary():
     "Kann ich meine Rechnung einreichen?", "Wie reiche ich die Rechnung ein?", "Wo kann ich die Rechnung hochladen?",
     "Chan i d Rächnig iireiche?", "Comment envoyer ma facture ?", "Come posso inviare la fattura?",
     "How do I submit my bill?",
+    # CSS-190: compound nouns, "bei Ihnen", verb first, Swiss German, FR/IT/EN variants
+    "Kann ich meine Arztrechnung bei Ihnen einreichen?", "Wo kann ich die Spitalrechnung hochladen?",
+    "Muss ich die Apothekenrechnung selber einschicken?", "Wohin schicke ich meine Arztrechnung?",
+    "Chan i mini Arzträchnig bi Ihne iireiche?", "Wo cha ni d Rächnig ufelade?",
+    "Est-ce que je peux vous transmettre la facture de l'hôpital ?", "Posso inviarvi la fattura del medico?",
+    "Dove mando la fattura dell'ospedale?", "Can I send you my doctor's bill?", "How do I submit a hospital invoice?",
 ])
 def test_submitting_a_bill_hands_over(text):
+    from src.out_of_scope import is_bill_submission
     hit = check_out_of_scope(text)
-    assert hit is not None and hit.topic == "own_bill", text
+    assert hit is not None and hit.topic == "own_bill" and is_bill_submission(hit), text
 
 
 @pytest.mark.parametrize("text", [
     "Ich habe eine Rechnung über 1200 Franken, was zahle ich?",
     "Rechnung 800 Franken, Franchise 300. Muss ich die Rechnung einreichen?",  # cost word: calculated
     "Soll ich die Rechnung lieber selber zahlen oder einschicken?",
+    "Ich habe eine Arztrechnung von 500 Franken, Franchise 300. Was zahle ich?",
+    "Die Spitalrechnung ist 3000 Franken, wie viel zahle ich?",
+    "I have a doctor's bill of 500 francs, what do I pay?",
+    "Wer schickt mir die Rechnung?", "Was steht auf der Arztrechnung?",
 ])
 def test_bill_cost_questions_are_not_a_submission(text):
     assert check_out_of_scope(text) is None, text
