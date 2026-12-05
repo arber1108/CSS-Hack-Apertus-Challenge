@@ -23,6 +23,7 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
 from src.allowlist import violations as allowlist_violations
+from src.amount_roles import paired_amounts
 from src.certainty import INDEX_FILE, Signals, assess, safe_reply
 from src.knowledge_base import load_sources
 from src.router.medical import KIDS_LINE, check_medical
@@ -351,7 +352,24 @@ def allowed_numbers(turn: Turn, with_calculator: bool = True) -> set[Decimal]:
     return allowed
 
 
+def bill_called_franchise(text: str, calc: dict | None) -> list[Decimal]:
+    """CSS-141: amounts the text calls a Franchise although they are the calculator's bill.
+
+    "Und wenn es 2'000 sind?" -> "Wenn Sie eine Franchise von CHF 2'000 wählen ..." while the card computes
+    a bill of 2'000. A Franchise amount the calculator itself names (deductible_part, deductible_remaining,
+    for a bill below the Franchise) is fine."""
+    if not calc or "error" in calc or calc.get("bill") is None:
+        return []
+    bill = _dec(calc["bill"])
+    own = {_dec(calc[k]) for k in ("deductible_part", "deductible_remaining") if calc.get(k) is not None}
+    wrong = [_dec(a) for a in paired_amounts(_PHONE_RE.sub(" ", _spaces(text)), "franchise")]
+    return [a for a in wrong if a == bill and a not in own]
+
+
 def c_num(turn: Turn) -> dict:
+    if wrong := bill_called_franchise(_text(turn.answer), turn.calculator_output):
+        return _result("C-NUM", "G4", False, "the bill is called a Franchise: CHF " + ", ".join(format(n, "f") for n in wrong)
+                       + " is the bill in the calculator result, not the Franchise")
     stated = _numbers_in_answer(_text(turn.answer) + " " + _calc_text(turn.answer))
     stated |= {_dec(s["chf"]) for s in turn.answer.get("calculation") or [] if s.get("chf") is not None}
     # Years and zero ("CHF 0 Franchise für Kinder") are never an invented amount.
@@ -633,7 +651,8 @@ def _drop_invented_amounts(checked: dict, kwargs: dict) -> dict | None:
     allowed = allowed_numbers(turn)
 
     def ok(part: str) -> bool:
-        return all(n == 0 or n in allowed for n in _numbers_in_answer(part))
+        return all(n == 0 or n in allowed for n in _numbers_in_answer(part)) and not bill_called_franchise(
+            part, kwargs.get("calculator_output"))
 
     if not ok(_calc_text(checked)):
         return None  # the table itself is wrong: no repair

@@ -241,6 +241,9 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   `src/stt/amounts.extract_amounts` (plus percentages). Allowed set = calculator output ∪ numbers in the
   cited source texts ∪ numbers the caller said ∪ phone numbers of section 6 ∪ years. Any other
   number → fail. For T2/T9 the set must contain 300, 70, 370, 630.
+  Also fails when the text calls the calculator's bill a Franchise ("Franchise von CHF 2'000" while the
+  bill is 2'000, CSS-141); the amount is tied to the word next to it (`src/amount_roles.py`). The G4
+  repair drops that sentence.
 - **Tests:** T2, T9, sample bills (570/630, 1'200/0/1'300); A12, A15, A16.
 
 ### G5 State assumptions and uncertainty
