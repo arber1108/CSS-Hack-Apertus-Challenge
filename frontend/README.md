@@ -101,7 +101,7 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 | `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, sample PDF, text input |
 | `src/app/chat-backend.ts` | `ChatBackend` interface: the one seam to the server |
 | `src/app/stt-backend.ts` | Current implementation: `POST /api/stt`, transcription as reply |
-| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript), answer JSON -> reply with sources (CSS-37); default backend (`?stt-only` switches it off); streams the answer from `POST /api/answer/stream` (CSS-96, falls back to `/api/answer` on 404, `?no-stream` turns it off: `uv run python -m manual_tests.streaming`); cards: `uv run python -m manual_tests.mvp_cards` |
+| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript; with `needs_confirmation` it stops after STT and the widget shows the «Stimmt das?» card first, CSS-162: `uv run python -m manual_tests.confirm_transcript`), answer JSON -> reply with sources (CSS-37); default backend (`?stt-only` switches it off); streams the answer from `POST /api/answer/stream` (CSS-96, falls back to `/api/answer` on 404, `?no-stream` turns it off: `uv run python -m manual_tests.streaming`); cards: `uv run python -m manual_tests.mvp_cards` |
 | `src/app/recorder.ts` | MediaRecorder wrapper; audio stays in memory |
 | `src/app/offline-info.ts` | Contacts and static facts shown after "Decline" in the consent banner (CSS-38) |
 | `src/app/i18n.ts` | DE / FR / IT texts, CHF formatting |

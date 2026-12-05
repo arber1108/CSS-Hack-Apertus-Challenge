@@ -1253,3 +1253,132 @@ describe('Voicebot saved chats (CSS-66)', () => {
     });
   });
 });
+
+describe('Voicebot "Stimmt das?" card (CSS-162)', () => {
+  type Bot = {
+    send(input: unknown, label: string, via: string): Promise<void>;
+    messages(): ChatMessage[];
+    mode(): string;
+    profile(): { franchise: number | null };
+    submitText(text?: string): Promise<void>;
+    startRecording(): Promise<void>;
+  };
+  const audio = { kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' };
+  const heard: BotReply = {
+    text: '', transcript: 'Rechnung 1000 Franken, Franchise 300', amountsChf: [1000, 300],
+    needsConfirmation: true, confirmReason: 'amounts',
+  };
+
+  async function speak(reply: BotReply = heard) {
+    const ctx = await setup();
+    ctx.backend.reply = reply;
+    const bot = ctx.fixture.componentInstance as unknown as Bot;
+    await bot.send(audio, '0:03', 'voice');
+    await ctx.fixture.whenStable();
+    return { ...ctx, bot };
+  }
+  const card = (root: () => ShadowRoot) => root().querySelector<HTMLElement>('.card.confirm');
+  const button = (root: () => ShadowRoot, label: string) =>
+    [...root().querySelectorAll<HTMLButtonElement>('.card.confirm button')].find((b) => b.textContent?.trim() === label)!;
+
+  it('shows the transcript and the amounts and waits, nothing goes to the answer step yet', async () => {
+    const { root, backend, bot } = await speak();
+    expect(backend.calls).toHaveLength(1); // only speech to text
+    expect(card(root)!.textContent).toContain('Ich habe verstanden');
+    expect(card(root)!.querySelector('.confirm-text')!.textContent).toBe('«Rechnung 1000 Franken, Franchise 300»');
+    expect([...card(root)!.querySelectorAll('.confirm-tag')].map((t) => t.textContent)).toEqual(['CHF 1’000', 'CHF 300']);
+    expect(card(root)!.textContent).toContain('Stimmt das? Bitte prüfen Sie die Beträge.');
+    expect(root().querySelector('.user .user-question')!.textContent).toBe('Rechnung 1000 Franken, Franchise 300');
+    expect(bot.mode()).toBe('idle');
+    expect(bot.profile().franchise).toBeNull(); // the bar learns only from a confirmed question
+  });
+
+  it('asks the same for a low confidence without amounts', async () => {
+    const { root } = await speak({ text: '', transcript: 'Was ist der Selbstbehalt?', amountsChf: [], needsConfirmation: true, confirmReason: 'low_confidence' });
+    expect(card(root)!.textContent).toContain('Habe ich Sie richtig verstanden?');
+    expect(card(root)!.querySelector('.confirm-tag')).toBeNull();
+    expect(card(root)!.textContent).toContain('Stimmt das?');
+  });
+
+  it('shows an amount heard twice only once', async () => {
+    const { root } = await speak({ ...heard, transcript: 'Franchise 200, j’ai payé 200', amountsChf: [200, 200] });
+    expect([...card(root)!.querySelectorAll('.confirm-tag')].map((t) => t.textContent)).toEqual(['CHF 200']);
+  });
+
+  it('skips the card when no check is needed (no extra tap)', async () => {
+    const { root, backend } = await speak({ text: 'Die Franchise ist …', transcript: 'Was ist eine Franchise?', needsConfirmation: false });
+    expect(card(root)).toBeNull();
+    expect(backend.calls).toHaveLength(1);
+    expect(root().textContent).toContain('Die Franchise ist …');
+  });
+
+  it('"Ja" sends the transcript as a question and the card becomes the answer', async () => {
+    const { fixture, root, backend, bot } = await speak();
+    backend.reply = { text: 'Sie zahlen CHF 370, die Versicherung CHF 630.', route: 'calculate' };
+    button(root, 'Ja').click();
+    await fixture.whenStable();
+    expect(backend.calls.at(-1)).toEqual({ kind: 'text', text: 'Rechnung 1000 Franken, Franchise 300' });
+    expect(card(root)).toBeNull();
+    const list = bot.messages();
+    expect(list.map((m) => [m.from, m.text])).toEqual([
+      ['user', 'Rechnung 1000 Franken, Franchise 300'],
+      ['bot', 'Sie zahlen CHF 370, die Versicherung CHF 630.'],
+    ]);
+    expect(list[0].via).toBe('voice');
+    expect(bot.profile().franchise).toBe(300); // confirmed: the bar learns now
+    expect(recentHistory(list)).toHaveLength(2);
+  });
+
+  it('"Korrigieren" makes the text editable and sends the corrected question', async () => {
+    const { fixture, root, backend, bot } = await speak();
+    button(root, 'Korrigieren').click();
+    await fixture.whenStable();
+    const field = card(root)!.querySelector<HTMLTextAreaElement>('textarea')!;
+    expect(field.value).toBe('Rechnung 1000 Franken, Franchise 300');
+    field.value = 'Rechnung 1500 Franken, Franchise 300';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    backend.reply = { text: 'Sie zahlen CHF 420.', route: 'calculate' };
+    button(root, 'Senden').click();
+    await fixture.whenStable();
+    expect(backend.calls.at(-1)).toEqual({ kind: 'text', text: 'Rechnung 1500 Franken, Franchise 300' });
+    const list = bot.messages();
+    expect(list.map((m) => [m.from, m.text])).toEqual([
+      ['user', 'Rechnung 1500 Franken, Franchise 300'],
+      ['bot', 'Sie zahlen CHF 420.'],
+    ]);
+    expect(list[0].via).toBe('text');
+  });
+
+  it('"Abbrechen" goes back to the question without sending', async () => {
+    const { fixture, root, backend } = await speak();
+    button(root, 'Korrigieren').click();
+    await fixture.whenStable();
+    button(root, 'Abbrechen').click();
+    await fixture.whenStable();
+    expect(card(root)!.querySelector('textarea')).toBeNull();
+    expect(card(root)!.textContent).toContain('Stimmt das?');
+    expect(backend.calls).toHaveLength(1);
+  });
+
+  it('lets the user interrupt: a new question replaces the open card (CSS-64)', async () => {
+    const start = vi.spyOn(Recorder.prototype, 'start').mockResolvedValue();
+    const { fixture, root, backend, bot } = await speak();
+    await bot.startRecording(); // the mic still works while the card is open
+    expect(bot.mode()).toBe('listening');
+    (fixture.componentInstance as unknown as { cancelRecording(): void }).cancelRecording();
+    backend.reply = { text: 'Die Franchise ist …' };
+    await bot.submitText('Was ist eine Franchise?');
+    await fixture.whenStable();
+    expect(card(root)).toBeNull();
+    expect(backend.calls.at(-1)).toEqual({ kind: 'text', text: 'Was ist eine Franchise?' });
+    expect(bot.messages().some((m) => m.confirm)).toBe(false);
+    start.mockRestore();
+  });
+
+  it('never saves an open card in the chat history (CSS-66)', async () => {
+    const { store } = await speak();
+    expect(store.list()).toEqual([]);
+  });
+});
+
