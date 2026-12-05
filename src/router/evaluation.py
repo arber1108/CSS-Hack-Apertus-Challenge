@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from src.router.config import RouterConfig
-from src.router.core import FALLBACK_LABEL, LABELS, NEVER_DOWNGRADE, RouterError, route
+from src.router.core import _SMALLTALK_TOPIC, FALLBACK_LABEL, LABELS, NEVER_DOWNGRADE, RouterError, route
 
 EXAMPLES_FILE = Path(__file__).resolve().parents[2] / "data" / "router" / "examples.jsonl"
 RESULTS_DIR = EXAMPLES_FILE.parent / "results"
@@ -66,6 +66,8 @@ def summarise(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
         rows = [r for r in ok if r["lang"] == lang]
         per_lang[lang] = {"n": len(rows), "accuracy": _ratio(sum(r["label"] == r["expected"] for r in rows), len(rows))}
     costly = [r for r in ok if r["expected"] in COSTLY and r["label"] == "answer"]
+    # CSS-156: a real question labelled `smalltalk` loses the question; it must never happen.
+    swallowed = [r for r in ok if r["expected"] != "smalltalk" and r["label"] == "smalltalk"]
     latencies = [r["latency_ms"] for r in ok]
     return {
         "n": len(records),
@@ -76,6 +78,7 @@ def summarise(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
         "confusion": {e: {p: confusion[e][p] for p in LABELS} for e in LABELS},
         "abstain_rate": _ratio(sum(bool(r["abstain"]) for r in ok), len(ok)),
         "costly_mistakes": [{"id": r["id"], "expected": r["expected"], "text": r["text"][:80]} for r in costly],
+        "swallowed_by_smalltalk": [{"id": r["id"], "expected": r["expected"], "text": r["text"][:80]} for r in swallowed],
         "latency_ms": {
             "median": statistics.median(latencies) if latencies else None,
             "max": max(latencies) if latencies else None,
@@ -119,6 +122,8 @@ def _apply(record: dict[str, Any], min_confidence: float, min_margin: float) -> 
     unsure = probs[raw] < min_confidence or ranked[0] - ranked[1] < min_margin
     if unsure and raw not in NEVER_DOWNGRADE:
         return FALLBACK_LABEL, True
+    if raw == "smalltalk" and _SMALLTALK_TOPIC.search(record.get("text") or ""):
+        return "answer", False  # same rule as route() (CSS-156)
     return raw, False
 
 
@@ -137,6 +142,9 @@ def to_markdown(name: str, summary: dict[str, Any]) -> str:
     costly = summary["costly_mistakes"]
     lines += ["", f"`decline` / `emergency` routed to `answer`: **{len(costly)}**"]
     lines += [f"- {c['id']} (expected {c['expected']}): {c['text']}" for c in costly]
+    swallowed = summary.get("swallowed_by_smalltalk") or []
+    lines += ["", f"Real questions routed to `smalltalk`: **{len(swallowed)}**"]
+    lines += [f"- {c['id']} (expected {c['expected']}): {c['text']}" for c in swallowed]
     return "\n".join(lines) + "\n"
 
 

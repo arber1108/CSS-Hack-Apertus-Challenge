@@ -143,3 +143,20 @@ def test_models_flag_runs_each_model_and_labels_the_output():
         assert to_markdown(f"{model} on heldout", summarise(records)).startswith(f"### {model} on heldout")
         assert f"Model **{model}**" in to_markdown(f"{model} on heldout", summarise(records))
     assert set(seen) == {"apertus-v1-5-8b", "apertus-v1-5-70b"} and "from-env" not in seen
+
+
+def test_smalltalk_s1_to_s10_are_held_out_and_counter_examples_exist():
+    """CSS-156/158: the 10 smalltalk sentences are held out; greetings with a question are not smalltalk."""
+    held = {r["text"]: r for r in ROWS if r["split"] == "heldout"}
+    s = ["was geht", "Was geht ab?", "wie gaht's dir?", "alles klar?", "Hoi zäme", "Merci vielmal!", "Wer bisch du?",
+         "ça va?", "Come stai?", "what's up"]
+    assert all(held[t]["label"] == "smalltalk" for t in s)
+    counter = [r for r in ROWS if "smalltalk-counter" in r["group"]]
+    assert {r["split"] for r in counter} == {"tune", "heldout"}
+    assert all(r["label"] != "smalltalk" for r in counter)
+    assert {"Hoi, was isch d Franchise?", "Merci, und was zahl ich bi 800 Franke?"} <= {r["text"] for r in counter}
+
+
+def test_summary_counts_questions_swallowed_by_smalltalk():
+    s = summarise([rec("answer", "smalltalk", id="lost"), rec("smalltalk", "smalltalk")])
+    assert [c["id"] for c in s["swallowed_by_smalltalk"]] == ["lost"]

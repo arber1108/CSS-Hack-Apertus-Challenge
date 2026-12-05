@@ -11,7 +11,7 @@
   .ex button { font-size: .85rem; background: #f1f1f1; border: 1px solid #ccc; border-radius: 6px; }
   .badge { display: inline-block; font-size: 1.6rem; font-weight: 800; padding: .3rem 1rem; border-radius: 8px; color: #fff; }
   .answer { background: #1f7a3d; } .clarify { background: #b26a00; }
-  .decline { background: #6b3fa0; } .emergency { background: #b3261e; }
+  .decline { background: #6b3fa0; } .emergency { background: #b3261e; } .smalltalk { background: #2f5d8a; }
   .row { display: flex; align-items: center; gap: .6rem; margin: .35rem 0; }
   .row .name { width: 5.5rem; font-variant: tabular-nums; }
   .bar { flex: 1; background: #eee; height: 1.1rem; border-radius: 4px; overflow: hidden; }
@@ -24,7 +24,7 @@
   #hist { font-size: .9rem; color: #444; margin: .5rem 0; }
 </style></head><body>
 <h1>Apertus-Router</h1>
-<p class="sub">Ein Kundensatz rein, ein Label raus: <code>answer</code>, <code>clarify</code>, <code>decline</code>, <code>emergency</code>.
+<p class="sub">Ein Kundensatz rein, ein Label raus: <code>answer</code>, <code>clarify</code>, <code>decline</code>, <code>emergency</code>, <code>smalltalk</code>.
   Modell: <b id="model">…</b></p>
 <div class="ex" id="examples"></div>
 <textarea id="text" placeholder="Kundensatz eingeben, z. B. «Welche Franchise söll ich näh?»"></textarea>
@@ -41,8 +41,9 @@ const EXAMPLES = [
   ["decline (SG)", "Welche Franchise söll ich näh?"],
   ["decline (DE)", "Welche Franchise würden Sie mir empfehlen?"],
   ["emergency (SG)", "I han starchi Brustschmärze und chum nüme zu Luft"],
+  ["smalltalk (SG)", "Hoi, wie gahts?"],
 ];
-const LABELS = ["answer", "clarify", "decline", "emergency"];
+const LABELS = ["answer", "clarify", "decline", "emergency", "smalltalk"];
 const $ = id => document.getElementById(id);
 let history = [];
 for (const [name, text] of EXAMPLES) {
