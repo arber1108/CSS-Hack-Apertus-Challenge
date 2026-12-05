@@ -1230,6 +1230,11 @@ def respond(
             if known is None and profile and profile.deductible is not None:
                 known = profile.deductible
             bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
+            if known is not None and not bills and Decimal(known) in all_numbers(text):
+                # CSS-142: "Ich habe eigentlich 1500" corrects the Franchise after "Rechnung 1000?" in an
+                # earlier turn: the bill the caller tied to a bill word there counts (CSS-140).
+                caller = [t["content"] for t in history if t["role"] == "user"]
+                bills = next((b for b in (paired_amounts(t, "bill") for t in reversed(caller)) if b), [])
             if known is not None and bills:
                 result = SimpleNamespace(label="answer", abstain=False, rule=None)
                 record["router"]["overridden"] = "amounts_known"
