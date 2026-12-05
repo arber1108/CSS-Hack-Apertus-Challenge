@@ -501,27 +501,41 @@ _ZUSATZ_BRIEF = (
 # on: its pieces with the two rules) and the brief asks for both rules with their dates. There is no Italian
 # maternity page, so Italian cites the German one; English cites German anyway (CSS-77).
 _MATERNITY_RE = re.compile(
-    r"schwanger\w*|mutterschaft\w*|\bgeburt\b|entbindung|niederkunft|wochenbett|grossesse|enceinte|maternit\w*|"
-    r"accouchement|gravidanz\w*|incinta|\bparto\b|pregnan\w*|childbirth|giving birth|gave birth", re.I)
+    r"schwanger\w*|mutterschaft\w*|\w*geburt\w*|entbindung\w*|niederkunft|wochenbett\w*|hebamme\w*|kaiserschnitt\w*|"
+    r"grossesse|enceinte|maternit\w*|accouch\w*|naissance|sages?-femmes?|fausse[- ]couche|c[ée]sarienne|"
+    r"gravidanz\w*|incinta|(?:il|del|al|dal|nel|un|dopo il|prima del|per il) parto\b|partori\w*|nascita|"
+    r"levatric\w*|ostetric\w*|aborto spontaneo|cesareo|"
+    r"pregnan\w*|\w*birth\b|midwi\w*|miscarriage|c-section|ca?esarean", re.I)
+# CSS-176 review: a birth that is not a pregnancy ("seit meiner Geburt versichert", "Geburtsdatum",
+# "Geburtsgebrechen", "date de naissance", "data di nascita", "date of birth") does not bring the brief.
+_NOT_MATERNITY_RE = re.compile(
+    r"geburts(?:tag|datum|jahr|ort|gebrechen)\w*|(?:seit|von|ab)\s+(?:(?:meiner|seiner|ihrer|der|dr|minere?)\s+)?"
+    r"geburt(?:\s+an)?|(?:date|lieu|année) de naissance|depuis (?:ma |sa |la )?naissance|"
+    r"(?:data|luogo|anno) di nascita|dalla (?:mia |sua )?nascita|"
+    r"date of birth|birth ?date|birthday|since birth|from birth|by birth|birth certificate", re.I)
 _MATERNITY_SOURCE = {"de": "bag-mutterschaft", "fr": "bag-fr-maternite", "it": "bag-mutterschaft"}
 _MATERNITY_RULE = re.compile(r"ersten Tag der Schwangerschaft|31\. Dezember 2026|premier jour de la grossesse|"
                              r"31 décembre 2026", re.I)
 _MATERNITY_BRIEF = (
-    "The caller asks about cost sharing in pregnancy or maternity. Rules of {source}, give them with their dates: "
-    "(1) the specific maternity services (check-ups during and after pregnancy including ultrasound, the birth, "
-    "birth preparation, breastfeeding advice) are free of Franchise and Selbstbehalt. "
+    "The caller seems to ask about cost sharing in pregnancy or around a birth. Rules of {source}, give them "
+    "with their dates: (1) the specific maternity services (check-ups during and after pregnancy including "
+    "ultrasound, the birth, breastfeeding advice) are free of Franchise and Selbstbehalt; for a birth preparation "
+    "course the insurance pays only a contribution of CHF 150. "
     "(2) Other services when ill (illness, nursing care): until 31 December 2026 free from the 13th week of "
     "pregnancy; from 1 January 2027 free from the first day of pregnancy (then also accident). Both until 8 weeks "
     "after the birth. Always name rule (2) with both dates: the date of the treatment decides which one applies, "
     "and the 2027 rule does not apply to treatments in 2026. Write each date with the month as a word "
     "('31. Dezember 2026', '1. Januar 2027'), never as digits only ('31.12.2026' reads as an ID number). "
-    "Cite {source}. No medical advice."
+    "Cite {source}. No medical advice. If the question is not about a pregnancy or a birth (for example 'seit "
+    "meiner Geburt versichert'), ignore this note."
 )
 
 
 def maternity_source(text: str, lang: str | None) -> str | None:
     """The maternity page to cite for a pregnancy question (CSS-176), or None."""
-    return _MATERNITY_SOURCE.get(source_language(lang or "de")) if _MATERNITY_RE.search(text or "") else None
+    if not _MATERNITY_RE.search(_NOT_MATERNITY_RE.sub(" ", text or "")):
+        return None
+    return _MATERNITY_SOURCE.get(source_language(lang or "de"))
 
 
 # CSS-134: Apertus said "Beide Beteiligungen reduzieren Ihre Prämie" (Franchise and Selbstbehalt). Only the

@@ -990,9 +990,13 @@ def test_ipv_answer_keeps_what_the_sources_write():
 
 def test_c_pii_passes_a_rule_date_from_the_sources_next_to_a_birth_word():
     """CSS-176: the maternity rule names the birth right after the date; that date is in bag-mutterschaft."""
-    for text in ("Ab dem 1. Januar 2027 sind Sie ab dem ersten Tag befreit, bis acht Wochen nach der Geburt.",
-                 "Bis 31. Dezember 2026 gilt die Befreiung ab der 13. Woche bis 8 Wochen nach der Geburt."):
-        assert g.c_pii(turn(answer(answer_text=text)))["passed"], text
+    for text in ("Ab dem 1. Januar 2027 gilt die Befreiung bis acht Wochen nach der Geburt.",
+                 "Bis 31. Dezember 2026 gilt sie ab der 13. Woche bis nach der Geburt."):
+        assert g.c_pii(turn(answer(answer_text=text, sources=["bag-mutterschaft"])))["passed"], text
+        assert g.c_pii(turn(answer(answer_text=text), retrieved=["bag-mutterschaft"]))["passed"], text
+        # only the sources of this turn count (in the prompt or cited), not any page of the knowledge base
+        assert not g.c_pii(turn(answer(answer_text=text, sources=["bag-kostenbeteiligung"]),
+                                retrieved=["bag-kostenbeteiligung"]))["passed"], text
 
 
 def test_c_pii_still_fails_on_a_birth_date_no_source_states_or_the_caller_gave():
@@ -1000,3 +1004,12 @@ def test_c_pii_still_fails_on_a_birth_date_no_source_states_or_the_caller_gave()
     said = "Mein Kind kam am 1. Januar 2027 zur Welt. Was zahle ich?"
     assert not g.c_pii(turn(answer(answer_text="Ab dem 1. Januar 2027, der Geburt Ihres Kindes, ..."),
                             transcript=said))["passed"]
+
+
+def test_c_pii_compares_the_callers_date_by_day_month_and_year():
+    """CSS-176 review: 1 July 2026 is in a source, but the caller gave it as the birth date in another format."""
+    said = "Meine Tochter (1.7.2026) war beim Arzt, Rechnung 400 Franken, Franchise 0. Was zahle ich?"
+    reply = "Ihre Tochter, geboren am 1. Juli 2026, zahlt keine Franchise."
+    assert not g.c_pii(turn(answer(answer_text=reply), transcript=said))["passed"]
+    assert not g.c_pii(turn(answer(answer_text="Ab dem 1.7.2026 gilt ..."),
+                            transcript="Geboren am 1. Juli 2026, was zahle ich?"))["passed"]

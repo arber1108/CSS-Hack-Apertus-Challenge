@@ -1335,6 +1335,15 @@ def test_office_list_stays_out_of_other_questions():
     ("Je suis enceinte, est-ce que je paie la quote-part ?", "fr", "bag-fr-maternite"),
     ("Sono incinta, pago l'aliquota?", "it", "bag-mutterschaft"),
     ("I'm pregnant, do I pay the co-payment?", "en", "bag-mutterschaft"),
+    # CSS-176 review: compounds and words without "schwanger" that the first list missed
+    ("Ich hatte eine Fehlgeburt in der 10. Woche. Muss ich Franchise zahlen?", "de", "bag-mutterschaft"),
+    ("Zahle ich Selbstbehalt auf die Geburtskosten?", "de", "bag-mutterschaft"),
+    ("Kostet mich die Hebamme nach dem Kaiserschnitt etwas?", "de", "bag-mutterschaft"),
+    ("Je paie la franchise pour la naissance de mon bébé ?", "fr", "bag-fr-maternite"),
+    ("Pago la franchigia per il parto?", "it", "bag-mutterschaft"),
+    ("Devo pagare l'aliquota per la nascita di mio figlio?", "it", "bag-mutterschaft"),
+    ("Do I pay the deductible for the birth of my baby?", "en", "bag-mutterschaft"),
+    ("I had a miscarriage, do I pay the co-payment?", "en", "bag-mutterschaft"),
 ])
 def test_pregnancy_question_gets_both_rules_with_their_dates(text, lang, source):
     """CSS-176: until 31 December 2026 from week 13, from 1 January 2027 from the first day."""
@@ -1344,8 +1353,27 @@ def test_pregnancy_question_gets_both_rules_with_their_dates(text, lang, source)
     assert f"Cite {source}" in brief and "month as a word" in brief
 
 
-@pytest.mark.parametrize("text", ["Was ist die Franchise?", "Ab welchem Geburtstag zahlt mein Kind Franchise?",
-                                  "Mein Geburtsdatum ist geheim, was zahle ich bei 1000 Franken?"])
-def test_no_maternity_brief_without_a_pregnancy_word(text):
+@pytest.mark.parametrize("text, lang", [
+    ("Was ist die Franchise?", "de"),
+    ("Ab welchem Geburtstag zahlt mein Kind Franchise?", "de"),
+    ("Mein Geburtsdatum ist geheim, was zahle ich bei 1000 Franken?", "de"),
+    # CSS-176 review: a birth that is not a pregnancy, and Italian "parto" = "I leave"
+    ("Ich bin seit meiner Geburt bei der CSS versichert. Wie hoch ist die Franchise?", "de"),
+    ("Ich habe seit Geburt Asthma, muss ich die Franchise zahlen?", "de"),
+    ("Mein Kind hat ein Geburtsgebrechen, zahle ich Selbstbehalt?", "de"),
+    ("Quelle franchise dois-je indiquer avec ma date de naissance ?", "fr"),
+    ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it"),
+    ("Ho bisogno della mia data di nascita per la franchigia?", "it"),
+    ("What is my deductible? My date of birth is not needed, right?", "en"),
+])
+def test_no_maternity_brief_without_a_pregnancy_word(text, lang):
+    from src.answer import _topic_briefs, maternity_source
+    assert maternity_source(text, lang) is None
+    assert "13th week" not in " ".join(_topic_briefs(text, lang))
+
+
+def test_maternity_brief_names_the_contribution_to_birth_preparation():
+    """CSS-176 review: the course is not free, the insurance pays CHF 150 (bag-mutterschaft)."""
     from src.answer import _topic_briefs
-    assert "13th week" not in " ".join(_topic_briefs(text, "de"))
+    brief = " ".join(_topic_briefs("Ich bin schwanger, zahlt die Kasse den Geburtsvorbereitungskurs?", "de"))
+    assert "contribution of CHF 150" in brief and "ignore this note" in brief
