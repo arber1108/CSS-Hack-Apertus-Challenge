@@ -181,7 +181,7 @@ describe('Voicebot', () => {
     expect(root().querySelector('.chip-source')).toBeNull();
     // No "Anhören" without speech, but the sources button is still there.
     expect(root().querySelector('.answer-actions .listen:not(.sources-btn)')).toBeNull();
-    expect(root().querySelector('dialog.modal')?.hasAttribute('open')).toBe(false);
+    expect(root().querySelector('.modal')).toBeNull();
   });
 
   it('shows the "Quellen" button next to "Anhören" when the answer has speech', async () => {
@@ -197,9 +197,11 @@ describe('Voicebot', () => {
     root().querySelector<HTMLButtonElement>('.sources-btn')!.click();
     await fixture.whenStable();
 
-    const dialog = root().querySelector<HTMLDialogElement>('dialog.modal')!;
-    expect(dialog.hasAttribute('open')).toBe(true);
+    const dialog = root().querySelector<HTMLElement>('.modal')!;
+    expect(dialog.getAttribute('role')).toBe('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
+    // The rest of the widget is inert while the pop-up is open.
+    expect(root().querySelector<HTMLElement>('.header')!.inert).toBe(true);
     expect(dialog.getAttribute('aria-labelledby')).toBe('vb-sources-title');
     expect(dialog.querySelector('#vb-sources-title')?.textContent).toBe('Quellen');
     const rows = [...dialog.querySelectorAll('.source-row')];
@@ -223,35 +225,37 @@ describe('Voicebot', () => {
     const btn = ctx.root().querySelector<HTMLButtonElement>('.sources-btn')!;
     btn.click();
     await ctx.fixture.whenStable();
-    const dialog = ctx.root().querySelector<HTMLDialogElement>('dialog.modal')!;
-    return { ...ctx, btn, dialog };
+    const layer = ctx.root().querySelector<HTMLElement>('.modal-layer')!;
+    const dialog = layer.querySelector<HTMLElement>('.modal')!;
+    const isOpen = () => !!ctx.root().querySelector('.modal-layer');
+    return { ...ctx, btn, layer, dialog, isOpen };
   }
 
   it('closes the pop-up with the X and gives the focus back to the button', async () => {
-    const { fixture, root, btn, dialog } = await openPopup();
+    const { fixture, root, btn, dialog, isOpen } = await openPopup();
     dialog.querySelector<HTMLButtonElement>('.modal-close')!.click();
     await fixture.whenStable();
-    expect(dialog.hasAttribute('open')).toBe(false);
-    expect(dialog.querySelector('.source-row')).toBeNull();
+    expect(isOpen()).toBe(false);
+    expect(root().querySelector<HTMLElement>('.header')!.inert).toBe(false);
     expect(root().activeElement).toBe(btn);
   });
 
   it('closes the pop-up with a tap outside the card (backdrop)', async () => {
-    const { fixture, dialog } = await openPopup();
+    const { fixture, layer, dialog, isOpen } = await openPopup();
     // A click inside the card stays open.
     dialog.querySelector<HTMLElement>('.modal-list')!.click();
     await fixture.whenStable();
-    expect(dialog.hasAttribute('open')).toBe(true);
-    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(isOpen()).toBe(true);
+    layer.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.whenStable();
-    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(isOpen()).toBe(false);
   });
 
   it('closes the pop-up with Escape', async () => {
-    const { fixture, dialog } = await openPopup();
+    const { fixture, dialog, isOpen } = await openPopup();
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await fixture.whenStable();
-    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(isOpen()).toBe(false);
   });
 
   it('names the pop-up in French and Italian', async () => {
