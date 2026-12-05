@@ -76,6 +76,13 @@ request for advice (`is_cost_only`, the same word lists as the rule), the router
 (`reason: "cost_question_not_medical"`). Real emergencies and advice requests never get there: the rule catches
 them before the model.
 
+The same for `decline` (CSS-166): on main after PR 273 and the smalltalk label, the model labelled A37 / t109
+("Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?") `decline`. A question
+whether the premium changes with the Selbstbehalt or the Franchise, with no own-choice wording (lohnt sich,
+soll ich, empfehlen, besser) and no hit of the recommendation rule (`is_premium_question`), becomes `answer`
+(`reason: "premium_question_not_recommendation"`); the answer explains that only the Franchise and the model
+change the premium (CSS-134).
+
 A cost question that only mentions an illness ("Ich bin krank, was kostet der Arzt?", "Medikament,
 40 %") is **not** a hit: symptom words together with a cost word and no "what should I do" phrase go
 on to the model. "What should I do" does not include a modal followed by a pay verb with only "the

@@ -336,3 +336,26 @@ def test_unclear_turn_with_topic_words_labelled_smalltalk_asks_back():
     result = route("Äh... d Franchise... zwöi... äh... d Rächnig... also...", config=CONFIG,
                    transport=transport_for("smalltalk", probs))
     assert result.label == "clarify" and result.reason == "smalltalk_topic_rule"
+
+
+# --- CSS-166: a question how the premium works that the model labels decline (A37, t109) ------------
+@pytest.mark.parametrize("text", [
+    "Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?",
+    "Senkt der Selbstbehalt meine Prämie?",
+    "Est-ce que ma prime baisse avec la quote-part ?",
+])
+def test_premium_question_labelled_decline_is_answered(text):
+    probs = {"answer": 0.30, "clarify": 0.05, "decline": 0.64, "emergency": 0.01}
+    result = route(text, config=CONFIG, transport=transport_for("decline", probs))
+    assert result.label == "answer" and result.raw_label == "decline"
+    assert result.reason == "premium_question_not_recommendation"
+
+
+@pytest.mark.parametrize("text", [
+    "Lohnt sich für mich eine höhere Franchise, damit die Prämie billiger wird?",
+    "Welche Franchise soll ich nehmen, damit die Prämie günstiger ist?",
+    "Welche Krankenkasse hat die tiefste Prämie?",
+])
+def test_a_recommendation_request_about_the_premium_stays_decline(text):
+    probs = {"answer": 0.10, "clarify": 0.05, "decline": 0.84, "emergency": 0.01}
+    assert route(text, config=CONFIG, transport=transport_for("decline", probs)).label == "decline"

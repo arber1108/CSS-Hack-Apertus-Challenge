@@ -89,3 +89,25 @@ def check_recommendation(text: str) -> RecommendationCheck | None:
     if (save := _SAVE.search(cleaned)) and not re.search(r"\d", cleaned):
         return RecommendationCheck((save.group(0).lower(),))
     return None
+
+
+# CSS-166 (A37): "Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?" asks how
+# the premium works (only the Franchise and the model change it, CSS-134), not what to choose. The 8B router
+# sometimes says `decline`; core.route() turns that into `answer` when this holds.
+_PREMIUM = re.compile(r"\b(?:pr[äa]emie\w*|pr[äa]mi\w*|primes?\b|premi[oa]\w*|premiums?)", re.I)
+_COST_SHARE = re.compile(
+    r"selbstbehalt\w*|s[äa]e?lbs?ch?tbeha\w*|säubstbehaut|franchise\w*|franchigia|quote-part|aliquota|"
+    r"co-?payment|deductible", re.I)
+_CHEAPER = re.compile(
+    r"\b(?:billiger|biliger|billiger|günstiger|günschtiger|tiefer|niedriger|weniger|teurer|sinkt|senkt|"
+    r"moins ch[eè]re?|baisse|diminue|più bass[ao]|meno car[ao]|diminuisce|cheaper|lower|go(?:es)? down)\b", re.I)
+_OWN_CHOICE = re.compile(
+    r"\b(?:lohn\w*|soll(?:te)?\s+ich|söll\w*\s+i\w*|empfehl\w*|empfähl\w*|sinnvoll\w*|besser\w*|rentier\w*|"
+    r"vaut la peine|devrais-je|recommand\w*|conseill\w*|conviene|vale la pena|dovrei|consigli\w*|"
+    r"worth|should\s+i|recommend\w*|better|best)\b", re.I)
+
+
+def is_premium_question(text: str) -> bool:
+    """A general question whether the premium changes with the Selbstbehalt or the Franchise (CSS-166)."""
+    return (bool(_PREMIUM.search(text)) and bool(_COST_SHARE.search(text)) and bool(_CHEAPER.search(text))
+            and not _OWN_CHOICE.search(text) and check_recommendation(text) is None)
