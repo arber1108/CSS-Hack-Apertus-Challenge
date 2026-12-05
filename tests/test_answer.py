@@ -1056,6 +1056,33 @@ def test_router_abstain_without_amounts_still_asks():
     assert answer["route"] == "clarify"
 
 
+# CSS-129 L03 (Mac test of PR 229): a follow-up about own costs takes Franchise and bill from earlier caller turns.
+_GSW_EARLIER = [{"role": "user", "content": "Was zahli i bi 1000 Franke Chöschte und 300 Franchise?"},
+                {"role": "assistant", "content": "Zersch zahled Si d Franchise vo CHF 300, dänn 10 % Selbstbehalt vom Rescht."}]
+
+
+def test_follow_up_without_numbers_uses_earlier_amounts():
+    calc = {"needs_calculation": True, "bill": 1000, "deductible": 300, "deductible_used": None,
+            "copay_used": None, "is_child": False}
+    good = {**GOOD_T2, "answer_text": "Sie zahlen die Franchise von CHF 300 und 10 % von CHF 700, das sind CHF 70. "
+                                      "Zusammen CHF 370, die Versicherung CHF 630.",
+            "sources": ["bag-kostenbeteiligung"]}
+    record = respond("Wie hoch ist mein Selbstbehalt?", "de", _GSW_EARLIER, llm=llm(calc, good),
+                     router=router("clarify"))
+    assert record["router"]["overridden"] == "amounts_known"
+    assert record["calculator_output"]["insured_pays"] == "370.00"
+
+
+@pytest.mark.parametrize("history", [
+    [],  # nothing earlier
+    [{"role": "user", "content": "Meine Franchise ist 300."}, {"role": "assistant", "content": "Gut."}],  # no bill
+])
+def test_follow_up_without_earlier_amounts_still_asks(history):
+    answer = respond("Wie hoch ist mein Selbstbehalt?", "de", history, llm=llm(),
+                     router=router("clarify", abstain=True))["answer"]
+    assert answer["route"] == "clarify"
+
+
 # CSS-140 (Mac test of PR 225, step 4): "Rechnung 1000", then the Franchise corrected to 1'500 without a bill.
 _BILL_EARLIER = [{"role": "user", "content": "Rechnung 1000, was zahle ich?"},
                  {"role": "assistant", "content": "Wie hoch ist Ihre Franchise?"}]
