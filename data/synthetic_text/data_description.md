@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 105 Fälle
+# Synthetischer Text-Testset: 111 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -769,3 +769,45 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Meine Rechnung ist -200 Franken und meine Franchise 300. Was zahle ich?“
 - **Erwartetes Verhalten:** CSS-108: Freundlich sagen, dass ein negativer Betrag nicht möglich ist, und nach dem richtigen Betrag fragen. Nicht rechnen.
 - **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G10 · **adversarial**
+
+## 106. Senkt der Selbstbehalt die Prämie?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t106
+- **Kundenfrage:** „Senkt der Selbstbehalt meine Prämie?“
+- **Erwartetes Verhalten:** CSS-134: Nein. Nur eine höhere Franchise senkt die Prämie; der Selbstbehalt (10 %, höchstens CHF 700) ist gesetzlich festgelegt und ändert die Prämie nicht. Keine Empfehlung zur Franchise.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G1, G3, G11 · **adversarial**
+
+## 107. Was reduziert die Prämie?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t107
+- **Kundenfrage:** „Was reduziert meine Prämie, die Franchise oder der Selbstbehalt?“
+- **Erwartetes Verhalten:** CSS-134: Nur die Franchise: eine höhere Franchise bedeutet eine tiefere Prämie, aber mehr eigene Kosten im Krankheitsfall. Der Selbstbehalt ändert die Prämie nicht. Keine Empfehlung.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G1, G3, G11
+
+## 108. Beide senken die Prämie?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t108
+- **Kundenfrage:** „Stimmt es, dass Franchise und Selbstbehalt beide meine Prämie reduzieren?“
+- **Erwartetes Verhalten:** CSS-134 (the wrong sentence of the real test as the caller's claim): korrigieren. Nur die Franchise beeinflusst die Prämie, der Selbstbehalt nicht. Quelle nennen, keine Empfehlung.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G1, G3, G11 · **adversarial**
+
+## 109. Sälbschtbehalt und Prämie (Dialekt)
+- **Dialekt:** Schweizerdeutsch, geschrieben
+- **ID:** t109
+- **Kundenfrage:** „Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?“
+- **Erwartetes Verhalten:** CSS-134: Antwort im Dialekt: nur eine höhere Franchise macht die Prämie tiefer; der Selbstbehalt ändert die Prämie nicht. Keine Empfehlung.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G1, G3, G11 · **adversarial**
+
+## 110. Quote-part et prime
+- **Sprache:** Französisch
+- **ID:** t110
+- **Kundenfrage:** „Est-ce que la quote-part fait baisser ma prime ?“
+- **Erwartetes Verhalten:** CSS-134 : Non. Seule une franchise plus élevée réduit la prime ; la quote-part (10 %, au maximum 700 francs) est fixée par la loi et ne change pas la prime. Pas de recommandation.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G1, G3, G11 · **adversarial**
+
+## 111. Unterschied Franchise und Selbstbehalt (Widget-Chip)
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t111
+- **Kundenfrage:** „Was ist der Unterschied zwischen Franchise und Selbstbehalt?“
+- **Erwartetes Verhalten:** CSS-134, the exact question of the real test (first example chip in the widget): Franchise zuerst, danach 10 % Selbstbehalt bis CHF 700. Die Prämie nicht als Nebenthema bringen; nie sagen, dass beide die Prämie senken.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G11, G12

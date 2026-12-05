@@ -167,7 +167,7 @@
     "topic": "Grundversicherung vs. Zusatzversicherung, Versicherungsmodelle, Franchise und Selbstbehalt kurz erklärt (Fragen 1, 7)",
     "retrieved_at": "2026-12-04",
     "format": "browser",
-    "note": "Curated: CSS's own deductible recommendation ('Franchise richtig wählen'), premium discounts per model, supplementary-insurance marketing, ratings and teasers left out.",
+    "note": "Curated: CSS's own deductible recommendation ('Franchise richtig wählen'), premium discounts per model, supplementary-insurance marketing, ratings and teasers left out. CSS-134: the summary bullet split so it no longer reads as if the Selbstbehalt set the monthly premium (the page says the premium depends on residence, age, model and Franchise).",
     "file": "css-krankenkasse-erklaert.md"
   },
   {
