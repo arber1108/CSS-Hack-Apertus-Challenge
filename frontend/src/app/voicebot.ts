@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   OnDestroy,
   ViewEncapsulation,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -103,6 +105,12 @@ export class Voicebot implements OnDestroy {
   protected readonly playingId = signal<number | null>(null);
   protected readonly chf = chf;
   protected readonly link = safeLink;
+  /** The answer whose sources are open in the pop-up (CSS-78), null when it is closed. In memory only. */
+  protected readonly sourcesFor = signal<ChatMessage | null>(null);
+  private readonly sourcesDialog = viewChild<ElementRef<HTMLDialogElement>>('sourcesDialog');
+  private readonly injector = inject(Injector);
+  /** The "Quellen" button that opened the pop-up; gets the focus back on close. */
+  private sourcesOpener: HTMLElement | null = null;
 
   /**
    * Context bar (CSS-71): Franchise and amount already paid, sent with every question as `profile`.
@@ -173,6 +181,59 @@ export class Voicebot implements OnDestroy {
       // Nothing came back (no voice on the server): show the button as idle again.
       if (this.playingId() === m.id && !this.player.active) this.playingId.set(null);
     });
+  }
+
+  /**
+   * "Quellen (n)" under an answer: opens its sources in a pop-up (CSS-78). Native `<dialog>` with
+   * `showModal()` gives the backdrop, the focus trap and Escape. No request: the sources are in the reply.
+   */
+  protected openSources(m: ChatMessage, opener: HTMLElement): void {
+    const d = this.sourcesDialog()?.nativeElement;
+    if (!d || !m.reply?.sources?.length) return;
+    this.sourcesOpener = opener;
+    this.sourcesFor.set(m);
+    if (!d.open) {
+      if (typeof d.showModal === 'function') d.showModal();
+      else d.setAttribute('open', '');
+    }
+    // The page behind does not scroll while the pop-up is open.
+    const el = this.scroller()?.nativeElement;
+    if (el) el.style.overflowY = 'hidden';
+    afterNextRender(() => d.querySelector<HTMLElement>('.modal-close')?.focus(), { injector: this.injector });
+  }
+
+  /** Closes the pop-up (X, tap on the backdrop, Escape). */
+  protected closeSources(): void {
+    const d = this.sourcesDialog()?.nativeElement;
+    if (d?.open && typeof d.close === 'function') d.close(); // fires (close) -> onSourcesClosed
+    else {
+      d?.removeAttribute('open');
+      this.onSourcesClosed();
+    }
+  }
+
+  /** A click on the dialog itself (not on the card inside) is a tap on the backdrop. */
+  protected onDialogClick(e: MouseEvent): void {
+    if (e.target === e.currentTarget) this.closeSources();
+  }
+
+  protected onSourcesClosed(): void {
+    if (!this.sourcesFor()) return;
+    this.sourcesFor.set(null);
+    const el = this.scroller()?.nativeElement;
+    if (el) el.style.overflowY = '';
+    const opener = this.sourcesOpener;
+    this.sourcesOpener = null;
+    opener?.focus();
+  }
+
+  /** Domain of a source link for the sub-line, e.g. "bag.admin.ch". */
+  protected host(url: string): string {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
   }
 
   /**

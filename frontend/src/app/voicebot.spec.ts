@@ -159,30 +159,111 @@ describe('Voicebot', () => {
     expect(root().querySelector('.flag')?.textContent).toContain('keine persönlichen Daten');
   });
 
-  it('shows the sources small under the answer, with a link only for http(s) URLs', async () => {
-    const { fixture, backend, root } = await setup();
+  async function askWithSources(fixture: { whenStable(): Promise<unknown> }, backend: FakeBackend, root: () => ShadowRoot, speech?: string) {
     backend.reply = {
       text: 'Die Franchise ist der feste Betrag pro Jahr …',
+      speech,
       sources: [
         { title: 'BAG: Kostenbeteiligung', url: 'https://www.bag.admin.ch/de/kostenbeteiligung' },
         { title: 'Musterrechnung', url: null },
-        { title: 'Böse', url: 'javascript:alert(1)' },
+        { title: '<b>Böse</b>', url: 'javascript:alert(1)' },
       ],
     };
-    const input = root().querySelector<HTMLInputElement>('.input-row input[type=text]')!;
-    input.value = 'Was ist die Franchise?';
-    input.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
-    root().querySelector<HTMLFormElement>('.input-row')!.dispatchEvent(new Event('submit'));
+    await askSuggestion(fixture, root);
+  }
+
+  it('shows a "Quellen (n)" button instead of source chips (CSS-78)', async () => {
+    const { fixture, backend, root } = await setup();
+    await askWithSources(fixture, backend, root);
+    const btn = root().querySelector<HTMLButtonElement>('.answer-actions .sources-btn')!;
+    expect(btn.textContent?.trim()).toBe('Quellen (3)');
+    expect(btn.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(root().querySelector('.chip-source')).toBeNull();
+    // No "Anhören" without speech, but the sources button is still there.
+    expect(root().querySelector('.answer-actions .listen:not(.sources-btn)')).toBeNull();
+    expect(root().querySelector('dialog.modal')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('shows the "Quellen" button next to "Anhören" when the answer has speech', async () => {
+    const { fixture, backend, root } = await setup();
+    await askWithSources(fixture, backend, root, 'Die Franchise ist …');
+    const buttons = [...root().querySelectorAll('.answer-actions button')].map((b) => b.textContent?.trim());
+    expect(buttons).toEqual(['Anhören', 'Quellen (3)']);
+  });
+
+  it('opens the sources pop-up with a numbered list, safe links only', async () => {
+    const { fixture, backend, root } = await setup();
+    await askWithSources(fixture, backend, root);
+    root().querySelector<HTMLButtonElement>('.sources-btn')!.click();
     await fixture.whenStable();
 
-    const box = root().querySelector('.sources')!;
-    expect(box.textContent).toContain('Quellen');
-    const links = [...box.querySelectorAll('a')];
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['BAG: Kostenbeteiligung']);
+    const dialog = root().querySelector<HTMLDialogElement>('dialog.modal')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-labelledby')).toBe('vb-sources-title');
+    expect(dialog.querySelector('#vb-sources-title')?.textContent).toBe('Quellen');
+    const rows = [...dialog.querySelectorAll('.source-row')];
+    expect(rows.length).toBe(3);
+    expect(rows.map((r) => r.querySelector('.source-num')?.textContent)).toEqual(['1', '2', '3']);
+    const links = [...dialog.querySelectorAll('a')];
+    expect(links.length).toBe(1);
     expect(links[0].getAttribute('href')).toBe('https://www.bag.admin.ch/de/kostenbeteiligung');
     expect(links[0].getAttribute('target')).toBe('_blank');
-    expect(box.querySelectorAll('li').length).toBe(3);
+    expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
+    expect(links[0].querySelector('.source-sub')?.textContent).toBe('bag.admin.ch');
+    // Titles are text, never markup.
+    expect(rows[2].querySelector('b')).toBeNull();
+    expect(rows[2].querySelector('.source-title')?.textContent).toBe('<b>Böse</b>');
+    expect(rows[1].querySelector('.source-sub')?.textContent).toBe('Ohne Link');
+  });
+
+  async function openPopup() {
+    const ctx = await setup();
+    await askWithSources(ctx.fixture, ctx.backend, ctx.root);
+    const btn = ctx.root().querySelector<HTMLButtonElement>('.sources-btn')!;
+    btn.click();
+    await ctx.fixture.whenStable();
+    const dialog = ctx.root().querySelector<HTMLDialogElement>('dialog.modal')!;
+    return { ...ctx, btn, dialog };
+  }
+
+  it('closes the pop-up with the X and gives the focus back to the button', async () => {
+    const { fixture, root, btn, dialog } = await openPopup();
+    dialog.querySelector<HTMLButtonElement>('.modal-close')!.click();
+    await fixture.whenStable();
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(dialog.querySelector('.source-row')).toBeNull();
+    expect(root().activeElement).toBe(btn);
+  });
+
+  it('closes the pop-up with a tap outside the card (backdrop)', async () => {
+    const { fixture, dialog } = await openPopup();
+    // A click inside the card stays open.
+    dialog.querySelector<HTMLElement>('.modal-list')!.click();
+    await fixture.whenStable();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await fixture.whenStable();
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
+  it('closes the pop-up with Escape', async () => {
+    const { fixture, dialog } = await openPopup();
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
+  it('names the pop-up in French and Italian', async () => {
+    for (const [lang, title, close] of [['fr', 'Sources', 'Fermer'], ['it', 'Fonti', 'Chiudi']]) {
+      TestBed.resetTestingModule();
+      const { fixture, backend, root } = await setup(lang);
+      await askWithSources(fixture, backend, root);
+      root().querySelector<HTMLButtonElement>('.sources-btn')!.click();
+      await fixture.whenStable();
+      expect(root().querySelector('#vb-sources-title')?.textContent).toBe(title);
+      expect(root().querySelector('.modal-close')?.getAttribute('aria-label')).toBe(close);
+    }
   });
 
   async function ask(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
@@ -295,11 +376,11 @@ describe('Voicebot', () => {
     expect(root().querySelector('.btn.secondary')?.getAttribute('href')).toContain('priminfo.admin.ch');
   });
 
-  it('shows no source box when the reply has no sources', async () => {
+  it('shows no "Quellen" button when the reply has no sources', async () => {
     const { fixture, root } = await setup();
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
     await fixture.whenStable();
-    expect(root().querySelector('.sources')).toBeNull();
+    expect(root().querySelector('.sources-btn')).toBeNull();
   });
 });
 
