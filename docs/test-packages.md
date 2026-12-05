@@ -148,6 +148,7 @@ the Mac with the real backend (`uv run python -m manual_tests.chat_widget`).
 | 12 | Mobile 375 px | context bar does not overflow, input not hidden | pass: bar overflow 0 px, page overflow 0 px, input bottom 551/667 |
 | 13 | Reload | the open transcript is cleared (lives only in the browser) | pass: user messages after reload 0 (saved chats stay in "Letzte Gespräche", CSS-66) |
 | 14 | Keyboard only | Tab reaches chip, input, PDF, send/mic; Enter sends | pass: reached mic, input, pdf, chip, suggestion; Enter sent true |
+| 15 | Confirm a spoken question (CSS-161, CSS-162) | Dialect audio with an amount ("Rechnig tuusig Franke, Franchise drüühundert"): card «Ich habe verstanden» with the transcript, CHF 1’000 / CHF 300 and Ja / Korrigieren; nothing reaches /api/answer before a tap. Ja: the 370 / 630 answer. Korrigieren: the text is editable, Senden answers the corrected question like a typed one. A question without an amount and with a sure transcript gets no card. Fake STT: `uv run python -m manual_tests.confirm_transcript` | open: hand test on the Mac with the real backend |
 
 Notes:
 

@@ -101,6 +101,9 @@ export interface BotReply {
   sources?: SourceRef[];
   personalDataDetected?: boolean;
   needsRepeat?: boolean;
+  /** CSS-161/162: speech to text was unsure or heard an amount; the widget asks "Stimmt das?" first. */
+  needsConfirmation?: boolean;
+  confirmReason?: 'low_confidence' | 'amounts' | null;
   /** Behaviour of the answer: calculate, explain, recommendation_redirect, clarify, handover, medical_referral. */
   route?: string;
   /** Calculator table (Figma screen 5). */

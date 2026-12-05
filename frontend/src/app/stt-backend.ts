@@ -45,6 +45,8 @@ export function toReply(r: SttResult, ctx: ChatContext): BotReply {
     amountsChf: r.amounts_chf,
     personalDataDetected: r.personal_data_detected,
     needsRepeat: r.needs_repeat,
+    needsConfirmation: !!understood && !!r.needs_confirmation,
+    confirmReason: understood ? (r.confirm_reason ?? null) : null,
     meta: `${r.model} · ${r.language} · ${(r.latency_ms / 1000).toFixed(1)} s`,
   };
 }
