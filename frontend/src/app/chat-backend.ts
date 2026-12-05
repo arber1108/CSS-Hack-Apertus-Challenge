@@ -131,6 +131,8 @@ export interface ChatContext {
   history?: HistoryTurn[];
   /** Context bar (CSS-71): Franchise and amount already paid, kept in this window only (CSS-30). */
   profile?: { deductible: number | null; paid: number; is_child: boolean };
+  /** "Einfacher erklären" (CSS-81): the same question again, answered in plain words. Fixed value only. */
+  style?: 'simple';
 }
 
 export interface HistoryTurn {

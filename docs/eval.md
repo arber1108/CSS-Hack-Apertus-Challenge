@@ -458,3 +458,15 @@ Sent through `POST /api/stt` of the running backend (search and TTS loaded).
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-05 ~01:00 | ead2dea (branch css-77) | whisper-sg-mit MLX q8 | 6 English questions | 6/6 `en` | all words right; raw WER 34 % only from number format ("two hundred" for "200", "copayment") | 6/6 (300, 1'000, 200, 1'500, 400, 2'000) | AHV number spoken as words: caught by the keyword "insurance number" (added in this branch) | Round trip TTS -> STT of the English answer t082: 5/5 amounts kept (300, 700, 70, 370, 630) |
 
+
+## Einfacher erklären (CSS-81)
+
+Same cases with the style flag: `uv run python -m src.answer_eval --set official --style simple`
+(or `--url http://localhost:8000 --style simple` through the endpoint). Compare with a normal run of
+the same cases: behaviour and rule results must stay the same (same facts, amounts and sources), and
+the latency per case should be about the same as a normal answer. By hand, check 5 cases (DE, Swiss
+German, FR): simpler wording, technical terms explained, the CHF 700 cap and exceptions still there.
+
+| Date/time | Commit | Model | Cases | Same behaviour as normal | Checks passed | Latency (median, normal / simple) | By hand (5 cases) | Note |
+|---|---|---|---|---|---|---|---|---|
+| (open) | | | | | | | | Not run yet: needs the Apertus gateway (`.env`) |

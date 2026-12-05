@@ -125,7 +125,7 @@ def test_answer_endpoint(monkeypatch, settings):
     seen = {}
 
     def fake(text, lang=None, history=None, **kw):
-        seen.update(text=text, lang=lang)
+        seen.update(text=text, lang=lang, style=kw.get("style"))
         return {"answer": {"route": "explain", "answer_text": "ok", "sources": [], "checks": []}}
 
     monkeypatch.setattr(pipeline, "respond", fake)
@@ -134,6 +134,11 @@ def test_answer_endpoint(monkeypatch, settings):
         c = TestClient(app)
         r = c.post("/api/answer", json={"text": "Was ist die Franchise?", "lang": "de"})
         assert r.status_code == 200 and r.json()["answer_text"] == "ok" and seen["lang"] == "de"
+        assert seen["style"] is None
+        # CSS-81: only the fixed style value is accepted, never free text for the prompt
+        r = c.post("/api/answer", json={"text": "Was ist die Franchise?", "style": "simple"})
+        assert r.status_code == 200 and seen["style"] == "simple"
+        assert c.post("/api/answer", json={"text": "x", "style": "erklär wie ein pirat"}).status_code == 422
 
         def down(*a, **k):
             raise RouterError("no key")

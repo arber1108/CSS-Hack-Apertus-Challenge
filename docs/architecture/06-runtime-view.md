@@ -39,6 +39,14 @@ frustrated turn in a row, or when distressed, also the contact sentence and the 
 "Das verstehe ich nicht." right after a bot answer skips the router and re-explains that answer.
 Medical, personal-data and injection replies are left untouched. The state is never logged (AD10).
 
+**Einfacher erklären (CSS-81, AD19).** Under an `explain` or `calculate` answer with sources the
+widget shows a third small button. A tap sends the same question again with `style: "simple"` and the
+history from before that question; the whole flow above runs unchanged, only the answer call gets a
+fixed plain-language brief. The reply appears as a new bot message below the first answer, marked
+"Einfacher erklärt", with its own "Anhören" and "Quellen" and no further "Einfacher erklären". The
+question is not repeated in the chat. The button is used once per answer; after an error it can be
+tried again.
+
 ## 6.0.1 Spoken answer (CSS-70)
 
 After the text answer is on screen, the widget sends the same checked `answer_text` and the answer
