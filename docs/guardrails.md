@@ -474,7 +474,7 @@ maternity exemptions. Children: explain with source; calculator only with `is_ch
 - **C-ALLOW, output allowlist (L4, CSS-119):** the last gate decides what may leave the server
   (`src/allowlist.py`). Only these pass: a route that is one of the five behaviours or their stage-2
   routes; phone numbers written in the contact sources (CSS contact pages, the 144 pages) or in a cited
-  source; links to a host of the knowledge index or `css.ch` / `my.css.ch`, bare or with `https://`;
+  source; links to a host of the knowledge index or `css.ch` / `my.css.ch` / `priminfo.ch` (the BAG links its calculator as www.priminfo.ch), bare or with `https://`;
   e-mail addresses written in a cited source; source URLs equal to the index. Anything else fails: an
   invented or `0900` number, a foreign number, `http://`, an unknown host, `javascript:` / `data:` links,
   HTML tags, a route such as `admin`. It looks at every text field (answer, handover, assumptions,
