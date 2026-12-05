@@ -204,6 +204,8 @@ It writes `src/knowledge/<id>.md` in the same format as the existing files and u
 
 ## License
 
+Code: Apache-2.0 (see [LICENSE](LICENSE)). Third-party models, fonts, dependencies and the sources of the knowledge base are listed in [NOTICE](NOTICE); the legal check with risk notes is in [docs/legal-check.md](docs/legal-check.md). This is a hackathon prototype, not an official CSS product.
+
 All Hack Apertus projects are open-sourced. Please check our Terms & Conditions for specific licensing details (6. What you build is open source): https://hackapertus.ch/terms-and-conditions
 
 ## Support
