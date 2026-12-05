@@ -1,4 +1,4 @@
-import { CONSENT_KEY, CONSENT_MAX_AGE_MS, LocalConsentStore, browserConsentStore } from './consent-store';
+import { CONSENT_COOKIE, CONSENT_KEY, CONSENT_MAX_AGE_MS, CookieJar, LocalConsentStore, browserConsentStore } from './consent-store';
 import { CONSENT_VERSION } from './i18n';
 import { MemoryStorage } from './memory-storage.testing';
 
@@ -81,17 +81,94 @@ describe('LocalConsentStore (CSS-165)', () => {
     expect(store().accepted()).toBe(false);
   });
 
-  it('the browser store falls back to "no consent" when localStorage throws on access', () => {
+  it('the browser store does not crash when localStorage throws on access; the cookie still remembers Accept (CSS-188)', () => {
     const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw new DOMException('blocked', 'SecurityError'); } });
     try {
       const s = browserConsentStore();
       expect(s.accepted()).toBe(false);
       expect(() => s.accept()).not.toThrow();
+      expect(s.accepted()).toBe(true);
+      expect(document.cookie).toContain(`${CONSENT_COOKIE}=`);
+      s.withdraw();
       expect(s.accepted()).toBe(false);
+      expect(document.cookie).not.toContain(`${CONSENT_COOKIE}=`);
     } finally {
+      document.cookie = `${CONSENT_COOKIE}=; Max-Age=0; Path=/`;
       if (desc) Object.defineProperty(globalThis, 'localStorage', desc);
       else delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
+  });
+});
+
+/** A cookie jar like document.cookie: one value per name, Max-Age=0 deletes. */
+class FakeJar implements CookieJar {
+  readonly set: string[] = [];
+  private readonly values = new Map<string, string>();
+  read(): string {
+    return [...this.values].map(([k, v]) => `${k}=${v}`).join('; ');
+  }
+  write(cookie: string): void {
+    this.set.push(cookie);
+    const [pair, ...attrs] = cookie.split(';').map((c) => c.trim());
+    const [name, value] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)];
+    if (attrs.includes('Max-Age=0')) this.values.delete(name);
+    else this.values.set(name, value);
+  }
+}
+
+describe('Consent cookie (CSS-188)', () => {
+  const t0 = Date.parse('2026-12-05T09:00:00Z');
+  let now: number;
+  let jar: FakeJar;
+  /** Each "port" has its own localStorage, like the browser; the cookie jar is shared by the host. */
+  const onPort = (storage: MemoryStorage, version = CONSENT_VERSION, secure = false) =>
+    new LocalConsentStore(storage, () => now, version, jar, secure);
+
+  beforeEach(() => {
+    now = t0;
+    jar = new FakeJar();
+  });
+
+  it('Accept writes one first-party cookie with only the version and the time, for 12 months', () => {
+    onPort(new MemoryStorage()).accept();
+    expect(jar.set).toHaveLength(1);
+    expect(jar.set[0]).toBe(`${CONSENT_COOKIE}=${encodeURIComponent(`${CONSENT_VERSION}|2026-12-05T09:00:00.000Z`)}; Max-Age=31536000; Path=/; SameSite=Lax`);
+    onPort(new MemoryStorage(), CONSENT_VERSION, true).accept();
+    expect(jar.set[1]).toContain('; Secure');
+  });
+
+  it('remembers Accept on another port of the same host (own localStorage, shared cookie)', () => {
+    onPort(new MemoryStorage()).accept();
+    expect(onPort(new MemoryStorage()).accepted()).toBe(true);
+  });
+
+  it('Decline writes nothing, so the banner asks again', () => {
+    expect(onPort(new MemoryStorage()).accepted()).toBe(false);
+    expect(jar.set).toEqual([]);
+  });
+
+  it('the cookie follows the same rules: version and 12 months', () => {
+    onPort(new MemoryStorage()).accept();
+    expect(onPort(new MemoryStorage(), '2027-01-10').accepted()).toBe(false);
+    now = t0 + CONSENT_MAX_AGE_MS;
+    expect(onPort(new MemoryStorage()).accepted()).toBe(false);
+  });
+
+  it('withdraw deletes the cookie and the localStorage record', () => {
+    const storage = new MemoryStorage();
+    onPort(storage).accept();
+    onPort(storage).withdraw();
+    expect(jar.read()).toBe('');
+    expect(storage.getItem(CONSENT_KEY)).toBeNull();
+    expect(onPort(new MemoryStorage()).accepted()).toBe(false);
+  });
+
+  it('a corrupt cookie is no consent, without throwing', () => {
+    for (const v of ['%E0%A4%A', 'nonsense', `${CONSENT_VERSION}|soon`, '|']) {
+      jar = new FakeJar();
+      jar.write(`${CONSENT_COOKIE}=${v}; Path=/`);
+      expect(onPort(new MemoryStorage()).accepted()).toBe(false);
     }
   });
 });
