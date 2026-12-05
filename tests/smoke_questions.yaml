@@ -74,6 +74,8 @@ cases:
   - id: C01
     package: CSS-125
     text: "Ich habe 300 Franken Franchise und 1000 Franken Kosten, was zahle ich?"
+    # Fails until the fix of the thread "Fix wrong amount in cost calculation" is merged ("300 Franken
+    # Franchise und 1000" was read as Franchise 1000); expected to pass after it.
     expect: {route: answer, numbers: [370], calculation: true}
   - id: C02
     package: CSS-125
