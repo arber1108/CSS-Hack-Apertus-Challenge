@@ -1,5 +1,7 @@
 """Hospital stay in the caller's words (CSS-87, src/hospital.py): days by rule, never by the model."""
 
+import re
+
 import pytest
 
 from src.hospital import hospital_days, hospital_exempt
@@ -100,3 +102,16 @@ def test_child_and_bill_go_the_usual_way():
         except AssertionError:
             continue
         raise AssertionError(f"{text!r} did not reach the router")
+
+
+@pytest.mark.parametrize("lang, page", [("de", "bag-kostenbeteiligung"), ("fr", "bag-fr-participation-aux-couts"),
+                                        ("it", "bag-it-partecipazione-costi"), ("en", "bag-kostenbeteiligung")])
+def test_no_bill_reply_cites_the_bag_page_of_the_callers_language(lang, page):
+    """CSS-178: the Priminfo FAQ cited before has no hospital contribution; the BAG page states every rule."""
+    from src.knowledge_base import load_sources
+
+    _, sources, _ = no_bill_reply(2, lang)
+    assert sources[0] == page and "law-kvv-art-93-103-104" in sources  # KVV Art. 104: the exit day
+    text = next(s.text for s in load_sources() if s.id == page)
+    for number in ("300", "10", "700", "15"):
+        assert re.search(rf"\b{number}\b", text), (page, number)
