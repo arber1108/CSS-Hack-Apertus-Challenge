@@ -1,5 +1,8 @@
 # Scalability check (CSS-39)
 
+Scaling to 1 million users (CSS-75): [one-million-users.md](one-million-users.md), summary in arc42
+[§7.6](../architecture/07-deployment-view.md#76-scaling-to-1-million-users-css-75).
+
 A small load test of the API plus a rough sizing estimate. The results and the scaling plan are
 in arc42 [§7.5](../architecture/07-deployment-view.md#75-scaling-plan-css-39) and
 [§10.2](../architecture/10-quality-requirements.md#102-quality-scenarios) (Q5, Q6). This folder holds
