@@ -707,14 +707,27 @@ def _num(value: str) -> int | float:
 
 
 # --- the answer call ---------------------------------------------------------------------------
+# CSS-94: on 4 Dec only `explain` answers kept the dialect; with a calculator table or the decline brief
+# the 70B fell back to standard German. The caller tag says "gsw" and this line comes last in the turn,
+# after the calculator JSON and the briefs (which are English or standard German and pull the style).
+_DIALECT_BRIEF = (
+    "Write the whole answer in the caller's Swiss German (dialect=\"gsw\"), as people write it in a chat, "
+    "polite form \"Si\", not standard German. This also holds for the calculation and for the factors. "
+    "Keep numbers, CHF amounts, Franchise, Selbstbehalt, phone numbers and source titles exactly as they are."
+)
+
+
 def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None,
                      source_ids: Sequence[str], history: Sequence[Message] = (),
-                     pieces: tuple[str, ...] = ()) -> list[Message]:
-    parts = [p for p in (_history_block(history), f"<caller language=\"{language}\">\n{text}\n</caller>") if p]
+                     pieces: tuple[str, ...] = (), dialect: bool = False) -> list[Message]:
+    tag = f"<caller language=\"{language}\" dialect=\"gsw\">" if dialect else f"<caller language=\"{language}\">"
+    parts = [p for p in (_history_block(history), f"{tag}\n{text}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
     if brief:
         parts.append(brief)
+    if dialect:
+        parts.append(_DIALECT_BRIEF)
     if hint:
         parts.append(hint)
     return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
@@ -745,7 +758,8 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
            hint: str | None, source_ids: Sequence[str], history: Sequence[Message] = (),
            pieces: tuple[str, ...] = (), extra_brief: str | None = None, dialect: bool = False) -> dict:
     brief = "\n\n".join(b for b in (_brief(text, behaviour, calc, lang), extra_brief) if b) or None
-    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces), ANSWER_SCHEMA, False)
+    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces, dialect), ANSWER_SCHEMA,
+               False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))

@@ -728,3 +728,31 @@ def test_swiss_german_empathy_sentence():
 ])
 def test_french_and_italian_unchanged(text, lang, expected):
     assert respond(text, lang, llm=llm(), router=router("answer"))["answer"]["answer_text"] == expected
+
+
+# --- 70B keeps the dialect (CSS-94) --------------------------------------------------------------
+def test_swiss_german_caller_tag_and_brief_reach_the_answer_call():
+    good = {**GOOD_T2, "answer_text": "Zersch zahled Si d Franchise vo CHF 300. Vom Rest zahled Si 10 % Selbstbehalt, "
+                                     "das sind CHF 70. Si zahled also CHF 370, d Versicherig CHF 630."}
+    fake = llm(CALC_T2, good)
+    text = "Mini Franchise isch 300 und d Rächnig 1000 Franke. Wie vill muess i zahle?"
+    answer = respond(text, "de", llm=fake, router=router("answer"))["answer"]
+    prompt = fake.seen["answer"][0]
+    assert '<caller language="de" dialect="gsw">' in prompt and "caller's Swiss German" in prompt
+    assert prompt.rstrip().endswith("source titles exactly as they are.")  # last, after calculator and briefs
+    assert answer["route"] == "calculate" and failed(answer) == [], failed(answer)
+
+
+def test_standard_german_caller_gets_no_dialect_line():
+    fake = llm(CALC_T2, GOOD_T2)
+    respond(T2, "de", llm=fake, router=router("answer"))
+    assert 'dialect="gsw"' not in fake.seen["answer"][0] and "Swiss German" not in fake.seen["answer"][0]
+
+
+def test_decline_brief_gets_the_dialect_line():
+    decline = {"answer_text": "Ich cha Ihne kei Franchise empfähle. Wichtig sind: - Ihri Gsundheitskoste - Ihri Reserve. "
+                              "Vergliiche chönd Si uf priminfo.admin.ch.", "sources": ["priminfo-franchise-faktoren"],
+               "not_covered": False}
+    fake = llm(None, decline)
+    respond("Säged Si mir eifach: 300 oder 2500? Was isch besser für mi?", "de", llm=fake, router=router("decline"))
+    assert 'dialect="gsw"' in fake.seen["answer"][0]

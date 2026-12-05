@@ -128,6 +128,7 @@ speaker). The JSON from `--out` has `dialect_kept` per case (`null` for other la
 | Date/time | Commit | Model | Dialect kept | explain | calculate | recommendation_redirect | fixed reply | Note |
 |---|---|---|---|---|---|---|---|---|
 | pending | | apertus-v1-5-70b | | | | | | Baseline needs a run with `.env` (gateway key): `uv run python -m src.answer_eval --out results/answer-run.json`. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
+| pending | | apertus-v1-5-70b | | | | | | After CSS-94 (`dialect="gsw"` on the caller tag plus a dialect line after the calculator result and briefs). Compare with the baseline row; target: `calculate` and `recommendation_redirect` at least 80 %. |
 
 ## Synthetic text test set
 
