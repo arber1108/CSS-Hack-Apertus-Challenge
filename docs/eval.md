@@ -115,6 +115,23 @@ Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 
 (`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
 run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
 
+## Extractor skip A/B (CSS-99)
+
+`ANSWER_SKIP_EXTRACTOR=1` skips the 8B calculator extractor when no caller turn (nor the context bar) has a
+digit, a number word or a cost question (`skip_extractor()` in `src/answer.py`). Without an amount said the
+extractor can only return "no calculation" or "amount not said", so the skip is meant to change no result.
+By construction it never fires on T1–T10 (`tests/test_answer.py::test_extractor_skip_keeps_the_official_cases`);
+on the text set it fires on 30 of 99 cases, 14 of them expect an answer (explanation questions such as
+t002, t003, t087, t092; the others are medical, handover or recommendation cases). Run on the same commit:
+
+```
+ANSWER_SKIP_EXTRACTOR=0 uv run --group search python -m src.answer_eval --out results/skip-off.json
+ANSWER_SKIP_EXTRACTOR=1 uv run --group search python -m src.answer_eval --out results/skip-on.json
+uv run python -m src.eval_compare results/skip-off.json results/skip-on.json
+```
+
+Turn the default on only if T1–T10 stay 10/10 and the text set does not drop. No A/B run yet (needs the gateway key).
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,

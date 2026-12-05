@@ -145,6 +145,9 @@ uv run --group search uvicorn src.api.main:app --port 8000
   (slower, 63/80 instead of 71/80 in `docs/eval.md`). The log line `hybrid search ready` confirms it is on.
 - Rebuild the index after every change in `src/knowledge/` (same `build` command).
 - `RETRIEVAL=off` in `.env` switches back to the full context on purpose.
+- `ANSWER_SKIP_EXTRACTOR=1` skips the 8B calculator extractor (about 2 s) when the caller said no
+  amount, no number word and asked nothing about costs (CSS-99). **Default: off** until the A/B run in
+  `docs/eval.md` ("Extractor skip A/B") shows that T1–T10 stay 10/10 and the text set does not drop.
 - The Docker image downloads bge-m3 and builds the index itself; nothing to do there.
 
 ### Run with Docker

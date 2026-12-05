@@ -594,6 +594,34 @@ def latest_franchise(turns: Sequence[str]) -> int | None:
     return None
 
 
+# CSS-99: skip the 8B extractor (about 2 s) when the caller said no amount at all. Without an amount
+# said, calculator_inputs() can only end in None or in an "amount not said" error, so the skip changes
+# nothing unless the 8B would have flagged a calculation. To stay on the safe side the 8B still runs
+# when any turn has a digit, a number word or a cost question ("wie viel", "zahlen", "combien").
+# ANSWER_SKIP_EXTRACTOR=1 turns the skip on; off by default until the A/B eval in docs/eval.md is in.
+_NUMBER_OR_COST = re.compile(
+    r"\d|%|null\b|hundert|tausend|tusig|tuusig|tausig|zwanzig|zwänzg|zwanzg|dreissig|drissg|vierzig|fünfzig|füfzg"
+    r"|sechzig|sächzg|siebzig|sibezg|achtzig|achtzg|neunzig|nünzg|prozent"
+    r"|\bcents?\b|mille|vingt|trente|quarante|cinquante|soixante|zéro"
+    r"|cento|mila|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta|zero"
+    r"|hundred|thousand|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|percent"
+    r"|\b(?:zwöi|zwei|zwo|drü|drei|vier|füf|fünf|sächs|sechs|sibe|sieben|acht|nün|neun|zäh|zehn)\b"
+    r"|wie ?viel|wie ?vill|wieviu|wievil|wie ?viu|zahl|zahle|zal[te]|koste|kostet|r[äe]chn|betrag|beträg|combien|pay|pai|coût|cout|factur"
+    r"|quanto|quanta|pag|cost|fattur|how much|bill|charge|amount",
+    re.IGNORECASE,
+)
+
+
+def skip_extractor(text: str, earlier: Sequence[str] = (), selected: str = "") -> bool:
+    """True when the 8B extractor cannot find anything to calculate (CSS-99) and the skip is on."""
+    if os.environ.get("ANSWER_SKIP_EXTRACTOR", "0") != "1":
+        return False
+    turns = [*earlier, selected, text]
+    if any(_NUMBER_OR_COST.search(t) for t in turns if t):
+        return False
+    return not any(all_numbers(t) or extract_amounts(t) for t in turns if t)
+
+
 def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
                       profile: Profile | None = None) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
@@ -607,6 +635,8 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     """
     earlier = [t["content"] for t in history if t["role"] == "user"]
     selected = profile.sentence() if profile else ""
+    if skip_extractor(text, earlier, selected):
+        return None
     prompt = f"<caller>\n{text}\n</caller>"
     if selected:
         prompt = f"The caller's own settings, picked in the app:\n<settings>\n{selected}\n</settings>\n" + prompt
