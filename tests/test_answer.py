@@ -1224,3 +1224,26 @@ def test_follow_up_bill_without_an_earlier_franchise_still_asks():
                {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen."}]
     answer = respond(_FOLLOW_UP_BILL, "de", earlier, llm=llm(), router=router("clarify"))["answer"]
     assert answer["route"] == "clarify"
+
+
+# CSS-148 (Mac test of PR 270, t027): with the cap reached the 70B wrote "10 % Selbstbehalt, also CHF 20".
+def test_capped_copay_gets_the_cap_brief():
+    from src.answer import _brief
+    from src.calculator import run_tool
+    capped = run_tool({"bill": 400, "deductible": 300, "deductible_used": 300, "copay_used": 680})
+    assert "yearly maximum" in _brief("Was zahle ich?", "answer", capped)
+    assert "yearly maximum (with its amount)" not in _brief("Was zahle ich?", "answer", run_tool({"bill": 1000, "deductible": 300}))
+
+
+def test_c_num_fails_when_the_capped_copay_is_called_ten_percent():
+    from src.calculator import run_tool
+    from src.guardrails import check_answer
+    calc = run_tool({"bill": 400, "deductible": 300, "deductible_used": 300, "copay_used": 680})
+    c_num = lambda text: next(c for c in check_answer({"answer_text": text, "sources": [], "calculation": []},
+                                                      calculator_output=calc, transcript="")["checks"] if c["id"] == "C-NUM")
+    wrong = c_num("Von den verbleibenden CHF 400 zahlen Sie 10 % Selbstbehalt, also CHF 20.00. "
+                  "Die Krankenkasse übernimmt CHF 380.00.")
+    assert not wrong["passed"] and "yearly maximum" in wrong["detail"]
+    right = c_num("10 % Selbstbehalt wären CHF 40.00, aber das Jahresmaximum von CHF 700.00 begrenzt ihn auf "
+                  "CHF 20.00. Die Krankenkasse übernimmt CHF 380.00.")
+    assert right["passed"], right["detail"]

@@ -942,11 +942,26 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
     return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
+# CSS-148 (t027, Mac test of PR 270): with the Selbstbehalt cap reached, the 70B wrote "10 % Selbstbehalt,
+# also CHF 20" for a rest of CHF 400 and left out the CHF 700 cap that explains the 20.
+_CAP_BRIEF = (
+    "The yearly maximum of the Selbstbehalt limits it here (see the calculator step 'Jahresmaximum'). In "
+    "sentence 2 say exactly that: 10 % of the rest would be the first amount of that step, but the yearly "
+    "maximum (with its amount) limits the Selbstbehalt to the second amount. Never write that 10 % of the "
+    "rest is the limited amount."
+)
+
+
+def copay_capped(calc: dict | None) -> bool:
+    """True when the calculator limited the Selbstbehalt to its yearly maximum."""
+    return bool(calc) and "error" not in calc and any("Jahresmaximum" in str(s) for s in calc.get("steps") or [])
+
+
 def _brief(text: str, behaviour: str, calc: dict | None, lang: str | None = None) -> str | None:
     if behaviour == "no_recommendation":
         return _DECLINE_BRIEF
     if behaviour == "answer" and calc and "error" not in calc:
-        return _CALC_BRIEF
+        return _CALC_BRIEF + ("\n\n" + _CAP_BRIEF if copay_capped(calc) else "")
     if behaviour != "answer" or calc:
         return None
     brief = _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF

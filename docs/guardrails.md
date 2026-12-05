@@ -252,6 +252,9 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   Also fails when the text calls the calculator's bill a Franchise ("Franchise von CHF 2'000" while the
   bill is 2'000, CSS-141); the amount is tied to the word next to it (`src/amount_roles.py`). The G4
   repair drops that sentence.
+  Also fails when the calculator limited the Selbstbehalt to its yearly maximum and a sentence gives that
+  amount as "10 %" without naming the maximum (t027: "10 % Selbstbehalt, also CHF 20" for a rest of 400,
+  CSS-148); the calculation brief asks for the cap sentence in that case.
 - **C-PAID (L4, CSS-139):** a T2 draft said "Franchise und Selbstbehalt bis zum Maximum vo CHF 700.00 bereits
   bezahlt" after a bill of 1'000 with Franchise 300 (only 70 of the 700 paid); C-NUM passed because 700 is in
   the sources. A sentence that says the Selbstbehalt cap is already reached or paid fails unless the
