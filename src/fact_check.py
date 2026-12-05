@@ -33,6 +33,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from src.dialect import is_swiss_german
 from src.certainty import Signals, assess, safe_reply
 from src.guardrails import check_answer
 from src.knowledge_base import build_context, load_sources
@@ -106,7 +107,7 @@ def gate(record: dict, transcript: str, language: str | None, llm: JsonCall, fas
     behaviour = "no_recommendation" if answer.get("route") == "recommendation_redirect" else "answer"
     cited = tuple(s["id"] for s in answer.get("sources") or [] if isinstance(s, dict) and s.get("id"))
     replaced = safe_reply(assess(Signals(behaviour=behaviour, cited_source_ids=cited, fact_check_agrees=False)),
-                          language or answer.get("language"))
+                          language or answer.get("language"), is_swiss_german(transcript, language))
     record["fact_check"]["draft_answer_text"] = answer.get("answer_text")
     # The safe reply replaces the answer, so its chart goes too (CSS-82).
     record["answer"] = {**check_answer(replaced, None, record.get("calculator_output"), transcript, language),
