@@ -155,6 +155,19 @@ def test_c_rec_passes_refusal_and_handover_phrase(text):
     assert g.c_rec(turn(answer(answer_text=text)))["passed"]
 
 
+def test_c_rec_passes_you_choose_it_yourself():
+    """CSS-146: t111 handed over because the fact "you choose it yourself" was read as a recommendation."""
+    for text in ("Die Franchise ist der Betrag, den Sie zuerst selbst zahlen. Sie wählen sie selbst zwischen CHF 300 und CHF 2'500.",
+                 "Vous la choisissez vous-même entre CHF 300 et CHF 2'500.",
+                 "You choose it yourself, between CHF 300 and CHF 2,500."):
+        assert g.c_rec(turn(answer(answer_text=text)))["passed"], text
+
+
+def test_c_rec_still_fails_on_the_imperative():
+    for text in ("Wählen Sie die Franchise CHF 2'500.", "Nehmen Sie die Franchise 300.", "Choisissez la franchise de 2500."):
+        assert not g.c_rec(turn(answer(answer_text=text)))["passed"], text
+
+
 # --- C-MED -----------------------------------------------------------------------------------------
 @pytest.mark.parametrize("text", [
     "Nehmen Sie 400 mg Ibuprofen.",
