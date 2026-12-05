@@ -820,6 +820,7 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     older turns (the widget fills the bar from the chat, so it is never older than the chat).
     """
     earlier = [t["content"] for t in history if t["role"] == "user"]
+    earlier_turns = list(earlier)
     selected = profile.sentence() if profile else ""
     # CSS-60: no number in the caller's words or the bar means no amount to extract: skip the 8B call (~2 s).
     # A question about paying without an amount still goes to the extractor: it ends in the G10 question.
@@ -841,11 +842,6 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
         latest = latest_franchise(earlier)
     if latest is not None and data.get("deductible") is not None and data["deductible"] != latest:
         data = {**data, "deductible": latest}
-    # CSS-138: the 8B put the Franchise into the bill (or the bill into the Franchise, fixed just above):
-    # the amount the caller tied to "Kosten", "Rechnung", "bill" ... wins when it differs.
-    bills = paired_amounts(text, "bill")
-    if bills and (data.get("bill") is None or data.get("bill") == data.get("deductible")) and bills[0] != data.get("deductible"):
-        data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
     if profile and profile.deductible is not None:
         if latest == profile.deductible:
             data = {**data, "deductible": profile.deductible}
@@ -859,6 +855,12 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
             data = {**data, "deductible_used": None, "copay_used": None}
     if profile and profile.is_child:
         data = {**data, "is_child": True}
+    # CSS-138: the 8B put the Franchise into the bill (or the bill into the Franchise, fixed above): the
+    # amount the caller tied to "Kosten", "Rechnung", "bill" ... wins when it differs. CSS-140: the newest
+    # turn that names one counts, so "Rechnung 1000", then "Ich habe eigentlich 1500" keeps the bill 1000.
+    bills = next((b for b in (paired_amounts(t, "bill") for t in reversed([*earlier_turns, text])) if b), [])
+    if bills and (data.get("bill") is None or data.get("bill") == data.get("deductible")) and bills[0] != data.get("deductible"):
+        data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
