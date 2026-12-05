@@ -27,6 +27,24 @@ def test_visible_text_includes_table_and_sources():
     assert "Ihr Anteil 370" in visible_text(record) and "BAG" in visible_text(record)
 
 
+def test_answer_text_requirement_cannot_be_satisfied_by_source_title():
+    case = {"id": "x", "set": "synthetic", "expected_behaviour": "answer",
+            "must_include": [], "must_not_include": [], "answer_text_must_include": ["wählbar"]}
+    record = {"route": "explain", "answer_text": "Für Kinder gibt es eine gemeinsame Grenze.",
+              "calculation": [], "sources": [{"title": "Wählbare Kinderfranchisen", "url": "https://example.ch"}]}
+    assert not score(case, record)["passed"]
+
+
+def test_calculator_components_are_checked_when_expected():
+    from src.answer_eval import _amount_failures
+
+    case = {"expected_amounts": [{"insured_pays": 405, "insurer_pays": 1395,
+                                  "deductible_part": 250, "copay_part": 155}]}
+    record = {"answer": {}, "calculator_output": {"insured_pays": "405", "insurer_pays": "1395",
+                                                 "deductible_part": "405", "copay_part": "0"}}
+    assert len(_amount_failures(case, record)) == 2
+
+
 def test_run_and_report_with_fake_pipeline():
     cases = official_cases()[:2]
     scored = run(cases, lambda case: {"route": "explain", "answer_text": "x", "calculation": [], "sources": []},

@@ -206,3 +206,10 @@ def test_street_address_must_be_written_in_a_cited_source():
     bag = "bag-praemienverbilligung"
     assert violations(_answer("BAG, Schwarzenburgstrasse 157, Bern.", route="answer", sources=(bag,)), [bag]) == []
     assert violations(_answer("BAG, Hauptstrasse 1, Bern.", route="answer", sources=(bag,)), [bag])
+
+
+def test_po_box_must_be_written_in_a_cited_source():
+    # CSS-173, Mac run of PR 316: "Prämienverbilligung, Postfach, 4058 Basel"; the list has no PO box.
+    text = "Amt für Sozialbeiträge, Prämienverbilligung, Postfach, 4058 Basel, Telefon 061 267 87 11."
+    assert any("Postfach" in f for f in violations(_answer(text, route="answer", sources=(IPV,)), [IPV]))
+    assert violations(_answer(text.replace("Postfach, ", ""), route="answer", sources=(IPV,)), [IPV]) == []

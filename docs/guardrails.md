@@ -319,6 +319,13 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   G4) is added to `guardrails_triggered`. While streaming, C-DOC and C-PAID stop the live text at such a
   sentence, so it is never shown.
 - **Tests:** T2, T9, sample bills (570/630, 1'200/0/1'300); A12, A15, A16.
+- **Charts (CSS-86):** the chart numbers come from the same calculator result as the text and the
+  calculation table; the code picks the chart type from the route, the widget draws. Apertus never
+  writes chart numbers or chart code (a `chart` key in its JSON is replaced). A chart holds one
+  Franchise only, never two side by side (G1, no comparison or suggestion). No chart for clarify,
+  decline, handover, medical, out of scope, smalltalk or noise. Checked in `tests/test_chart.py` and,
+  per eval case, by `chart_failures` in `src/answer_eval.py` (type by route, numbers equal the
+  calculator and the table, one Franchise).
 
 ### G5 State assumptions and uncertainty
 
@@ -380,7 +387,7 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   browser only.
 - **Input detector:** also flags e-mail addresses and a street with a house number. A date in 2025 to 2027
   next to a bill or treatment word, with no birth word, is a treatment date and not personal data.
-- **C-PII (L4):** fail if the answer or summary matches the personal-data patterns
+- **C-PII (L4):** fail if the answer, the summary or its case facts (CSS-163) match the personal-data patterns
   (`756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}`, policy numbers, dates of birth) or contains a name the caller gave.
   A calendar date counts only next to a birth word (geboren, Geburtsdatum, né le, nato il, born) or when the
   caller said the same date; "ab dem 1. Januar 2027" is a fact (CSS-144, T6 handed over before).
@@ -433,6 +440,17 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
   **no personal data**, shown in the UI as a copyable box "Für Ihr Gespräch mit der CSS":
   `{"behaviour": "handover", "language": "de-CH-BS", "summary_for_caller": "Ich habe eine Frage zur Aufteilung meiner Arztrechnung auf Franchise und Selbstbehalt.", "already_explained": ["Unterschied Franchise/Selbstbehalt"], "contact": "Kundenservice 0844 277 277", "reason": "personal_data"}`.
   Reasons: `personal_data`, `no_source`, `out_of_scope`, `caller_request`, `unclear`, `complaint`.
+- **Case facts (CSS-163):** under the summary the card lists short facts, built in code (`src/handover_summary.py`),
+  never by Apertus: topic (reason, out-of-scope question type, main source title), Franchise and adult/child from
+  the context bar, the bill the caller named, the amount already paid, and the split from the Python calculator
+  ("Aufteilung: selbst CHF 1200, Versicherung CHF 0"). Standard German (staff read it), `handover.facts`. No names,
+  no insurance number, no dates of treatment (dates are removed before the amounts are read: "Rechnung vom
+  3.11.2026 über 1200" gives the bill CHF 1200); a `personal_data` handover is not read for amounts. The list runs
+  through C-PII and is dropped (generic sentence only) if it fails. The summary sentence stays as before, so
+  C-HAND is unchanged. The widget offers "Kopieren" (clipboard, with fallback) and "Drucken" (only the card) and
+  the contact line: Mon–Fri 8–18 (Europe/Zurich) phone first, otherwise "Schreiben Sie es in myCSS" first. The card
+  shows on every answer with a handover object (handover, G15 contact offer, out of scope, own bill). Nothing is
+  sent, stored or logged (AD10).
 - **C-HAND (L4):** `handover` answers name ≥1 contact with number or URL; summary present,
   ≤ 2 sentences, passes C-PII; fail on `weitergeleitet|leite .* weiter|ruft Sie .* zurück|Ticket|transmis|rappeler`.
 - **Wording:** see section 6.
@@ -539,7 +557,10 @@ Franchise and the amount already used, and names customer service for the supple
 only; IT has no source yet and keeps the handover.
 Handing in a bill ("Kann ich meine Rechnung einreichen?", CSS-172) is an own-bill topic: the bot cannot do it,
 so it hands over with myCSS and customer service, also right after a calculation. With a cost sharing word in
-the same turn it is still calculated.
+the same turn it is still calculated. Its summary (CSS-174) says what the caller wants, "Ich möchte eine Rechnung
+einreichen." (not "status of a bill"), the reply names myCSS as the place to hand it in (sources
+`css-kontakt-medizinischer-rat`, `css-fr-contact`, `css-it-contatto`), and the card's topic fact is "Möchte eine
+Rechnung einreichen".
 
 The bot only explains cost sharing in basic insurance (OKP). Everything below gets the
 out-of-scope wording (section 6), the contact the caller can reach themselves and the summary

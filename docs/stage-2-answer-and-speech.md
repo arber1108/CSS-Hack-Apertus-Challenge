@@ -173,6 +173,13 @@ No chart (`null`): clarify, decline (`recommendation_redirect`), handover, medic
 explain questions, and any answer the post-checks or the fact check replaced with a template.
 The `// comments` above are documentation only; the API sends plain JSON.
 
+**Tests (CSS-86).** `tests/test_chart.py` checks that the bar, the `calculation` table and the text show the
+same calculator numbers (four bills), that a `chart` the model puts into its JSON is replaced, that clarify,
+decline, emergency, noise, nonsense and greetings get `null`, that a curve never carries two Franchises, and
+that every chart value is a number, a flag or a fixed code word. The answer eval (`src/answer_eval.py`,
+`chart_failures`) runs the same checks on every case: a wrong chart type for the route, a chart number that
+differs from the calculator or the table, or a second Franchise fails the case.
+
 Answers are short: at most about 6 sentences before the calculation table. Plain words, no unexplained jargon, in the caller's language. **Swiss German input gets an answer in the same dialect** (decision 4 Dec, CSS: "talking the customer language"): Valais German in, Valais German out; not Bernese German and not standard German. Standard German only as a fallback when the dialect is not recognised. Amounts, legal terms and source titles stay exact.
 
 > Source: CSS on Discord, 4 Dec 12:34. Measure dialect quality per dialect in the eval (V1/V2), because Apertus' written dialect may vary. See [resources.md](resources.md#css-clarifications-on-discord-4-dec-2026).

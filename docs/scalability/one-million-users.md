@@ -2,7 +2,7 @@
 
 How many machines the voicebot needs when 1 million insured people can use it, and why it can grow
 by adding machines. Summary and diagram: arc42 [§7.6](../architecture/07-deployment-view.md#76-scaling-to-1-million-users-css-75),
-quality scenario Q11 in [§10.2](../architecture/10-quality-requirements.md#102-quality-scenarios).
+quality scenario Q12 in [§10.2](../architecture/10-quality-requirements.md#102-quality-scenarios).
 
 Every number is marked **measured** (with its source) or **assumption** / **estimate**. Nothing here
 was load-tested at this scale; the plan turns measured per-turn costs into a sizing.

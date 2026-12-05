@@ -101,3 +101,32 @@ reine Modellregression zu lesen.
 Dies ist eine Analyse des vorhandenen Laufs, keine neue Modellmessung. Für eine neue Quote
 nach Änderungen dieselben aktuellen IDs t121–t135 erneut ausführen und den neuen Lauf separat
 eintragen.
+
+## CSS-169: Smoke-Test auf sechs Fällen
+
+Am 5. Dezember 2026 führte Marc auf dem CSS-169-Branch mit `RETRIEVAL=on` die Fälle
+**t121, t126, t128, t130, t131 und t134** aus. Die lokalen Ergebnisse stehen in
+`results/css169-smoke.json` (nicht versioniert). Die gezielten Python-Tests bestanden
+mit **352/352**; die Antwort-Evaluation bestand **6/6** automatische Checks.
+
+| Fall | Fachliche Sicht auf die neue Antwort |
+|---|---|
+| t121 | CHF 750 von CHF 1'000 Franchise angerechnet; von CHF 1'800 verbleiben CHF 250 Franchise und CHF 155 Selbstbehalt. Die Antwort nennt korrekt CHF 405 / CHF 1'395. |
+| t126 | Fragt gezielt, ob die Rechnung über OKP oder UVG läuft. Keine ungesicherte persönliche Zahl. |
+| t128 | Verneint die pauschale Annahme, CHF 900 bezahlter Arzneimittel-Selbstbehalt sei unmöglich. Erklärt den erhöhten Satz von 40 % und dass weniger an die jährliche CHF-700-Grenze angerechnet werden kann, als bezahlt wurde. Die konkrete Abrechnung bleibt offen. Die Formulierung nennt den genauen Anrechnungsanteil nicht; sie ist für diese Ja/Nein-Frage ausreichend, aber kein vollständiges Rechenbeispiel. |
+| t130 | Übernimmt die Korrektur auf CHF 500 Franchise und nennt korrekt CHF 570 / CHF 630. |
+| t131 | Verwendet die kurze Folgeangabe CHF 400 als neue Rechnung und die bereits angerechneten CHF 600 Franchise: CHF 400 / CHF 0. |
+| t134 | Fragt nach Rechnung und Behandlungsjahr, statt alte Werte auf ein neues Jahr zu übertragen. |
+
+Der Lauf ist bewusst klein gehalten. Er belegt weder die übrigen neun CSS-151-Fälle
+noch alle offiziellen T1–T10-Antworten. Wegen freier Modellformulierung bleiben besonders
+bei Arzneimitteln und Familiengrenzen weitere fachliche Durchläufe sinnvoll; es wurde
+kein neuer Laufzeit-Ausgabecheck eingeführt. Die zusätzlichen Prüfmuster im Testset
+betreffen nur die Evaluation. Der vollständige synthetische Lauf wurde vor Abschluss
+abgebrochen und hat keine verwertbare Gesamtquote.
+
+Vor dem Push lief ausserdem die ganze lokale Pytest-Suite: **2485 bestanden, 25 fehlgeschlagen,
+32 abgewählt**. Die 24 Audio-/STT-Fehler hängen an `ffmpeg`, das in dieser Windows-Umgebung
+nicht installiert ist. Der übrige Fehler betrifft die italienische TTS-Normalisierung von
+t049. Keiner der 25 Fehlschläge liegt in den geänderten CSS-169-Tests; der vollständige
+Pytest-Lauf ist damit trotzdem nicht grün.
