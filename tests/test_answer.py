@@ -869,3 +869,38 @@ def test_router_rule_gives_the_template_in_the_callers_language(text, lang, kind
     for word in words:
         assert word in answer["answer_text"]
     assert answer["sources"]
+
+
+# --- Swiss German input-rule questions (CSS-61, T8 came back in standard German) -----------------
+@pytest.mark.parametrize("check", ["amounts", "franchise_missing", "bill_missing"])
+def test_input_rule_question_has_swiss_german_with_the_same_numbers(check):
+    import re
+
+    from src.dialect import is_swiss_german
+    from src.router.inputs import _REPLIES, _REPLY_KEY, swiss_german_reply
+
+    gsw, de = swiss_german_reply(check), _REPLIES[_REPLY_KEY[check]]["de"]
+    assert is_swiss_german(gsw)
+    assert sorted(re.findall(r"\d+", gsw)) == sorted(re.findall(r"\d+", de))
+
+
+def test_t8_input_rule_reply_follows_the_dialect():
+    from src.router.inputs import check_inputs
+
+    t8 = ("Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. "
+          "Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. "
+          "Könnt ihr mir sagen, was ich bezahlen muss?")
+    inp = check_inputs(t8)
+    assert inp is not None and inp.rule_id == "G10-R5"
+
+    def rule_router(text, history=None):
+        return SimpleNamespace(label="clarify", abstain=False, confidence=1.0,
+                               rule={"name": "inputs", "id": inp.rule_id, "check": inp.name, "reply": inp.reply,
+                                     "values": list(inp.values)})
+
+    gsw = respond(t8, "de-CH-VS", llm=llm(), router=rule_router)["answer"]
+    de = respond(t8, "de", llm=llm(), router=rule_router)["answer"]
+    assert de["answer_text"] == inp.reply
+    assert gsw["answer_text"] != inp.reply and gsw["route"] == "clarify"
+    assert [s["id"] for s in gsw["sources"]] == [s["id"] for s in de["sources"]]
+    assert failed(gsw) == [], failed(gsw)
