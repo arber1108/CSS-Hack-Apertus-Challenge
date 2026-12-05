@@ -117,6 +117,15 @@
       <p>{{ t().aboutSovText }}</p>
       <p class="note">{{ saving() ? t().aboutPrivacySaved : t().aboutPrivacy }}</p>
     </div>
+    @if (consented()) {
+      <div class="card consent-card">
+        <p class="card-label">{{ t().consentStoredTitle }}</p>
+        <p>{{ t().consentStoredText }}</p>
+        <button type="button" class="link-btn withdraw-btn" (click)="withdrawConsent()" [disabled]="mode() !== 'idle'"
+                aria-describedby="withdraw-hint">{{ t().consentWithdraw }}</button>
+        <p class="note" id="withdraw-hint">{{ t().consentWithdrawHint }}</p>
+      </div>
+    }
     @if (dialectAvailable) {
       <div class="card experiment">
         <p class="card-label">{{ t().experiment }}</p>

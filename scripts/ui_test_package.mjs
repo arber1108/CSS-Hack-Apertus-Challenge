@@ -83,13 +83,13 @@ await run(2, 'Decline', 'no request reaches /api/answer', async (keep) => {
   return { pass: api.length === 0, note: `requests ${api.length}; locked chat shows contacts and fact cards` };
 }, browser);
 
-await run(3, 'Accept', 'banner gone; after reload it is back (decision CSS-38: every open asks)', async (keep) => {
+await run(3, 'Accept', 'banner gone; after reload it stays gone (CSS-165: "Accept" remembered in this browser)', async (keep) => {
   const { page, w } = await open(browser); keep(page);
   await accept(w);
   const gone = (await w.locator('.accept-btn').count()) === 0;
   await page.reload(); await page.waitForSelector('css-voicebot'); await sleep(400);
-  const back = (await page.locator('css-voicebot').locator('.accept-btn').count()) === 1;
-  return { pass: gone && back, note: `gone ${gone}, back after reload ${back}` };
+  const stays = (await page.locator('css-voicebot').locator('.accept-btn').count()) === 0;
+  return { pass: gone && stays, note: `gone ${gone}, stays gone after reload ${stays}` };
 }, browser);
 
 await run(4, 'Long answer', 'view at the start of the answer, not its end', async (keep) => {

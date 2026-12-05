@@ -17,6 +17,7 @@ Everything not on this list is denied.
 | Links only to hosts of the knowledge index or `css.ch` / `my.css.ch`, or a host written in a cited source (the cantonal premium-reduction offices, CSS-164); the widget opens only `https://` | C-ALLOW; `safeLink()` in `frontend/src/app/i18n.ts` | `tests/test_allowlist.py`, `frontend/src/app/i18n.spec.ts` |
 | E-mail addresses and street addresses only if written in a cited source (streets: CSS-164) | C-ALLOW | `tests/test_allowlist.py` |
 | PDF: only the two synthetic sample statements, numbers only reach the model | `src/sample_bill.py`, `/api/bill/answer` | `tests/test_bill_security.py` |
+| Remember "Accept" of the consent banner in this browser only (CSS-165): one `localStorage` record `css-voicebot:consent:v1` = `{version, acceptedAt}`, no user id, no cookie, never sent to the server (no request, no header); valid while the version equals `CONSENT_VERSION` and for at most 12 months; "Decline" stores nothing; "Zustimmung widerrufen" on the transparency screen deletes it and the saved chats; blocked storage = no consent, asked again | `frontend/src/app/consent-store.ts`, `withdrawConsent()` in `voicebot.ts` | `frontend/src/app/consent-store.spec.ts`, `voicebot.spec.ts` (CSS-165) |
 | Logs: route, check results, latency, step timings only | `turn_log()` in `src/api/main.py` | `tests/test_privacy.py` |
 
 ## 2. Never list

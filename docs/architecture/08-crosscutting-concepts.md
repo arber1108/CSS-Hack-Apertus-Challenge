@@ -74,6 +74,11 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
   [AD16](09-architecture-decisions.md#ad16--past-chats-saved-in-the-browser-only)): only after
   consent, at most 20 chats and 30 days, delete one or all in the chat history, questions with personal
   data saved as a placeholder. The search in past chats also runs in the browser only. No cookie, so nothing of it reaches the server.
+- Consent (CSS-38, CSS-165, AD16): "Accept" is remembered in the browser only (`localStorage` key
+  `css-voicebot:consent:v1`, `{version, acceptedAt}`, no user id, never sent to the server) for at most
+  12 months and only for the current `CONSENT_VERSION` of the consent texts; a new version asks
+  everyone again. "Decline" is not stored. "Zustimmung widerrufen" on the transparency screen deletes
+  the record and the saved chats.
 - Logs: one line per turn with route, router label and confidence, triggered rules, check
   results, cited source IDs, latency and the seconds per step (`steps`: router, 8b, search, 70b;
   CSS-100) (`turn_log()` in `src/api/main.py`, tested in `tests/test_api.py`). Step names come from

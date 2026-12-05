@@ -19,6 +19,7 @@ import {
 import { SplitBar } from './chart-split';
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { CHAT_STORE, ChatStore, NO_CHAT_STORE, chatTitle, newChatId, toSaved } from './chat-store';
+import { CONSENT_STORE } from './consent-store';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { EMPTY_PROFILE, Profile, cap, detect, franchises, maxPaid, PAID_STEP, split, toRequest, withFranchise } from './context-bar';
 import { CostCurve } from './chart-curve';
@@ -113,12 +114,18 @@ export class Voicebot implements OnDestroy {
   protected readonly draft = signal('');
   protected readonly selectedBill = signal<File | null>(null);
   protected readonly canRecord = Recorder.supported();
+  private readonly consentStore = inject(CONSENT_STORE);
   /**
-   * Consent banner (CSS-38): shown every time the widget opens, nothing can be sent before
-   * "Accept". "Decline" keeps the chat locked and shows contacts and static facts instead
-   * (nothing is sent). Kept in memory only (no cookie, no localStorage), so nothing is stored (G6).
+   * Consent banner (CSS-38): nothing can be sent before "Accept". "Decline" keeps the chat locked and
+   * shows contacts and static facts instead (nothing is sent). CSS-165 (G6): "Accept" is remembered
+   * in this browser only (`localStorage` key `css-voicebot:consent:v1`: consent text version and time,
+   * nothing else, never sent to the server) for at most 12 months, so the banner does not ask again.
+   * "Decline" is not remembered: the next chat asks again. Blocked storage: in memory for this visit.
+   * "Zustimmung widerrufen" on the transparency screen deletes the record and the saved chats.
    */
-  protected readonly consent = signal<'open' | 'accepted' | 'declined'>('open');
+  protected readonly consent = signal<'open' | 'accepted' | 'declined'>(
+    this.consentStore.accepted() ? 'accepted' : 'open',
+  );
   protected readonly consented = computed(() => this.consent() === 'accepted');
   protected readonly cards = computed(() => infoCards(this.activeLang()));
   protected readonly contacts = computed(() => contacts(this.activeLang()));
@@ -423,14 +430,30 @@ export class Voicebot implements OnDestroy {
   }
 
   protected acceptConsent(): void {
+    this.consentStore.accept();
     this.consent.set('accepted');
     this.legalOpen.set(null);
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
+  /** "Decline" stores nothing (CSS-165): the next chat asks again. */
   protected declineConsent(): void {
     this.consent.set('declined');
     this.legalOpen.set(null);
+  }
+
+  /**
+   * "Zustimmung widerrufen" (CSS-165): deletes the stored consent and every saved chat in this browser,
+   * starts a new chat and shows the banner again. Only while nothing is running (like "New chat").
+   */
+  protected withdrawConsent(): void {
+    if (this.mode() !== 'idle') return;
+    this.consentStore.withdraw();
+    this.chatStore.clear();
+    this.reset();
+    this.consent.set('open');
+    this.legalOpen.set(null);
+    this.closeAbout();
   }
 
   protected toggleLegal(which: 'terms' | 'privacy'): void {

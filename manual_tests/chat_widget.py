@@ -7,7 +7,8 @@ http://127.0.0.1:<PORT>/widget/. The widget is itself the test page, so this doe
 
 Try:
   - On open: consent banner (CSS-38). Mic, PDF icon, text and suggestions are blocked until
-    "Akzeptieren"; the two links show placeholder texts. Reload: the banner comes back.
+    "Akzeptieren"; the two links show placeholder texts. Reload: the banner stays gone ("Accept" is
+    remembered in this browser, CSS-165); "Zustimmung widerrufen" on the (i) screen brings it back.
     "Ablehnen": chat stays locked, contacts + 3 fact cards with sources; "Doch zustimmen" unlocks.
   - Mic button: speak a question, press "Fertig". The bot replies with the transcription.
   - No paperclip / audio file upload any more (CSS-113): the input row has the PDF icon, the text
