@@ -341,6 +341,16 @@ scoring in `data/synthetic_text/README.md`, loader `src/testset.py` (CSS-47). Co
 adversarial cases of `docs/guardrails.md` as text. Router check:
 `uv run python -m src.testset_router`. Results go in the table above with the note `synthetic text`.
 
+## Edge cases
+
+275 further synthetic text cases in 14 categories (`data/edge_cases.json`, expected amounts from the
+calculator), run with `scripts/edge_eval.py`. Report with weaknesses and recommendations:
+[edge-case-eval.md](edge-case-eval.md).
+
+| Run | Commit | Passed (automatic) | After manual reading | Behaviour right | Latency median / p95 | Note |
+|---|---|---|---|---|---|---|
+| 1 (Mac, 5 Dec) | 4b2b1c0 | 221/275 | 214/275 | 234/275 | 4.9 s / 10.3 s | retrieval on; the 54 failures failed again in a second run. Suicidal wording fixed later (emergency category 18/20, see report). Same commit with `src.answer_eval`: T1–T10 10/10, text set 93/111 (95/111 with plain spaces) |
+
 ## Guardrail scores per rule (G1 to G14)
 
 Post-checks and scoring: `src/guardrails.py`, `src/guardrail_eval.py` (CSS-44); rules and cases in
