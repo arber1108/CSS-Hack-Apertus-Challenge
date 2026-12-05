@@ -20,7 +20,7 @@ from .backends import Backend
 from .config import SAMPLE_RATE, Settings
 from .personal_data import detect_personal_data
 
-Language = Literal["gsw", "de", "fr", "it", "other"]
+Language = Literal["gsw", "de", "fr", "it", "en", "other"]
 
 # Whisper invents subtitle credits on silence, noise or music. Treat them as "not understood".
 _HALLUCINATIONS = re.compile(
@@ -51,7 +51,7 @@ class SttResult(BaseModel):
 def _language(code: str) -> Language:
     # The model writes Standard German for Swiss German speech and reports "de" for both,
     # so gsw cannot be told apart from de here.
-    return code if code in ("de", "fr", "it") else "other"  # type: ignore[return-value]
+    return code if code in ("de", "fr", "it", "en") else "other"  # type: ignore[return-value]
 
 
 class SttService:
@@ -77,7 +77,7 @@ class SttService:
             request_id=str(uuid.uuid4()),
             language=_language(result.language),
             transcript_raw=text,
-            transcript_de=text,  # the model already outputs Standard German (or French)
+            transcript_de=text,  # the model already outputs Standard German (or French, Italian, English)
             amounts_chf=extract_amounts(text),
             personal_data_detected=detect_personal_data(text),
             confidence=result.confidence,

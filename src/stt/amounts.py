@@ -35,14 +35,19 @@ _WORDS: dict[str, int | None] = {
     "cento": 100, "mila": 1000, "sei": 6, "undici": 11, "dodici": 12, "tredici": 13,
     "quattordici": 14, "quindici": 15, "sedici": 16, "diciassette": 17, "diciotto": 18,
     "diciannove": 19, "sessanta": 60, "settanta": 70, "ottanta": 80, "novanta": 90,
+    # English (CSS-77); "one" stays out: "the one with" is no amount
+    "two": 2, "three": 3, "four": 4, "five": 5, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+    "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000, "and": None,
 }
 _MAX_LEN = max(map(len, _WORDS))
 
 _CURRENCY = {"franken", "franke", "fr", "chf", "francs", "franc", "franchi", "franco",
              "stutz", "fränkli", "sfr"}
-_PERCENT = {"%", "prozent", "pour", "pourcent", "percento", "per"}
+_PERCENT = {"%", "prozent", "pour", "pourcent", "percento", "per", "percent"}
 _MONEY_NOUNS = ("franchise", "rechnung", "rächnig", "rechnig", "betrag", "kosten", "selbstbehalt", "prämie",
-                "facture", "montant", "quote-part", "fattura", "importo")
+                "facture", "montant", "quote-part", "fattura", "importo", "deductible", "bill", "amount", "invoice")
 
 _TOKEN = re.compile(
     r"\d{1,3}(?:,\d{3})+(?!\d|,\d)(?:\.\d{1,2})?"  # English 2,500 / 1,000.50 (CSS-77)
@@ -120,7 +125,7 @@ def extract_amounts(text: str) -> list[float | int]:
                 if digits:
                     break
                 values.extend(v for v in w if v is not None)
-            elif tok in ("und", "et", "e") and values and not digits and i + 1 < len(tokens) and (
+            elif tok in ("und", "et", "e", "and") and values and not digits and i + 1 < len(tokens) and (
                 _word_values(tokens[i + 1])
             ):
                 pass

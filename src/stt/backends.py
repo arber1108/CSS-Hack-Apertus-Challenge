@@ -29,7 +29,8 @@ class Transcription:
 
 # Whisper's language detector often labels Swiss German as Yiddish, Catalan, Dutch or
 # Luxembourgish. The bot only supports these, so detection is restricted to them.
-SUPPORTED_LANGUAGES = ("de", "fr", "it")
+# English since CSS-77 (the model is fine-tuned from Whisper large-v3, which knows English).
+SUPPORTED_LANGUAGES = ("de", "fr", "it", "en")
 
 
 def pick_language(probs: dict[str, float]) -> str:
