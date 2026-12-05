@@ -717,9 +717,68 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> })
         .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
       await fixture.whenStable();
-      expect(backend.contexts[0].profile).toBeUndefined();
+      // CSS-112: read before sending, so this answer already uses the stated values.
+      expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
       expect(bar(root).textContent).toContain('2’500');
       expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
+    });
+
+    type Bot = { submitText(t: string): Promise<void>; send(i: unknown, u: string, v: string): Promise<void>; profile(): { origin: string; paid: number; franchise: number | null } };
+
+    it('changes again on a second Franchise, resets paid, and the flash ends (CSS-112)', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { fixture, backend, root } = await setup();
+        backend.reply = { text: 'ok' };
+        const bot = fixture.componentInstance as unknown as Bot;
+        await bot.submitText('Franchise 2500, davon schon 500 bezahlt');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 2500, paid: 500, origin: 'chat' });
+        expect(root().querySelector('.ctx.flash')).not.toBeNull();
+        vi.advanceTimersByTime(1700);
+        await fixture.whenStable();
+        expect(root().querySelector('.ctx.flash')).toBeNull();
+        await bot.submitText('Nein, meine Franchise ist 1000');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 1000, paid: 0, origin: 'chat' });
+        expect(bar(root).textContent).toContain('1’000');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('fills the bar from a voice transcript, number words included (CSS-112)', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = { text: 'ok', transcript: 'Mini Franchise isch füfhundert' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, 'Sprachnachricht', 'voice');
+      await fixture.whenStable();
+      expect(bot.profile()).toMatchObject({ franchise: 500, origin: 'chat' });
+      expect(bar(root).textContent).toContain('500');
+    });
+
+    it('takes a bare "CHF 500" after the bot asked for the Franchise (CSS-136)', async () => {
+      const { fixture, backend } = await setup();
+      const bot = fixture.componentInstance as unknown as Bot;
+      backend.reply = { text: 'Welche Franchise haben Sie?', route: 'clarify' };
+      await bot.submitText('Rechnung 800, was zahle ich?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      backend.reply = { text: 'Sie zahlen CHF 350.' };
+      await bot.submitText('CHF 500');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBe(500);
+      expect(backend.contexts[1].profile).toEqual({ deductible: 500, paid: 0, is_child: false });
+    });
+
+    it('does not set the bar from a question about choosing a Franchise (CSS-112)', async () => {
+      const { fixture, backend } = await setup();
+      backend.reply = { text: 'ok' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.submitText('Soll ich die Franchise 2500 nehmen?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      expect(backend.contexts[0].profile).toBeUndefined();
     });
   });
 });

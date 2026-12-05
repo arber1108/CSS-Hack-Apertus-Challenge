@@ -550,8 +550,8 @@ export class Voicebot implements OnDestroy {
   }
 
   /** What the caller said can fill the bar ("Franchise 2'500, schon 500 bezahlt"). */
-  private learnFrom(text: string): void {
-    const next = detect(text, this.profile());
+  private learnFrom(text: string, askedForFranchise = false): void {
+    const next = detect(text, this.profile(), { askedForFranchise });
     if (!next) return;
     this.profile.set(next);
     this.barFlash.set(true);
@@ -661,6 +661,9 @@ export class Voicebot implements OnDestroy {
     this.player.unlock(); // still inside the user's click or key press
     this.mode.set('busy');
     const history = recentHistory(this.messages());
+    // CSS-112: a Franchise typed in the question fills the bar before sending, so this answer uses it too.
+    const asked = askedForFranchise(this.messages());
+    if (input.kind === 'text') this.learnFrom(input.text, asked);
     const user = this.push({ from: 'user', text: userText, via, attachment });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, via, pending: true });
     this.waited.set(0);
@@ -691,7 +694,8 @@ export class Voicebot implements OnDestroy {
         return m;
       }),
     );
-    if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
+    // Voice: the bar learns from the transcript once it is back (typed text was read before sending).
+    if (!reply.error && input.kind !== 'text' && reply.transcript) this.learnFrom(reply.transcript, asked);
     // CSS-77: an English caller gets an English answer; the labels around it follow.
     if (!reply.error && toLang(reply.lang) === 'en') this.activeLang.set('en');
     this.mode.set('idle');
@@ -728,6 +732,12 @@ export class Voicebot implements OnDestroy {
  * The last finished exchanges of the chat as `{role, content}`, oldest first (CSS-27).
  * Pending and failed bot bubbles are left out, and so is the user turn they belong to.
  */
+/** CSS-136: the bot's last answer asked for the Franchise, so a bare amount ("CHF 500") answers it. */
+export function askedForFranchise(messages: ChatMessage[]): boolean {
+  const last = [...messages].reverse().find((m) => m.from === 'bot' && !m.pending);
+  return !!last && last.reply?.route === 'clarify' && /franchi|franschi/i.test(last.text);
+}
+
 export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHANGES): HistoryTurn[] {
   const turns: HistoryTurn[] = [];
   for (let i = 0; i + 1 < messages.length; i++) {
