@@ -27,6 +27,7 @@ Turn a spoken question (Swiss German first, French and standard German as well) 
   "transcript_raw": "Mini Franchise isch 300 Franke und d Rächnig 1000 ...",
   "transcript_de": "Meine Franchise beträgt 300 Franken und die Rechnung 1000 ...",
   "amounts_chf": [300, 1000],
+  "amount_roles": ["franchise", "bill"],
   "personal_data_detected": false,
   "confidence": 0.82,
   "needs_repeat": false,
@@ -49,6 +50,7 @@ the transcript and asks "Stimmt das?" before it sends the question to `/api/answ
 | --- | --- |
 | `needs_confirmation` | `true` when `needs_repeat` is `false` and (`confidence` is below `STT_CONFIRM_CONFIDENCE`, default 0.75, or `amounts_chf` is not empty). `needs_repeat` wins: a transcript that was not understood is never offered for confirmation. |
 | `confirm_reason` | Why: `"low_confidence"` (checked first, the whole sentence may be wrong), `"amounts"` (a spoken amount, a misheard number ends in a wrong calculation) or `null` when no confirmation is needed. |
+| `amount_roles` | CSS-186: one entry per amount in `amounts_chf`, in the same order: `"franchise"`, `"bill"` or `null` when no keyword is next to it. Paired like the calculator pairs the caller's words (`src/amount_roles.py`). The «Stimmt das?» card shows it as the highlighted word on each chip (Franchise, Rechnung, Betrag). |
 
 ## 4. Model options
 

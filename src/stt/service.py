@@ -23,6 +23,7 @@ from .personal_data import detect_personal_data
 
 Language = Literal["gsw", "de", "fr", "it", "en", "other"]
 ConfirmReason = Literal["low_confidence", "amounts"]
+AmountRole = Literal["franchise", "bill"]
 
 # Whisper invents subtitle credits on silence, noise or music. Treat them as "not understood".
 _HALLUCINATIONS = re.compile(
@@ -77,6 +78,9 @@ class SttResult(BaseModel):
     transcript_raw: str
     transcript_de: str
     amounts_chf: list[int | float]
+    # CSS-186: what each amount in amounts_chf is ("franchise", "bill" or None when unknown), paired like
+    # the calculator pairs them (src/amount_roles.py). The "Stimmt das?" card labels its chips with it.
+    amount_roles: list[AmountRole | None] = []
     personal_data_detected: bool
     confidence: float
     needs_repeat: bool
@@ -87,6 +91,22 @@ class SttResult(BaseModel):
     model: str
     duration_s: float
     latency_ms: int
+
+
+def amount_roles(text: str, amounts: list[int | float]) -> list[AmountRole | None]:
+    """The role of each amount, in order: the same pairing as the calculator's (CSS-138, CSS-186).
+
+    An amount the caller named twice for two roles ("Franchise 1000, Rechnung 1000") gets each role once."""
+    from src.amount_roles import paired_amounts  # import here: src.amount_roles imports src.stt.amounts
+
+    left = {"franchise": paired_amounts(text, "franchise"), "bill": paired_amounts(text, "bill")}
+    roles: list[AmountRole | None] = []
+    for amount in amounts:
+        role = next((r for r in ("franchise", "bill") if float(amount) in left[r]), None)
+        if role:
+            left[role].remove(float(amount))
+        roles.append(role)
+    return roles
 
 
 def confirmation(needs_repeat: bool, confidence: float, amounts: list[int | float],
@@ -147,6 +167,7 @@ class SttService:
             transcript_raw=text,
             transcript_de=text,  # the model already outputs Standard German (or French, Italian, English)
             amounts_chf=amounts,
+            amount_roles=amount_roles(text, amounts),
             personal_data_detected=detect_personal_data(text),
             confidence=result.confidence,
             needs_repeat=needs_repeat,

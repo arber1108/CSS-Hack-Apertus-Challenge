@@ -9,12 +9,17 @@ export type ChatInput =
   | { kind: 'text'; text: string };
 
 /** Stage-1 contract (docs/stage-1-speech-to-text.md section 3). */
+/** CSS-186: what a spoken amount is, as /api/stt pairs it. */
+export type AmountRole = 'franchise' | 'bill';
+
 export interface SttResult {
   request_id: string;
   language: 'gsw' | 'de' | 'fr' | 'it' | 'en' | 'other';
   transcript_raw: string;
   transcript_de: string;
   amounts_chf: number[];
+  /** CSS-186: the role of each amount, paired like the calculator does; null when unknown. */
+  amount_roles?: (AmountRole | null)[];
   personal_data_detected: boolean;
   confidence: number;
   needs_repeat: boolean;
@@ -99,6 +104,8 @@ export interface BotReply {
   /** What the bot understood the user said (shown in the user's bubble for voice input). */
   transcript?: string;
   amountsChf?: number[];
+  /** CSS-186: Franchise or bill for each entry of amountsChf (null: unknown). */
+  amountRoles?: (AmountRole | null)[];
   /** Sources of the answer, shown small under the bubble (CSS-37). */
   sources?: SourceRef[];
   personalDataDetected?: boolean;

@@ -43,6 +43,7 @@ export function toReply(r: SttResult, ctx: ChatContext): BotReply {
     // Shown as the user's own message, replacing the "voice message" label.
     transcript: transcript || undefined,
     amountsChf: r.amounts_chf,
+    amountRoles: r.amount_roles,
     personalDataDetected: r.personal_data_detected,
     needsRepeat: r.needs_repeat,
     needsConfirmation: !!understood && !!r.needs_confirmation,

@@ -334,6 +334,8 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .confirm-text { font-size: 15px; line-height: 22px; color: var(--vb-text); overflow-wrap: anywhere; }
 .confirm-amounts { display: flex; flex-wrap: wrap; gap: var(--vb-space-8); }
 .confirm-tag { background: var(--vb-primary-tint); color: var(--vb-primary); border-radius: var(--vb-radius-sm); padding: var(--vb-space-4) var(--vb-space-8); font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* CSS-186: the role word on an amount chip (Franchise, Rechnung, Betrag), highlighted. */
+.confirm-role { background: var(--vb-primary); color: var(--vb-on-primary); border-radius: var(--vb-radius-sm); padding: 0 var(--vb-space-4); margin-right: var(--vb-space-4); }
 .confirm-ask { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--vb-text); }
 .confirm-hint { font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
 .confirm-actions { display: flex; gap: var(--vb-space-8); }

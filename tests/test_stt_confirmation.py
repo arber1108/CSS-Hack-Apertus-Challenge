@@ -58,3 +58,22 @@ def test_threshold_comes_from_the_environment(monkeypatch):
     assert Settings.from_env().confirm_confidence == 0.6
     monkeypatch.delenv("STT_CONFIRM_CONFIDENCE")
     assert Settings.from_env().confirm_confidence == 0.75
+
+
+# CSS-186: the role of each amount for the chips of the "Stimmt das?" card, paired like the calculator.
+@pytest.mark.parametrize(("text", "roles"), [
+    ("Nehmen wir mal an, mein Franchise ist dreihundert Franken und ich bekomme eine anerkannte "
+     "Doktorrechnung von eintausend Franken.", ["franchise", "bill"]),
+    ("300 Franken Franchise und 1000 Franken Kosten", ["franchise", "bill"]),
+    ("Rechnung 1000 Franken, Franchise 300", ["bill", "franchise"]),
+    ("Franchise 1000, Rechnung 1000", ["franchise", "bill"]),
+    ("Ma franchise est de 2500 francs et la facture de 1200 francs", ["franchise", "bill"]),
+    ("My deductible is 300 and the bill is 1000", ["franchise", "bill"]),
+    ("Ich habe 500 Franken bezahlt", [None]),
+])
+def test_amount_roles(text, roles):
+    from src.stt.amounts import extract_amounts
+    from src.stt.service import amount_roles
+
+    amounts = extract_amounts(text)
+    assert amount_roles(text, amounts) == roles, (text, amounts)

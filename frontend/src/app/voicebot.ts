@@ -17,7 +17,7 @@ import {
 } from '@angular/core';
 
 import { SplitBar } from './chart-split';
-import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
+import { AmountRole, BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
 import { CHAT_STORE, ChatStore, NO_CHAT_STORE, chatTitle, newChatId, toSaved } from './chat-store';
 import { CONSENT_STORE } from './consent-store';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
@@ -64,6 +64,8 @@ export interface ChatMessage {
 export interface ConfirmCard {
   transcript: string;
   amounts: number[];
+  /** CSS-186: the role word on each amount chip, same order as amounts (null: "Betrag"). */
+  roles: (AmountRole | null)[];
   reason: 'low_confidence' | 'amounts' | null;
   /** "Korrigieren" was tapped: the transcript is an editable text field. */
   editing?: boolean;
@@ -662,6 +664,12 @@ export class Voicebot implements OnDestroy {
     chip.focus();
   }
 
+  /** CSS-186: the highlighted word on an amount chip of the "Stimmt das?" card. */
+  roleLabel(role: AmountRole | null | undefined): string {
+    const t = this.t();
+    return role === 'franchise' ? t.amountRoleFranchise : role === 'bill' ? t.amountRoleBill : t.amountRoleOther;
+  }
+
   /** Swiss number without "CHF", e.g. 2'500. */
   protected amount(value: number): string {
     return chf(value).replace('CHF ', '');
@@ -925,8 +933,8 @@ export class Voicebot implements OnDestroy {
     // CSS-162: unsure or with an amount: show what was understood and ask before answering. The bar
     // learns from the text only once it is confirmed, and nothing is saved until then.
     if (via === 'voice' && reply.needsConfirmation && reply.transcript && !reply.error) {
-      // Each amount once: Whisper can repeat a number it heard (04_french: [200, 200]).
-      const confirm: ConfirmCard = { transcript: reply.transcript, amounts: [...new Set(reply.amountsChf ?? [])], reason: reply.confirmReason ?? null };
+      const chips = confirmChips(reply.amountsChf ?? [], reply.amountRoles ?? []);
+      const confirm: ConfirmCard = { transcript: reply.transcript, ...chips, reason: reply.confirmReason ?? null };
       this.messages.update((list) =>
         list.map((m) => {
           if (m.id === bot.id) return { ...m, text: '', pending: false, partial: undefined, checking: undefined, reply, confirm };
@@ -986,6 +994,19 @@ export class Voicebot implements OnDestroy {
  * Pending and failed bot bubbles are left out, and so is the user turn they belong to.
  */
 /** CSS-136: the bot's last answer asked for the Franchise, so a bare amount ("CHF 500") answers it. */
+/**
+ * CSS-186: the chips of the "Stimmt das?" card, each amount with its role. Each amount and role once:
+ * Whisper can repeat a number it heard (04_french: [200, 200]); an amount that also has a role drops its
+ * unlabelled copy. The roles list may be missing or shorter (older backend): those amounts get null.
+ */
+export function confirmChips(amounts: number[], roles: (AmountRole | null)[]): Pick<ConfirmCard, 'amounts' | 'roles'> {
+  const pairs = amounts.map((amount, i) => ({ amount, role: roles[i] ?? null }));
+  const kept = pairs.filter((p, i) =>
+    pairs.findIndex((q) => q.amount === p.amount && q.role === p.role) === i &&
+    !(p.role === null && pairs.some((q) => q.amount === p.amount && q.role !== null)));
+  return { amounts: kept.map((p) => p.amount), roles: kept.map((p) => p.role) };
+}
+
 export function askedForFranchise(messages: ChatMessage[]): boolean {
   const last = [...messages].reverse().find((m) => m.from === 'bot' && !m.pending);
   return !!last && last.reply?.route === 'clarify' && /franchi|franschi/i.test(last.text);

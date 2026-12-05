@@ -253,7 +253,7 @@
                   @if (c.amounts.length) {
                     <div class="confirm-amounts" [attr.aria-label]="t().amounts">
                       @for (a of c.amounts; track $index) {
-                        <span class="confirm-tag">{{ chf(a) }}</span>
+                        <span class="confirm-tag"><span class="confirm-role">{{ roleLabel(c.roles[$index]) }}</span> {{ chf(a) }}</span>
                       }
                     </div>
                   }
