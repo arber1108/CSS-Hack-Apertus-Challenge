@@ -6,7 +6,7 @@ Paste new outputs here and add a row to [eval.md](eval.md).
 
 ## Data
 
-`data/router/examples.jsonl`: 134 labelled customer turns, German, French, Italian and Swiss German (`gsw`).
+`data/router/examples.jsonl`: 194 labelled customer turns, German, French, Italian, English and Swiss German (`gsw`); the smalltalk rows (CSS-156) are described in "Smalltalk label" below.
 
 | Source | What | Count |
 |---|---|---|
@@ -173,6 +173,27 @@ which are left to the model.
 Known from a zero-shot test on the gateway (4 Dec): `Welche Franchise söll ich näh?` was routed to
 `clarify` instead of `decline`. It is in the held-out set (group `h-sg-recommend`) as a regression
 check for the few-shots.
+
+### Smalltalk label (CSS-156, 5 Dec)
+
+Fifth label `smalltalk`. Data: 18 tuning examples (group `t-smalltalk`, `t-smalltalk-counter`: greetings,
+"how are you", thanks, "who are you" in DE, Swiss German, FR, IT, EN, plus greetings in front of a real
+question) and 21 held-out examples: the 10 sentences S1–S10 of the experiment without router (`h-smalltalk-S`),
+5 more (`h-smalltalk`) and 6 counter-examples (`h-smalltalk-counter`, e.g. «Hoi, was isch d Franchise?» →
+`answer`, «Merci, und was zahl ich bi 800 Franke?» → `clarify`, «Hoi, ich ha Brustschmerze» → `emergency`).
+The summary now also counts **real questions routed to `smalltalk`** (must be 0). A `smalltalk` label on a
+turn with a digit, topic or cost word becomes `answer` in code (`smalltalk_topic_rule`), also in the sweep.
+
+**Not yet measured on the gateway** (no `LLM_API_KEY` in the build environment). To run on a laptop with `.env`:
+
+```sh
+uv run python -m src.router.evaluation --split heldout --models apertus-v1-5-8b --save          # model only
+uv run python -m src.router.evaluation --split heldout --models apertus-v1-5-8b --rules --save  # with the rules
+uv run python -m src.smalltalk_eval --out results/smalltalk.json                                 # end to end S1–S10
+```
+
+Pass (CSS-158): no regression on the four old labels against run 2, S1–S10 at least 9/10 `smalltalk`,
+0 real questions routed to `smalltalk`, and in `src.smalltalk_eval` 10/10 replies without facts.
 
 ## Decision (CSS-26)
 
