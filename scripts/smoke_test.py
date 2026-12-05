@@ -13,8 +13,8 @@ start of the answer. Exit code 1 when an expectation fails.
     uv run python scripts/smoke_test.py --markdown --out smoke.json
 
 `--offline` runs only the cases marked `offline: true` (fixed replies: medical, emergency, out of
-scope, handover ...) in process with a model call that raises: if one of them reaches Apertus, it
-fails. tests/test_smoke_questions.py runs this mode in `uv run pytest`.
+scope, handover, the router's input rules ...) in process with a model call that raises: if one of
+them reaches Apertus, it fails. tests/test_smoke_questions.py runs this mode in `uv run pytest`.
 
 The questions are made up, no personal data. Nothing is stored except what --out writes: case id,
 route, checks, latency and the answer text (the answers are the bot's, not a caller's).
@@ -186,7 +186,12 @@ def ask_in_process(case: dict, offline: bool) -> tuple[dict | None, float, str |
     def model(*_args: Any, **_kwargs: Any) -> Any:
         raise ModelCalled("reached the router or Apertus")
 
-    extra: dict[str, Any] = {"llm": model, "router": model} if offline else {}
+    extra: dict[str, Any] = {}
+    if offline:  # the router's fixed rules (medical, recommendation, input rules) still run, its model call raises
+        from src.router import RouterConfig, route
+
+        config = RouterConfig(base_url="http://offline", api_key="offline", model="offline")
+        extra = {"llm": model, "router": lambda text, history=None: route(text, history, config=config, transport=model)}
     started = time.perf_counter()
     try:
         record = respond(case["text"], case.get("lang"), case.get("history") or [],
