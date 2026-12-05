@@ -18,7 +18,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .config import Settings, default_cpu_threads
+from .config import SAMPLE_RATE, Settings, default_cpu_threads
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,20 @@ class Backend(Protocol):
     info: dict[str, str]
 
     def transcribe(self, audio: np.ndarray, language: str | None) -> Transcription: ...
+
+
+# Whisper can loop on repetitive or unclear audio ("test, test, ..." 200 times for 3.7 s of speech)
+# and on a CPU every extra token costs about a tenth of a second. Fast speech is about 3 words or
+# 8 tokens per second, so this cap never cuts real speech and stops a loop after a few seconds.
+TOKENS_PER_SECOND = 10
+MIN_NEW_TOKENS = 24
+MAX_NEW_TOKENS = 400  # prompt + new tokens must stay below Whisper's 448
+
+
+def max_new_tokens(duration_s: float) -> int:
+    """Token budget per 30 s window, from the length of the audio."""
+    window = min(duration_s, 30.0)
+    return max(MIN_NEW_TOKENS, min(MAX_NEW_TOKENS, round(window * TOKENS_PER_SECOND) + MIN_NEW_TOKENS))
 
 
 def _confidence(segments: list[tuple[float, float, int]]) -> float:
@@ -115,6 +129,7 @@ class FasterWhisperBackend:
                 segments, info = self._model.transcribe(
                     audio, language=language, beam_size=1, temperature=0.0,
                     condition_on_previous_text=False, vad_filter=False,
+                    max_new_tokens=max_new_tokens(len(audio) / SAMPLE_RATE),
                 )
                 segments = list(segments)
         segs = [(s.avg_logprob, s.no_speech_prob, len(s.tokens)) for s in segments]
