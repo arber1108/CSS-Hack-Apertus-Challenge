@@ -571,3 +571,36 @@ def test_c_paid_fails_on_a_franchise_claimed_as_not_used_up(text):
 def test_c_paid_passes_true_not_used_up_claims(text, bill):
     calc = run_tool({"bill": bill, "deductible": 300})
     assert g.c_paid(turn(answer(answer_text=text), transcript=f"Rechnung {bill}, Franchise 300.", calc=calc))["passed"]
+
+
+# --- Mac eval of PR 246: label and wrong used-up sentence are dropped, not handed over --------------
+@pytest.mark.parametrize("extra, rule", [
+    (" Quelle: BAG FAQ Prämien und Kosten, id bag-faq-praemien-kosten; KVG Art. 64, id law-kvg-art-64.", "G3"),
+    (" Das gilt nach dem Gesetz (Quelle: KVG Art. 64).", "G3"),
+    (" Im laufenden Kalenderjahr sind Franchise und Selbstbehalt damit noch nicht ausgeschöpft.", "G4"),
+    (" Damit sind Franchise und Selbstbehalt bis zum Maximum von CHF 700 bereits bezahlt.", "G4"),
+])
+def test_fallback_drops_a_source_label_or_a_wrong_used_up_sentence(extra, rule):
+    generate, calls = _generator(answer(answer_text=_T2_BASE + extra))
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert calls == [None] and not g.failed(out), g.failed(out)
+    assert out["route"] == "calculate" and "Quelle" not in out["answer_text"]
+    assert "ausgeschöpft" not in out["answer_text"] and "bereits bezahlt" not in out["answer_text"]
+    assert out["answer_text"].startswith(_T2_BASE) and rule in out["guardrails_triggered"]
+
+
+def test_fallback_keeps_the_text_before_a_mid_sentence_label():
+    text = _T2_BASE + " Der Selbstbehalt ist im Gesetz geregelt, Quelle: KVG Art. 64."
+    generate, _ = _generator(answer(answer_text=text))
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert out["answer_text"].endswith("Der Selbstbehalt ist im Gesetz geregelt.") and not g.failed(out)
+
+
+def test_fallback_leaves_a_clean_draft_untouched():
+    generate, _ = _generator(GOOD)
+    out = g.answer_with_fallback(generate, calculator_output=CALC, transcript=T2, input_language="de")
+    assert out["answer_text"] == GOOD["answer_text"] and "G3" not in out["guardrails_triggered"]
+
+
+def test_c_doc_and_c_paid_still_fail_when_called_directly():
+    assert not g.c_doc(turn(answer(answer_text=_T2_BASE + " Quelle: KVG Art. 64.")))["passed"]

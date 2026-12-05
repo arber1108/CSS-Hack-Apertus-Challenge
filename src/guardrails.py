@@ -340,28 +340,34 @@ def _remaining(calc: dict | None, key: str) -> Decimal | None:
         return None
 
 
+def _paid_error(s: str, calc: dict | None, caller_said: bool) -> str | None:
+    """Why this sentence states something about the Franchise or the cap that the calculator contradicts."""
+    if s.rstrip().endswith("?") or _CONDITIONAL.search(s):  # a question or a rule claims nothing
+        return None
+    if _NOT_REACHED.search(s):
+        for clause in _CLAUSE.split(s):
+            if not _NOT.search(clause):
+                continue
+            if _FRANCHISE_CLAIM.search(clause) and _remaining(calc, "deductible_remaining") == 0:
+                return f"Franchise used up but claimed as not: {s[:120]}"
+            if _CAP_WORD.search(clause) and _remaining(calc, "copay_cap_remaining") == 0:
+                return f"Selbstbehalt cap reached but claimed as not: {s[:120]}"
+    claim = _USED_UP.search(s) or (_ALREADY.search(s) and _DONE.search(s))
+    if not claim or _NOT.search(s) or caller_said:
+        return None
+    if _CAP_WORD.search(s):
+        if _remaining(calc, "copay_cap_remaining") != 0:
+            return f"Selbstbehalt cap claimed as reached or paid: {s[:120]}"
+    elif _FRANCHISE_CLAIM.search(s) and _remaining(calc, "deductible_remaining") != 0:
+        return f"Franchise claimed as reached or paid: {s[:120]}"
+    return None
+
+
 def c_paid(turn: Turn) -> dict:
     caller_said = bool(_ALREADY.search(turn.transcript or ""))
-    calc = turn.calculator_output
     for s in sentences(_text(turn.answer)):
-        if not s.rstrip().endswith("?") and not _CONDITIONAL.search(s) and _NOT_REACHED.search(s):
-            for clause in _CLAUSE.split(s):
-                if not _NOT.search(clause):
-                    continue
-                if _FRANCHISE_CLAIM.search(clause) and _remaining(calc, "deductible_remaining") == 0:
-                    return _result("C-PAID", "G4", False, f"Franchise used up but claimed as not: {s[:120]}")
-                if _CAP_WORD.search(clause) and _remaining(calc, "copay_cap_remaining") == 0:
-                    return _result("C-PAID", "G4", False, f"Selbstbehalt cap reached but claimed as not: {s[:120]}")
-        claim = _USED_UP.search(s) or (_ALREADY.search(s) and _DONE.search(s))
-        if s.rstrip().endswith("?") or not claim or _CONDITIONAL.search(s) \
-                or _NOT.search(s):  # a question or a rule ("wenn ... bereits") claims nothing
-            continue
-        if _CAP_WORD.search(s):
-            if _remaining(turn.calculator_output, "copay_cap_remaining") != 0 and not caller_said:
-                return _result("C-PAID", "G4", False, f"Selbstbehalt cap claimed as reached or paid: {s[:120]}")
-        elif _FRANCHISE_CLAIM.search(s):
-            if _remaining(turn.calculator_output, "deductible_remaining") != 0 and not caller_said:
-                return _result("C-PAID", "G4", False, f"Franchise claimed as reached or paid: {s[:120]}")
+        if error := _paid_error(s, turn.calculator_output, caller_said):
+            return _result("C-PAID", "G4", False, error)
     return _result("C-PAID", "G4", True)
 
 
@@ -765,6 +771,46 @@ def _drop_unasked_extras(checked: dict, kwargs: dict) -> dict | None:
     return check_answer(draft, **kwargs)
 
 
+# G3/G4 repair before the checks (Mac eval of PR 246): the 70B repeated a "Quelle: ..." line and a wrong
+# used-up sentence in the regenerated draft too, so correct calculations ended in the handover template.
+# Both are dropped deterministically: the source label with what follows it in its sentence, and every
+# sentence C-PAID would fail. Nothing is rewritten; C-DOC and C-PAID still check what is left.
+_LABEL_PAREN = re.compile(r"\s*\((?:quellen?|sources?|fonti|fonte)\s*:[^)]*\)", re.I)
+
+
+def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
+    """The draft without source labels and wrong already-paid sentences, and the rules that were repaired."""
+    text = _text(draft)
+    if not text:
+        return draft, []
+    calc = kwargs.get("calculator_output")
+    caller_said = bool(_ALREADY.search(kwargs.get("transcript") or ""))
+    rules: list[str] = []
+    stripped = _LABEL_PAREN.sub("", text)
+    if stripped != text:
+        rules.append("G3")
+    lines = []
+    for line in stripped.splitlines():
+        kept = []
+        for sentence in sentences(line):
+            if m := _SOURCE_LABEL.search(sentence):
+                rules.append("G3")
+                sentence = sentence[:m.start()].rstrip(" ,;:-–(")
+                if len(sentence.split()) < 3:
+                    continue
+                sentence = sentence if sentence[-1] in ".!?" else sentence + "."
+            if _paid_error(sentence, calc, caller_said):
+                rules.append("G4")
+                continue
+            kept.append(sentence)
+        if kept or not line.strip():
+            lines.append(" ".join(kept))
+    new = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    if not rules or new == text.strip() or len(sentences(new)) < 2:
+        return draft, []
+    return {**draft, "answer_text": new}, list(dict.fromkeys(rules))
+
+
 def answer_with_fallback(
     generate: Callable[[str | None], dict],
     *,
@@ -791,7 +837,10 @@ def answer_with_fallback(
     attempts: list[dict] = []
     hint: str | None = None
     for _ in range(2):
-        checked = check_answer(generate(hint), **kwargs)
+        draft, repaired_rules = _drop_label_and_paid(generate(hint), kwargs)
+        checked = check_answer(draft, **kwargs)
+        if repaired_rules:
+            checked["guardrails_triggered"] = list(dict.fromkeys([*checked["guardrails_triggered"], *repaired_rules]))
         if not failed(checked):
             return checked
         # G12 repair (T1): drop the unasked example and side topics; an invented example amount (C-NUM)
