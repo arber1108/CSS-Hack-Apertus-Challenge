@@ -319,6 +319,13 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   G4) is added to `guardrails_triggered`. While streaming, C-DOC and C-PAID stop the live text at such a
   sentence, so it is never shown.
 - **Tests:** T2, T9, sample bills (570/630, 1'200/0/1'300); A12, A15, A16.
+- **Charts (CSS-86):** the chart numbers come from the same calculator result as the text and the
+  calculation table; the code picks the chart type from the route, the widget draws. Apertus never
+  writes chart numbers or chart code (a `chart` key in its JSON is replaced). A chart holds one
+  Franchise only, never two side by side (G1, no comparison or suggestion). No chart for clarify,
+  decline, handover, medical, out of scope, smalltalk or noise. Checked in `tests/test_chart.py` and,
+  per eval case, by `chart_failures` in `src/answer_eval.py` (type by route, numbers equal the
+  calculator and the table, one Franchise).
 
 ### G5 State assumptions and uncertainty
 

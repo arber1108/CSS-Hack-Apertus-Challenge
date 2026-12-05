@@ -1,8 +1,11 @@
 """Chart data in the answer JSON (CSS-82, src/chart.py): numbers from the calculator, type chosen by the route."""
 
+from decimal import Decimal
+
 import pytest
 
 from src.answer import respond
+from src.answer_eval import chart_failures
 from src.calculator import calculate
 from src.chart import chart_for, curve_chart, is_curve_question, split_chart
 from src.profile import Profile
@@ -156,3 +159,114 @@ def test_fixed_and_failed_answers_have_chart_null():
     assert failed["route"] == "handover" and failed["chart"] is None
     decline = respond("Welche Franchise soll ich wählen?", "de", llm=llm(None, PLAIN), router=router("decline"))
     assert decline["answer"]["chart"] is None
+
+
+# --- CSS-86: chart numbers = calculator = text, no chart on other routes, no Franchise comparison --------
+def _chf(value) -> str:
+    """CHF as the answer text writes it: 1'060, 70."""
+    return f"{int(value):,}".replace(",", "'")
+
+
+@pytest.mark.parametrize(("bill", "deductible"), [(200, 300), (1000, 300), (3000, 1500), (12000, 2500)])
+def test_split_chart_equals_calculator_table_and_text(bill, deductible):
+    """The bar, the calculation table and the text show the same numbers, all from the calculator."""
+    calc = calculate(bill=bill, deductible=deductible).as_dict()
+    text = (f"Sie zahlen CHF {_chf(Decimal(calc['insured_pays']))} selbst: CHF {_chf(Decimal(calc['deductible_part']))} "
+            f"Franchise und CHF {_chf(Decimal(calc['copay_part']))} Selbstbehalt. "
+            f"Die Versicherung zahlt CHF {_chf(Decimal(calc['insurer_pays']))}.")
+    good = {"answer_text": text, "sources": ["bag-kostenbeteiligung"], "assumptions": [], "uncertainty": None,
+            "not_covered": False}
+    args = {"needs_calculation": True, "bill": bill, "deductible": deductible, "deductible_used": None, "copay_used": None}
+    question = f"Meine Franchise ist {deductible} Franken und die Rechnung {bill} Franken. Wie viel zahle ich?"
+    record = respond(question, "de", llm=llm(args, good), router=router("answer"))
+    answer = record["answer"]
+    assert answer["route"] == "calculate", answer["answer_text"]
+    chart = answer["chart"]
+    table = [row["chf"] for row in answer["calculation"]]
+    assert table == [chart["franchise"], chart["selbstbehalt"], chart["selbst_bezahlt"], chart["versicherung"]]
+    for key, calc_key in (("franchise", "deductible_part"), ("selbstbehalt", "copay_part"),
+                          ("selbst_bezahlt", "insured_pays"), ("versicherung", "insurer_pays"), ("rechnung", "bill")):
+        assert chart[key] == float(record["calculator_output"][calc_key]), key
+        if key != "rechnung":
+            assert f"CHF {_chf(chart[key])}" in answer["answer_text"], key
+    assert chart["franchise_gewaehlt"] == deductible
+    assert chart_failures(record) == []
+
+
+def test_model_cannot_put_its_own_chart_into_the_answer():
+    """Apertus writes text only: a `chart` in its JSON is replaced by the calculator's chart."""
+    invented = {**GOOD_T2, "chart": {"type": "split", "rechnung": 1000, "franchise": 0, "selbst_bezahlt": 1}}
+    answer = respond(T2, "de", llm=llm(CALC_T2, invented), router=router("answer"))["answer"]
+    assert answer["chart"]["franchise"] == 300 and answer["chart"]["selbst_bezahlt"] == 370
+    explain = {**PLAIN, "chart": {"type": "curve", "franchise": [300, 2500]}}
+    text = "Was ist der Unterschied zwischen Franchise und Selbstbehalt?"
+    curve = respond(text, "de", llm=llm(None, explain), router=router("answer"))["answer"]["chart"]
+    assert curve["franchise"] == 300 and curve["beispiel"] is True
+
+
+@pytest.mark.parametrize(("text", "label"), [
+    ("Rechnig?", "clarify"),                                                  # unclear
+    ("Welche Franchise soll ich wählen, 300 oder 2500?", "decline"),          # recommendation
+    ("Ich habe Brustschmerzen und kriege keine Luft", "answer"),              # emergency
+    ("Test, test, test", "answer"),                                           # noise
+    ("asdf qwer zxcv", "clarify"),                                            # nonsense
+    ("Hallo", "answer"),                                                      # greeting
+])
+def test_no_chart_for_clarify_decline_emergency_and_nonsense(text, label):
+    record = respond(text, "de", llm=llm(None, PLAIN), router=router(label))
+    answer = record["answer"]
+    assert answer.get("chart") is None, (text, answer.get("route"))
+    assert answer.get("route") not in ("calculate", "explain") or label == "answer"
+
+
+@pytest.mark.parametrize("text", [
+    "Was ist der Unterschied zwischen Franchise 300 und Franchise 2500?",
+    "Wie funktioniert die Franchise? Ich habe 300, mein Kollege 2500.",
+    "Quelle est la différence entre la franchise de 300 et celle de 2500 ?",
+])
+def test_curve_never_shows_two_franchises(text):
+    """Two Franchises in the question: the curve still carries one Franchise only (G1, no comparison)."""
+    chart = chart_for({"route": "explain"}, None, None, text, deductible=300)
+    assert chart["type"] == "curve" and isinstance(chart["franchise"], int)
+    assert not any(isinstance(v, (list, dict, tuple)) for v in chart.values())
+
+
+def test_chart_values_are_numbers_never_model_text():
+    """Every chart value is a number, a flag or a fixed code word: no free text that a model could write."""
+    calc = calculate(bill=8000, deductible=300, hospital_days=4).as_dict()
+    charts = [split_chart(calc, 300), curve_chart(), curve_chart(2500), curve_chart(is_child=True)]
+    fixed_words = {"split", "curve", "ausbildung", "kind", "mutterschaft", None}
+    for chart in charts:
+        for key, value in chart.items():
+            assert isinstance(value, (int, float, bool)) or value in fixed_words, (key, value)
+
+
+@pytest.mark.parametrize(("chart", "route", "problem"), [
+    ({"type": "split", "franchise": 300}, "clarify", "chart split on route clarify"),
+    ({"type": "curve", "franchise": 300}, "calculate", "chart curve on route calculate"),
+    ({"type": "curve", "franchise": [300, 2500]}, "explain", "chart compares Franchises"),
+    ({"type": "curve", "franchise": 300, "vergleich_2500": 1}, "explain", "chart compares Franchises"),
+])
+def test_eval_chart_check_flags_wrong_charts(chart, route, problem):
+    assert problem in chart_failures({"answer": {"route": route, "chart": chart}})
+
+
+def test_eval_chart_check_compares_with_the_calculator():
+    record = respond(T2, "de", llm=llm(CALC_T2, GOOD_T2), router=router("answer"))
+    assert chart_failures(record) == []
+    record["answer"]["chart"] = {**record["answer"]["chart"], "selbst_bezahlt": 999}
+    assert any("selbst_bezahlt" in f for f in chart_failures(record))
+
+
+# One eval case per chart type (CSS-86): a bill calculation gets a split bar, an explainer question a curve.
+EVAL_CASES = [
+    ("bill calculation", T2, CALC_T2, GOOD_T2, "answer", "split"),
+    ("explainer question", "Was ist der Unterschied zwischen Franchise und Selbstbehalt?", None, PLAIN, "answer", "curve"),
+]
+
+
+@pytest.mark.parametrize(("case", "text", "calc", "good", "label", "chart_type"), EVAL_CASES, ids=[c[0] for c in EVAL_CASES])
+def test_eval_case_per_chart_type(case, text, calc, good, label, chart_type):
+    record = respond(text, "de", llm=llm(calc, good), router=router(label))
+    assert record["answer"]["chart"]["type"] == chart_type
+    assert chart_failures(record) == []

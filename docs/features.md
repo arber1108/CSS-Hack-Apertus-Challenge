@@ -154,6 +154,7 @@ fehlt noch im Report (TODO).
    für On-Premise ändert sich nur `LLM_BASE_URL`. Passt direkt zu «souveränes Deployment» in der Jury-Bewertung.
 2. **Zahlen rechnet nie das Modell.** Der Python-Rechner liefert CHF 370 / 630 mit Rechenschritten, und C-NUM
    verwirft jeden anderen Betrag. Das ist die technische Antwort auf «KI erfindet Zahlen».
+   «Diagramme kommen aus dem deterministischen Rechner, nicht vom Modell.» (CSS-86, `src/chart.py`)
 3. **Sicherheit als Architektur, nicht als Prompt.** 19 Prüfungen pro Antwort, Allowlist für Nummern und Links,
    Threat Model, 53 Angriffsfälle, Red-Team-Lauf, PDF-Review. Empfehlungen und Medizin werden vor und nach dem Modell
    blockiert.
