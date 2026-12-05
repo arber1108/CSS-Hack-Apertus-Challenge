@@ -498,6 +498,10 @@ fixed sentences, not written by Apertus; a contact offer from the second frustra
   - `confused`: "Kein Problem, ich erkläre es Ihnen einfacher." before an `answer` or
     `no_recommendation`; the answer call gets a brief: simpler, at most 4 sentences, offer to ask back.
     Not before a clarifying question or a referral, where it would not fit.
+  - `confused` only because the same question came a second time (no words of confusion): "Gerne
+    erkläre ich es Ihnen nochmals." and a brief to answer it again as asked, in other words. No
+    "einfacher" there: the caller may have asked for more detail, and only the "Einfacher erklären"
+    button (CSS-81) makes the answer simpler (Mac test of PR 235).
   - `frustrated`: one sentence ("Ich verstehe, dass das ärgerlich ist, darum mache ich es kurz.");
     answer at most 3 sentences. From the **second frustrated turn in a row** also the contact
     sentence (customer service 0844 277 277, myCSS) and the G9 summary box (`reason: upset`).
