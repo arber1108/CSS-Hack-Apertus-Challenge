@@ -83,7 +83,7 @@ Eine Person spricht, eine kommentiert.
      Quellenangabe.
    - Schieberegler auf CHF 12'000 ziehen: Höchstbetrag CHF 700 greift, das Diagramm rechnet mit.
    - Achtung: Gesprochen kommt die Antwort auf Hochdeutsch (Whisper liefert Hochdeutsch-Text). Für eine
-     Mundart-Antwort den Satz tippen oder den Schalter «Mundart (experimentell)» (`?dialect=1`) vorher
+     Mundart-Antwort den Satz tippen oder den Schalter «Mundart (experimentell)» über dem Chat vorher
      einschalten.
 2. **Empfehlung (ca. 25 s):** «Welche Franchise söll i näh?»
    - Rechts: Chip «Empfehlung» leuchtet, die Regel stoppt **vor** dem Modell (G1). Links: «Welche

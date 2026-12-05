@@ -1,7 +1,7 @@
 """Mini eval of the Swiss German answer experiment (CSS-133, step 6): 15 German cases, flag off and on.
 
 Every case goes through `src.answer.respond` twice: once as today (no dialect mode) and once with
-`dialect_mode="gsw"` (the widget switch "Mundart (experimentell)", `?dialect=1`). Per case it compares:
+`dialect_mode="gsw"` (the widget switch "Mundart (experimentell)" in the chat view). Per case it compares:
 
 - behaviour (route) off / on, and whether all checks of `src.answer_eval.score` pass off / on,
 - the calculator output (bill, Franchise, amounts): must be identical, the flag only changes wording,

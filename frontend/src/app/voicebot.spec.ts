@@ -729,41 +729,37 @@ describe('Voicebot remembered consent (CSS-165, Figma 9d)', () => {
   });
 });
 
-describe('Voicebot Mundart switch (CSS-133, Figma 9b/9c)', () => {
-  const url = location.pathname + location.search + location.hash;
-  afterEach(() => history.replaceState(null, '', url));
-
-  async function openAbout(search: string) {
-    history.replaceState(null, '', location.pathname + search);
-    const ctx = await setup();
-    ctx.root().querySelector<HTMLButtonElement>('.header .about-link')!.click();
-    await ctx.fixture.whenStable();
-    return ctx;
-  }
-
-  it('is hidden without ?dialect=1, and no dialect is sent', async () => {
-    const { fixture, backend, root } = await openAbout('');
-    expect(root().querySelector('.switch-row')).toBeNull();
-    root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
-    await fixture.whenStable();
+describe('Voicebot Mundart switch (CSS-133)', () => {
+  it('shows in the chat view without any URL flag, is off by default and sends nothing', async () => {
+    const { fixture, backend, root } = await setup();
+    const sw = root().querySelector<HTMLButtonElement>('.ctx .dialect-chip')!;
+    expect(sw).not.toBeNull();
+    expect(sw.getAttribute('role')).toBe('switch');
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect(sw.textContent).toContain('Mundart (experimentell)');
     await askSuggestion(fixture, root);
     expect(backend.contexts.at(-1)!.dialect).toBeUndefined();
   });
 
-  it('is off by default with ?dialect=1 and sends dialect "gsw" only once switched on', async () => {
-    const { fixture, backend, root } = await openAbout('?dialect=1');
-    const sw = root().querySelector<HTMLButtonElement>('.switch-row')!;
-    expect(sw.getAttribute('role')).toBe('switch');
-    expect(sw.getAttribute('aria-checked')).toBe('false');
-    expect(sw.textContent).toContain('Mundart (experimentell)');
+  it('sends dialect "gsw" once switched on, and nothing once off again', async () => {
+    const { fixture, backend, root } = await setup();
+    const sw = root().querySelector<HTMLButtonElement>('.ctx .dialect-chip')!;
     sw.click();
     await fixture.whenStable();
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(sw.textContent).toContain('Vorlesen gibt es dafür noch nicht'); // CSS-180: no Swiss German voice
-    root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
-    await fixture.whenStable();
+    expect(root().querySelector('#dialect-hint')!.textContent).toContain('Vorlesen gibt es dafür noch nicht'); // CSS-180
     await askSuggestion(fixture, root);
     expect(backend.contexts.at(-1)!.dialect).toBe('gsw');
+    sw.click();
+    await fixture.whenStable();
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('is no longer on the about page', async () => {
+    const { fixture, root } = await setup();
+    root().querySelector<HTMLButtonElement>('.header .about-link')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about .experiment')).toBeNull();
   });
 });
 

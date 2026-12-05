@@ -126,7 +126,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 
 15 German cases (the German T1–T10 first, then Standard German text-set cases, calculations first) through
 `src.answer.respond` twice: flag off and `dialect_mode="gsw"` (the widget switch "Mundart (experimentell)",
-`?dialect=1`). The calculator output must be identical; behaviour and checks should be the same.
+in the chat view). The calculator output must be identical; behaviour and checks should be the same.
 `uv run python scripts/dialect_eval.py [--out dialect-eval.json]` (needs `.env`) prints the table and 5 example answers.
 
 Run 1 (Mac, 5 Dec, main + PR 260 at 5d94c8d, retrieval on, Apertus 70B):

@@ -33,7 +33,7 @@ keine Personendaten.
 | Fünf Dialektregionen und FR/IT in den Testfällen | Basel, Bern, Wallis, Innerschweiz, Französisch | `data/data_description.md`, `docs/eval.md` |
 | Antwort in der Sprache der Frage: DE, FR, IT, EN | Mehrsprachig bis zur fixen Antwort und zu den Widget-Beschriftungen | AD17 (EN), `docs/scope.md` E2/E6 |
 | Antwort im Dialekt der Schreibenden (Text, nicht Stimme) | «Talking the customer language» (CSS-Regel C4). Dialekt blieb im Eval bei 25/25 Schweizerdeutsch-Fällen erhalten (5. Dez. ~04:50) | `docs/eval.md` «Dialect kept», `src/dialect.py` |
-| Experimenteller Mundart-Modus (aus per Default) | Zeigt, wie weit Apertus Dialekt schreibt, ohne die Checks zu umgehen | AD21, nur mit `?dialect=1` |
+| Experimenteller Mundart-Modus (aus per Default) | Zeigt, wie weit Apertus Dialekt schreibt, ohne die Checks zu umgehen | AD21, Schalter im Chat neben der Franchise |
 | Vorlesen mit Qwen3-TTS (offen, Apache-2.0), Stopp, Unterbrechen beim Mikrofon-Klick | Voice-in, Voice-out; souverän statt ElevenLabs | AD12, CSS-64/70. Rücktest TTS→STT: Beträge in 20/21 Antworten korrekt zurückgehört; erste Audio nach 0.33 s (Median, M2 Pro) |
 | Antwort erscheint satzweise (Streaming) | Erste Worte nach ca. 1.3 s statt 4.5 s | `docs/eval.md` «Time to first word» (Median 1.3 s, max 2.9 s) |
 
