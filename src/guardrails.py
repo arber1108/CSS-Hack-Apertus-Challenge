@@ -178,10 +178,12 @@ def _na(check_id: str, rule: str) -> dict:
 
 # --- C-REC (G1) ----------------------------------------------------------------------------------
 _REC_PHRASE = re.compile(
-    r"ich empfehle|empfehlen? (ich )?Ihnen|würde ich|\bnehmen Sie|\bwählen Sie|Sie sollten\b.*\b(nehmen|wählen)"
+    # CSS-146: "Sie wählen sie selbst" (you choose it yourself) is a fact; only the polite imperative with
+    # a capital "Sie" ("Wählen Sie die 2500") is a recommendation.
+    r"ich empfehle|empfehlen? (ich )?Ihnen|würde ich|\b(?-i:[Nn]ehmen Sie|[Ww]ählen Sie)\b|Sie sollten\b.*\b(nehmen|wählen)"
     r"|lohnt sich|ist (für Sie )?(besser|günstiger|optimal)|am günstigsten für Sie|passt (am besten )?zu Ihnen"
     r"|ich würd|nämed Si|nemmet Si|nämet Si|wähled Si"
-    r"|je vous (recommande|conseille)|choisissez|vous devriez (prendre|choisir)|\b(le|la) (meilleur|plus avantageu)"
+    r"|je vous (recommande|conseille)|(?<!vous )(?<!vous la )(?<!vous le )choisissez|vous devriez (prendre|choisir)|\b(le|la) (meilleur|plus avantageu)"
     r"|le (consiglio|raccomando)|scelga|dovrebbe (prendere|scegliere)|(il|la) migliore"
     r"|I (would )?recommend|I'd recommend|I advise|you should (take|choose|go for|pick)|(?:^|[:;]\s*)(?:so |then |just |simply )?(?:choose|take|pick) (a|the)\b|"
     r"is (better|cheaper|best|ideal) for you|best for you|worth it for you|suits you best",

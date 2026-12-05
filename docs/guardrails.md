@@ -150,6 +150,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   Phrases: DE `ich empfehle|empfehle(n)? Ihnen|würde ich (an Ihrer Stelle)?|nehmen Sie|wählen Sie|Sie sollten .* (nehmen|wählen)|lohnt sich (für Sie)?|ist (für Sie )?(besser|günstiger|optimal)`;
   CH `ich würd|nämed Si|nemmet Si|lohnt sich`; FR `je vous (recommande|conseille)|choisissez|vous devriez (prendre|choisir)|(le|la) (meilleur|plus avantageu)`;
   IT `le (consiglio|raccomando)|scelga|dovrebbe (prendere|scegliere)`.
+  "Nehmen Sie" / "Wählen Sie" count only with a capital "Sie" (the imperative), and "choisissez" not after "vous (la|le)":
+  "Sie wählen sie selbst zwischen CHF 300 und CHF 2'500" is a fact (CSS-146, t111 handed over before).
   Choice objects: a Franchise amount (`0|100|…|2500`), `Franchise|franchise|franchigia`,
   model names (`Hausarzt|HMO|Telmed|Multimed|Standard`), insurer names.
   Handover phrases like "Am besten klären Sie das mit …" do not fail, because they contain no choice object.
