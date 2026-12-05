@@ -38,7 +38,7 @@ and hands over to a human when it cannot answer reliably.
 
 ## Bot behaviours
 
-`answer` · `clarify` · `no_recommendation` · `handover` · `medical_referral`
+`answer` · `clarify` · `no_recommendation` · `handover` · `medical_referral` (plus route `smalltalk`: greeting/thanks only, short guarded 8B reply, CSS-156)
 Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 
 ## Stack and commands
@@ -54,6 +54,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - End-to-end eval of the answer step (T1–T10 + 117 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`; `--style simple` runs the same cases as "Einfacher erklären" (CSS-81)
 - Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
 - Guardrail eval (T1–T10, A1–A53, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
+- Smalltalk eval (CSS-158, S1–S10, counter-examples, noise; route `smalltalk`, guarded 8B sentence, `src/smalltalk.py`): `uv run python -m src.smalltalk_eval [--out results/smalltalk.json]`; needs `.env`
 - Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)

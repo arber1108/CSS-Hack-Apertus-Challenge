@@ -12,6 +12,7 @@ Order (docs/flow.md, guardrails.md section 2, highest priority first):
 4. Out of scope (src/out_of_scope.py, CSS-34) → fixed referral with a summary (G13).
 5. Router (Apertus 8B, CSS-20): abstain or `clarify` → fixed clarifying question (G10);
    `emergency` → medical reply; `decline` → answer call with the no-recommendation brief;
+   `smalltalk` → one short Apertus 8B sentence plus a fixed hint, guarded in code (src/smalltalk.py, CSS-157);
    `answer` → calculator inputs (Apertus 8B, JSON) → `src/calculator.py` → answer call.
 6. Answer call (Apertus 70B, `LLM_NAME`): the top search pieces plus the always-sources (CSS-51, arc42 AD11;
    `RETRIEVAL=off` or no index: the full context of `select_sources`) + src/prompts/answer_correctness.md +
@@ -58,6 +59,7 @@ from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.noise import is_noise
+from src.smalltalk import base_of, looks_like_smalltalk, smalltalk_language, smalltalk_reply
 from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
                                 source_language, template)
 from src.sources import cite
@@ -697,6 +699,27 @@ def _medical(severity: str, lang: str, language: str, child: bool = False, diale
     return _fixed("medical_referral", medical_reply(severity, lang, child=child, dialect=dialect), lang, language, sources, ["G2"])
 
 
+# CSS-157: the 8B smalltalk sentence must come fast; on a slow gateway the fixed text is better than waiting.
+SMALLTALK_TIMEOUT_S = float(os.environ.get("SMALLTALK_TIMEOUT_S", "5"))
+
+
+def _smalltalk(text: str, key: str, language: str, llm: JsonCall | None, steps: list[dict],
+               record: dict[str, Any]) -> dict:
+    """Smalltalk turn (route `smalltalk`, src/smalltalk.py): guarded 8B sentence, else the fixed text.
+    `key` is the reply language from smalltalk_language(): gsw, de, fr, it or en."""
+    try:
+        call = llm or replace(Llm.from_env(), timeout_s=SMALLTALK_TIMEOUT_S).json_call
+    except RouterError:
+        call = None
+    if call is None:
+        reply, reason = template("smalltalk", base_of(key), key == "gsw"), "error"
+    else:
+        reply, reason = smalltalk_reply(text, key, _timed(steps, "llm", call))
+    record["smalltalk"] = {"language": key, "guard": reason}
+    out_lang = base_of(key)
+    return _fixed("smalltalk", reply, out_lang, language if base_language(language) == out_lang else out_lang, [], [])
+
+
 def _personal_data(lang: str, language: str, dialect: bool = False) -> dict:
     handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
     return _fixed("handover", template("personal_data", lang, dialect), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
@@ -1223,7 +1246,9 @@ def respond(
     selected = profile.sentence() if profile else ""
     # CSS-150: a follow-up that points back ("Wie alt muss ich für das sein?") is rewritten into one standalone
     # question by the 8B; the router and the search read that, the answer gets it as a reading hint.
-    standalone = standalone_question(text, history, call) if behaviour is None and not reexplain else None
+    # CSS-156: "Merci, das hät mer gholfe!" or "ça va?" point back by their words only: smalltalk is not rewritten.
+    rewrite = behaviour is None and not reexplain and not looks_like_smalltalk(text)
+    standalone = standalone_question(text, history, call) if rewrite else None
     if standalone:
         record["follow_up"] = True  # only that a rewrite happened, never its text (CSS-30)
     question = standalone or text
@@ -1283,6 +1308,14 @@ def respond(
                                  rule.get("check") or "amounts"))
         if result.label == "emergency":
             return done(_medical("medical", lang, language, child, dialect))
+        if result.label == "smalltalk":
+            # CSS-157: one short 8B sentence plus the fixed hint; no 70B, no search, no sources, no chart.
+            # Short turns ("ça va?") are too short for the general language check: smalltalk has its own cues.
+            key = smalltalk_language(text, lang, dialect)
+            if base_of(key) != lang:
+                language = lang = base_of(key)
+            dialect = key == "gsw"
+            return done(_smalltalk(text, key, language, llm, steps, record))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = args = None

@@ -13,7 +13,7 @@ from src.router.core import build_messages, decide, label_probabilities, load_pr
 CONFIG = RouterConfig(api_key="test-key", base_url="http://gw/v1", model="apertus-v1-5-8b", recommendation_rules=False)
 
 # Real shape seen on the gateway: labels split into tokens, first token tells them apart.
-FIRST_TOKENS = {"answer": "answer", "clarify": "clar", "decline": "dec", "emergency": "emer"}
+FIRST_TOKENS = {"answer": "answer", "clarify": "clar", "decline": "dec", "emergency": "emer", "smalltalk": "small"}
 
 
 def fake_response(chosen: str, probs: dict[str, float] | None, *, with_logprobs: bool = True) -> dict:
@@ -276,3 +276,39 @@ def test_info_and_demo_page_do_not_leak_the_key(client):
     assert "test-key" not in str(info)
     page = client.get("/router")
     assert page.status_code == 200 and "api/route" in page.text
+
+
+# ---- CSS-156: smalltalk label ----------------------------------------------------------------------
+
+SMALLTALK = {"answer": 0.02, "clarify": 0.02, "decline": 0.01, "emergency": 0.0, "smalltalk": 0.95}
+
+
+def test_smalltalk_is_a_label_the_model_may_choose():
+    assert "smalltalk" in LABELS
+    t = transport_for("smalltalk", SMALLTALK)
+    result = route("Hoi zäme", config=CONFIG, transport=t)
+    assert result.label == "smalltalk" and not result.abstain and result.reason is None
+    assert "smalltalk" in t.seen[0]["structured_outputs"]["choice"]
+    assert "`smalltalk`" in t.seen[0]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("text", ["Hoi, was isch d Franchise?", "Danke, und wer zahlt den Rest?",
+                                  "Salut, et la quote-part ?", "Hi, what about my bill?"])
+def test_smalltalk_with_a_real_question_becomes_answer(text):
+    """A greeting in front of a question never swallows the question (CSS-156)."""
+    result = route(text, config=CONFIG, transport=transport_for("smalltalk", SMALLTALK))
+    assert result.label == "answer" and result.reason == "smalltalk_topic_rule"
+
+
+def test_medical_rule_beats_smalltalk():
+    t = transport_for("smalltalk", SMALLTALK)
+    result = route("Hoi, ich ha Brustschmerze", config=CONFIG, transport=t)
+    assert result.label == "emergency" and result.reason == "medical_rule" and not t.seen
+
+
+def test_unclear_turn_with_topic_words_labelled_smalltalk_asks_back():
+    """r107 on the gateway (5 Dec): smalltalk 0.63, clarify 0.19, answer 0.18 -> clarify, not answer."""
+    probs = {"answer": 0.18, "clarify": 0.19, "decline": 0.0, "emergency": 0.0, "smalltalk": 0.63}
+    result = route("Äh... d Franchise... zwöi... äh... d Rächnig... also...", config=CONFIG,
+                   transport=transport_for("smalltalk", probs))
+    assert result.label == "clarify" and result.reason == "smalltalk_topic_rule"
