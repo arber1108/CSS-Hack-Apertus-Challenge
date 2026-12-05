@@ -6,8 +6,9 @@ Pass/fail per case of the quality test packages.
 
 Run 2026-12-05 in Chromium (headless, Playwright) by `scripts/ui_test_package.mjs` against the fake
 streaming backend `manual_tests.streaming` (no model; `STEP=0.5`), desktop 1280 × 800, 390 × 700 for the
-scroll cases and 375 × 667 for the mobile case. Widget built from `main` (with CSS-109, CSS-113) plus the
-open PRs for CSS-110 (#221), CSS-112 (#225) and CSS-114 (#235); run it again on `main` once they are merged.
+scroll cases and 375 × 667 for the mobile case. Widget built from `main` after CSS-109, CSS-110, CSS-111, CSS-112,
+CSS-113 and CSS-114 were merged (#216, #221, #230, #225, #214, #235), plus the input fix #248. Same results as
+the first run on the open PRs.
 Fails save a screenshot in the output folder. Cases 8 and 9 need TTS and STT and are checked by hand on
 the Mac with the real backend (`uv run python -m manual_tests.chat_widget`).
 
