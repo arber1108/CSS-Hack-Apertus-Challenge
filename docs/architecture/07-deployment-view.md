@@ -29,7 +29,7 @@ Diagram: [overview §5 Deployment](overview.md#5-deployment).
 | Application host (developer laptop, or one container) | Backend, ASR, TTS, search, calculator, knowledge base, widget | About 2 GB RAM for STT, 2.5 GB for TTS, bge-m3 (about 2.3 GB on disk); the Mac demo uses the Metal GPU, the container runs on CPU | Gets its configuration from `.env`; see [§8.7](08-crosscutting-concepts.md#87-configuration) |
 | Keera Gateway (`gateway.keera.ch`) | OpenAI-compatible API in front of the model | Outbound HTTPS from the application host | Shared by about 150 hackathon participants |
 | CSCS | Apertus v1.5, 8B and 70B | None on our side | Operated by CSCS; we have no access beyond the API |
-| Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), TTS (`src/tts`, Qwen3-TTS on PyTorch CPU wheels), one uvicorn worker | CPU: ~2 GB RAM for STT plus ~3 GB for TTS (float32); image before TTS 3.2 GB to download, 4.2 GB on disk (3.1 GB of it weights), TTS adds ~2.5 GB weights and PyTorch (**TODO** measure after the first CI build); optional NVIDIA GPU. TTS on CPU is much slower than real time: working, but for the demo use the Mac | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
+| Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), TTS (`src/tts`, Qwen3-TTS on PyTorch CPU wheels), one uvicorn worker | CPU: ~2 GB RAM for STT plus ~3 GB for TTS (float32); image before TTS 3.2 GB to download, 4.2 GB on disk (3.1 GB of it weights), with TTS the image is 7.1 GB, 6.2 GB of it model weights (team measurement 5 Dec, **TODO** record with commit in §7.4); RAM with TTS loaded 8–10 GB (estimate); optional NVIDIA GPU. TTS on CPU is much slower than real time: working, but for the demo use the Mac | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
 | Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit), TTS via mlx-audio (bf16) | ~2 GB RAM for STT, ~2.5 GB for TTS, Metal GPU | `uv run uvicorn src.api.main:app` |
 
 **Where Apertus runs now.** During the hackathon the model runs at CSCS and we
@@ -160,6 +160,58 @@ change on our side; its capacity is the Apertus deployment (vLLM, §7.2).
 **Not yet measured:** a GPU, more than 10 callers at once and TTS on a CPU-only host. MLX on the Mac
 is measured (speech to text 1.3 to 1.7 s per question, [eval.md](../eval.md)); the answer step
 is measured through the endpoint in the demo latency baseline (CSS-100) and the quality run (CSS-123).
+
+## 7.6 Scaling to 1 million users (CSS-75)
+
+Full math, assumptions and cost: [docs/scalability/one-million-users.md](../scalability/one-million-users.md).
+Measured per-turn costs (CSS-100, CSS-97, §7.5) are turned into a sizing; nothing was load-tested at this scale.
+
+**Load (assumptions):** 1 million users, 2 sessions per user per year, 20 % of them in the busiest month,
+peak hour 3x the average, 3 questions and 4 min per session → **5,500 sessions per hour, about 360 callers at
+once, 4.6 turns per second**. Because a turn takes 4.7 s (median, measured), only **about 22 turns are in work at
+any moment**. Stress case x 10: 46 turns per second.
+
+```mermaid
+flowchart LR
+    subgraph dev["Caller's device"]
+        w["Chat widget<br/>history stays here"]
+    end
+    subgraph swiss["CSS on-premise or Swiss cloud, 2 sites, no external API"]
+        lb["Load balancer<br/>(TLS)"]
+        subgraph app["App tier: stateless, 3+ containers"]
+            a["FastAPI · guardrails<br/>calculator · BM25 + bge-m3"]
+        end
+        stt["STT pool<br/>Whisper Swiss German<br/>6 GPU workers"]
+        tts["TTS pool<br/>Qwen3-TTS<br/>17 GPUs, optional"]
+        r8["vLLM Apertus 8B<br/>router, calculator inputs<br/>2 H100"]
+        r70["vLLM Apertus 70B<br/>answer<br/>8–12 H100"]
+    end
+    w -- "question + last 5 exchanges" --> lb --> a
+    a --> stt
+    a --> tts
+    a -- "LLM_NAME_FAST" --> r8
+    a -- "LLM_NAME" --> r70
+```
+
+| Stage | Load at design peak | Instances | Basis |
+| --- | --- | --- | --- |
+| Apertus 70B | 3.4 calls/s, ~17 in flight | 12 H100 BF16 / 8 H100 FP8 (incl. 1 spare replica) | compute estimate (~6,000 prompt tokens per call) and a published 70B benchmark, the higher of the two |
+| Apertus 8B | 6.4 calls/s | 2 H100 | estimate |
+| Speech to text | 3.2/s | 6 GPU workers, or 55 CPU containers | measured 1.3 s (GPU) / 12 s (CPU) per question |
+| Text to speech | 2.3/s, 92 s of speech per second | 17 GPUs | estimate (least known) |
+| App tier | 22 turns in work | 3 containers | stateless, 40 calls per worker |
+
+**Why it scales:** the server keeps no conversation (AD10), so any container answers any turn: no shared database,
+no sticky sessions. Each model is its own pool behind the OpenAI-compatible URL and scales on its own; vLLM batches
+calls from all containers. Step 1 works today without code changes (copies of the image, own vLLM, only
+`LLM_BASE_URL` changes, §7.1); step 2 moves STT and TTS out of the app container into their own pools (not built).
+
+**Bottleneck:** the Apertus 70B prefill. Levers: FP8 (half the compute, a third fewer GPUs), vLLM prefix caching of the fixed
+prompt parts, an answer cache for frequent general questions, the 8B for simple explain questions (each needs the
+CSS gate). TTS is optional and can be switched off under overload (`TTS_ENABLED=0`); the text stays the answer.
+
+**Cost (order of magnitude):** 14 H100 + 23 L40S at Swiss cloud list prices, always on at peak capacity: about
+CHF 45,000 to 55,000 per month, **about CHF 0.05 per user per month**.
 
 ---
 
