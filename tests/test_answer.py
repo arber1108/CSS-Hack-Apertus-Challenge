@@ -988,6 +988,48 @@ def test_t8_input_rule_reply_follows_the_dialect():
     assert failed(gsw) == [], failed(gsw)
 
 
+# CSS-138: the amount before the word Franchise is the Franchise; the 8B gave {'bill': 1000, 'deductible': 1000}.
+_FRANCHISE_BEFORE = [
+    "Ich habe 300 Franken Franchise und 1000 Franken Kosten, was zahle ich?",
+    "I ha 300 Franke Franchise und 1000 Franke Chöste, was mues i zahle?",
+    "300 Franchise, 1000 Kosten",
+    "300 Franchise 1000 Kosten",
+    "Franchise 300 Rechnung 1000",
+    "Rechnung 1000 Franchise 300",
+    "Kosten 1000 Franken Franchise 300 Franken",
+    "Ich habe eine Franchise von 300 Franken und eine Rechnung von 1000 Franken",
+    "I ha e Froschiesa vo dreihundert Franke und e Rächnig vo tuusig Franke",
+    "J'ai 300 francs de franchise et 1000 francs de frais, je paie combien ?",
+    "J'ai une franchise de 300 francs et une facture de 1000 francs",
+    "Ho 300 franchi di franchigia e 1000 franchi di spese, quanto pago?",
+    "Ho una franchigia di 300 franchi e una fattura di 1000 franchi",
+    "I have a 300 deductible and a bill of 1000, what do I pay?",
+    "My deductible is 300 and the costs are 1000",
+]
+
+
+@pytest.mark.parametrize("text", _FRANCHISE_BEFORE)
+def test_franchise_named_before_its_amount(text):
+    from src.answer import latest_franchise, paired_amounts
+    assert latest_franchise([text]) == 300
+    assert paired_amounts(text, "bill") == [1000]
+
+
+@pytest.mark.parametrize("text", _FRANCHISE_BEFORE)
+@pytest.mark.parametrize("extracted", [{"bill": 1000, "deductible": 1000}, {"bill": 300, "deductible": 1000},
+                                       {"bill": 300, "deductible": 300}, {"bill": None, "deductible": 300}])
+def test_calculator_pays_370_whatever_the_8b_swaps(text, extracted):
+    fake = lambda messages, schema, fast: {"needs_calculation": True, **extracted}
+    args = calculator_inputs(text, fake)
+    assert args["deductible"] == 300 and args["bill"] == 1000
+    from src.calculator import run_tool
+    assert run_tool(args)["insured_pays"] == "370.00"
+
+
+def test_franchise_word_without_amount_does_not_take_the_bill():
+    from src.answer import latest_franchise
+    assert latest_franchise(["Franchise und Selbstbehalt: Rechnung 1000, was zahle ich?"]) is None
+
 # CSS-125: the router model asks back although the Franchise and the bill are known.
 def test_router_clarify_with_bar_franchise_and_bill_calculates():
     from src.profile import Profile
