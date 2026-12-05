@@ -33,11 +33,11 @@ recommendation rule, then the model. Switch off: `ROUTER_RECOMMENDATION_RULES=fa
 
 ## Input pre-check (deterministic, before the model)
 
-`src/router/inputs.py` (guardrails G10-R1 to G10-R5): numbers that cannot be calculated give
+`src/router/inputs.py` (guardrails G10-R1 to G10-R8): numbers that cannot be calculated give
 `clarify`, `reason: "input_rule"`, `model: "rule:inputs"`, no model call, and a fixed clarifying
 question in `rule.reply` (DE/FR/IT). R1 invalid Franchise (e.g. 350; children 0 to 600 are valid),
 R2 more Franchise already used than the Franchise, R3 asks what they pay with a Franchise but no
-bill amount, R4 asks what they pay with amounts but no Franchise, R5 asks what they pay for their own bill with no amount at all (T8; the reply also explains Franchise and Selbstbehalt in two sourced sentences). Added because the 8B routed these to `answer` on the synthetic text test set
+bill amount, R4 asks what they pay with amounts but no Franchise, R5 asks what they pay for their own bill with no amount at all (T8; the reply also explains Franchise and Selbstbehalt in two sourced sentences). R6 to R8 (CSS-108) catch numbers that cannot be true: Selbstbehalt paid above CHF 700, an own share above the bill, a negative amount; R1, R2 and R6 to R8 reply with the sourced `IMPOSSIBLE` texts of `src/safe_templates.py`, and `rule.values` carries the caller's number and the limit so `src.answer` can write the reply in the caller's language. Added because the 8B routed these to `answer` on the synthetic text test set
 (CSS-47, t036, t037, t077; R4 for t034, t078 after the prompt change). Order: medical rule, recommendation rule, input rule, then the model.
 Switch off: `ROUTER_INPUT_RULES=false`.
 

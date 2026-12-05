@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from src.calculator import CALCULATOR_TOOL, calculate, run_tool
+from src.calculator import CALCULATOR_TOOL, ImpossibleInput, calculate, impossible_input, run_tool
 
 D = Decimal
 
@@ -159,3 +159,43 @@ def test_without_hospital_days_the_result_is_unchanged():
 def test_invalid_hospital_days(days):
     with pytest.raises(ValueError):
         calculate(bill=800, deductible=300, hospital_days=days)
+
+
+# --- CSS-108: impossible numbers name their kind ---------------------------------------------------
+@pytest.mark.parametrize(
+    ("kwargs", "kind", "value", "limit"),
+    [
+        (dict(deductible=350), "invalid_franchise", "350", None),
+        (dict(deductible=1000, is_child=True), "invalid_franchise", "1000", None),
+        (dict(deductible=300, deductible_used=500), "deductible_over_franchise", "500", "300"),
+        (dict(copay_used=900), "copay_over_cap", "900", "700"),
+        (dict(copay_used=400, is_child=True), "copay_over_cap", "400", "350"),
+        (dict(bill=200, own_share=300), "share_over_bill", "300", "200"),
+        (dict(bill=-200, deductible=300), "negative_amount", "-200", None),
+        (dict(deductible=-300), "negative_amount", "-300", None),
+    ],
+)
+def test_impossible_input_names_the_kind(kwargs, kind, value, limit):
+    found = impossible_input(**kwargs)
+    assert found and found.kind == kind and found.value == Decimal(value)
+    assert found.limit == (None if limit is None else Decimal(limit))
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(deductible=300, deductible_used=300, copay_used=700),
+    dict(deductible=0, copay_used=350, is_child=True),
+    dict(bill=200, own_share=200),
+    dict(bill=0, deductible=2500),
+])
+def test_possible_inputs_pass(kwargs):
+    assert impossible_input(**kwargs) is None
+
+
+def test_calculate_raises_impossible_input_and_run_tool_returns_the_kind():
+    with pytest.raises(ImpossibleInput) as error:
+        calculate(bill=400, deductible=300, copay_used=900)
+    assert error.value.impossible.kind == "copay_over_cap"
+    result = run_tool({"bill": 400, "deductible": 300, "copay_used": 900})
+    assert result["impossible"] == {"kind": "copay_over_cap", "value": "900", "limit": "700", "is_child": False}
+    assert "error" in run_tool({"bill": "abc", "deductible": 300}) and "impossible" not in run_tool(
+        {"bill": "abc", "deductible": 300})

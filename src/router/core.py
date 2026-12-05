@@ -282,7 +282,8 @@ def route(
                 f"Feste Regel vor dem Modell ({inp.rule_id}): «" + "», «".join(inp.matched) + "» lässt sich so "
                 "nicht berechnen, deshalb wird nachgefragt." if want else None
             ),
-            rule={"name": "inputs", "id": inp.rule_id, "check": inp.name, "matched": list(inp.matched), "reply": inp.reply},
+            rule={"name": "inputs", "id": inp.rule_id, "check": inp.name, "matched": list(inp.matched), "reply": inp.reply,
+                  "values": list(inp.values)},
         )
     messages = build_messages(text, history, prompt, config.history_turns)
     payload = build_payload(messages, config.model)
