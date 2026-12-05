@@ -11,7 +11,8 @@ Allowed:
   ch.ch), plus the numbers in the sources the answer cites; short numbers such as 144 are not checked
   here (they look like amounts and C-NUM covers amounts);
 - links: hosts of the knowledge index URLs plus the CSS contact hosts, written as a bare host or with
-  https://; never http://, javascript:, data: or vbscript:;
+  https://, and hosts written in a cited source (CSS-164, cantonal IPV offices); never http://,
+  javascript:, data: or vbscript:;
 - e-mail addresses: only those written in a cited source;
 - no HTML tags in any text field;
 - every cited source URL is the URL of that source in the index.
@@ -146,6 +147,11 @@ def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
     cited_text = " ".join(texts[c] for c in cited)
     phones = contact_phones() | phones_in(cited_text)
     emails = {e.lower() for e in _EMAIL_RE.findall(cited_text)}
+    # CSS-164: a host written in a cited source (the cantonal IPV offices) may be named, like its e-mail addresses.
+    cited_hosts = {_host(h) for h in _HOST_RE.findall(_EMAIL_RE.sub(" ", cited_text))}
+
+    def allowed(host: str) -> bool:
+        return host_allowed(host) or _host(host) in cited_hosts
 
     for text in _flatten(answer):
         if m := _TAG_RE.search(text):
@@ -159,10 +165,10 @@ def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
         for url in _URL_RE.findall(without_mail):
             if not url.lower().startswith("https://"):
                 found.append(f"link not https: {url[:60]}")
-            elif not host_allowed(url):
+            elif not allowed(url):
                 found.append(f"link host not allowed: {_host(url)}")
         for host in _HOST_RE.findall(_URL_RE.sub(" ", without_mail)):
-            if not host_allowed(host):
+            if not allowed(host):
                 found.append(f"link host not allowed: {_host(host)}")
         for raw in PHONE_RE.findall(text):
             number = normalise_phone(raw)

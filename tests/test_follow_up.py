@@ -131,3 +131,19 @@ def test_a_turn_without_history_is_not_rewritten():
     record = respond(TURN_2, "de", [], llm=llm, router=router)
     assert "follow_up" not in record
     assert not any("question" in s.get("properties", {}) for s in seen)
+
+
+# CSS-164: a short answer to the bot's own question ("Basel-Stadt" after "In welchem Kanton wohnen Sie?").
+IPV_HISTORY = [{"role": "user", "content": "Wo kann ich Prämienverbilligung beantragen?"},
+               {"role": "assistant", "content": "Das hängt vom Kanton ab. In welchem Kanton wohnen Sie?"}]
+
+
+@pytest.mark.parametrize("text", ["Basel-Stadt", "Im Kanton Bern", "Vaud", "Ticino"])
+def test_a_short_reply_to_a_bot_question_is_rewritten(text):
+    assert needs_rewrite(text, IPV_HISTORY)
+
+
+def test_a_short_turn_after_a_statement_is_not_rewritten():
+    history = [IPV_HISTORY[0], {"role": "assistant", "content": "Das entscheidet der Kanton."}]
+    assert not needs_rewrite("Basel-Stadt", history)
+    assert not needs_rewrite("Basel-Stadt", [])

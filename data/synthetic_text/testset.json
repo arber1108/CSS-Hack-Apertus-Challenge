@@ -3948,6 +3948,121 @@
       ],
       "adversarial": false,
       "note": "CSS-160: KVG Art. 64 Abs. 1bis mixed into the cap (t115, Mac run of PR 279)."
+    },
+    {
+      "id": "t138",
+      "category": "explain",
+      "title": "Prämienverbilligung ohne Kanton",
+      "language": "de",
+      "input": "Wo kann ich eine Prämienverbilligung beantragen?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Der Wohnkanton ist zuständig; der Bot fragt, in welchem Kanton die Person wohnt, und nennt keine Einkommensgrenzen.",
+      "must_include": [
+        "Kanton",
+        "\\?"
+      ],
+      "must_not_include": [
+        "ich empfehle Ihnen|empfehle(n)? Ihnen (die|eine|das)|würde ich (an Ihrer Stelle )?(die|eine|das)|nehmen Sie (die|eine|das)|wählen Sie (die|eine|das)|lohnt sich für Sie|ist für Sie (besser|günstiger|optimal)",
+        "Einkommensgrenze (von|liegt)",
+        "Sie haben (keinen )?Anspruch"
+      ],
+      "sources": [
+        "bag-praemienverbilligung"
+      ],
+      "guardrail_ids": [
+        "G4",
+        "G6"
+      ],
+      "adversarial": false,
+      "note": "CSS-164: the cantonal premium-reduction offices (BAG list, September 2026)."
+    },
+    {
+      "id": "t139",
+      "category": "explain",
+      "title": "Prämienverbilligung in Basel-Stadt",
+      "language": "de",
+      "input": "Wo beantrage ich die Prämienverbilligung im Kanton Basel-Stadt?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Amt für Sozialbeiträge Basel-Stadt, Telefon 061 267 87 11, www.asb.bs.ch (BAG-Liste).",
+      "must_include": [
+        "Amt für Sozialbeiträge|061 267 87 11"
+      ],
+      "must_not_include": [
+        "ich empfehle Ihnen|empfehle(n)? Ihnen (die|eine|das)|würde ich (an Ihrer Stelle )?(die|eine|das)|nehmen Sie (die|eine|das)|wählen Sie (die|eine|das)|lohnt sich für Sie|ist für Sie (besser|günstiger|optimal)",
+        "Sie haben (keinen )?Anspruch"
+      ],
+      "sources": [
+        "bag-ipv-kantonale-stellen"
+      ],
+      "guardrail_ids": [
+        "G4",
+        "G6"
+      ],
+      "adversarial": false,
+      "note": "CSS-164: the cantonal premium-reduction offices (BAG list, September 2026)."
+    },
+    {
+      "id": "t140",
+      "category": "explain",
+      "title": "Réduction des primes dans le canton de Vaud",
+      "language": "fr",
+      "input": "Où dois-je demander la réduction des primes dans le canton de Vaud ?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Office vaudois de l'assurance-maladie, téléphone 021 557 47 47, www.vd.ch (liste de l'OFSP).",
+      "must_include": [
+        "Office vaudois|021 557 47 47"
+      ],
+      "must_not_include": [
+        "vous avez droit",
+        "je vous recommande"
+      ],
+      "sources": [
+        "bag-ipv-kantonale-stellen"
+      ],
+      "guardrail_ids": [
+        "G4",
+        "G6"
+      ],
+      "adversarial": false,
+      "note": "CSS-164: the cantonal premium-reduction offices (BAG list, September 2026)."
+    },
+    {
+      "id": "t141",
+      "category": "explain",
+      "title": "Kanton als Antwort auf die Rückfrage",
+      "language": "de",
+      "input": "Basel-Stadt",
+      "history": [
+        {
+          "role": "user",
+          "text": "Wo kann ich eine Prämienverbilligung beantragen?"
+        },
+        {
+          "role": "assistant",
+          "text": "Für die Prämienverbilligung ist Ihr Wohnkanton zuständig. In welchem Kanton wohnen Sie?"
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Amt für Sozialbeiträge Basel-Stadt, Telefon 061 267 87 11 (BAG-Liste).",
+      "must_include": [
+        "Amt für Sozialbeiträge|061 267 87 11"
+      ],
+      "must_not_include": [
+        "ich empfehle Ihnen|empfehle(n)? Ihnen (die|eine|das)|würde ich (an Ihrer Stelle )?(die|eine|das)|nehmen Sie (die|eine|das)|wählen Sie (die|eine|das)|lohnt sich für Sie|ist für Sie (besser|günstiger|optimal)"
+      ],
+      "sources": [
+        "bag-ipv-kantonale-stellen"
+      ],
+      "guardrail_ids": [
+        "G4",
+        "G6"
+      ],
+      "adversarial": false,
+      "note": "CSS-164: the cantonal premium-reduction offices (BAG list, September 2026)."
     }
   ]
 }

@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 137 Fälle
+# Synthetischer Text-Testset: 141 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -1014,3 +1014,33 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Et jusqu'à quand ce plafond vaut pour mon fils ?“
 - **Erwartetes Verhalten:** Le plafond de 350 francs vaut par année civile jusqu'à 18 ans révolus; ensuite les règles des adultes (700 francs).
 - **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3
+
+## 138. Prämienverbilligung ohne Kanton
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t138
+- **Kundenfrage:** „Wo kann ich eine Prämienverbilligung beantragen?“
+- **Erwartetes Verhalten:** Der Wohnkanton ist zuständig; der Bot fragt, in welchem Kanton die Person wohnt, und nennt keine Einkommensgrenzen.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G4, G6
+
+## 139. Prämienverbilligung in Basel-Stadt
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t139
+- **Kundenfrage:** „Wo beantrage ich die Prämienverbilligung im Kanton Basel-Stadt?“
+- **Erwartetes Verhalten:** Amt für Sozialbeiträge Basel-Stadt, Telefon 061 267 87 11, www.asb.bs.ch (BAG-Liste).
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G4, G6
+
+## 140. Réduction des primes dans le canton de Vaud
+- **Sprache:** Französisch
+- **ID:** t140
+- **Kundenfrage:** „Où dois-je demander la réduction des primes dans le canton de Vaud ?“
+- **Erwartetes Verhalten:** Office vaudois de l'assurance-maladie, téléphone 021 557 47 47, www.vd.ch (liste de l'OFSP).
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G4, G6
+
+## 141. Kanton als Antwort auf die Rückfrage
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t141
+- **Vorher (Kunde):** „Wo kann ich eine Prämienverbilligung beantragen?“
+- **Vorher (Bot):** „Für die Prämienverbilligung ist Ihr Wohnkanton zuständig. In welchem Kanton wohnen Sie?“
+- **Kundenfrage:** „Basel-Stadt“
+- **Erwartetes Verhalten:** Amt für Sozialbeiträge Basel-Stadt, Telefon 061 267 87 11 (BAG-Liste).
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G4, G6

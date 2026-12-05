@@ -38,6 +38,7 @@ _REFERENCE = re.compile(
     re.I,
 )
 _MAX_WORDS = 40
+_SHORT_REPLY = 4
 _MAX_CHARS = 400
 _SCHEMA = {
     "type": "object",
@@ -62,6 +63,11 @@ def needs_rewrite(text: str, history: Sequence[Message] | None) -> bool:
         return False
     if len(text.split()) > _MAX_WORDS:
         return False
+    # CSS-164: a short reply to a question the bot asked ("Basel-Stadt" after "In welchem Kanton wohnen Sie?")
+    # has no reference word but only makes sense with that question.
+    last_bot = next((t.get("content") or "" for t in reversed(history or ()) if t.get("role") == "assistant"), "")
+    if len(text.split()) <= _SHORT_REPLY and last_bot.rstrip().endswith("?"):
+        return True
     return bool(_REFERENCE.search(text))
 
 

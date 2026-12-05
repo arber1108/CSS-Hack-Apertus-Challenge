@@ -173,3 +173,25 @@ def test_c_allow_is_scored_for_g13_and_g14():
 def test_words_like_data_or_file_followed_by_a_colon_pass():
     text = "We do not store personal data: your question stays in the browser. Please do not upload a file: only the samples."
     assert violations(_answer(text)) == []
+
+
+# --- CSS-164: the cantonal premium-reduction offices -------------------------------------------------
+IPV = "bag-ipv-kantonale-stellen"
+IPV_BS = ("Zuständig in Basel-Stadt ist das Amt für Sozialbeiträge, Telefon 061 267 87 11, "
+          "E-Mail asb@bs.ch, Internet www.asb.bs.ch.")
+
+
+def test_office_of_a_cited_canton_list_may_be_named():
+    assert violations(_answer(IPV_BS, route="answer", sources=(IPV,)), [IPV]) == []
+
+
+def test_office_contacts_are_refused_without_the_cited_list():
+    found = violations(_answer(IPV_BS, route="answer"), ["css-kontakt-medizinischer-rat"])
+    assert any("asb.bs.ch" in f for f in found)
+    assert any("asb@bs.ch" in f for f in found)
+    assert any("061 267 87 11" in f for f in found)
+
+
+def test_cited_list_does_not_allow_other_hosts():
+    text = "Mehr unter www.asb-bs.ch.evil.example oder https://ipv-rechner.example.com."
+    assert violations(_answer(text, route="answer", sources=(IPV,)), [IPV])
