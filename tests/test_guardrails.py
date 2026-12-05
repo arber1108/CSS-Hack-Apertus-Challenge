@@ -724,6 +724,15 @@ def test_c_child_passes_every_knowledge_sentence():
                 assert g.c_child(turn(answer(answer_text=s)))["passed"], (source.id, s)
 
 
+def test_a_19th_lebensjahr_sentence_is_dropped():
+    # Mac run of PR 279 (t114): "19. Lebensjahr" is legally from 18, but a caller reads it as "from 19"
+    text = ("Für Kinder wird keine ordentliche Franchise erhoben. Erst ab dem 19. Lebensjahr gilt die ordentliche "
+            "Franchise von CHF 300. Der Selbstbehalt beträgt höchstens CHF 350 pro Jahr.")
+    assert not g.c_child(turn(answer(answer_text=text)))["passed"]
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "Lebensjahr" not in repaired["answer_text"]
+
+
 def test_a_19th_birthday_sentence_is_dropped_and_the_rest_kept():
     text = ("Für Kinder wird keine ordentliche Franchise erhoben. Sie zahlen aber 10 % Selbstbehalt, höchstens "
             "CHF 350 pro Jahr. Erst ab dem 19. Geburtstag gilt die ordentliche Franchise von CHF 300. Der "

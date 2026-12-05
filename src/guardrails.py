@@ -474,7 +474,7 @@ _FREE_PART = re.compile(r"franchi\w*|deductible|spital\w*|hospital\w*|ospedal\w*
                         r"schwanger\w*|maternit\w*|gravidanz\w*|pregnan\w*|prävention|prévention|prevenzione|"
                         r"prevention|prämie|prime|premio|premium", re.I)
 _AGE_19 = re.compile(
-    r"\b19\.?\s*(?:geburtstag|geburi)|\b19e?\s+anniversaire|\b19°?\s+compleanno|diciannovesimo\s+compleanno|"
+    r"\b19\.?\s*(?:geburtstag|geburi)|\b19\.\s*(?:lebens|alters)jahr|\b19e?\s+anniversaire|\b19°?\s+compleanno|diciannovesimo\s+compleanno|"
     r"\b19(?:th)?\s+birthday",
     re.I,
 )
