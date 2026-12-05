@@ -151,6 +151,10 @@ three steps strictly in this order. Do not start a step before the one before is
    variables, text styles and components. Add to the file; do not delete or copy existing frames.
 3. **Only then implement** the change in `frontend/`, matching those frames.
 
+No approval is needed between the steps (Alperen, 5 Dec): an agent does the Figma frames and then
+goes straight on to the code without waiting for a person's OK on the design. Show the frames in the
+result so the team can still comment. The manual test by hand below still applies.
+
 No Figma access (the tool or the login is missing): stop and tell the user. Do not skip step 2 and
 do not write frontend code first. A pure bug fix that changes no layout, component or visual value
 needs no new frame, but it still follows step 1.
