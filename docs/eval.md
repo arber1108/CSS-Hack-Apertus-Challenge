@@ -303,8 +303,8 @@ Top 5 pieces (BM25 + bge-m3) instead of the full context: T1–T10 10/10; text s
 **A/B on one commit (2026-12-04 ~21:00 and 21:10, main with PR 92 and PR 90, Arber's laptop, `src.answer_eval`).**
 `RETRIEVAL` on: T1–T10 10/10, text set 63/80, 11 cases "no expected source cited" (expected source `bag-kostenbeteiligung`
 or `bag-wahlfranchisen`, which came last in the prompt). `RETRIEVAL=off`: 10/10 and 72/80 (open t001, t007, t010, t012, t013,
-t020, t027, t059). Retrieval was worse on this commit, so it is off by default again; fix tried: same source order as the full context (run 3 below).
-Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the full context): T1–T10 10/10, text set 69/80 (open t008, t009, t019, t020 no expected source cited; t010, t011, t013, t021, t027, t059, t072). Better than 63, still below 72 without retrieval, and not faster (answers 7–14 s). Retrieval stays off by default.
+t020, t027, t059). Retrieval was worse on this commit, so it is off by default again (superseded: on by default since the A/B of 23:30, AD11); fix tried: same source order as the full context (run 3 below).
+Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the full context): T1–T10 10/10, text set 69/80 (open t008, t009, t019, t020 no expected source cited; t010, t011, t013, t021, t027, t059, t072). Better than 63, still below 72 without retrieval, and not faster (answers 7–14 s). Retrieval stays off by default (superseded: on by default since the A/B of 23:30, AD11).
 
 **A/B after the new BAG pages (PR 107) with time per step (PR 109), 2026-12-04 ~23:30, Arber's laptop.**
 

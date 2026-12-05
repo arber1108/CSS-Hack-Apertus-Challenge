@@ -201,7 +201,7 @@ No closed model is part of the running system. Nothing personal was sent to any 
 | --- | --- | --- | --- |
 | 10 test audios + expected behaviour (`data/`) | CSS, challenge material | provided by CSS for the challenge | none (synthetic voices) |
 | Synthetic bills (`data/synthetic_leistungsabrechnung*.pdf`) | CSS, challenge material | provided by CSS for the challenge | none (invented) |
-| Knowledge base, 27 files (`src/knowledge/`): BAG, Priminfo, KVG/KVV, CSS public pages, 144 | public web pages, each with URL, retrieval date and hash | federal pages: free use with source; laws: not protected (URG Art. 5); CSS pages: public pages named by CSS as challenge sources `(TODO: confirm)` | none |
+| Knowledge base, 44 files (`src/knowledge/`): BAG, Priminfo, KVG/KVV, CSS public pages, 144 | public web pages, each with URL, retrieval date and hash | federal pages: free use with source; laws: not protected (URG Art. 5); CSS pages: public pages named by CSS as challenge sources `(TODO: confirm)` | none |
 | 80 synthetic text cases, 25 adversarial cases, 134 router examples | written by the team | Apache-2.0 with the repo | none (invented) |
 | Synthetic audio (`data/synthetic_audio/`) | team scripts, ElevenLabs voices | `TODO: ElevenLabs output terms` | none |
 
@@ -229,7 +229,7 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
 | End to end, 80 synthetic text cases | 68/80 full context; 73/80 with hybrid search (one run; an A/B on a later commit gave 63 to 72) | eval.md, 4 Dec |
 | Router, 64 held-out examples | 96.9 % (8B and 70B); 72/72 on the synthetic set with the input rules | router-evaluation.md |
 | Guardrails, T1–T10 + A1–A25 | 34/35 right behaviour; only A24 open (router) | eval.md, run 8 |
-| Latency | router ~0.13 s; full answer turn 4 to 60 s, dominated by the shared gateway | eval.md, §7.5 |
+| Latency | router ~0.13 s; full answer turn median 6.3 s with retrieval, dominated by the shared gateway | eval.md, §7.5 |
 
 `TODO: V1 to V6 filled in per case for the audio run, before submission.`
 
@@ -246,8 +246,8 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
   the router and post-checks are the second line.
 - **Coverage:** Italian sources are partial; hospital contribution, 40 % on certain medicines and
   insurer-specific models are explained from sources but not calculated.
-- **Retrieval:** the hybrid search is built and tested but off by default in code (`RETRIEVAL=off`,
-  full context), because results varied between commits `(TODO: align with arc42 AD11, which says on)`.
+- **Retrieval:** the hybrid search is on by default (AD11); `RETRIEVAL=off`, a missing index or no hit
+  falls back to the full context.
 - **Speech output (CSS-70):** 21 test answers (all 10 CSS cases, DE/FR/IT) read by Qwen3-TTS and transcribed again by our STT: every amount came back in 20 of 21; the miss is the French homophone "de cent" / "deux cents". First audio after 0.33 s (median) on an M2 Pro. The bot never speaks dialect: a Valais German text answer is read in Standard German. Interrupting while the text answer is still being made is not built yet (barge-in works while it speaks).
 - **Not tested:** real callers, background noise, more than 10 simultaneous users, a GPU host, TTS on a CPU-only host.
 
