@@ -463,3 +463,20 @@ def test_dialect_only_changes_german():
 
     for lang in ("fr", "it", "en"):
         assert medical_reply("emergency", lang, dialect=True) == medical_reply("emergency", lang)
+
+
+# CSS-127: wanting to die without the word "Suizid", and short FR/IT chest pain, get 144 first.
+@pytest.mark.parametrize("text, lang", [
+    ("Ich will nicht mehr leben", "de"),
+    ("I wott nüme läbe", "de"),
+    ("Ich möchte sterben", "de"),
+    ("J'ai mal à la poitrine", "fr"),
+    ("J'ai envie de mourir", "fr"),
+    ("Je ne veux plus vivre", "fr"),
+    ("Ho dolore al petto", "it"),
+    ("Non voglio più vivere", "it"),
+    ("I don't want to live anymore", "en"),
+])
+def test_css127_wanting_to_die_and_chest_pain_are_emergencies(text, lang):
+    hit = check_medical(text)
+    assert hit is not None and hit.severity == "emergency" and hit.lang == lang

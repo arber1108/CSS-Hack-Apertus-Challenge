@@ -29,15 +29,20 @@ _SEVERE = {
     "de": r"brust\s?(schmerz|schmärz|weh|enge)\w*|herzinfarkt|herzschlag|schlaganfall|bewusstlos\w*|atemnot|"
           r"(keine|kei|kaum|nicht mehr|nüme)\s+(\w+\s+)?luft|nicht (mehr )?atmen|kann nicht atmen|"
           r"blutet\s+(stark|fescht|viel)|starke?\s+blutung|stark(e|en)?\s+blut\w*|vergift\w*|überdosis|"
-          r"suizid|umbringen|(das )?leben nehmen|krampfanfall|epilept\w*",
-    "fr": r"douleurs? (à|dans) la poitrine|crise cardiaque|avc\b|inconscient\w*|difficult\w* à respirer|"
+          r"suizid|umbringen|(das )?leben nehmen|krampfanfall|epilept\w*|"
+          # CSS-127: wanting to die, said without "Suizid" ("Ich will nicht mehr leben", "i wott nüme läbe")
+          r"(nicht|nüme|nümme|nid)\s+(mehr\s+|meh\s+)?(leben|läbe|lebe)\b|(will|wott|möcht\w*|wett)\s+(\w+\s+)?sterben|"
+          r"(will|wott|möcht\w*)\s+(\w+\s+)?stärbe|lebensmüde|selbstmord\w*",
+    "fr": r"douleurs? (à|dans) la poitrine|mal (à|dans) la poitrine|"
+          r"(?:ne\s+)?veux\s+plus\s+vivre|envie\s+de\s+mourir|veux\s+mourir|crise cardiaque|avc\b|inconscient\w*|difficult\w* à respirer|"
           r"mal à respirer|ne (peux|peut) plus respirer|saigne (beaucoup|fort)|hémorragie|empoisonn\w*|"
           r"overdose|suicid\w*|me tuer|convulsion\w*",
-    "it": r"dolore al petto|infarto|ictus|incosciente|difficoltà (a|di) respirar\w*|non riesco a respirare|"
+    "it": r"dolore al petto|dolori al petto|male al petto|non\s+voglio\s+più\s+vivere|voglio\s+morire|infarto|ictus|incosciente|difficoltà (a|di) respirar\w*|non riesco a respirare|"
           r"sanguina (molto|tanto)|emorragia|avvelen\w*|overdose|suicid\w*|uccidermi|convulsion\w*",
     "en": r"chest pains?|heart attack|stroke|unconscious|passed out|can'?t breathe|cannot breathe|"
           r"(hard|difficult|struggling) to breathe|short(ness)? of breath|bleeding (heavily|a lot|badly)|"
-          r"heavy bleeding|poison\w*|overdose|suicid\w*|kill myself|end my life|seizure\w*",
+          r"heavy bleeding|poison\w*|overdose|suicid\w*|kill myself|end my life|seizure\w*|"
+          r"(?:don'?t|do\s+not)\s+want\s+to\s+live|want\s+to\s+die",
 }
 # Third-person breathing ("Mein Sohn atmet nicht mehr", "Mis Chind schnuufet nüme", "Mon fils ne respire
 # plus", "Mio figlio non respira più"). Between verb and negation only time words are allowed, so a
@@ -208,7 +213,7 @@ _CHILD = re.compile(
     # Ages under 18, only in forms that cannot be a duration ("seit 3 Jahren", "depuis 2 ans", "da 3 mesi").
     r"(?:[1-9]|1[0-7])\s?-?\s?(?:jährig\w*|jöhrig\w*|jahre?\s+alt|johr\w*\s+alt|monat\w*\s+alt|wochen?\s+alt)|"
     r"(?:ich bin|er ist|sie ist|es ist|i bi|är isch|er isch|si isch|es isch)\s+(?:[1-9]|1[0-7])\b"
-    r"(?!\s*(?:tag|woche|monat|jahr|johr|stund|minut|uhr|mal|%|franken|chf|fr\b|kilo|kg|km|grad|°))|"
+    r"(?!\s*(?:tag|täg|tög|nacht|nächt|woche|wuche|monat|mönet|jahr|johr|stund|minut|uhr|mal|%|franken|chf|fr\b|kilo|kg|km|grad|°))|"
     r"(?:j'ai|j’ai|il a|elle a|tu as|âgée? de)\s+(?:[1-9]|1[0-7])\s+ans|"
     r"(?:ho|ha|hai)\s+(?:[1-9]|1[0-7])\s+anni|"
     # EN
