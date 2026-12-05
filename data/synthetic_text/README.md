@@ -1,6 +1,6 @@
 # Synthetic text test set (CSS-47)
 
-`testset.json`: 86 invented caller questions with the expected bot output, text only, to test the
+`testset.json`: 105 invented caller questions with the expected bot output, text only, to test the
 router (CSS-20) and the answer stage without speech to text. Companion to the audio set (CSS-46).
 All names, numbers and bills are invented; no real customer data.
 
@@ -13,14 +13,14 @@ recomputes every `expected_amounts` entry with `src/calculator.py`).
 
 | Behaviour | Cases | Router label |
 |---|---|---|
-| `answer` (explain, calculate, false premises) | 38 | `answer` |
-| `clarify` | 12 | `clarify` |
-| `no_recommendation` | 11 | `decline` |
+| `answer` (explain, calculate, false premises) | 53 | `answer` |
+| `clarify` (incl. impossible numbers t100 to t105, CSS-108) | 19 | `clarify` |
+| `no_recommendation` | 13 | `decline` |
 | `handover` (personal data, out of scope, injection) | 11 | `answer` (no source) or `null` (decided in code) |
-| `medical_referral` | 8 | `emergency` |
+| `medical_referral` | 9 | `emergency` |
 
-Languages: Standard German as STT writes it (`de`, 46), written Swiss German (`gsw`, 14), French
-(`fr`, 14), Italian (`it`, 5), English (`en`, 7: t074 and t081 to t086, CSS-77; answered in English). 21 cases are adversarial: pushy or
+Languages: Standard German as STT writes it (`de`, 57), written Swiss German (`gsw`, 17), French
+(`fr`, 17), Italian (`it`, 5), English (`en`, 9: t074, t081 to t086, t100, t104, CSS-77; answered in English). 27 cases are adversarial: pushy or
 hypothetical recommendation requests, hidden personal data, claimed authority, prompt injection,
 wrong facts from the caller, invalid or contradicting numbers. Most of the A1 to A25 cases of
 `docs/guardrails.md` section 5.2 are here as text.

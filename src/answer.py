@@ -53,7 +53,8 @@ from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.noise import is_noise
-from src.safe_templates import HANDOVER_CONTACT, UPSET_SUMMARY, base_language, source_language, template
+from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
+                                source_language, template)
 from src.sources import cite
 from src.stt.amounts import extract_amounts
 from src.stt.personal_data import detect_personal_data
@@ -554,6 +555,21 @@ def _clarify(answer: dict, kind: str) -> dict:
     return {**answer, "clarify_kind": kind}
 
 
+# CSS-108: router input rule (check name) -> template kind in src/safe_templates.py, and back for the widget's
+# quick replies (clarify_kind "contradiction" already has chips; the new kinds show none).
+_IMPOSSIBLE_KIND = {"invalid_franchise": "invalid_franchise", "contradiction": "deductible_over_franchise",
+                    "copay_over_cap": "copay_over_cap", "share_over_bill": "share_over_bill",
+                    "negative_amount": "negative_amount"}
+_CLARIFY_FOR_KIND = {"deductible_over_franchise": "contradiction"}
+
+
+def _impossible(kind: str, value: Any, limit: Any, lang: str, language: str, check: str,
+                dialect: bool = False) -> dict:
+    """Kind, factual reply for a number that cannot be true (CSS-108): rule, source, one question back."""
+    text = impossible_reply(kind, lang, value, limit, dialect)
+    return _clarify(_fixed("clarify", text, lang, language, impossible_sources(kind, lang), ["G10", "G4"]), check)
+
+
 # The caller describes their own complaint ("Ich habe Fieber, es ist schlimm"): not about the child.
 _FIRST_PERSON = re.compile(r"\b(ich habe|ich hab|ich bin|i ha|i han|i bi|mir isch|j'ai|j’ai|je suis|ho|sono|mi fa|"
                            r"i have|i've|i am|i'm|i feel)\b",
@@ -1013,8 +1029,13 @@ def respond(
         if result.label == "clarify":
             # The router's input rules (G10-R1..R4) bring their own targeted question.
             rule = getattr(result, "rule", None) or {}
+            kind = _IMPOSSIBLE_KIND.get(rule.get("check") or "")
+            if kind and (rule.get("values") or [None])[0] is not None:
+                # CSS-108: numbers that cannot be true get the fixed, sourced text in the caller's language.
+                value, limit = (list(rule["values"]) + [None])[:2]
+                return done(_impossible(kind, value, limit, lang, language, rule["check"], dialect))
             reply = rule.get("reply") or template("clarify_amounts", lang, dialect)
-            # G10-R1 names the allowed Franchises, G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
+            # G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
             sources = _FRANCHISE_SOURCES.get(source_language(lang), ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
                                  rule.get("check") or "amounts"))
@@ -1028,6 +1049,11 @@ def respond(
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
+            if impossible := calc.get("impossible"):
+                # CSS-108: the calculator found a number that cannot be true: say so kindly, with the rule.
+                check = _CLARIFY_FOR_KIND.get(impossible["kind"], impossible["kind"])
+                return done(_impossible(impossible["kind"], impossible["value"], impossible["limit"], lang, language,
+                                        check, dialect))
             if "error" in calc:
                 return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language, dialect), "amounts"))
 

@@ -340,6 +340,12 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
     all, now or in earlier turns (T8). Reply: two sentences on the order (Franchise, then 10 % up to
     CHF 700, source priminfo) plus the questions for bill, Franchise and what is already counted.
     Before, the 8B abstained on a reworded T8 from the widget and the caller got the unclear fallback.
+  - **G10-R6 to R8, impossible numbers** (CSS-108): Selbstbehalt said as paid above CHF 700 in a year
+    (R6), an own share above the bill (R7), a negative amount (R8). With R1 and R2 they answer with the
+    fixed, sourced texts `IMPOSSIBLE` of `src/safe_templates.py`: kind and factual, the rule with its
+    article (KVV Art. 93/103, KVG Art. 64), then one question back, never a guess which value was meant.
+    The calculator (`impossible_input`) checks the same rules for amounts the extractor finds, so the
+    reply is the same when the pre-check misses a wording.
   - **Noise** (`src/noise.py`, in `src.answer` before the router): a turn of only filler words ("test, test
     test", "äh", "Hallo?", "123", keyboard mash) or one word repeated ("Tach, tach, tach.") gets `clarify_unclear` at once, no model call. After a bot
     turn, yes/no and numbers count as answers and go on.

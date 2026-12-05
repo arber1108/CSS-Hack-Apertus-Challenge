@@ -177,7 +177,10 @@
   `ROUTER_RECOMMENDATION_RULES=false`), not yet measured on the gateway. A third rule (`src/router/inputs.py`,
   guardrails G10-R1..R4, `ROUTER_INPUT_RULES=false`) sends uncomputable numbers (invalid Franchise,
   contradiction, missing bill or Franchise) to `clarify`; with it the 8B routes all 72 synthetic text
-  cases and all 10 CSS cases correctly (4 Dec, CSS-47). Switching to the 70B:
+  cases and all 10 CSS cases correctly (4 Dec, CSS-47). Since CSS-108 (5 Dec) it also catches numbers
+  that cannot be true (G10-R6..R8: Selbstbehalt above CHF 700, own share above the bill, negative amount)
+  and answers them with fixed, sourced templates (`IMPOSSIBLE` in `src/safe_templates.py`); the calculator
+  checks the same rules (`impossible_input`), so the wording never depends on the 70B. Switching to the 70B:
   `ROUTER_MODEL=apertus-v1-5-70b` ([router-evaluation.md](../router-evaluation.md)).
 - **Consequences:** mounting is two lines in `src/api/main.py` or a stand-alone service. Switching
   the model needs `ROUTER_MODEL` only. The 8B is the router (decided 4 Dec); accuracy and latency of both

@@ -827,3 +827,45 @@ def test_no_amount_skips_the_extractor_call():
     assert fake.seen["calc"] == 0
     respond("Franchise 300, Rechnung 1000", "de", llm=fake, router=router("answer"))
     assert fake.seen["calc"] == 1
+
+
+# --- CSS-108: numbers that cannot be true -------------------------------------------------------
+def test_copay_over_cap_from_the_calculator_gets_the_kind_template():
+    """The extractor finds 900 Selbstbehalt paid: the calculator rejects it and the bot names the cap."""
+    calc = {"needs_calculation": True, "bill": 400, "deductible": 300, "copay_used": 900}
+    text = "Rechnung 400 Franken, Franchise 300, Selbstbehalt bisher 900 bezahlt. Was zahle ich?"
+    record = respond(text, "de", llm=llm(calc), router=router("answer"))
+    answer = record["answer"]
+    assert record["calculator_output"]["impossible"]["kind"] == "copay_over_cap"
+    assert answer["route"] == "clarify" and answer["clarify_kind"] == "copay_over_cap"
+    assert "CHF 900" in answer["answer_text"] and "CHF 700" in answer["answer_text"]
+    assert answer["answer_text"].rstrip().endswith("?")
+    assert {"bag-kostenbeteiligung", "law-kvv-art-93-103-104"} <= {s["id"] for s in answer["sources"]}
+
+
+def test_child_franchise_from_the_calculator_lists_the_allowed_values():
+    calc = {"needs_calculation": True, "bill": 500, "deductible": 1000, "is_child": True}
+    text = "Meine Tochter ist 8, Franchise 1000, Rechnung 500. Was zahlen wir?"
+    answer = respond(text, "de", llm=llm(calc), router=router("answer"))["answer"]
+    assert answer["clarify_kind"] == "invalid_franchise" and "CHF 1'000 gibt es" in answer["answer_text"]
+
+
+@pytest.mark.parametrize(("text", "lang", "kind", "words"), [
+    ("Ich habe dieses Jahr schon 900 Franken Selbstbehalt bezahlt. Was zahle ich bei 400 Franken?", "de",
+     "copay_over_cap", ("CHF 900", "CHF 700", "KVV Art. 103")),
+    ("La facture est de 200 francs et je dois payer 350 francs ?", "fr", "share_over_bill",
+     ("CHF 200", "CHF 350", "LAMal")),
+    ("My bill is CHF -150, what do I pay?", "en", "negative_amount", ("minus CHF 150",)),
+])
+def test_router_rule_gives_the_template_in_the_callers_language(text, lang, kind, words):
+    def fake(text_, history=None):
+        from src.router.inputs import check_inputs
+        hit = check_inputs(text_)
+        return SimpleNamespace(label="clarify", abstain=False, confidence=1.0,
+                               rule={"id": hit.rule_id, "check": hit.name, "reply": hit.reply, "values": list(hit.values)})
+
+    answer = respond(text, lang, llm=llm(), router=fake)["answer"]
+    assert answer["route"] == "clarify" and answer["clarify_kind"] == kind and answer["language"].startswith(lang)
+    for word in words:
+        assert word in answer["answer_text"]
+    assert answer["sources"]
