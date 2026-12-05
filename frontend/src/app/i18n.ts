@@ -95,8 +95,6 @@ const TEXTS = {
     checkingAgain: 'Ich prüfe die Antwort nochmals …',
     close: 'Schliessen',
     noLink: 'Ohne Link',
-    personalData:
-      'Bitte nennen Sie keine persönlichen Daten wie Versichertennummer oder AHV-Nummer.',
     repeat: 'Entschuldigung, das habe ich nicht ganz verstanden. Sagen Sie es bitte noch einmal?',
     textNotYet:
       'Danke. Antworten auf getippte Fragen kommen bald. Im Moment schreibe ich nur Sprachnachrichten auf.',
@@ -275,8 +273,6 @@ const TEXTS = {
     checkingAgain: 'Je vérifie encore une fois la réponse …',
     close: 'Fermer',
     noLink: 'Sans lien',
-    personalData:
-      'Veuillez ne pas indiquer de données personnelles comme le numéro d’assuré ou AVS.',
     repeat: 'Pardon, je n’ai pas bien compris. Pouvez-vous répéter ?',
     textNotYet:
       'Merci. Les réponses aux questions écrites arrivent bientôt. Pour l’instant, je transcris seulement les messages vocaux.',
@@ -453,7 +449,6 @@ const TEXTS = {
     checkingAgain: 'Controllo di nuovo la risposta …',
     close: 'Chiudi',
     noLink: 'Senza link',
-    personalData: 'Per favore non indichi dati personali come il numero d’assicurato o AVS.',
     repeat: 'Mi scusi, non ho capito bene. Può ripetere?',
     textNotYet:
       'Grazie. Le risposte alle domande scritte arriveranno presto. Per ora trascrivo solo i messaggi vocali.',
@@ -630,7 +625,6 @@ const TEXTS = {
     simplified: 'Explained more simply',
     simplifying: 'I am explaining it more simply …',
     checkingAgain: 'I am checking the answer again …',
-    personalData: 'Please do not give personal data such as your insurance number or AHV number.',
     repeat: 'Sorry, I did not quite understand that. Could you say it again?',
     textNotYet:
       'Thank you. Answers to typed questions are coming soon. For now I only write down voice messages.',

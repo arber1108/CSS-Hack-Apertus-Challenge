@@ -86,8 +86,6 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chips-label { font-size: 12px; color: var(--vb-text-muted); }
 .chip { font-size: 13px; padding: 4px 10px; border-radius: var(--vb-radius-pill); border: 1px solid var(--vb-primary); color: var(--vb-primary); background: var(--vb-surface); font-variant-numeric: tabular-nums; }
-.flag { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; padding: 8px 10px; border-radius: var(--vb-radius-sm); background: var(--vb-warning-tint); color: var(--vb-warning); }
-.flag svg { width: 16px; height: 16px; margin-top: 1px; }
 /* Small buttons under an answer: "Anhören" and "Quellen (n)" in one row (CSS-78). */
 .answer-actions { display: flex; flex-wrap: wrap; gap: var(--vb-space-8); }
 .sources-btn.open { background: var(--vb-primary-tint); border-color: var(--vb-primary); }

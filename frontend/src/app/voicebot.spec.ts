@@ -287,12 +287,14 @@ describe('Voicebot', () => {
     expect(root().querySelector('.bubble.error')?.textContent).toContain('Server down');
   });
 
-  it('shows the personal data warning', async () => {
+  it('shows no extra personal data warning under the answer: the answer says it (CSS-187)', async () => {
     const { fixture, backend, root } = await setup();
-    backend.reply = { text: 'x', personalDataDetected: true };
+    backend.reply = { text: 'Bitte lesen Sie mir Ihre Versichertennummer nicht vor.', personalDataDetected: true };
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
     await fixture.whenStable();
-    expect(root().querySelector('.flag')?.textContent).toContain('keine persönlichen Daten');
+    expect(root().querySelector('.flag')).toBeNull();
+    expect(root().textContent).not.toContain('AHV-Nummer');
+    expect(root().textContent).toContain('Bitte lesen Sie mir Ihre Versichertennummer nicht vor.');
   });
 
   async function askWithSources(fixture: { whenStable(): Promise<unknown> }, backend: FakeBackend, root: () => ShadowRoot, speech?: string) {
