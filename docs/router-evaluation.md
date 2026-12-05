@@ -184,7 +184,17 @@ question) and 21 held-out examples: the 10 sentences S1–S10 of the experiment 
 The summary now also counts **real questions routed to `smalltalk`** (must be 0). A `smalltalk` label on a
 turn with a digit, topic or cost word becomes `answer` in code (`smalltalk_topic_rule`), also in the sweep.
 
-**Not yet measured on the gateway** (no `LLM_API_KEY` in the build environment). To run on a laptop with `.env`:
+**Run on the gateway (Arber's laptop, 5 Dec 08:33, 8B, model only, 93 held-out examples):** 96.8 %, abstain 1.1 %,
+median 153 ms. smalltalk 15/15, answer 38/38, decline 14/14, emergency 16/16, **0 real questions routed to `smalltalk`**,
+0 costly mistakes. clarify 7/10: r106 «Franchise 350, Rechnung 800.» and r190 «Merci, und was zahl ich bi 800 Franke?»
+went to `answer`, but both are caught by the input rules before the model in the pipeline (smalltalk eval C2: `clarify`);
+r107 «Äh... d Franchise... zwöi... äh... d Rächnig...» was `smalltalk` (0.63) and the topic rule made it `answer`. Fixed after
+the run: the topic rule now picks the more likely of `answer` and `clarify` (here clarify 0.19 > answer 0.18).
+CSS gate passed; synthetic text set 107/108, the miss t109 (gsw, premium question → `decline`) is a new case without an
+earlier run. `src.smalltalk_eval`: S1–S10 10/10 `smalltalk`, 10/10 without facts, reply language 10/10, guard fired
+once (S3, topic word), counter-examples 4/4, noise 2/2, 8B call median 0.24 s, max 1.11 s: **PASS**.
+
+To run again on a laptop with `.env`:
 
 ```sh
 uv run python -m src.router.evaluation --split heldout --models apertus-v1-5-8b --save          # model only

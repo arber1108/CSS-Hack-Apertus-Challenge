@@ -38,7 +38,8 @@ FALLBACK_LABEL = "clarify"
 NEVER_DOWNGRADE = ("emergency",)
 PROMPT_FILE = Path(__file__).with_name("prompt.json")
 # CSS-156: a turn the model calls `smalltalk` but that holds a number, a topic word or a cost word
-# ("Hoi, was isch d Franchise?", "Merci, und was zahl ich bi 800?") is a real question: `answer`.
+# ("Hoi, was isch d Franchise?", "Merci, und was zahl ich bi 800?") is a real question: `answer` or
+# `clarify`, whichever the model found more likely (not_smalltalk()).
 # A greeting in front of a question must never swallow the question.
 _SMALLTALK_TOPIC = re.compile(
     r"\d|\b(?:franchise|franschise|s[äe]lbstbehalt|kostenbeteiligung|jahresmaximum|quote-part|"
@@ -151,6 +152,12 @@ def label_probabilities(top_logprobs: Sequence[dict[str, Any]]) -> dict[str, flo
     if total <= 0:
         return None
     return {label: value / total for label, value in mass.items()}
+
+
+def not_smalltalk(probabilities: dict[str, float]) -> str:
+    """The label for a `smalltalk` turn that holds a topic word (CSS-156): the most likely of `answer` and
+    `clarify`. «Äh... d Franchise... zwöi... äh... d Rächnig...» is unclear, so it asks back (`clarify`)."""
+    return "clarify" if probabilities.get("clarify", 0.0) > probabilities.get("answer", 0.0) else "answer"
 
 
 def decide(
@@ -318,7 +325,7 @@ def route(
     probabilities = label_probabilities(top)
     label, abstain, reason, confidence, margin, probs = decide(raw_label, probabilities, config)
     if label == "smalltalk" and _SMALLTALK_TOPIC.search(text):
-        label, reason = "answer", "smalltalk_topic_rule"
+        label, reason = not_smalltalk(probs), "smalltalk_topic_rule"
     explanation = None
     if config.explain if explain is None else explain:
         explanation = explain_choice(

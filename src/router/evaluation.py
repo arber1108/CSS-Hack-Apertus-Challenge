@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from src.router.config import RouterConfig
-from src.router.core import _SMALLTALK_TOPIC, FALLBACK_LABEL, LABELS, NEVER_DOWNGRADE, RouterError, route
+from src.router.core import _SMALLTALK_TOPIC, FALLBACK_LABEL, LABELS, NEVER_DOWNGRADE, RouterError, not_smalltalk, route
 
 EXAMPLES_FILE = Path(__file__).resolve().parents[2] / "data" / "router" / "examples.jsonl"
 RESULTS_DIR = EXAMPLES_FILE.parent / "results"
@@ -123,7 +123,7 @@ def _apply(record: dict[str, Any], min_confidence: float, min_margin: float) -> 
     if unsure and raw not in NEVER_DOWNGRADE:
         return FALLBACK_LABEL, True
     if raw == "smalltalk" and _SMALLTALK_TOPIC.search(record.get("text") or ""):
-        return "answer", False  # same rule as route() (CSS-156)
+        return not_smalltalk(probs), False  # same rule as route() (CSS-156)
     return raw, False
 
 

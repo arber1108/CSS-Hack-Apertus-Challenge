@@ -304,3 +304,11 @@ def test_medical_rule_beats_smalltalk():
     t = transport_for("smalltalk", SMALLTALK)
     result = route("Hoi, ich ha Brustschmerze", config=CONFIG, transport=t)
     assert result.label == "emergency" and result.reason == "medical_rule" and not t.seen
+
+
+def test_unclear_turn_with_topic_words_labelled_smalltalk_asks_back():
+    """r107 on the gateway (5 Dec): smalltalk 0.63, clarify 0.19, answer 0.18 -> clarify, not answer."""
+    probs = {"answer": 0.18, "clarify": 0.19, "decline": 0.0, "emergency": 0.0, "smalltalk": 0.63}
+    result = route("Äh... d Franchise... zwöi... äh... d Rächnig... also...", config=CONFIG,
+                   transport=transport_for("smalltalk", probs))
+    assert result.label == "clarify" and result.reason == "smalltalk_topic_rule"
