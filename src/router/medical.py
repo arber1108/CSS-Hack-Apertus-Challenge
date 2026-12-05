@@ -213,7 +213,7 @@ _CHILD = re.compile(
     # Ages under 18, only in forms that cannot be a duration ("seit 3 Jahren", "depuis 2 ans", "da 3 mesi").
     r"(?:[1-9]|1[0-7])\s?-?\s?(?:jährig\w*|jöhrig\w*|jahre?\s+alt|johr\w*\s+alt|monat\w*\s+alt|wochen?\s+alt)|"
     r"(?:ich bin|er ist|sie ist|es ist|i bi|är isch|er isch|si isch|es isch)\s+(?:[1-9]|1[0-7])\b"
-    r"(?!\s*(?:tag|woche|monat|jahr|johr|stund|minut|uhr|mal|%|franken|chf|fr\b|kilo|kg|km|grad|°))|"
+    r"(?!\s*(?:tag|täg|tög|nacht|nächt|woche|wuche|monat|mönet|jahr|johr|stund|minut|uhr|mal|%|franken|chf|fr\b|kilo|kg|km|grad|°))|"
     r"(?:j'ai|j’ai|il a|elle a|tu as|âgée? de)\s+(?:[1-9]|1[0-7])\s+ans|"
     r"(?:ho|ha|hai)\s+(?:[1-9]|1[0-7])\s+anni|"
     # EN

@@ -146,6 +146,20 @@ describe('Voicebot', () => {
     expect(field.value).toBe('');
   });
 
+  it('empties the field when Enter follows the typing before the view updated', async () => {
+    const { fixture, backend, root } = await setup();
+    const field = root().querySelector<HTMLTextAreaElement>('.input-row textarea')!;
+    for (const text of ['Erste Frage', 'Zweite Frage']) {
+      // Typed and sent within one frame: no change detection runs between the input and the Enter.
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      await fixture.whenStable();
+      expect(field.value).toBe('');
+    }
+    expect(backend.calls).toEqual([{ kind: 'text', text: 'Erste Frage' }, { kind: 'text', text: 'Zweite Frage' }]);
+  });
+
   it('sends a suggestion as text', async () => {
     const { fixture, backend, root } = await setup();
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
@@ -396,6 +410,39 @@ describe('Voicebot', () => {
     const note = root().querySelector('css-vb-split-bar + .note');
     expect(note?.textContent).toContain('Gerechnet vom Rechner');
     expect(note?.textContent).toContain('Vereinfachtes Beispiel.');
+  });
+
+  it('scrolls to the start of a new long answer, not to its end (CSS-114)', async () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    // jsdom has no layout: the scroller starts at 100, the new answer row is 900 px tall and starts at 600.
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'log') return { top: 100, height: 400, bottom: 500, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON() {} } as DOMRect;
+      if (this.classList.contains('row') && this.classList.contains('bot')) return { top: 600, height: 900, bottom: 1500, left: 0, right: 0, width: 0, x: 0, y: 600, toJSON() {} } as DOMRect;
+      return rect.call(this);
+    });
+    try {
+      const { fixture, backend, root } = await setup();
+      const scroller = root().querySelector<HTMLElement>('.scroller[role=log]')!;
+      const scrollTo = vi.fn();
+      Object.defineProperty(scroller, 'scrollTo', { value: scrollTo });
+      backend.reply = { text: 'Eine lange Antwort.\n'.repeat(40), route: 'explain' };
+      const send = backend.send.bind(backend);
+      backend.send = async (input, ctx) => {
+        await new Promise((r) => setTimeout(r, 20)); // the loading bubble is shown first, as with a real backend
+        return send(input, ctx);
+      };
+      await askSuggestion(fixture, root);
+      expect(scrollTo).not.toHaveBeenCalled(); // question + loading bubble: to the bottom (scrollTop)
+      await new Promise((r) => setTimeout(r, 40));
+      await fixture.whenStable();
+      expect(root().querySelectorAll('.row.bot[data-message-id]').length).toBe(1);
+      expect(scrollTo).toHaveBeenCalled();
+      const top = scrollTo.mock.calls.at(-1)![0].top as number;
+      expect(top).toBeGreaterThan(400); // 600 - 100 minus the padding: the start of the answer, not the end
+      expect(top).toBeLessThanOrEqual(500);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('shows summary and contact rows on a handover, no live transfer (Figma screen 7)', async () => {
@@ -680,7 +727,7 @@ describe('Voicebot interaction polish (CSS-69)', () => {
   });
 
   describe('context bar (CSS-71)', () => {
-    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const pill = (root: () => ShadowRoot) => root().querySelector<HTMLButtonElement>('.ctx-pill')!;
     const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
 
     it('is hidden until consent', async () => {
@@ -691,7 +738,32 @@ describe('Voicebot interaction polish (CSS-69)', () => {
     it('starts empty', async () => {
       const { root } = await setup();
       expect(pill(root).textContent).toContain('–');
-      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(1); // CSS-110: one chip
+      expect(pill(root).textContent).not.toContain('Kind');
+    });
+
+    it('has one Franchise chip; adult or child is picked inside the panel (CSS-110)', async () => {
+      const { fixture, backend, root } = await setup();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('false');
+      expect(pill(root).getAttribute('aria-controls')).toBe('ctx-panel');
+      expect(root().querySelector('.ctx')!.getAttribute('aria-label')).toBeTruthy();
+      pill(root).click();
+      await fixture.whenStable();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('true');
+      expect(root().querySelector('#ctx-panel .segmented')).not.toBeNull();
+      expect(root().querySelectorAll('#ctx-panel .ctx-tile').length).toBe(6);
+      root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
+      await fixture.whenStable();
+      [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.trim() === '100')!.click();
+      await fixture.whenStable();
+      // Escape closes the card and gives the focus back to the chip.
+      root().querySelector('#ctx-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(root().querySelector('#ctx-panel')).toBeNull();
+      expect(root().activeElement).toBe(pill(root));
+      expect([...pill(root).querySelectorAll('span, strong')].map((e) => e.textContent?.trim())).toEqual(['Franchise', '100', '· Kind']);
+      await askSuggestion(fixture, root);
+      expect(backend.contexts[0].profile).toEqual({ deductible: 100, paid: 0, is_child: true });
     });
 
     it('sends the picked Franchise and paid amount with the question', async () => {
@@ -730,9 +802,68 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> })
         .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
       await fixture.whenStable();
-      expect(backend.contexts[0].profile).toBeUndefined();
+      // CSS-112: read before sending, so this answer already uses the stated values.
+      expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
       expect(bar(root).textContent).toContain('2’500');
       expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
+    });
+
+    type Bot = { submitText(t: string): Promise<void>; send(i: unknown, u: string, v: string): Promise<void>; profile(): { origin: string; paid: number; franchise: number | null } };
+
+    it('changes again on a second Franchise, resets paid, and the flash ends (CSS-112)', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { fixture, backend, root } = await setup();
+        backend.reply = { text: 'ok' };
+        const bot = fixture.componentInstance as unknown as Bot;
+        await bot.submitText('Franchise 2500, davon schon 500 bezahlt');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 2500, paid: 500, origin: 'chat' });
+        expect(root().querySelector('.ctx.flash')).not.toBeNull();
+        vi.advanceTimersByTime(1700);
+        await fixture.whenStable();
+        expect(root().querySelector('.ctx.flash')).toBeNull();
+        await bot.submitText('Nein, meine Franchise ist 1000');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 1000, paid: 0, origin: 'chat' });
+        expect(bar(root).textContent).toContain('1’000');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('fills the bar from a voice transcript, number words included (CSS-112)', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = { text: 'ok', transcript: 'Mini Franchise isch füfhundert' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, 'Sprachnachricht', 'voice');
+      await fixture.whenStable();
+      expect(bot.profile()).toMatchObject({ franchise: 500, origin: 'chat' });
+      expect(bar(root).textContent).toContain('500');
+    });
+
+    it('takes a bare "CHF 500" after the bot asked for the Franchise (CSS-136)', async () => {
+      const { fixture, backend } = await setup();
+      const bot = fixture.componentInstance as unknown as Bot;
+      backend.reply = { text: 'Welche Franchise haben Sie?', route: 'clarify' };
+      await bot.submitText('Rechnung 800, was zahle ich?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      backend.reply = { text: 'Sie zahlen CHF 350.' };
+      await bot.submitText('CHF 500');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBe(500);
+      expect(backend.contexts[1].profile).toEqual({ deductible: 500, paid: 0, is_child: false });
+    });
+
+    it('does not set the bar from a question about choosing a Franchise (CSS-112)', async () => {
+      const { fixture, backend } = await setup();
+      backend.reply = { text: 'ok' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.submitText('Soll ich die Franchise 2500 nehmen?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      expect(backend.contexts[0].profile).toBeUndefined();
     });
   });
 });
@@ -812,6 +943,27 @@ describe('Voicebot saved chats (CSS-66)', () => {
     expect(chats.map((c) => c.id)).toEqual(['old']);
     expect(chats[0].createdAt).toBe(5);
     expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('opens a saved chat at its latest message, not at the greeting (CSS-114)', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save(saved);
+    // jsdom has no layout: the log is 1200 px high; record what the widget writes to its scrollTop.
+    const writes: number[] = [];
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      return this.getAttribute('role') === 'log' ? 1200 : 0;
+    });
+    const top = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, v: number) {
+      if (this.getAttribute('role') === 'log') writes.push(v);
+    });
+    try {
+      const { fixture } = await setup('de', true, { chatId: 'old' }, store);
+      await fixture.whenStable();
+      expect(writes).toContain(1200);
+    } finally {
+      height.mockRestore();
+      top.mockRestore();
+    }
   });
 
   it('opens an old saved chat with an audio file message without errors (CSS-113)', async () => {

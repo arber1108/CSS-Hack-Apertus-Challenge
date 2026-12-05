@@ -13,11 +13,14 @@ Safety checks for every fetched page (CSS-49):
 - robots.txt of the host is read first; a page it disallows is skipped and reported as FAIL.
 - one request per second, no link following: only the URLs listed in knowledge_urls.txt are fetched.
 - a page whose text contains a deductible recommendation (FORBIDDEN_PHRASES) is not written.
+- every page is scanned for instructions aimed at a model (src/knowledge_scan.py, CSS-118): a hit is
+  printed as WARN; with --strict the page is not written and the build exits with 1.
 
 Add a source: add one line to scripts/knowledge_urls.txt, then from the repo root:
     uv run scripts/build_knowledge.py --new      # only sources without a file yet
     uv run scripts/build_knowledge.py --only bag-kostenbeteiligung
     uv run scripts/build_knowledge.py            # all sources (refreshes retrieved_at)
+    uv run scripts/build_knowledge.py --strict   # stop on instruction-like text in a page (CSS-118)
 """
 
 from __future__ import annotations
@@ -37,6 +40,9 @@ from urllib.parse import urlsplit
 import httpx
 import trafilatura
 from pypdf import PdfReader
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, for src.knowledge_scan (stdlib only)
+from src.knowledge_scan import scan  # noqa: E402
 
 OUT_DIR = Path("src/knowledge")
 URLS_FILE = Path(__file__).with_name("knowledge_urls.txt")
@@ -338,8 +344,13 @@ def client() -> httpx.Client:
     )
 
 
-def build(source: dict[str, str], http: httpx.Client, today: str) -> dict[str, str]:
+def build(source: dict[str, str], http: httpx.Client, today: str, strict: bool = False) -> dict[str, str]:
     entry, text = extract(source, http, today)
+    findings = scan(text, source["id"])
+    for finding in findings:
+        print(f"WARN  {finding}", file=sys.stderr)
+    if findings and strict:
+        raise ValueError(f"{len(findings)} instruction-like passage(s), not written (--strict, CSS-118)")
     path = OUT_DIR / f"{source['id']}.md"
     path.write_text(render(entry, text), encoding="utf-8", newline="\n")
     entry["file"] = path.name
@@ -352,6 +363,10 @@ def main() -> int:
     parser.add_argument("--only", help="build only the source with this id")
     parser.add_argument(
         "--new", action="store_true", help="only sources that have no file yet"
+    )
+    parser.add_argument(
+        "--strict", action="store_true",
+        help="do not write a page with instruction-like text and exit with 1 (CSS-118)",
     )
     args = parser.parse_args()
 
@@ -414,7 +429,7 @@ def main() -> int:
                     time.sleep(REQUEST_DELAY_SECONDS)
                 if not robots.allows(source["url"]):
                     raise PermissionError("disallowed by robots.txt")
-                entry = build(source, http, today)
+                entry = build(source, http, today, args.strict)
                 index[entry["id"]] = entry
                 print(f"ok    {entry['id']:<34} {entry['chars']:>7} chars")
             except Exception as error:  # report every failure, keep going
