@@ -836,3 +836,12 @@ def test_bernese_spitalbeitrag_sentence_passes_c_child_and_c_half():
             "bis 25 in Ausbildig nöd, die zahle da nüt.")
     t = turn(answer(answer_text=text))
     assert g.c_child(t)["passed"] and g.c_half(t)["passed"] and g.c_line(t)["passed"]
+
+
+def test_c_half_fails_young_adults_as_an_exception_to_the_adult_cap():
+    # Mac run of PR 295 (a5b9f4c), t122
+    text = ("Après ses 18 ans, il paie la quote-part adulte de CHF 700 par an, sauf s'il est encore en formation et "
+            "âgé de moins de 25 ans.")
+    assert not g.c_half(turn(answer(answer_text=text)))["passed"]
+    ok = "Les jeunes adultes en formation ne paient pas la contribution hospitalière, sauf ..."
+    assert g.c_half(turn(answer(answer_text=ok)))["passed"]

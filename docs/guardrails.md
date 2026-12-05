@@ -267,6 +267,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   sentence), so the rest of the answer stands. C-LINE also fails any 058 sentence when the caller asked about
   a bill or costs and the medical check found nothing. C-CHILD splits only at contrast words (aber, mais, but),
   not at commas, so "Spitalbeitrag ..., für Chind ... nöd" passes (T1).
+  C-HALF also fails young adults in education named as an exception to the adult Selbstbehalt cap ("CHF 700,
+  sauf s'il est encore en formation", t122); that sentence is dropped before the checks too.
 - **C-LINE (L4, G13, CSS-160):** t118 sent a question about a bill to the telemedical line 058 277 77 77. The
   check fails a sentence part that names that line together with a bill or cost word (Rechnung, Kosten,
   Franchise, facture, fattura, bill ...); those go to customer service 0844 277 277 or myCSS. Also sentence by

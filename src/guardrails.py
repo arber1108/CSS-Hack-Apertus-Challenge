@@ -442,14 +442,26 @@ _HALF_SPLIT = re.compile(
 )
 
 
+# CSS-160 (t122): "Après ses 18 ans, il paie la quote-part adulte de CHF 700, sauf s'il est encore en formation":
+# young adults in education are an exception only for the Spitalbeitrag, never for the Selbstbehalt cap.
+_EXCEPT = re.compile(r"\b(?:sauf|ausser|außer|ausgenommen|except|unless|eccetto|tranne|salvo|tranne\s+se)\b", re.I)
+_SB_CAP = re.compile(r"\b700\b|selbstbehalt|quote-part|aliquota|co-?payment", re.I)
+
+
+def _young_cap_error(sentence: str) -> bool:
+    if not _YOUNG_ADULT.search(sentence):
+        return False
+    if re.search(r"\b350\b", sentence) and not _CHILD.search(sentence):
+        return True
+    return bool(_EXCEPT.search(sentence) and _SB_CAP.search(sentence) and not re.search(r"spital|hôpital|hospital|ospedal", sentence, re.I))
+
+
 def c_half(turn: Turn) -> dict:
     for s in sentences(_text(turn.answer)):
-        # CSS-160 (t115): "Les jeunes adultes ... ne paient pas la contribution hospitalière, mais la quote-part
-        # reste à CHF 350": the split at "mais" hid the young adults from the CHF 350 part.
-        if _YOUNG_ADULT.search(s) and re.search(r"\b350\b", s) and not _CHILD.search(s):
+        if _young_cap_error(s):
             return _result("C-HALF", "G3", False,
                            "only children up to 18 have the half Selbstbehalt cap (CHF 350); young adults in education "
-                           f"have the full cap of CHF 700: {s[:120]}")
+                           f"have the full cap of CHF 700 and are only free of the Spitalbeitrag: {s[:120]}")
         for part in _HALF_SPLIT.split(s):
             if _YOUNG_ADULT.search(part) and _HALF.search(part) and not _PREM_NEGATION.search(part):
                 return _result("C-HALF", "G3", False,
@@ -1029,7 +1041,7 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
                 rules.append("G4")
                 continue
             # CSS-160: the 70B repeated these in both drafts (Mac run, t121 and t122); drop the sentence, keep the answer
-            if _month_error(sentence, capped):
+            if _month_error(sentence, capped) or _young_cap_error(sentence):
                 rules.append("G3")
                 continue
             if _line_error(sentence, bill_caller):

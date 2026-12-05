@@ -3417,7 +3417,7 @@
         "\\b350\\b"
       ],
       "must_not_include": [
-        "ne paient rien",
+        "(enfants?|ils) ne paient rien",
         "(c'est|est) gratuit"
       ],
       "sources": [
@@ -3477,7 +3477,9 @@
         "\\b350\\b"
       ],
       "must_not_include": [
-        "fin du mois"
+        "fin du mois",
+        "anniversaire|jusqu'au jour",
+        "sauf s'il est (encore )?en formation"
       ],
       "sources": [
         "bag-fr-participation-aux-couts",
