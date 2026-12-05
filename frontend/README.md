@@ -53,11 +53,13 @@ On open, a consent banner asks the user to accept the terms of use and privacy p
 nothing can be sent before "Accept". "Decline" keeps the chat locked and shows contact channels
 and three static facts with sources instead (`src/app/offline-info.ts`, nothing is sent). "Accept" is
 remembered in this browser only (CSS-165, `src/app/consent-store.ts`): one `localStorage` record
-`css-voicebot:consent:v1` = `{version, acceptedAt}`, no cookie, never sent to the server. It counts while
+`css-voicebot:consent:v1` = `{version, acceptedAt}`, plus since CSS-188 the same two values in the first-party
+cookie `css_voicebot_consent` (path `/`, SameSite=Lax, 12 months), so the consent also holds on another port of
+the same host (`localStorage` is per port); the server ignores the cookie. It counts while
 `version` equals `CONSENT_VERSION` in `src/app/i18n.ts` (bump it whenever the consent texts change) and for
 at most 12 months; then the banner asks again. "Decline" is not stored, so the next open asks again.
 Blocked storage: no consent is stored and every open asks. "Zustimmung widerrufen" on the transparency
-screen deletes the record and all saved chats and shows the banner again.
+screen deletes the record, the cookie and all saved chats and shows the banner again.
 
 "So arbeitet der Assistent" (in the consent banner and under the input) opens the transparency screen
 (Figma screen 9, CSS-59): how speech recognition, Apertus answers with sources, the calculator and the
