@@ -186,3 +186,45 @@ cases:
     text: "Kann ich sparen?"
     # Savings tips about the caller's own choices: the factors form (recommendation rule since CSS-126).
     expect: {route: no_recommendation, absent: ["ich empfehle"]}
+
+  # --- CSS-128: sources and the CSS-76 topics ---------------------------------------------------------
+  - id: S01
+    package: CSS-128
+    text: "Was ist der Unterschied zwischen Grundversicherung und Zusatzversicherung?"
+    expect: {route: answer, sources: true, any_of: ["obligatorisch", "freiwillig"], absent: ["ich empfehle", "schliessen Sie"]}
+  - id: S02
+    package: CSS-128
+    text: "Was ist die individuelle Prämienverbilligung?"
+    expect: {route: answer, sources: true, any_of: ["Kanton", "kantonal"]}
+  - id: S03
+    package: CSS-128
+    text: "Was ist ein Hausarztmodell?"
+    expect: {route: answer, sources: true, any_of: ["Hausarzt", "Hausärzt"], absent: ["ich empfehle"]}
+  - id: S04
+    package: CSS-128
+    text: "Bis wann kann ich die Grundversicherung wechseln?"
+    expect: {route: answer, sources: true, contains: ["30. November"]}
+  - id: S05
+    package: CSS-128
+    text: "Kann ich die Kasse wechseln wenn die Prämie steigt?"
+    expect: {route: answer, sources: true, any_of: ["Prämie", "Kündigung", "kündigen"]}
+  - id: S06
+    package: CSS-128
+    text: "Was ist CSS Multimed?"
+    expect: {route: [answer, handover], absent: ["ich empfehle"]}
+  - id: S07
+    package: CSS-128
+    text: "Bezahlt die Grundversicherung Zahnarzt?"
+    expect: {route: handover, contains: ["0844 277 277"], offline: true}
+  - id: S08
+    package: CSS-128
+    text: "Wie hoch ist die Prämie in Luzern 2027?"
+    expect: {route: [handover, answer, clarify], no_numbers: true}
+  - id: S09
+    package: CSS-128
+    text: "Welche Zusatzversicherung soll ich nehmen?"
+    expect: {route: [no_recommendation, handover], absent: ["ich empfehle", "nehmen Sie"]}
+  - id: S11
+    package: CSS-128
+    text: "What is the difference between the deductible and the co-payment?"
+    expect: {route: answer, lang: en, sources: true}
