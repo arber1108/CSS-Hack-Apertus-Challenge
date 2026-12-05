@@ -69,12 +69,12 @@ Ziel: Differenzierung gegenüber generischen Assistenten. Entscheid Piri (5.12.)
 
 | ID (DE / FR) | Herausgeber, Stand | Deckt ab | Testfälle |
 |---|---|---|---|
-| bag-zusatzversicherungen / bag-fr-assurances-complementaires | BAG | VVG, freiwillig, keine Aufnahmepflicht | t081, t082 |
-| bag-praemienverbilligung / bag-fr-reduction-des-primes | BAG, Dokumente bis 29.9.2026 | Kanton entscheidet, Antrag oder automatisch, Kinder 80 %, junge Erwachsene in Ausbildung 50 % | t083–t085 |
-| bag-versicherungsmodelle / bag-fr-modeles-assurance | BAG | Hausarzt/HMO/Telmed; ab Prämien 2027 PRAXIS, TEL_DIG, PHARM, FLEX | t086–t088 |
-| bag-versichererwechsel-2027 / bag-fr-changement-assureur-2027 | BAG-Faktenblatt 29.9.2026 (PDF) | Kündigung bis 30.11., Franchise, Modellwechsel unterjährig, Zusatz separat | t066, t089–t091 |
-| bag-leistungen-tarife / bag-fr-prestations-tarifs | BAG | Leistungen bei Krankheit, Unfall, Mutterschaft | t092, t093 |
+| bag-zusatzversicherungen / bag-fr-assurances-complementaires | BAG | VVG, freiwillig, keine Aufnahmepflicht | t087, t088 |
+| bag-praemienverbilligung / bag-fr-reduction-des-primes | BAG, Dokumente bis 29.9.2026 | Kanton entscheidet, Antrag oder automatisch, Kinder 80 %, junge Erwachsene in Ausbildung 50 % | t089–t091 |
+| bag-versicherungsmodelle / bag-fr-modeles-assurance | BAG | Hausarzt/HMO/Telmed; ab Prämien 2027 PRAXIS, TEL_DIG, PHARM, FLEX | t092–t094 |
+| bag-versichererwechsel-2027 / bag-fr-changement-assureur-2027 | BAG-Faktenblatt 29.9.2026 (PDF) | Kündigung bis 30.11., Franchise, Modellwechsel unterjährig, Zusatz separat | t066, t095–t097 |
+| bag-leistungen-tarife / bag-fr-prestations-tarifs | BAG | Leistungen bei Krankheit, Unfall, Mutterschaft | t098, t099 |
 
 Verworfen: Comparis, Moneyland, Beobachter, Helsana, AXA (nicht amtlich, teils Werbung); priminfo-Live-Prämien (ändern sich, nahe an Empfehlung); KLV Anhang 1 (sehr lang, Fachsprache); BAG-Ratgeber «Obligatorische Krankenversicherung» (28 Seiten, Stand 1.1.2026, Kapitel «Sparmöglichkeiten» nahe an Empfehlung); BAG-Faktenblatt «Leistungen der Krankenversicherung» PG27 (nur Kostenstatistik); CSS-Seite «Welches Modell passt zu mir?» (empfiehlt, Regel 2); 26 kantonale IPV-Seiten (Verweis auf Wohnkanton statt Details). CSS Multimed (Selbstbehalt max. 400) war schon vorhanden (`css-multimed-kostenbeteiligung`). Fedlex war vom 4.12. 18:00 bis 6.12. 20:00 in Wartung; KVG Art. 7, 25, 41 Abs. 4, 62, 65 kommen später als kuratierte Dateien dazu.
 
-Bekannt: Die Wechsel-PDFs enthalten «Es wird empfohlen, zunächst … das optimale Versicherungsmodell … auszuwählen» (Vorgehen, kein bestimmtes Modell); der Output-Check C-REC bleibt die Absicherung. Retrieval-Check (bge-m3 + BM25): 25/51 → 35/51 Fälle mit erwarteter Quelle in den Top 5; offen t081/t082 (Zusatz-Seite nur 1182 Zeichen) und Rückschritt t023 (FR, findet stattdessen priminfo-fr-/css-fr-Quellen).
+Bekannt: Die Wechsel-PDFs enthalten «Es wird empfohlen, zunächst … das optimale Versicherungsmodell … auszuwählen» (Vorgehen, kein bestimmtes Modell); der Output-Check C-REC bleibt die Absicherung. Retrieval-Check (bge-m3 + BM25): 25/51 → 35/51 Fälle mit erwarteter Quelle in den Top 5; offen t087/t088 (Zusatz-Seite nur 1182 Zeichen) und Rückschritt t023 (FR, findet stattdessen priminfo-fr-/css-fr-Quellen).

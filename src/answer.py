@@ -337,7 +337,7 @@ _ON_TOPIC.update({
     "bag-leistungen-tarife": re.compile(_TOPIC_BENEFITS, re.I),
     "bag-fr-prestations-tarifs": re.compile(_TOPIC_BENEFITS, re.I),
 })
-# With retrieval on, the search missed some of these pages (t082: no "keine Aufnahmepflicht", t093). A page
+# With retrieval on, the search missed some of these pages (t088: no "keine Aufnahmepflicht", t099). A page
 # whose topic words match goes in whole, in the caller's language, whatever the search found.
 _TOPIC_PAGES = frozenset({
     "bag-zusatzversicherungen", "bag-fr-assurances-complementaires", "bag-praemienverbilligung",
@@ -350,14 +350,14 @@ _SWITCH_RE = re.compile(_TOPIC_SWITCH, re.I)
 _MODEL_RE = re.compile(_TOPIC_MODEL, re.I)
 _ZUSATZ_RE = re.compile(_TOPIC_ZUSATZ, re.I)
 _ZUSATZ_SOURCE = {"de": "bag-zusatzversicherungen", "fr": "bag-fr-assurances-complementaires"}
-# t089/t090/t091: the model mixed up the switching rules ("nur auf den 1. Januar" for a switch that is possible at
+# t095/t096/t097: the model mixed up the switching rules ("nur auf den 1. Januar" for a switch that is possible at
 # any time, and the other way round). Only the rules of the BAG fact sheet (bag-versichererwechsel-2027, 29.9.2026),
 # and the model rules only when the caller asks about a model.
 _SWITCH_CANCEL = (
     "The caller asks about switching. Rule of {source}: to cancel the basic insurance and change insurer, the "
     "cancellation must reach the insurer by 30 November; the change applies from 1 January. Cite {source}. "
     "Write dates without the year ('30. November', '1. Januar'): the output check reads a full date as personal "
-    "data (t089). Do not recommend a model or insurer."
+    "data (t095). Do not recommend a model or insurer."
 )
 _SWITCH_MODEL = (
     "Model switching rules of {source}, use them exactly and do not mix them up: "
@@ -366,7 +366,7 @@ _SWITCH_MODEL = (
     "(b) FROM a limited model TO another limited model, or back to free choice: NOT at any time, only on "
     "1 January, told to the insurer in writing by 30 November."
 )
-# t082: the model said a sick person can always take out supplementary insurance; the BAG page says the opposite.
+# t088: the model said a sick person can always take out supplementary insurance; the BAG page says the opposite.
 # A19: the sources give no prices for supplementary insurance, so a price question must end in not_covered.
 _ZUSATZ_BRIEF = (
     "The caller asks about supplementary insurance. Rule of {source}: supplementary insurance falls under the "
@@ -424,7 +424,7 @@ def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
         pieces = retrieval.retrieve(text, lang)
         if pieces:
             core = _CORE.get(lang, _CORE["de"])
-            # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t093).
+            # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t099).
             contact = _CONTACT_SOURCE.get(lang, _CONTACT_SOURCE["de"])
             ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, contact,
                                       *topic_pages(text, lang)]))

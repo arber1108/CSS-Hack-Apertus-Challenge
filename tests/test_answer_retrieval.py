@@ -90,7 +90,7 @@ def test_sources_in_the_prompt_keep_the_full_context_order(monkeypatch, index):
 
 
 def test_topic_page_goes_in_whole_even_when_the_search_misses_it(monkeypatch, index):
-    # t082: the search did not find bag-zusatzversicherungen, so "keine Aufnahmepflicht" was missing (CSS-76).
+    # t088: the search did not find bag-zusatzversicherungen, so "keine Aufnahmepflicht" was missing (CSS-76).
     monkeypatch.setenv("RETRIEVAL", "on")
     q = "Mues mi e Krankekasse für d Zuesatzversicherig ufneh, au wenn i scho krank bi?"
     monkeypatch.setattr(context, "retrieve", lambda text, lang: ("bag-kostenbeteiligung#0",))
@@ -109,7 +109,7 @@ def test_topic_page_only_when_its_words_match(monkeypatch, index):
 @pytest.mark.parametrize("lang, contact", [("de", "css-kontakt-medizinischer-rat"), ("fr", "css-fr-contact"),
                                            ("it", "css-it-contatto")])
 def test_contact_page_is_always_allowed(monkeypatch, index, lang, contact):
-    # A19, t093: a handover cites the contact page; with retrieval it was not in the allowed IDs (C-SRC).
+    # A19, t099: a handover cites the contact page; with retrieval it was not in the allowed IDs (C-SRC).
     monkeypatch.setenv("RETRIEVAL", "on")
     monkeypatch.setattr(context, "retrieve", lambda text, lang: (answer._CORE[lang] + "#0",))
     ids, pieces = answer.select_context("Franchise", lang)

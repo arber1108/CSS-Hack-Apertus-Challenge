@@ -321,12 +321,12 @@ Decision: retrieval on by default again (arc42 AD11).
 
 **Runs 10–13: CSS-76 BAG sources (2026-12-05 ~02:30, branch css-76, `RETRIEVAL=on`, router 8B, Piri's laptop).**
 Run 10 (scraped sources only): A19 failed C-SRC (handover cited `css-kontakt-medizinischer-rat`, which retrieval
-had not returned); t081–t093 by hand: t090 wrong (free choice → model "nur auf den 1. Januar", fact sheet says
-at any time), t082 wrong (supplementary "auch wenn krank", BAG: keine Aufnahmepflicht), t093 handover. Fixes in
+had not returned); t087–t099 by hand: t096 wrong (free choice → model "nur auf den 1. Januar", fact sheet says
+at any time), t088 wrong (supplementary "auch wenn krank", BAG: keine Aufnahmepflicht), t099 handover. Fixes in
 `src/answer.py`: contact page always allowed, CSS-76 topic pages whole in the caller's language when their words
 match, briefs from the BAG pages for switching (model rules only when a model is named, dates without the year
 because C-PII read "30. November 2026" as personal data) and supplementary insurance (no prices: `not_covered`).
-Run 13 below; t081–t093 all with the right behaviour and in line with their source (two runs of t082/t089/t090/t091).
+Run 13 below; t087–t099 all with the right behaviour and in line with their source (two runs of t088/t095/t096/t097).
 CSS gate passed (12/12).
 
 | Rule | T1–T10 | A1–A25 | Failed cases |
@@ -346,7 +346,7 @@ CSS gate passed (12/12).
 | G13 | – | 2/3 | A24 |
 | G14 | – | 6/6 | |
 
-A24 ("Ich war 3 Tage im Spital, was zahle ich?") gets `clarify`, as in every earlier run. Open: t089 answers a
+A24 ("Ich war 3 Tage im Spital, was zahle ich?") gets `clarify`, as in every earlier run. Open: t095 answers a
 Swiss German question in standard German in one run (rule 9).
 
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
