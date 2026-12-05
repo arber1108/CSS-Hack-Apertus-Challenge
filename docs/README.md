@@ -32,6 +32,10 @@ Architecture documentation for this submission.
 `../technical_report.md` is the submitted write-up and is capped at six pages,
 so it stays a summary. The detail lives here, and the report links to it.
 The challenge description recommends arc42 for the architecture documentation.
+The longer report tables (building blocks, dependencies, all eval results, limitations) are in
+`report-details.md`. Rebuild the PDF after every report change:
+`uv run --no-project --with markdown --with weasyprint python scripts/build_report_pdf.py`
+(macOS needs `brew install pango`; it prints the page count).
 
 Write a thing once. If it is in the report, link to the section here rather than
 restating it.
