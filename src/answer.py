@@ -40,7 +40,7 @@ import httpx
 
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
-from src.hospital import hospital_days, hospital_exempt
+from src.hospital import hospital_days, hospital_exempt, no_bill_reply, stay_without_bill
 from src.injection import INJECTION, is_injection, quote
 from src.allowlist import violations as allowlist_violations
 from src.chart import chart_for
@@ -1159,6 +1159,7 @@ def respond(
         raise ValueError("unknown dialect mode")
     if language is not None and not _LANGUAGE_TAG.fullmatch(str(language)):
         language = None  # CSS-117: the hint goes into the prompt tag; only a plain tag such as "de-CH-VS" is kept
+    hinted = bool(language)
     detected = "en" if detect_english(text) else detect_language(text)
     if detected and base_language(language) != detected:
         language = detected
@@ -1216,6 +1217,14 @@ def respond(
                                     [_MIXED_BILL_SOURCE[source_language(lang)]], ["G8", "G13"]), "amounts"))
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language, dialect))
+
+    # A24 (CSS-87): a hospital stay with days but no bill: answer with the rule and the CHF 15 per day for the
+    # days said, then ask for the bill. No model call; children and exemptions go the usual way.
+    if (behaviour is None and (detected or hinted or dialect) and _PAY_CUE.search(text) and not child and not hospital_exempt([text])
+            and not (profile and profile.deductible is not None) and (days := stay_without_bill(text))):
+        reply, sources, output = no_bill_reply(days, lang, dialect)
+        record["calculator_output"] = output
+        return done(_fixed("explain", reply, lang, language, sources, ["G4", "G13"]))
 
     call = _timed(steps, "llm", llm or Llm.from_env().json_call)
     router = _timed(steps, "router", router)
