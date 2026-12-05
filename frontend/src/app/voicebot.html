@@ -458,10 +458,6 @@
                   (keydown.enter)="onEnter($event)" [class.multi]="multiline()"
                   [placeholder]="t().placeholder" [attr.aria-label]="t().placeholder" [disabled]="mode() !== 'idle'"
                   autocomplete="off"></textarea>
-        <label class="icon-btn" [attr.aria-label]="t().upload" [title]="t().upload" [class.disabled]="mode() !== 'idle'">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
-          <input type="file" accept="audio/*" (change)="onFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
-        </label>
         <label class="icon-btn pdf-btn" [attr.aria-label]="t().samplePdf" [title]="t().samplePdf" [class.disabled]="mode() !== 'idle'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" /><path d="M14 3v5h5M8.5 12.5h7m-7 4h5" /></svg>
           <input type="file" accept="application/pdf,.pdf" (change)="onBillFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
