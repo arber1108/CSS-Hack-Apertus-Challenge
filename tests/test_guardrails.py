@@ -918,3 +918,16 @@ def test_young_adults_right_after_the_adult_cap_fail_even_with_the_hospital_cont
     ok = ("Les jeunes adultes en formation paient la quote-part complète de 700 francs, mais sont exemptés de la "
           "contribution hospitalière.")
     assert g.c_half(turn(answer(answer_text=ok)))["passed"]
+
+
+def test_a_two_sentence_answer_keeps_the_cap_after_both_repairs():
+    # Mac run of PR 312 (e969492), t137: both drafts had only these two sentences and handed over
+    text = ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'au jour où votre fils atteint "
+            "ses 18 ans révolus. Après cet âge, il paie la quote-part adulte de 700 francs par an, sauf s'il est encore "
+            "en formation, auquel cas il reste exempté de la contribution hospitalière.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"]
+    assert repaired["answer_text"] == ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'à "
+                                       "18 ans révolus.")
+    t = turn(answer(answer_text=repaired["answer_text"]))
+    assert g.c_child(t)["passed"] and g.c_half(t)["passed"]

@@ -1109,7 +1109,8 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
         if kept or not line.strip():
             lines.append(" ".join(kept))
     new = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-    if not rules or new == text.strip() or len(sentences(new)) < 2:
+    # One full sentence is enough (PR 312, t137: the CHF 350 sentence plus a dropped young-adult sentence).
+    if not rules or new == text.strip() or not sentences(new) or len(new.split()) < 8:
         return draft, []
     return {**draft, "answer_text": new}, list(dict.fromkeys(rules))
 
