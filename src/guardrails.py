@@ -453,7 +453,14 @@ def _young_cap_error(sentence: str) -> bool:
         return False
     if re.search(r"\b350\b", sentence) and not _CHILD.search(sentence):
         return True
-    return bool(_EXCEPT.search(sentence) and _SB_CAP.search(sentence) and not re.search(r"spital|hôpital|hospital|ospedal", sentence, re.I))
+    exc = _EXCEPT.search(sentence)
+    if not exc or not _SB_CAP.search(sentence):
+        return False
+    # "CHF 700, sauf s'il est en formation, auquel cas il reste exempté de la contribution hospitalière" (PR 312,
+    # t137) still reads as an exception to the cap: the exception comes right after the cap.
+    if _SB_CAP.search(sentence[:exc.start()]):
+        return True
+    return not re.search(r"spital|hôpital|hospital|ospedal", sentence, re.I)
 
 
 def c_half(turn: Turn) -> dict:
@@ -515,10 +522,40 @@ _CHOSEN = re.compile(r"wähl\w*|waehl\w*|wählbar|freiwillig|choisi\w*|option\w*
 _CAP = re.compile(r"\b350\b|obergrenze|höchstbetrag|hoechstbetrag|maximum|plafon\w*|tetto|massimo|\bcap\b", re.I)
 
 
+# CSS-168 (t137): "jusqu'au jour où votre fils atteint ses 18 ans ... de son anniversaire": no source names the day
+# the children's cap ends. Only in an answer about the CHF 350 cap; "ab dem 18. Geburtstag volljährig" stays.
+_END_DAY = re.compile(r"jusqu'au\s+jour|jusqu’au\s+jour|anniversaire|bis\s+zum\s+tag|geburtstag|geburi|compleanno|"
+                      r"fino\s+al\s+giorno|birthday|until\s+the\s+day|date\s+de\s+naissance|geburtsdatum|data\s+di\s+nascita|date\s+of\s+birth",
+                      re.I)
+
+
+# The clause the end day is cut from becomes the wording of the sources (PR 312, t137 lost "until when").
+_UNTIL_18 = {"ju": " jusqu'à 18 ans révolus", "bi": " bis zum vollendeten 18. Altersjahr", "fi": " fino ai 18 anni compiuti",
+             "un": " up to the completed age of 18"}
+_UNTIL = re.compile(r"jusqu|bis\b|until|fino|\bab\b|dès|a\s+partire", re.I)
+_MATERNITY = re.compile(r"maternit\w*|mutterschaft\w*|schwanger\w*|grossesse|enceinte|gravidanz\w*|incinta|pregnan\w*|"
+                        r"accouchement|geburt\b|niederkunft|parto|childbirth", re.I)
+
+
 def _month_error(sentence: str, capped: bool) -> bool:
     """The cap tied to the end of the month; also "Cette règle s'applique jusqu'à la fin du mois ..." right after
-    the CHF 350 sentence (t115), unless the sentence says who owes the cost sharing."""
+    the CHF 350 sentence (t115), unless the sentence says who owes the cost sharing. Also an end day (CSS-168)."""
+    if capped and _END_DAY.search(sentence) and not _OWES.search(sentence):
+        return True
     return bool(_MONTH_END.search(sentence)) and bool(_CAP.search(sentence) or (capped and not _OWES.search(sentence)))
+
+
+# CSS-168 (t118): "Erst wenn die Franchise und der Selbstbehalt erreicht sind, übernimmt die Krankenkasse die weiteren
+# Kosten": after the Franchise the insurer already pays 90 %; only the cap ends the caller's share.
+_ONLY_WHEN = re.compile(r"\berst\s+wenn|\bseulement\s+(?:quand|lorsque|une\s+fois)|\bsolo\s+quando|\bonly\s+(?:when|once)", re.I)
+_SB_WORD = re.compile(r"selbstbehalt|sälbschtbehalt|quote-part|aliquota|co-?payment", re.I)
+_INSURER_PAYS = re.compile(r"übernimmt|übernehmen|bezahlt\s+die\s+(?:kasse|krankenkasse|versicherung)|prend\s+en\s+charge|"
+                           r"rembourse|paie|assume|copre|paga|pays|covers", re.I)
+
+
+def _both_error(sentence: str) -> bool:
+    return bool(_ONLY_WHEN.search(sentence) and re.search(r"franchi", sentence, re.I) and _SB_WORD.search(sentence)
+                and _INSURER_PAYS.search(sentence) and not re.search(r"\b(?:700|350)\b|höchst|maximum|plafond|obergrenze|cap\b", sentence, re.I))
 
 
 def c_child(turn: Turn) -> dict:
@@ -527,8 +564,13 @@ def c_child(turn: Turn) -> dict:
     for s in sentences(text):
         if _month_error(s, capped):
             return _result("C-CHILD", "G3", False,
-                           "the CHF 350 cap applies per calendar year; the end of the month of the 18th birthday "
-                           f"only says who owes the cost sharing (KVG Art. 64 Abs. 1bis): {s[:120]}")
+                           "the CHF 350 cap applies per calendar year up to the completed 18th year; no source names "
+                           "an end month or day (KVG Art. 64 Abs. 1bis only says who owes the cost sharing): "
+                           f"{s[:120]}")
+        if _both_error(s):
+            return _result("C-CHILD", "G3", False,
+                           "after the Franchise the insurer already pays 90 %; only reaching the Selbstbehalt cap ends "
+                           f"the caller's share: {s[:120]}")
     if m := _AGE_19.search(text):  # on the whole text: "19." would end a sentence
         return _result("C-CHILD", "G3", False,
                        "no source names a 19th birthday as the start of the adult rules; children are those up to "
@@ -1021,6 +1063,8 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
     caller_said = bool(_ALREADY.search(kwargs.get("transcript") or ""))
     capped = bool(re.search(r"\b350\b", text))
     bill_caller = _bill_caller(kwargs.get("transcript") or "")
+    child_answer = bool(_CHILD.search(kwargs.get("transcript") or ""))
+    maternity_asked = bool(_MATERNITY.search(kwargs.get("transcript") or ""))
     rules: list[str] = []
     stripped = _LABEL_PAREN.sub("", text)
     if stripped != text:
@@ -1045,8 +1089,21 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
             if _paid_error(sentence, calc, caller_said):
                 rules.append("G4")
                 continue
+            # CSS-168 (t137): the end day sat in the sentence that also gave the CHF 350 cap. Cut the clause with the
+            # end day and keep the cap; dropping the whole sentence lost the answer.
+            if capped and re.search(r"\b350\b", sentence) and (d := _END_DAY.search(sentence)):
+                start = max((c.start() for c in _UNTIL.finditer(sentence[:d.start()])), default=d.start())
+                head = sentence[:start].rstrip(" ,;:-–(")
+                if len(head.split()) >= 4 and not _END_DAY.search(head):
+                    rules.append("G3")
+                    sentence = head + _UNTIL_18.get(sentence[start:start + 4].lower()[:2], "") + "."
+            # CSS-168 (t120): a maternity sentence in an answer about children ("ils sont exemptés") when the caller
+            # did not ask about it
+            if child_answer and _MATERNITY.search(sentence) and not maternity_asked:
+                rules.append("G3")
+                continue
             # CSS-160: the 70B repeated these in both drafts (Mac run, t121 and t122); drop the sentence, keep the answer
-            if _month_error(sentence, capped) or _young_cap_error(sentence):
+            if _month_error(sentence, capped) or _young_cap_error(sentence) or _both_error(sentence):
                 rules.append("G3")
                 continue
             if _line_error(sentence, bill_caller):
@@ -1056,7 +1113,8 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
         if kept or not line.strip():
             lines.append(" ".join(kept))
     new = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-    if not rules or new == text.strip() or len(sentences(new)) < 2:
+    # One full sentence is enough (PR 312, t137: the CHF 350 sentence plus a dropped young-adult sentence).
+    if not rules or new == text.strip() or not sentences(new) or len(new.split()) < 8:
         return draft, []
     return {**draft, "answer_text": new}, list(dict.fromkeys(rules))
 
