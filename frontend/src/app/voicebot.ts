@@ -48,6 +48,22 @@ export interface ChatMessage {
   simpler?: boolean;
   /** CSS-81: state of "Einfacher erklären" on this answer: loading, or used once (button off). */
   simplify?: 'loading' | 'done';
+  /**
+   * CSS-162: this bot message is the "Stimmt das?" card for the voice question before it. Set when speech
+   * to text was unsure or heard an amount (needs_confirmation, CSS-161); nothing was sent to /api/answer
+   * yet. Lives in this window only: never saved, never sent.
+   */
+  confirm?: ConfirmCard;
+}
+
+/** CSS-162: what the "Stimmt das?" card shows, and its correcting state. */
+export interface ConfirmCard {
+  transcript: string;
+  amounts: number[];
+  reason: 'low_confidence' | 'amounts' | null;
+  /** "Korrigieren" was tapped: the transcript is an editable text field. */
+  editing?: boolean;
+  draft?: string;
 }
 
 type Mode = 'idle' | 'listening' | 'busy';
@@ -627,7 +643,7 @@ export class Voicebot implements OnDestroy {
   private persist(): void {
     const store = this.store();
     if (!store.enabled || !this.consented()) return;
-    const messages = toSaved(this.messages(), this.t().removedPersonalData);
+    const messages = toSaved(this.messages().filter((m) => !m.confirm), this.t().removedPersonalData);
     if (!messages.length) return;
     const now = Date.now();
     this.current ??= { id: newChatId(), createdAt: now };
@@ -706,6 +722,8 @@ export class Voicebot implements OnDestroy {
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
   async send(input: ChatInput, userText: string, via: ChatMessage['via'], attachment?: ChatMessage['attachment']): Promise<void> {
+    // CSS-162: a new question replaces an open "Stimmt das?" card; its voice bubble stays without answer.
+    this.messages.update((list) => list.filter((m) => !m.confirm));
     this.stopAudio();
     this.player.unlock(); // still inside the user's click or key press
     this.mode.set('busy');
@@ -715,6 +733,73 @@ export class Voicebot implements OnDestroy {
     if (input.kind === 'text') this.learnFrom(input.text, asked);
     const user = this.push({ from: 'user', text: userText, via, attachment });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, via, pending: true });
+    await this.answerInto(input, user, bot, via, history, asked);
+  }
+
+  /**
+   * CSS-162 "Ja" (the transcript as heard) or "Senden" after "Korrigieren" (the corrected text): the
+   * question goes to /api/answer like a typed one. The voice bubble keeps its place and shows the text
+   * that was sent; the card turns into the answer.
+   */
+  protected async confirmTranscript(card: ChatMessage, corrected?: string): Promise<void> {
+    const c = card.confirm;
+    if (!c || this.mode() !== 'idle' || !this.consented()) return;
+    const text = (corrected ?? c.transcript).trim();
+    if (!text) return;
+    const list = this.messages();
+    const at = list.findIndex((m) => m.id === card.id);
+    const user = at > 0 && list[at - 1].from === 'user' ? list[at - 1] : null;
+    if (!user) return;
+    this.stopAudio();
+    this.player.unlock(); // still inside the click
+    this.mode.set('busy');
+    const before = list.slice(0, at - 1);
+    const history = recentHistory(before);
+    const asked = askedForFranchise(before);
+    this.learnFrom(text, asked);
+    const edited = corrected !== undefined && text !== c.transcript;
+    const pending: ChatMessage = { id: card.id, from: 'bot', text: this.t().transcribing, via: 'text', pending: true };
+    this.messages.update((all) =>
+      all.map((m) => {
+        if (m.id === card.id) return pending;
+        if (m.id === user.id && edited) return { ...m, text, via: 'text' as const };
+        return m;
+      }),
+    );
+    await this.answerInto({ kind: 'text', text }, user, pending, 'text', history, asked);
+  }
+
+  /** CSS-162 "Korrigieren": the transcript becomes an editable field (focus on it). */
+  protected editTranscript(card: ChatMessage): void {
+    this.setConfirm(card.id, (c) => ({ ...c, editing: true, draft: c.draft ?? c.transcript }));
+    queueMicrotask(() => this.shell()?.nativeElement.querySelector<HTMLTextAreaElement>(`[data-confirm-id="${card.id}"]`)?.focus());
+  }
+
+  /** CSS-162 "Abbrechen": back to the "Stimmt das?" question, the transcript unchanged. */
+  protected cancelEdit(card: ChatMessage): void {
+    this.setConfirm(card.id, (c) => ({ ...c, editing: false, draft: undefined }));
+  }
+
+  protected onConfirmDraft(card: ChatMessage, event: Event): void {
+    const value = (event.target as HTMLTextAreaElement).value;
+    this.setConfirm(card.id, (c) => ({ ...c, draft: value }));
+  }
+
+  /** Enter sends the correction, Shift+Enter adds a line (as in the composer, CSS-107). */
+  protected onConfirmKey(card: ChatMessage, event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    void this.confirmTranscript(card, card.confirm?.draft ?? card.confirm?.transcript ?? '');
+  }
+
+  private setConfirm(id: number, change: (c: ConfirmCard) => ConfirmCard): void {
+    this.messages.update((list) => list.map((m) => (m.id === id && m.confirm ? { ...m, confirm: change(m.confirm) } : m)));
+  }
+
+  /** The reply to one question, shown in the pending bot bubble `bot` (shared by send and CSS-162). */
+  private async answerInto(
+    input: ChatInput, user: ChatMessage, bot: ChatMessage, via: ChatMessage['via'], history: HistoryTurn[], asked: boolean,
+  ): Promise<void> {
     this.waited.set(0);
     clearInterval(this.waitTimer);
     this.waitTimer = setInterval(() => this.waited.update((s) => s + 1), 1000);
@@ -733,6 +818,21 @@ export class Voicebot implements OnDestroy {
       reply = { text: this.t().offline, error: true };
     } finally {
       clearInterval(this.waitTimer);
+    }
+    // CSS-162: unsure or with an amount: show what was understood and ask before answering. The bar
+    // learns from the text only once it is confirmed, and nothing is saved until then.
+    if (via === 'voice' && reply.needsConfirmation && reply.transcript && !reply.error) {
+      // Each amount once: Whisper can repeat a number it heard (04_french: [200, 200]).
+      const confirm: ConfirmCard = { transcript: reply.transcript, amounts: [...new Set(reply.amountsChf ?? [])], reason: reply.confirmReason ?? null };
+      this.messages.update((list) =>
+        list.map((m) => {
+          if (m.id === bot.id) return { ...m, text: '', pending: false, partial: undefined, checking: undefined, reply, confirm };
+          if (m.id === user.id) return { ...m, text: reply.transcript! };
+          return m;
+        }),
+      );
+      this.mode.set('idle');
+      return;
     }
     this.messages.update((list) =>
       list.map((m) => {
@@ -792,7 +892,7 @@ export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHA
   const turns: HistoryTurn[] = [];
   for (let i = 0; i + 1 < messages.length; i++) {
     const [user, bot] = [messages[i], messages[i + 1]];
-    if (user.from !== 'user' || bot.from !== 'bot' || bot.pending || bot.reply?.error) continue;
+    if (user.from !== 'user' || bot.from !== 'bot' || bot.pending || bot.reply?.error || bot.confirm) continue;
     if (!user.text.trim() || !bot.text.trim()) continue;
     turns.push({ role: 'user', content: user.text }, { role: 'assistant', content: bot.text });
     i++;

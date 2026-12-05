@@ -71,7 +71,9 @@ being made, the input is locked; interrupting that step is not built yet.
 ## 6.1 Sourced answer to a spoken question about the sample bill
 
 Cases 2 and 9 ("Franchise 300, Rechnung 1'000, was zahle ich?"): the widget records the audio and
-sends it to `POST /api/stt`; Whisper returns the transcript. The text goes to `POST /api/answer/stream`
+sends it to `POST /api/stt`; Whisper returns the transcript. A spoken amount or a confidence below
+`STT_CONFIRM_CONFIDENCE` sets `needs_confirmation` (CSS-161): the widget shows the transcript and the
+amounts and asks «Stimmt das?»; only after «Ja» (or a corrected text) does it go on (CSS-162). The text goes to `POST /api/answer/stream`
 with the last 5 exchanges. The pre-checks pass, the router (Apertus 8B) says `answer`, and a second 8B
 call extracts the inputs (Franchise 300, bill 1'000, nothing used yet) as JSON. **The Python calculator
 computes the figures** (`src/calculator.py`): the insured pays 300 + 10 % × 700 = **CHF 370**, the

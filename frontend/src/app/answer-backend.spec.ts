@@ -155,6 +155,41 @@ describe('AnswerChatBackend', () => {
     expect(urls).toEqual(['/api/stt']);
     expect(reply.needsRepeat).toBe(true);
   });
+
+  it('stops after speech to text when the transcript needs a check (CSS-162)', async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({
+        transcript_raw: 'Rechnung 1000 Franken, Franchise 300', transcript_de: 'Rechnung 1000 Franken, Franchise 300',
+        language: 'de', model: 'whisper', latency_ms: 900, amounts_chf: [1000, 300], personal_data_detected: false,
+        needs_repeat: false, needs_confirmation: true, confirm_reason: 'amounts', confidence: 0.9,
+      }));
+    }) as unknown as typeof fetch;
+    const reply = await new AnswerChatBackend(fetchFn).send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, { lang: 'de', apiBase: '' });
+    expect(urls).toEqual(['/api/stt']);
+    expect(reply).toMatchObject({
+      needsConfirmation: true, confirmReason: 'amounts', transcript: 'Rechnung 1000 Franken, Franchise 300', amountsChf: [1000, 300],
+    });
+  });
+
+  it('answers at once when the transcript needs no check, also with an older backend (CSS-162)', async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      if (url.endsWith('/api/stt')) {
+        return new Response(JSON.stringify({
+          transcript_raw: 'Was ist eine Franchise?', transcript_de: 'Was ist eine Franchise?', language: 'de', model: 'whisper',
+          latency_ms: 900, amounts_chf: [], personal_data_detected: false, needs_repeat: false, needs_confirmation: false, confirm_reason: null,
+        }));
+      }
+      return new Response(JSON.stringify({ route: 'answer', answer_text: 'Die Franchise ist …', sources: [] }));
+    }) as unknown as typeof fetch;
+    const reply = await new AnswerChatBackend(fetchFn).send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, { lang: 'de', apiBase: '' });
+    expect(urls).toEqual(['/api/stt', '/api/answer']);
+    expect(reply.needsConfirmation).toBe(false);
+    expect(reply.text).toBe('Die Franchise ist …');
+  });
 });
 
 describe('AnswerChatBackend: style (CSS-81)', () => {

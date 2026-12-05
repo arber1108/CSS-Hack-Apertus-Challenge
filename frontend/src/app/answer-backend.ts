@@ -37,6 +37,9 @@ export class AnswerChatBackend implements ChatBackend {
     const heard = await this.stt.send(input, ctx);
     // Not understood, server error or nothing said: show the STT reply (repeat / error) as before.
     if (heard.error || heard.needsRepeat || !heard.transcript) return heard;
+    // CSS-162: unsure transcript or a spoken amount: the widget shows it and asks "Stimmt das?" first.
+    // Nothing goes to /api/answer until the caller taps "Ja" or sends a corrected text.
+    if (heard.needsConfirmation) return { ...heard, text: '' };
     const reply = await this.answer(heard.transcript, ctx);
     // Keep what STT found (transcript for the user bubble, amounts, personal-data note, model info).
     return { ...heard, ...reply };
