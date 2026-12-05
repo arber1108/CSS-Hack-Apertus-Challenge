@@ -65,7 +65,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         --revision "$EMBED_MODEL_REVISION" --local-dir /models/embed \
         --exclude "onnx/*" --exclude "imgs/*" --exclude "colbert_linear.pt" \
         --exclude "sparse_linear.pt" --exclude "*.onnx" \
-    && rm -rf /models/embed/.cache
+    && rm -rf /models/embed/.cache \
+    && test -f /models/embed/config.json && test -f /models/embed/modules.json
 
 # --- deps ----------------------------------------------------------------------------------
 FROM ${PYTHON_IMAGE} AS deps
