@@ -352,6 +352,25 @@ Swiss German question in standard German in one run (rule 9).
 Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
+**Retrieval misses on calculation questions (CSS-104, 2026-12-05 ~03:00, main after PR 166 + CSS-104 branch,
+BM25-only index because bge-m3 could not be downloaded here, no Apertus run).** `src.retrieval check` counts
+only the search hits: 33/53. 11 of the 20 misses expect the cost-sharing main page (`bag-kostenbeteiligung`,
+`bag-fr-participation-aux-couts`), mostly calculation questions with numbers and few topic words (t016, t019,
+t022, t023, t028, t057, t068, t082). But `select_context` always adds the main page of the caller's language
+and `_system_prompt` puts it in **whole**: for t016, t019, t022, t023, t028, t057 and t082 the page is in the
+prompt (first or second block, prompt 22–28k characters). So these misses never removed the page from an
+answer; they are misses of the check, not of the answers. New check `src.context_check` counts the prompt:
+
+| Check | Before | After (follow-up query) |
+|---|---|---|
+| `src.retrieval check` (search hits, current turn only) | 33/53 | 33/53 (unchanged, no history) |
+| `src.context_check --search-only` (search hits, with the case history) | 33/53 | 33/53; t068 now finds `css-berechnung-kostenbeteiligung` instead of the medical contact page |
+| `src.context_check` (source IDs of the answer prompt) | 52/53 | 52/53, only t008 (`bag-wahlfranchisen`, search finds `priminfo-faq-kostenbeteiligung` instead) |
+
+Follow-up query: a caller turn with fewer than 10 words is searched together with the previous caller turn
+(t068 "Also zahlt die CSS meine Rechnung sicher, oder?"). No fixed topic terms were added (the main page is
+in the prompt anyway). The answer eval (T1–T10, text set) was not run: no gateway key in this environment.
+
 ## G15 caller mood (CSS-65)
 
 **Run 2026-12-04 ~23:30, offline (fake Apertus, `uv run pytest tests/test_emotion.py`).** 20 text cases

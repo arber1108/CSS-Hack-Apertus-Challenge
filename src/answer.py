@@ -425,16 +425,37 @@ def select_sources(text: str, lang: str) -> list[str]:
     return chosen
 
 
-def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
+# CSS-104: a follow-up ("Also zahlt die CSS meine Rechnung sicher, oder?", t068) has no topic words of its own,
+# so the search also gets the caller's previous turn. Only for short turns: a full question keeps its own words.
+_FOLLOW_UP_WORDS = 10
+_WORD = re.compile(r"[^\W\d_]+")
+
+
+def search_query(text: str, history: Sequence[Message] | None = None) -> str:
+    """The search query: the caller's text, with the previous caller turn in front when the text is short.
+
+    Built in memory for this one search and never logged or stored (CSS-30). History turns go through
+    `recent_history`, so a turn with personal data is a placeholder here too.
+    """
+    if len(_WORD.findall(text)) >= _FOLLOW_UP_WORDS:
+        return text
+    earlier = [t["content"] for t in recent_history(history) if t["role"] == "user"]
+    return f"{earlier[-1]} {text}" if earlier else text
+
+
+def select_context(text: str, lang: str, history: Sequence[Message] | None = None) -> tuple[list[str], tuple[str, ...]]:
     """(source IDs, retrieved piece IDs) for the answer prompt.
 
     Retrieval is on by default (CSS-51, arc42 AD11): the top pieces of the hybrid search plus the always-sources whole.
     With `RETRIEVAL=off`, or when the search is unavailable or finds nothing: the full context of `select_sources`
     and no pieces.
+
+    The main page of the language (`_CORE`) is always in the list and goes into the prompt whole, so a
+    search miss on it does not remove it from the prompt (checked for the calculation misses, CSS-104).
     """
     lang = source_language(lang)
     if retrieval.enabled():
-        pieces = retrieval.retrieve(text, lang)
+        pieces = retrieval.retrieve(search_query(text, history), lang)
         if pieces:
             core = _CORE.get(lang, _CORE["de"])
             # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t099).
@@ -935,7 +956,7 @@ def respond(
     else:
         if selected:  # Apertus sees the picked settings like an earlier caller turn
             history = [*history, {"role": "user", "content": f"(Settings picked in the app) {selected}"}]
-        source_ids, pieces = _timed(steps, "search", select_context)(text, lang)
+        source_ids, pieces = _timed(steps, "search", select_context)(text, lang, history)
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)

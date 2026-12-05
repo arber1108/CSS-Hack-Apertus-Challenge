@@ -145,6 +145,8 @@ uv run --group search uvicorn src.api.main:app --port 8000
   (slower, 63/80 instead of 71/80 in `docs/eval.md`). The log line `hybrid search ready` confirms it is on.
 - Rebuild the index after every change in `src/knowledge/` (same `build` command).
 - `RETRIEVAL=off` in `.env` switches back to the full context on purpose.
+- `uv run --group search python -m src.context_check` checks that an expected source of each text-set case
+  reaches the answer prompt (search hits plus the main page that always goes in whole, CSS-104).
 - The Docker image downloads bge-m3 and builds the index itself; nothing to do there.
 
 ### Run with Docker
