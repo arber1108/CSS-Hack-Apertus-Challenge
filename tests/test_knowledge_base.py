@@ -19,7 +19,7 @@ FORBIDDEN = bk.FORBIDDEN_PHRASES  # one list for the script and the test (CSS-49
 def test_every_file_has_url_date_and_index_entry() -> None:
     index = {e["id"]: e for e in json.loads((KNOWLEDGE_DIR / "index.json").read_text(encoding="utf-8"))}
     for path in KNOWLEDGE_DIR.glob("*.md"):
-        if path.stem == "challenge-sample-bills":  # synthetic CSS sample bills, no public URL
+        if path.stem in {"challenge-sample-bills", "challenge-upload-amounts"}:  # synthetic samples
             continue
         source = SOURCES[path.stem]
         assert source.url.startswith("https://"), path.name

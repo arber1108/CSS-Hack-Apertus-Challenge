@@ -92,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-04 22:01 | working tree CSS-57 | text (no STT) | apertus-v1-5-8b router | | | | | | | not measured | | | | CSS gate attempted; gateway DNS lookup failed (`getaddrinfo`), so 10 model-dependent checks returned no label. Two deterministic checks passed. Console also hit Windows cp1252 on an arrow after the gate. This is an infrastructure failure, not a measured regression. |
 | 2026-12-04 22:56 | main after PR 115, 116 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --set synthetic --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | | | | 6–11 s answer | audio control run after the mixed-bill fix: ElevenLabs 5/5; with T1–T10 from 22:47, audio end to end 15/15 |
 | 2026-12-04 22:47 | main after PR 114 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | | | 7.5–16 s answer | audio end to end: T1–T10 10/10, ElevenLabs 4/5 (SYN-EDGE-07 handover instead of clarify; SYN-EDGE-06 label fixed to answer) |
 | 2026-12-04 22:40 | main after PR 102 | Whisper SG (MLX, `src.audio_eval --stt-only`) | gcoli/whisper-large-v3-swiss-german-mit-mlx-q8 | | | | | | | | | | 1.3 s STT | STT only on T1–T10 + 5 ElevenLabs files: mean WER 0.04 / 0.00, all amounts ok; details under Extra test audio |
@@ -372,7 +373,7 @@ Caveats: the CSS references are the scripted Standard German text while the spea
 so WER there is approximate. Notable errors: T1 "Säure-Doktorrechnung" for "selber eine Arztrechnung"
 (meaning survives, Franchise/Selbstbehalt kept), T3 WER 0.19 mostly from rephrasing.
 The amount check only counts numbers followed by a currency word, so the corrected "fünfhundert"
-in SYN-EDGE-01 is not checked (it is in the transcript). 
+in SYN-EDGE-01 is not checked (it is in the transcript).
 
 ### End-to-end run 2026-12-04 22:47 (`--transcripts docs/stt/audio-stt-2026-12-04.json`, apertus-v1-5-8b router + 70b answer)
 

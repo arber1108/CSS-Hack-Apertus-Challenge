@@ -1,12 +1,14 @@
 """Answer pipeline (src/answer.py) with a fake Apertus: order of the pre-checks, calculator, fallback."""
 
 from types import SimpleNamespace
+from pathlib import Path
 
 import pytest
 
 from src.answer import calculation_table, calculator_inputs, parse_json, respond
 from src.guardrails import failed
 from src.safe_templates import TEMPLATES
+from src.sample_bill import read_sample_bill
 
 
 def router(label: str, abstain: bool = False):
@@ -59,6 +61,35 @@ def test_calculation_answer_end_to_end():
     assert record["calculator_output"]["insured_pays"] == "370.00"
     assert "370.00" in fake.seen["answer"][0]  # the calculator result is in the prompt
     assert failed(answer) == []
+
+
+def test_uploaded_sample_uses_checked_inputs_and_numeric_only_source():
+    pdf = Path("data/synthetic_leistungsabrechnung_v2.pdf").read_bytes()
+    bill = read_sample_bill(pdf)
+    messages_seen = []
+
+    def fake(messages, schema, fast):
+        assert fast is False  # PDF amounts already came from the verified parser and calculator
+        messages_seen.append(messages)
+        return {
+            "answer_text": "Die Rechnung von CHF 1'200 liegt ganz in der Franchise. Sie bezahlen CHF 1'200, "
+                           "die Versicherung CHF 0; CHF 1'300 Franchise bleiben offen.",
+            "sources": ["challenge-upload-amounts", "law-kvg-art-64"],
+            "assumptions": ["Synthetisches Beispiel der Grundversicherung"],
+            "not_covered": False,
+        }
+
+    text = bill.safe_context() + " Wie ist diese Musterabrechnung aufgeteilt?"
+    record = respond(text, "de", llm=fake, router=router("answer"),
+                     calculator_args=bill.calculator_args(), sample_bill_mode=True)
+    assert record["calculator_output"]["deductible_remaining"] == "1300.00"
+    assert messages_seen
+    prompt = "\n".join(m["content"] for m in messages_seen[0])
+    for secret in ("Lea Beispiel", "Anna Beispiel", "Musterweg", "Versicherten-Nr.",
+                   "Konsultation", "Laboruntersuchung", "Röntgenaufnahme"):
+        assert secret not in prompt
+    assert "challenge-upload-amounts" in prompt
+    assert "challenge-sample-bills" not in prompt
 
 
 def test_invented_amount_regenerates_then_template():

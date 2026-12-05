@@ -30,4 +30,5 @@ def test_every_knowledge_source_can_be_cited_with_a_title():
     sources = cite(ids)
     assert len(sources) == len(ids)
     assert all(s["title"] for s in sources)
-    assert sum(s["url"] is not None for s in sources) >= len(ids) - 1
+    without_web_link = {s["id"] for s in sources if s["url"] is None}
+    assert without_web_link == {"challenge-sample-bills", "challenge-upload-amounts"}

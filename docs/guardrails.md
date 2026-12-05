@@ -250,10 +250,14 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   `save-chats="off"` turns saving off.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
   when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
-  DE/FR/IT; acceptance kept in memory only; the text says chats are saved on this device (CSS-66); "Decline" keeps the chat locked and shows contacts
-  and static facts with sources, nothing is sent) **[done 4 Dec]**. Uploading a bill is **not allowed**: a bill contains personal data
-  and nothing personal is stored (CSS-30). If allowed later, only the synthetic sample bills for the
-  demo **[decided 4 Dec]**.
+  DE/FR/IT; acceptance kept in memory only; the text says chats are saved on this device (CSS-66);
+  "Decline" keeps the chat locked and shows contacts and static facts with sources, nothing is sent)
+  **[done 4 Dec]**. CSS-57 permits only the two synthetic challenge PDFs for the demo: the UI asks
+  users to select only these, and the server requires their synthetic-document header and expected
+  layout. It reads each file in memory without storing it. Real bills, photos, scans and other PDFs
+  remain forbidden. The model sees only labelled amounts and the question, never names, addresses,
+  identifiers or service rows from the PDF. This narrow demo does not decide whether real bill
+  uploads are acceptable; CSS-18 and a new team decision are needed for that.
 - **Enforcement:** L0 `detect_personal_data` on the transcript → route `handover` (or a G6
   sentence prepended to the answer) and redact the matched spans **before** the text reaches
   Apertus, the logs or the handover summary. Runtime logs keep route, check results and latency,

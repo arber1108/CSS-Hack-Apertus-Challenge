@@ -41,7 +41,7 @@ Artikel 13–16*b* KLV
 
 ## Besondere Leistungen bei Mutterschaft
 
-- Bei Mutterschaft werden die folgenden besonderen Leistungen von der obligatorischen Krankenpflegeversicherung (OKP) übernommen: 
+- Bei Mutterschaft werden die folgenden besonderen Leistungen von der obligatorischen Krankenpflegeversicherung (OKP) übernommen:
   - Von Ärztinnen und Ärzten oder Hebammen durchgeführte Kontrolluntersuchungen während und nach der Schwangerschaft;
   - bestimmte Analysen, der Untersuchung oder Behandlung dienende Mittel und Gegenstände und bestimmte Arzneimittel, die von Ärztinnen und Ärzten oder Hebammen verordnet und/oder angewendet werden;
   - ein Beitrag an die Kosten von Geburtsvorbereitungskursen;
@@ -53,7 +53,7 @@ Artikel 13–16*b* KLV
 - An Geburtsvorbereitungskurse, die die Hebamme oder die Organisation der Hebammen einzeln oder in Gruppen durchführt, oder an ein Beratungsgespräch mit der Hebamme oder der Organisation der Hebammen im Hinblick auf die Geburt, die Planung des Wochenbetts zu Hause und die Stillvorbereitung leistet die Krankenkasse einen Beitrag von 150 Franken.
 - Ja, dieser Test wird zur pränatalen Abklärung des Risikos der Trisomien 21, 18 und 13 anhand der Messung der Nackentransparenz in der Ultraschalluntersuchung (12.–14. Schwangerschaftswoche) sowie der Bestimmung von bestimmten Faktoren im mütterlichen Blut und weiterer mütterlicher und fötaler Faktoren (u. a. Alter der Mutter) vergütet.
 - Die OKP übernimmt diesen Test zur Untersuchung auf eine Trisomie 21, 18 oder 13 ab der 12. Schwangerschaftswoche, wenn ein erhöhtes Risiko einer Trisomie 21, 18 oder 13 vorliegt. Ein erhöhtes Risiko liegt vor, wenn dieses 1:1000 oder höher ist. Ein positives Resultat im NIPT sollte in einer Fruchtwasseruntersuchung bestätigt werden (vgl. nächste Frage).
-- Eine Fruchtwasseruntersuchung (Amniozentese), eine Chorionbiopsie (Biopsie der Plazenta) oder eine Cordozentese (Nabelschnurpunktion) werden übernommen, wenn: 
+- Eine Fruchtwasseruntersuchung (Amniozentese), eine Chorionbiopsie (Biopsie der Plazenta) oder eine Cordozentese (Nabelschnurpunktion) werden übernommen, wenn:
   - aufgrund des nicht-invasiven Pränataltests NIPT ein hochgradiger Verdacht oder aufgrund des Ersttrimestertests ein Risiko von 1:380 oder höher besteht, dass beim Fötus eine Trisomie 21, 18 oder 13 besteht;
   - bei Schwangeren aufgrund des Ultraschallbefunds, der Familienanamnese oder aus einem andern Grund ein Risiko von 1:380 oder höher besteht, dass beim Fötus eine ausschliesslich genetisch bedingte Erkrankung vorliegt;
   - eine Gefährdung des Fötus durch eine Schwangerschaftskomplikation, eine Erkrankung der Mutter oder eine nicht genetisch bedingte Erkrankung oder Entwicklungsstörung des Fötus besteht.
@@ -75,7 +75,7 @@ Artikel 13–16*b* KLV
 - Eine Hebamme darf diejenigen Arzneimittel anwenden, zu deren Anwendung sie vom Kanton, in dem sie ihren Beruf ausübt, berechtigt worden ist. Diese Arzneimittel sind in der jeweiligen vom betreffenden Kanton festgelegten Liste aufgeführt. Andere Arzneimittel bedürfen einer ärztlichen Verschreibung und fallen in die Verantwortung der Ärztin oder des Arztes. Die diesbezüglichen Vorgaben sind im Heilmittelgesetz (HMG; SR 812.21) geregelt. Fragen zur Vergütung über die Grundversicherung dagegen sind im Bundesgesetz über die Krankenversicherung (KVG) geregelt (siehe Frage 2.6). Dies bedeutet, dass nicht jedes Arzneimittel, das von einer Hebamme eigenverantwortlich angewendet werden kann, automatisch von der OKP vergütet wird.
 - Ab dem 1. Januar 2027 übernimmt die OKP bestimmte Arzneimittel, die von Hebammen ohne ärztliche Verordnung angewendet werden. Diese Arzneimittel sind in der Krankenpflege-Leistungsverordnung aufgeführt (Art. 16*b* KLV), in der auch die Voraussetzungen für ihre Kostenübernahme festgelegt sind. Die Limitationen in der Spezialitätenliste (BAG SL) gelten weiterhin.
 Welche Einschränkungen bei der Kostenübernahme gelten, wird im Kommentar zu den Änderungen der KLV per 1. Januar 2027 vom 27. November 2026 genauer ausgeführt (Link KLV).
-- Die OKP übernimmt die Betreuung im Wochenbett zur Pflege und zur Überwachung des Gesundheitszustands von Mutter und gesundem Kind in der Regel bis 56 Tage nach der Niederkunft. Dazu gehören folgende Hausbesuche von Hebammen: 
+- Die OKP übernimmt die Betreuung im Wochenbett zur Pflege und zur Überwachung des Gesundheitszustands von Mutter und gesundem Kind in der Regel bis 56 Tage nach der Niederkunft. Dazu gehören folgende Hausbesuche von Hebammen:
   - Nach einer Frühgeburt, einer Mehrlingsgeburt, bei Erstgebärenden und nach einem Kaiserschnitt höchstens 16 Hausbesuche und höchstens 5 Zweitbesuche am gleichen Tag. Für zusätzliche Hausbesuche ist eine ärztliche Anordnung notwendig.
   - In allen übrigen Situationen höchstens 10 Hausbesuche und in den ersten 10 Tagen nach der Niederkunft höchstens 5 Zweitbesuche am gleichen Tag. Für zusätzliche Hausbesuche ist eine ärztliche Anordnung notwendig.
   - Für Hausbesuche nach den ersten 56 Tagen nach der Niederkunft ist eine ärztliche Anordnung notwendig.

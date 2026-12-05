@@ -62,6 +62,36 @@ describe('splitFactors', () => {
 });
 
 describe('AnswerChatBackend', () => {
+  it('sends a sample PDF and question to the bill endpoint', async () => {
+    let url = '';
+    let payload: Record<string, string> = {};
+    const fetchFn = (async (target: string, init: RequestInit) => {
+      url = target;
+      payload = JSON.parse(init.body as string);
+      return new Response(JSON.stringify({ route: 'calculate', answer_text: 'Muster geprüft.', sources: [] }));
+    }) as unknown as typeof fetch;
+    const pdf = new File(['%PDF-demo'], 'muster.pdf', { type: 'application/pdf' });
+    const reply = await new AnswerChatBackend(fetchFn).send(
+      { kind: 'bill', pdf, text: 'Bitte erklären' }, { lang: 'de', apiBase: '' },
+    );
+    expect(url).toBe('/api/bill/answer');
+    expect(payload['text']).toBe('Bitte erklären');
+    expect(payload['lang']).toBe('de');
+    expect(atob(payload['pdf_base64'])).toBe('%PDF-demo');
+    expect(reply.text).toBe('Muster geprüft.');
+  });
+
+  it('shows a model outage instead of blaming the selected PDF', async () => {
+    const fetchFn = (async () => new Response(JSON.stringify({ detail: { code: 'llm_unavailable' } }),
+      { status: 502, headers: { 'Content-Type': 'application/json' } })) as unknown as typeof fetch;
+    const pdf = new File(['%PDF-demo'], 'muster.pdf', { type: 'application/pdf' });
+    const reply = await new AnswerChatBackend(fetchFn).send(
+      { kind: 'bill', pdf, text: '' }, { lang: 'de', apiBase: '' },
+    );
+    expect(reply.error).toBe(true);
+    expect(reply.text).toContain('Apertus ist gerade nicht erreichbar');
+  });
+
   it('posts text questions to /api/answer', async () => {
     const calls: [string, RequestInit][] = [];
     const fetchFn = (async (url: string, init: RequestInit) => {

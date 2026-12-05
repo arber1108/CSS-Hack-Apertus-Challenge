@@ -5,6 +5,7 @@
 GET  /          the MVP: redirects to the chat widget (/widget/) once it is built, else the record page
 GET  /record    record page for testing speech to text in the browser
 POST /api/stt   multipart field "audio" (any format ffmpeg reads) -> stage-1 JSON
+POST /api/bill/answer  JSON {pdf_base64, text?, lang?}; only the two challenge sample PDFs
 POST /api/tts   {"text", "lang"} -> the checked answer read aloud, streamed WAV (mono 16-bit, 24 kHz), CSS-70
 GET  /health    status plus the active STT and TTS models, runtimes and devices
 GET  /widget/   chat widget <css-voicebot> (Angular Element), built from frontend/ with `npm run build`
@@ -15,6 +16,8 @@ from another origin. Default: the Angular dev server.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
 import os
@@ -36,6 +39,7 @@ from src import answer as answer_pipeline
 from src.retrieval import context as retrieval_context
 from src.profile import from_request
 from src.router import RouterError
+from src.sample_bill import SampleBillError, read_sample_bill
 from src.stt import AudioError, Settings, SttResult, SttService
 from src.stt.backends import load_backend
 from src.tts import TtsService, TtsSettings
@@ -46,6 +50,22 @@ log = logging.getLogger("voicebot")
 STATIC = Path(__file__).parent / "static"
 WIDGET = Path(__file__).parents[2] / "frontend" / "dist" / "voicebot-widget"  # same path in Docker (/app)
 DEFAULT_CORS_ORIGINS = "http://localhost:4200,http://127.0.0.1:4200"
+BILL_BODY_LIMIT = 140_000
+BILL_DEFAULT_QUESTION = {
+    "de": "Wie ist diese Musterabrechnung aufgeteilt, und stimmt die Rechnung?",
+    "fr": "Comment ce décompte type est-il réparti, et le calcul est-il correct ?",
+    "it": "Come è ripartito questo conteggio di esempio, e il calcolo è corretto?",
+}
+BILL_ERRORS = {
+    "too_large": {"de": "Das Muster-PDF ist zu gross.", "fr": "Le PDF d'exemple est trop volumineux.",
+                  "it": "Il PDF di esempio è troppo grande."},
+    "invalid_pdf": {"de": "Bitte wählen Sie eines der zwei synthetischen Muster-PDFs.",
+                    "fr": "Veuillez choisir l'un des deux PDF d'exemple synthétiques.",
+                    "it": "Selezioni uno dei due PDF di esempio sintetici."},
+    "unreadable_pdf": {"de": "Die Beträge im Muster-PDF konnten nicht zuverlässig gelesen werden.",
+                       "fr": "Les montants du PDF d'exemple n'ont pas pu être lus de manière fiable.",
+                       "it": "Gli importi nel PDF di esempio non possono essere letti in modo affidabile."},
+}
 
 # What the user sees (docs/stage-1-speech-to-text.md section 8), German and French.
 USER_MESSAGES = {
@@ -82,6 +102,10 @@ USER_MESSAGES = {
 
 def _error(status: int, code: str) -> HTTPException:
     return HTTPException(status, detail={"code": code, "message": USER_MESSAGES[code]})
+
+
+def _bill_error(status: int, code: str) -> HTTPException:
+    return HTTPException(status, detail={"code": code, "message": BILL_ERRORS[code]})
 
 
 @asynccontextmanager
@@ -252,6 +276,53 @@ def answer(body: AnswerRequest) -> dict:
         raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
     latency_ms = round((time.perf_counter() - start) * 1000)
     log.info("answer %s", json.dumps(turn_log(record, latency_ms), ensure_ascii=False))
+    return record["answer"]
+
+
+@app.post("/api/bill/answer")
+async def answer_sample_bill(request: Request) -> dict:
+    """Explain and recalculate one of the two synthetic sample PDFs in memory.
+
+    Contract: JSON {pdf_base64: string, text?: string, lang?: de|fr|it}. The body is
+    bounded before JSON parsing; no multipart spooling, PDF, extracted text or question
+    is written to disk or logs. Only the synthetic sample layout reaches the answer pipeline.
+    """
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(415, detail={"code": "json_required"})
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > BILL_BODY_LIMIT:
+            raise _bill_error(413, "too_large")
+        chunks.append(chunk)
+    try:
+        payload = json.loads(b"".join(chunks))
+        encoded = payload["pdf_base64"]
+        if not isinstance(encoded, str):
+            raise ValueError("invalid encoded PDF")
+        pdf = base64.b64decode(encoded, validate=True)
+        question = payload.get("text", "")
+        lang = payload.get("lang", "de")
+        if not isinstance(question, str) or len(question) > 2000 or lang not in BILL_DEFAULT_QUESTION:
+            raise ValueError("invalid question or language")
+    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
+        raise _bill_error(422, "invalid_pdf") from None
+    try:
+        bill = read_sample_bill(pdf)
+    except SampleBillError as error:
+        raise _bill_error(413 if error.code == "too_large" else 422, error.code) from None
+    safe_text = bill.safe_context(lang) + " " + (question.strip() or BILL_DEFAULT_QUESTION[lang])
+    start = time.perf_counter()
+    try:
+        record = answer_pipeline.respond(safe_text, lang, calculator_args=bill.calculator_args(),
+                                         sample_bill_mode=True)
+    except RouterError as error:
+        log.error("bill answer failed: %s latency_ms=%d", type(error).__name__,
+                  round((time.perf_counter() - start) * 1000))
+        raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
+    log.info("bill answer %s", json.dumps(turn_log(record, round((time.perf_counter() - start) * 1000)),
+                                    ensure_ascii=False))
     return record["answer"]
 
 

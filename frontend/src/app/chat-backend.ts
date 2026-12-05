@@ -5,6 +5,7 @@ import { Lang } from './i18n';
 /** What the user sent in one turn. */
 export type ChatInput =
   | { kind: 'audio'; audio: Blob; filename: string }
+  | { kind: 'bill'; pdf: File; text: string }
   | { kind: 'text'; text: string };
 
 /** Stage-1 contract (docs/stage-1-speech-to-text.md section 3). */

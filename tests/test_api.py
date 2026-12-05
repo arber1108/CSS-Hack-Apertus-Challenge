@@ -1,3 +1,6 @@
+import base64
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -172,5 +175,53 @@ def test_answer_log_has_no_personal_data(monkeypatch, settings, caplog):
         assert "Lea" not in logged and "756" not in logged
         assert '"route": "explain"' in logged and '"C-LEN": false' in logged and "latency_ms" in logged
         assert "RouterError" in logged
+    finally:
+        app.state.stt = None
+
+
+def test_sample_bill_endpoint_uses_only_safe_amounts(monkeypatch, settings, caplog):
+    from src import answer as pipeline
+
+    seen = {}
+    def fake(text, lang=None, history=None, **kwargs):
+        seen.update(text=text, lang=lang, history=history, kwargs=kwargs)
+        return {
+            "router": {"label": "answer"},
+            "answer": {"route": "calculate", "answer_text": "Muster geprüft.", "sources": [], "checks": []},
+        }
+
+    monkeypatch.setattr(pipeline, "respond", fake)
+    app.state.stt = SttService(FakeBackend(), settings)
+    pdf = (Path(__file__).parents[1] / "data" / "synthetic_leistungsabrechnung_v2.pdf").read_bytes()
+    try:
+        c = TestClient(app)
+        with caplog.at_level("INFO", logger="voicebot"):
+            r = c.post("/api/bill/answer", json={"pdf_base64": base64.b64encode(pdf).decode(), "lang": "de"})
+        assert r.status_code == 200
+        assert seen["kwargs"] == {
+            "calculator_args": {"bill": "1200.00", "deductible": "2500.00",
+                                "deductible_used": "0.00", "copay_used": "0.00"},
+            "sample_bill_mode": True,
+        }
+        assert seen["history"] is None
+        assert all(word not in seen["text"] for word in ("Lea", "Musterweg", "Versicherten-Nr.",
+                                                          "Konsultation", "Laboruntersuchung", "Röntgenaufnahme"))
+        logged = "\n".join(record.getMessage() for record in caplog.records)
+        assert "Lea" not in logged and "1200" not in logged and "pdf_base64" not in logged
+    finally:
+        app.state.stt = None
+
+
+def test_sample_bill_endpoint_rejects_unknown_pdf_without_model(monkeypatch, settings):
+    from src import answer as pipeline
+
+    monkeypatch.setattr(pipeline, "respond", lambda *a, **k: pytest.fail("must not call Apertus"))
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        c = TestClient(app)
+        r = c.post("/api/bill/answer", json={"pdf_base64": base64.b64encode(b"%PDF-1.4\nunknown").decode()})
+        assert r.status_code == 422 and r.json()["detail"]["code"] == "invalid_pdf"
+        r = c.post("/api/bill/answer", content=b"x" * 140_001, headers={"content-type": "application/json"})
+        assert r.status_code == 413
     finally:
         app.state.stt = None

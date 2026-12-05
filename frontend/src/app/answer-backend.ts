@@ -30,12 +30,36 @@ export class AnswerChatBackend implements ChatBackend {
 
   async send(input: ChatInput, ctx: ChatContext): Promise<BotReply> {
     if (input.kind === 'text') return this.answer(input.text, ctx);
+    if (input.kind === 'bill') return this.answerBill(input, ctx);
     const heard = await this.stt.send(input, ctx);
     // Not understood, server error or nothing said: show the STT reply (repeat / error) as before.
     if (heard.error || heard.needsRepeat || !heard.transcript) return heard;
     const reply = await this.answer(heard.transcript, ctx);
     // Keep what STT found (transcript for the user bubble, amounts, personal-data note, model info).
     return { ...heard, ...reply };
+  }
+
+  private async answerBill(input: Extract<ChatInput, { kind: 'bill' }>, ctx: ChatContext): Promise<BotReply> {
+    const t = texts(ctx.lang);
+    if (input.pdf.size > 100_000) return { text: t.sampleTooLarge, error: true };
+    try {
+      const bytes = new Uint8Array(await input.pdf.arrayBuffer());
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      const res = await this.fetchFn(`${ctx.apiBase}/api/bill/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pdf_base64: btoa(binary), text: input.text, lang: ctx.lang }),
+      });
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null);
+        if (detail?.detail?.code === 'llm_unavailable') return { text: t.modelUnavailable, error: true };
+        return { text: detail?.detail?.message?.[ctx.lang] ?? t.sampleOnly, error: true };
+      }
+      return toAnswerReply((await res.json()) as AnswerResult);
+    } catch {
+      return { text: t.offline, error: true };
+    }
   }
 
   private async answer(text: string, ctx: ChatContext): Promise<BotReply> {
