@@ -130,6 +130,17 @@ speaker). The JSON from `--out` has `dialect_kept` per case (`null` for other la
 | pending | | apertus-v1-5-70b | | | | | | Baseline needs a run with `.env` (gateway key): `uv run python -m src.answer_eval --out results/answer-run.json`. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
 | pending | | apertus-v1-5-70b | | | | | | After CSS-94 (`dialect="gsw"` on the caller tag plus a dialect line after the calculator result and briefs). Compare with the baseline row; target: `calculate` and `recommendation_redirect` at least 80 %. |
 
+## Demo latency baseline (CSS-100)
+
+`uv run python scripts/demo_latency.py [--runs 2] [--stream]` sends T1–T10 through a running backend
+(`POST /api/answer`, after `/health` and one warm-up question) and prints per question the route, the
+total and the seconds per step (router, 8b, search, 70b), then median and max per step. The step times
+come from the `Server-Timing` header; the server log line has the same values under `steps`. Paste both
+runs here, with date, commit and machine. For time to first word only, `scripts/stream_latency.py` (CSS-97) is the
+dedicated tool.
+
+No baseline run yet (needs the gateway key in `.env` on the demo Mac).
+
 ## Extractor skip A/B (CSS-99)
 
 The extractor skip (CSS-60, came with the streaming change CSS-95) is **on by default**: `calculator_inputs()` in
