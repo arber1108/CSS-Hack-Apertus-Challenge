@@ -59,3 +59,27 @@ def test_forced_language_skips_detection():
 
 def test_default_cpu_threads_uses_more_than_ctranslate2_default():
     assert default_cpu_threads() >= 4
+
+
+def test_token_budget_follows_the_audio_length():
+    from src.stt.backends import MAX_NEW_TOKENS, max_new_tokens
+
+    assert max_new_tokens(3.66) < 70  # the 3.7 s "test" loop produced ~400 tokens
+    assert max_new_tokens(0.5) >= 24
+    assert max_new_tokens(30) == max_new_tokens(55) <= MAX_NEW_TOKENS
+    # fast speech, ~3 words (~8 tokens) per second, always fits
+    assert all(max_new_tokens(s) >= 8 * s for s in (1, 5, 10, 30))
+
+
+def test_transcribe_passes_the_token_budget():
+    b = backend([("<|de|>", 0.9)])
+    seen = {}
+    orig = b._model.transcribe
+
+    def spy(audio, language, **kwargs):
+        seen.update(kwargs)
+        return orig(audio, language, **kwargs)
+
+    b._model.transcribe = spy
+    b.transcribe(np.zeros(16_000 * 4, dtype=np.float32), "de")
+    assert seen["max_new_tokens"] == 64
