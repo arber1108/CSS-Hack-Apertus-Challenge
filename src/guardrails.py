@@ -637,7 +637,9 @@ _STOP = {
     "de": "der die das und ist nicht sie ihre ihr ich ein eine einen zu mit für auf wird werden kann bei von"
     " den dem sind auch wie was isch nöd nid si mir hät het scho au öppis chönd mini dä vo",
     "fr": "le la les et est pas vous votre je une un de du pour avec sur des que qui au aux ce cette sont ne"
-    " peut peux être",
+    " peut peux être"
+    # CSS-129: short French questions ("Quel temps fait-il demain ?", "J'ai mal à la poitrine") had one hit only.
+    " quel quelle quels quelles combien comment pourquoi mon mes suis ai fait",
     "it": "il lo gli e è non lei suo sua io una di del della per con che sono può al alla le dei nel"
     " questo quanto",
     # CSS-77. Only words that are not also German, Swiss German, French or Italian ("in", "is", "do", "my",

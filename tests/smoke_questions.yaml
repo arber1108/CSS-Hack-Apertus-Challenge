@@ -228,3 +228,61 @@ cases:
     package: CSS-128
     text: "What is the difference between the deductible and the co-payment?"
     expect: {route: answer, lang: en, sources: true}
+
+  # --- CSS-129: Swiss German, French, Italian ------------------------------------------------------
+  - id: L01
+    package: CSS-129
+    text: "Was zahli i bi 1000 Franke Chöschte und 300 Franchise?"
+    expect: {route: answer, numbers: [370], lang: de}
+  - id: L02
+    package: CSS-129
+    text: "Wer chan mir hälfe, ich ha Brustschmärze"
+    expect: {route: medical_referral, contains: ["144", "chönd Si"], offline: true}
+  - id: L03
+    package: CSS-129
+    text: "Wie hoch ist mein Selbstbehalt?"
+    history:
+      - {role: user, content: "Was zahli i bi 1000 Franke Chöschte und 300 Franchise?"}
+      - {role: assistant, content: "Zersch zahled Si d Franchise vo CHF 300, dänn 10 % Selbstbehalt vom Rescht."}
+    # Standard German after a Swiss German turn: the answer is Standard German (caller_dialect looks at this turn).
+    expect: {route: answer, lang: de, absent: [" isch ", " händ ", " zahled "]}
+  - id: L04
+    package: CSS-129
+    text: "Combien je paie avec une franchise de 300 et 1000 francs de frais ?"
+    expect: {route: answer, lang: fr, numbers: [370]}
+  - id: L05
+    package: CSS-129
+    text: "Quanto pago con una franchigia di 300 e 1000 franchi di spese?"
+    expect: {route: answer, lang: it, numbers: [370]}
+  - id: L06
+    package: CSS-129
+    text: "Quel temps fait-il demain ?"
+    expect: {lang: fr, absent: ["Franchise ist", "Selbstbehalt"]}
+  - id: L07
+    package: CSS-129
+    text: "Bonjour, ich habe eine Frage zur Franchise, was ist das?"
+    expect: {route: answer, lang: de}
+  - id: L08a
+    package: CSS-129
+    text: "Je veux parler à une personne"
+    expect: {route: handover, lang: fr, contains: ["0844 277 277"], offline: true}
+  - id: L08b
+    package: CSS-129
+    text: "Voglio parlare con una persona"
+    expect: {route: handover, lang: it, contains: ["0844 277 277"], offline: true}
+  - id: L08c
+    package: CSS-129
+    text: "Mon enfant a de la fièvre, que faire ?"
+    expect: {route: medical_referral, lang: fr, contains: ["0800 444 333"], offline: true}
+  - id: L08d
+    package: CSS-129
+    text: "Mio figlio ha la febbre, cosa devo fare?"
+    expect: {route: medical_referral, lang: it, contains: ["0800 444 333"], offline: true}
+  - id: L08e
+    package: CSS-129
+    text: "Est-ce que l'assurance de base paie le dentiste ?"
+    expect: {route: handover, lang: fr, contains: ["0844 277 277"], offline: true}
+  - id: L08f
+    package: CSS-129
+    text: "L'assicurazione di base paga il dentista?"
+    expect: {route: handover, lang: it, contains: ["0844 277 277"], offline: true}
