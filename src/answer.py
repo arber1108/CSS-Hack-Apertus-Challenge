@@ -40,7 +40,7 @@ from typing import Any
 import httpx
 
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
-from src.calculator import run_tool
+from src.calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, run_tool
 from src.hospital import hospital_days, hospital_exempt, no_bill_reply, stay_without_bill
 from src.injection import INJECTION, is_injection, quote
 from src.allowlist import violations as allowlist_violations
@@ -1075,7 +1075,8 @@ _PAID_CUE = re.compile(
 
 # The 8B often misses "meine Tochter ist 8 … Franchise 0" (CSS-47 t028, t029). A child (is_about_child,
 # same rule as the Kids Line) plus an age up to 18 or a Franchise of 0 (children only, KVV Art. 93)
-# marks a child's bill. A child word alone is not enough: "mein Sohn" can be an adult.
+# marks a child's bill. A child word alone is not enough: "mein Sohn" can be an adult. A Franchise only
+# children have (0, 100, 200, 400, 600) marks it too, unless an age over 18 is said (edge e115, e116).
 _CHILD_AGE = re.compile(
     r"\b(?:ist|isch|hat|a|de|di|ha)\s+(\d{1,2})\b(?!\s*(?:franken|franke|francs?|franchi|chf|fr\.|%))"
     r"|\b(\d{1,2})[- ]?(?:jährig|järig|ans|anni|jahre|jahr|jöhrig|years?[- ]old)\b"
@@ -1087,9 +1088,12 @@ _CHILD_AGE = re.compile(
 def _bill_for_child(text: str, args: dict) -> bool:
     if not is_about_child(text):
         return False
-    if args.get("deductible") is not None and Decimal(str(args["deductible"])) == 0:
+    deductible = None if args.get("deductible") is None else Decimal(str(args["deductible"]))
+    if deductible == 0:
         return True
     ages = [int(g) for m in _CHILD_AGE.finditer(text) for g in m.groups() if g]
+    if deductible in DEDUCTIBLES_CHILD - DEDUCTIBLES_ADULT and not any(age > 18 for age in ages):
+        return True
     return any(age <= 18 for age in ages)
 
 
