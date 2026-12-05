@@ -17,7 +17,8 @@ export interface AnswerResult {
 
 /**
  * Questions go to `POST {apiBase}/api/answer` as `{text, lang, history, profile}` (history only when
- * there is one, CSS-27; profile only when the context bar is set, CSS-71). Voice and audio files go to speech to text first (`POST /api/stt`);
+ * there is one, CSS-27; profile only when the context bar is set, CSS-71; style "simple" only for
+ * "Einfacher erklären", CSS-81). Voice and audio files go to speech to text first (`POST /api/stt`);
  * the transcript is then sent to /api/answer like a typed question. Behind the `?answer-api`
  * the default in main.ts (`?stt-only` switches back to transcripts only).
  */
@@ -73,6 +74,7 @@ export class AnswerChatBackend implements ChatBackend {
           lang: ctx.lang,
           ...(ctx.history?.length ? { history: ctx.history } : {}),
           ...(ctx.profile ? { profile: ctx.profile } : {}),
+          ...(ctx.style ? { style: ctx.style } : {}),
         }),
       });
       if (!res.ok) return { text: t.offline, error: true };

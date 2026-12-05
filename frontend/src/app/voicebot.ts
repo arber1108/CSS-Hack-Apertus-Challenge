@@ -35,6 +35,10 @@ export interface ChatMessage {
   reply?: BotReply;
   /** Thumbs up/down under an answer (CSS-69). Kept in this window only, never sent or stored. */
   feedback?: 'up' | 'down';
+  /** CSS-81: this bot message re-explains the answer before it in simpler words (badge, no own button). */
+  simpler?: boolean;
+  /** CSS-81: state of "Einfacher erklären" on this answer: loading, or used once (button off). */
+  simplify?: 'loading' | 'done';
 }
 
 type Mode = 'idle' | 'listening' | 'busy';
@@ -262,6 +266,7 @@ export class Voicebot implements OnDestroy {
    */
   protected pendingText(m: ChatMessage): string {
     const t = this.t();
+    if (m.simpler) return t.simplifying;
     const steps = m.via === 'voice' || m.via === 'file' ? [t.transcribing, ...t.thinking] : t.thinking;
     return steps[Math.min(Math.floor(this.waited() / STEP_SECONDS), steps.length - 1)];
   }
@@ -547,6 +552,66 @@ export class Voicebot implements OnDestroy {
       updatedAt: now,
       messages,
     });
+  }
+
+  /**
+   * "Einfacher erklären" only under real answers (CSS-81): an explanation or calculation with sources.
+   * Not under fixed replies (clarify, no recommendation, handover, medical), errors, "not sure" or a
+   * simpler answer itself (no chain).
+   */
+  protected canSimplify(m: ChatMessage): boolean {
+    const r = m.reply;
+    return m.from === 'bot' && !m.pending && !m.simpler && !!r && !r.error && !r.handover
+      && (r.route === 'explain' || r.route === 'calculate') && !!r.sources?.length && !this.uncertain(r);
+  }
+
+  /**
+   * Sends the same question again with `style: "simple"` (CSS-81) and shows the reply as a new bot
+   * message right below the answer, marked "Einfacher erklärt". The question is not repeated in the
+   * chat and nothing is added to it. History: as it was before the question, so the model does not
+   * just rephrase its own answer (AD8). One use per answer; after an error the button can be tried again.
+   */
+  async simplify(m: ChatMessage): Promise<void> {
+    if (!this.canSimplify(m) || m.simplify || this.mode() !== 'idle' || !this.consented()) return;
+    const list = this.messages();
+    const at = list.findIndex((x) => x.id === m.id);
+    let q = at - 1;
+    while (q >= 0 && list[q].from !== 'user') q--;
+    if (at < 0 || q < 0) return;
+    const question = list[q].text;
+    const history = recentHistory(list.slice(0, q));
+    this.stopAudio();
+    this.player.unlock(); // still inside the click
+    this.mode.set('busy');
+    const pending: ChatMessage = { id: this.nextId++, from: 'bot', text: this.t().simplifying, pending: true, simpler: true };
+    this.messages.update((all) => {
+      const next = all.map((x) => (x.id === m.id ? { ...x, simplify: 'loading' as const } : x));
+      next.splice(next.findIndex((x) => x.id === m.id) + 1, 0, pending);
+      return next;
+    });
+    let reply: BotReply;
+    try {
+      reply = await this.backend.send({ kind: 'text', text: question }, {
+        lang: this.activeLang(),
+        apiBase: this.apiBase(),
+        history,
+        profile: toRequest(this.profile()),
+        style: 'simple',
+      });
+    } catch {
+      reply = { text: this.t().offline, error: true };
+    }
+    this.messages.update((all) =>
+      all.map((x) => {
+        if (x.id === pending.id) return { ...x, text: reply.text, pending: false, reply };
+        if (x.id === m.id) return { ...x, simplify: reply.error ? undefined : ('done' as const) };
+        return x;
+      }),
+    );
+    this.mode.set('idle');
+    this.persist();
+    const answered = this.messages().find((x) => x.id === pending.id);
+    if (answered && reply.speech && !reply.error) this.toggleListen(answered);
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */

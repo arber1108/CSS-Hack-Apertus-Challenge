@@ -116,7 +116,7 @@ def test_api_accepts_and_checks_the_profile(monkeypatch):
 
     seen = {}
 
-    def fake(text, lang=None, history=None, profile=None):
+    def fake(text, lang=None, history=None, profile=None, **kw):
         seen["profile"] = profile
         return {"answer": {"route": "explain", "answer_text": "ok", "sources": [], "checks": []}}
 

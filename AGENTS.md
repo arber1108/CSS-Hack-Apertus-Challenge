@@ -46,11 +46,11 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router`
 - Run the backend: `uv run --group search uvicorn src.api.main:app --port 8000` (`--group search` + a built index for retrieval, else silent fallback to the full context; README "Answer with retrieval"), the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
-  text answers: `POST /api/answer {"text", "lang", "history", "profile"}` (`src/answer.py`, history = last 5 exchanges, CSS-27; profile = context bar Franchise/paid, CSS-71)
+  text answers: `POST /api/answer {"text", "lang", "history", "profile", "style"}` (`src/answer.py`, history = last 5 exchanges, CSS-27; profile = context bar Franchise/paid, CSS-71; style = `"simple"` only, "Einfacher erklären", CSS-81)
 - Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
   numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
   Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
-- End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`
+- End-to-end eval of the answer step (T1–T10 + 80 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`; `--style simple` runs the same cases as "Einfacher erklären" (CSS-81)
 - Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
 - Guardrail eval (T1–T10, A1–A25, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
 - Chat widget: `uv run python -m manual_tests.chat_widget` (builds `frontend/`, opens http://localhost:8000/widget/);

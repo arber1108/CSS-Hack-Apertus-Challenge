@@ -86,6 +86,15 @@
 /* Small buttons under an answer: "Anhören" and "Quellen (n)" in one row (CSS-78). */
 .answer-actions { display: flex; flex-wrap: wrap; gap: var(--vb-space-8); }
 .sources-btn.open { background: var(--vb-primary-tint); border-color: var(--vb-primary); }
+/* CSS-81: "Einfacher erklären" (loading: spinner, not tappable; disabled 50 % after one use) and its badge */
+.simplify-btn:disabled { cursor: default; }
+.simplify-btn[aria-busy='true'] { opacity: 1; }
+.simplify-btn:disabled:hover { border-color: var(--vb-border); }
+.simplify-btn .spin { animation: vb-spin 0.9s linear infinite; }
+@keyframes vb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .simplify-btn .spin { animation: none; } }
+.simpler-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--vb-radius-pill); background: var(--vb-primary-tint); color: var(--vb-primary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.simpler-badge svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Sources pop-up (CSS-78): a layer inside the widget (fits the phone frame), card centered over a scrim,
    header fixed, only the list scrolls. */

@@ -167,6 +167,19 @@ _REEXPLAIN_BRIEF = (
     "The caller's turn is only a reaction to your last answer in the history. Explain the same point "
     "again, without repeating amounts that are not in the sources or the calculator result."
 )
+# CSS-81: the "Einfacher erklären" button. A fixed style value from the widget, never free text,
+# adds this brief; the rest of the pipeline (router, search, calculator, all checks) is unchanged.
+STYLES = ("simple",)
+_STYLE_BRIEF = {
+    "simple": (
+        "Explain more simply, for someone who has never heard these words: short sentences, everyday "
+        "words, at most 6 sentences. Explain each technical term (Franchise, Selbstbehalt, "
+        "Höchstbetrag) in a few plain words the first time you use it. Give one small concrete example "
+        "only if it helps, using only amounts from the sources or the calculator result. Keep every "
+        "fact, amount, limit and exception that changes the meaning (for example the CHF 700 cap); "
+        "add no new facts. Cite the same sources."
+    ),
+}
 _MOOD_TEMPLATE = {CONFUSED: "empathy_confused", FRUSTRATED: "empathy_frustrated", DISTRESSED: "empathy_distressed"}
 # Routes where "I explain it more simply" fits; before a question or a referral it would be wrong.
 _EXPLAINING = ("explain", "calculate", "recommendation_redirect")
@@ -810,17 +823,22 @@ def respond(
     router: Callable[..., Any] = route,
     calculator_args: dict | None = None,
     sample_bill_mode: bool = False,
+    style: str | None = None,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
     `language` is a hint (UI language or detected dialect, e.g. "de-CH-VS"); the language of the
     text wins when it is clearly French, Italian, German or English (English since CSS-77: the whole
     answer is in English and cites the German sources). `profile` holds the settings picked in the
-    widget's context bar (CSS-71, src/profile.py). Raises RouterError when Apertus is not
+    widget's context bar (CSS-71, src/profile.py). `style` is None or one of STYLES: "simple" re-explains
+    the same question in plain words (CSS-81, "Einfacher erklären"); it only adds a fixed brief to the
+    answer prompt, every check still runs. Raises RouterError when Apertus is not
     reachable (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
         raise ValueError("text must not be empty")
+    if style is not None and style not in STYLES:
+        raise ValueError("unknown style")
     detected = "en" if detect_english(text) else detect_language(text)
     if detected and base_language(language) != detected:
         language = detected
@@ -921,7 +939,8 @@ def respond(
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)
-    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _MOOD_BRIEF.get(mood.state)) if b) or None
+    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _MOOD_BRIEF.get(mood.state),
+                                     _STYLE_BRIEF.get(style or "")) if b) or None
     answer = answer_with_fallback(
         lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces,
                             extra),
@@ -939,9 +958,10 @@ def respond(
     return record
 
 
-def respond_for_eval(text: str, language: str | None = None, history: Sequence[Message] | None = None) -> dict | None:
+def respond_for_eval(text: str, language: str | None = None, history: Sequence[Message] | None = None,
+                     style: str | None = None) -> dict | None:
     """Pipeline hook for src.guardrail_eval / src.answer_eval: `--pipeline src.answer:respond_for_eval`."""
-    return respond(text, language, history)
+    return respond(text, language, history, style=style)
 
 
 __all__ = ["Llm", "calculation_table", "with_empathy", "calculator_inputs", "parse_json", "recent_history", "respond",

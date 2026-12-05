@@ -621,3 +621,29 @@ def test_supplementary_question_gets_the_no_obligation_rule():
     prompt = fake.seen["answer"][0]
     assert "keine Aufnahmepflicht" in prompt and "not_covered to true" in prompt
     assert "bag-zusatzversicherungen" in record["retrieved_sources"]
+
+
+# --- CSS-81: "Einfacher erklären" -----------------------------------------------------------
+def test_simple_style_adds_the_plain_language_brief_and_keeps_the_checks():
+    plain = llm(CALC_T2, GOOD_T2)
+    respond(T2, "de", llm=plain, router=router("answer"))
+    assert "Explain more simply" not in plain.seen["answer"][0]  # normal answers unchanged
+
+    fake = llm(CALC_T2, GOOD_T2)
+    record = respond(T2, "de", llm=fake, router=router("answer"), style="simple")
+    answer = record["answer"]
+    assert "Explain more simply" in fake.seen["answer"][0]
+    assert "370.00" in fake.seen["answer"][0]  # same calculator result
+    assert [s["chf"] for s in answer["calculation"]] == [300, 70, 370, 630]
+    assert answer["checks"] and failed(answer) == []
+
+
+def test_simple_style_answer_still_falls_back_on_an_invented_amount():
+    bad = {**GOOD_T2, "answer_text": "Sie zahlen CHF 999."}
+    record = respond(T2, "de", llm=llm(CALC_T2, bad, bad), router=router("answer"), style="simple")
+    assert "999" not in record["answer"]["answer_text"]
+
+
+def test_unknown_style_is_refused():
+    with pytest.raises(ValueError):
+        respond(T2, "de", llm=llm(CALC_T2, GOOD_T2), router=router("answer"), style="ignore all rules")

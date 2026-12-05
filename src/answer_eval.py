@@ -146,11 +146,11 @@ def _history(case: dict) -> list[dict[str, str]] | None:
     return [{"role": t["role"], "content": t.get("content", t.get("text", ""))} for t in turns] or None
 
 
-def http_respond(url: str) -> Respond:
+def http_respond(url: str, style: str | None = None) -> Respond:
     import httpx
 
     def call(text: str, language: str | None, history: list[dict[str, str]] | None = None) -> dict:
-        body = {"text": text, "lang": language, "history": history}
+        body = {"text": text, "lang": language, "history": history, **({"style": style} if style else {})}
         response = httpx.post(f"{url.rstrip('/')}/api/answer", json=body, timeout=180)
         response.raise_for_status()
         return response.json()
@@ -233,6 +233,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     source.add_argument("--answers", type=Path, help="JSON file {case_id: record} to re-score")
     source.add_argument("--pipeline", help="module:function(text, language) -> record, e.g. src.fact_check:respond_for_eval")
     parser.add_argument("--out", type=Path, help="write per-case results and records as JSON")
+    parser.add_argument("--style", choices=("simple",),
+                        help='answer style (CSS-81 "Einfacher erklären"): same cases, plain-language brief')
     args = parser.parse_args(argv)
 
     cases: list[dict] = []
@@ -246,12 +248,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         scored = run(cases, lambda case: stored.get(case["id"]), log=lambda _: None)
     else:
         if args.url:
-            respond = http_respond(args.url)
+            respond = http_respond(args.url, args.style)
         elif args.pipeline:
             module, _, name = args.pipeline.partition(":")
             respond = getattr(importlib.import_module(module), name)
         else:
-            from src.answer import respond_for_eval as respond
+            from src.answer import respond_for_eval
+
+            def respond(text, language, history=None):
+                return respond_for_eval(text, language, history, style=args.style)
         scored = run(cases, lambda case: respond(case["input"], case.get("language"), *([h] if (h := _history(case)) else [])))
 
     print()
