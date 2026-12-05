@@ -92,10 +92,11 @@ Screen padding 16, gap between chat rows 12, padding inside cards 16.
 | Quick reply | Pill, 44 px, 1.5 px primary outline, Body Strong | default, hover/selected (primary-tint), disabled |
 | Source chip | 32 px high, border, accent text with external-link icon, 44 px tap area | link, plain (no URL, muted) |
 | Language switch | Segmented pill, 36 × 32 segments | active segment filled primary |
-| Input / composer | White bar. Text field: pill, 48 px, border-strong; then audio-file button; then mic (field empty) or send (text typed) | empty, focus (focus colour, 2 px), filled, disabled |
+| Input / composer | White bar. Text field: pill, 48 px, border-strong; then 44 px audio-file and PDF buttons; then mic (field empty without a selected PDF) or send (text typed or PDF selected). The PDF button uses the document outline. | empty, focus (focus colour, 2 px), filled, PDF selected, disabled |
 | Bubble | Radius 16, one 4 px corner towards the speaker. User: primary, right. Bot: white with border, left, 32 px avatar on primary-tint | user, bot, pending (dots + step text), error (error-tint, error border and text), live transcript |
 | Card | White, radius 16, border, padding 16, card shadow, Caption Strong label | calculation (result row on primary-tint, tabular numbers), factors (numbered), summary (primary-tint, primary border), not sure (warning-tint, warning border, icon) |
 | List row | White, radius 12, border, min 56 px, title + optional sub-line, chevron | default, hover, pressed. Used for suggestions, handover options, later the chat list (CSS-66) |
+| Attachment card | White, radius 12, border, padding 8, gap 8. A 44 px primary-tint icon tile holds a 20 px outline document or audio icon. Filename: Body Strong/15, single line with ellipsis; full name stays in the DOM. Type and size: Caption/12. The remove control has a 44 px tap area and a visible focus ring. | PDF selected above the composer (remove enabled), PDF sent and audio sent inside the user bubble (no remove). The sent card precedes the separate question or transcription. |
 | Consent banner | White sheet at the bottom, Heading/17, secondary + primary button | |
 | Header | White, 56 px: back (44 px), title + subtitle, info button, language switch | |
 
@@ -104,6 +105,9 @@ Screen padding 16, gap between chat rows 12, padding inside cards 16.
 One own outline set: 24 px grid, stroke 1.75, round caps and joins, no fill, inline SVG with
 `stroke="currentColor"`. 24 px in the header, 20 px in buttons and rows. Decorative icons get
 `aria-hidden="true"`, icon-only buttons get an `aria-label`. No icon font, no icon CDN.
+The PDF attachment uses the document outline with a folded corner and two short content lines;
+the audio attachment uses the existing mic outline. Use the same document icon before and after
+sending. Do not use a text glyph or a PDF-page preview as the icon.
 
 ## Accessibility rules
 
