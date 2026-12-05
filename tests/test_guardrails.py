@@ -895,6 +895,7 @@ def test_the_end_day_clause_is_cut_and_the_cap_kept():
             "ses 18 ans révolus. Après ses 18 ans, il passe aux règles pour adultes (700 francs).")
     repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
     assert rules == ["G3"] and "350" in repaired["answer_text"] and "jusqu'au jour" not in repaired["answer_text"]
+    assert "s'applique jusqu'à 18 ans révolus." in repaired["answer_text"]
     assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
 
 
@@ -907,3 +908,13 @@ def test_a_maternity_sentence_is_dropped_from_a_children_answer():
     assert rules == ["G3"] and "maternité" not in repaired["answer_text"]
     kept, rules = g._drop_label_and_paid({"answer_text": text}, {"transcript": "Et pour la maternité et les enfants ?"})
     assert rules == []
+
+
+def test_young_adults_right_after_the_adult_cap_fail_even_with_the_hospital_contribution():
+    # Mac run of PR 312 (7ee18f0), t137
+    text = ("Après ses 18 ans, il paie la quote-part adulte de 700 francs par an, sauf s'il est encore en formation et "
+            "âgé de moins de 25 ans, auquel cas il reste exempté de la contribution hospitalière de 15 francs par jour.")
+    assert not g.c_half(turn(answer(answer_text=text)))["passed"]
+    ok = ("Les jeunes adultes en formation paient la quote-part complète de 700 francs, mais sont exemptés de la "
+          "contribution hospitalière.")
+    assert g.c_half(turn(answer(answer_text=ok)))["passed"]

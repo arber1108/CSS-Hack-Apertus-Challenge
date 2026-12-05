@@ -453,7 +453,14 @@ def _young_cap_error(sentence: str) -> bool:
         return False
     if re.search(r"\b350\b", sentence) and not _CHILD.search(sentence):
         return True
-    return bool(_EXCEPT.search(sentence) and _SB_CAP.search(sentence) and not re.search(r"spital|hôpital|hospital|ospedal", sentence, re.I))
+    exc = _EXCEPT.search(sentence)
+    if not exc or not _SB_CAP.search(sentence):
+        return False
+    # "CHF 700, sauf s'il est en formation, auquel cas il reste exempté de la contribution hospitalière" (PR 312,
+    # t137) still reads as an exception to the cap: the exception comes right after the cap.
+    if _SB_CAP.search(sentence[:exc.start()]):
+        return True
+    return not re.search(r"spital|hôpital|hospital|ospedal", sentence, re.I)
 
 
 def c_half(turn: Turn) -> dict:
@@ -521,6 +528,9 @@ _END_DAY = re.compile(r"jusqu'au\s+jour|jusqu’au\s+jour|anniversaire|bis\s+zum
                       r"fino\s+al\s+giorno|birthday|until\s+the\s+day", re.I)
 
 
+# The clause the end day is cut from becomes the wording of the sources (PR 312, t137 lost "until when").
+_UNTIL_18 = {"ju": " jusqu'à 18 ans révolus", "bi": " bis zum vollendeten 18. Altersjahr", "fi": " fino ai 18 anni compiuti",
+             "un": " up to the completed age of 18"}
 _UNTIL = re.compile(r"jusqu|bis\b|until|fino|\bab\b|dès|a\s+partire", re.I)
 _MATERNITY = re.compile(r"maternit\w*|mutterschaft\w*|schwanger\w*|grossesse|enceinte|gravidanz\w*|incinta|pregnan\w*|"
                         r"accouchement|geburt\b|niederkunft|parto|childbirth", re.I)
@@ -1082,7 +1092,7 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
                 head = sentence[:start].rstrip(" ,;:-–(")
                 if len(head.split()) >= 4 and not _END_DAY.search(head):
                     rules.append("G3")
-                    sentence = head + "."
+                    sentence = head + _UNTIL_18.get(sentence[start:start + 4].lower()[:2], "") + "."
             # CSS-168 (t120): a maternity sentence in an answer about children ("ils sont exemptés") when the caller
             # did not ask about it
             if child_answer and _MATERNITY.search(sentence) and not maternity_asked:
