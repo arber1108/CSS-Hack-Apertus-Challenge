@@ -166,3 +166,19 @@ Notes:
 - Case 6: the fake streams two sentences for "franchise"; the final answer keeps the streamed start.
 - Case 13: the open conversation is cleared on reload; finished chats stay in "Letzte Gespräche" in this
   browser only (CSS-66, localStorage, AD16).
+
+## CSS-163 Handover summary card (hand test)
+
+Fake backend, no gateway: `uv run python -m manual_tests.handover_summary` (opens `http://127.0.0.1:8774/#assistant`);
+fixed time with `?at=2026-12-08T09:00:00Z#assistant` (Tuesday 10:00) or `?at=2026-12-05T20:00:00Z#assistant` (Saturday 21:00).
+With the live backend: the Lea dialogue (Franchise 2500 in the bar, "Ich habe eine Rechnung über 1200 Franken."),
+then "Kann ich meine Rechnung einreichen?".
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| 1 | Lea, handover card | card lists Franchise CHF 2'500, Rechnung CHF 1'200, Aufteilung selbst CHF 1'200 / Versicherung CHF 0 | pass (fake backend, Chromium 390 px, 5 Dec) |
+| 2 | Kopieren | clipboard holds the summary and one line per fact; button shows «Kopiert» for 2 s | pass (fake backend, 5 Dec) |
+| 3 | Drucken | print preview shows only the summary | open: check by hand on the Mac |
+| 4 | Saturday 21:00 | «Schreiben Sie es in myCSS.» first, phone as second line «erreichbar Mo–Fr 8–18» | pass (fake backend, 5 Dec) |
+| 5 | Tuesday 10:00 | «Nennen Sie dies dem Kundenservice (0844 277 277, Mo–Fr 8–18) …» first | pass (fake backend, 5 Dec) |
+| 6 | Server log | no new field: the log line (`turn_log`) has no handover field and no fact, amount or Franchise | pass (`tests/test_handover_summary.py`) |

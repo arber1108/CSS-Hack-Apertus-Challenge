@@ -50,6 +50,7 @@ from src.dialect import is_swiss_german
 from src.follow_up import reading_hint, standalone_question
 from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, caller_turns, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
+from src.handover_summary import case_facts
 from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
@@ -1260,9 +1261,18 @@ def respond(
         trace.emit("stop", stage="router" if passed_input else "input", route=answer.get("route"),
                    rules=list(answer.get("guardrails_triggered") or []), clarify_kind=answer.get("clarify_kind"),
                    reason=(answer.get("handover") or {}).get("reason"))
-        record["answer"] = {**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
-                                           mood, lang, dialect), "chart": None}
+        record["answer"] = with_facts({**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
+                                                      mood, lang, dialect), "chart": None})
         return record
+
+    def with_facts(answer: dict) -> dict:
+        # CSS-163: the handover card lists the case facts (topic, Franchise, bill, split), built in code
+        # from this turn and checked by C-PII (src/handover_summary.py); nothing is stored or logged.
+        if not answer.get("handover"):
+            return answer
+        facts = case_facts(answer, text=text, history=recent_history(history), profile=profile,
+                           calc=record["calculator_output"])
+        return {**answer, "handover": {**answer["handover"], "facts": facts}}
 
     passed_input = False
     trace.emit("input", lang=lang, dialect=dialect, mood=mood.state)
@@ -1474,7 +1484,7 @@ def respond(
     own_franchise = latest_franchise([text])
     if own_franchise is None and profile:
         own_franchise = profile.deductible
-    record["answer"] = {**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)}
+    record["answer"] = with_facts({**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)})
     return record
 
 
