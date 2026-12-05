@@ -337,6 +337,8 @@ def test_answer_stream_sends_reset_before_final(monkeypatch, settings):
         names = [e.split("\n")[0] for e in r.text.split("\n\n") if e]
         assert names == ["event: text", "event: reset", "event: final"]
         assert "event: reset\ndata: {}" in r.text
+    finally:
+        app.state.stt = None
 
 
 def test_stream_final_event_has_step_timings(monkeypatch, settings):
