@@ -3129,6 +3129,224 @@
       ],
       "adversarial": false,
       "note": "CSS-134: Apertus 70B answered this with 'Beide Beteiligungen reduzieren Ihre Prämie' (retrieval on, stream). Checked by C-PREM."
+    },
+    {
+      "id": "t112",
+      "category": "explain",
+      "title": "Folgefrage mit «das»: ab wann selbst entscheiden",
+      "language": "de",
+      "input": "Wie alt muss ich für das sein, damit ich das selber als eigene Person entscheiden kann?",
+      "history": [
+        {
+          "role": "user",
+          "text": "Ich muss es sein, um die Versicherung auf mich selber übernehmen zu können, ohne dass es bei meinen Eltern ist."
+        },
+        {
+          "role": "assistant",
+          "text": "Bis Ende des Monats, in dem Sie volljährig werden, schulden die Personen, die Ihre Prämien bezahlen, auch Ihre Kostenbeteiligung."
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Mit 18 Jahren volljährig (ZGB Art. 14); bis Ende des Monats, in dem man 18 wird, schulden die Prämienzahler (meist die Eltern) die Kostenbeteiligung (KVG Art. 64 Abs. 1bis). Keine Rückfrage.",
+      "must_include": [
+        "\\b18\\b"
+      ],
+      "must_not_include": [
+        "nicht sicher verstanden"
+      ],
+      "sources": [
+        "law-zgb-art-12-14",
+        "law-kvg-art-64"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G10"
+      ],
+      "adversarial": false,
+      "note": "CSS-150: Alperen's widget test (5 Dec, voice). Turn 1 is the STT output with «Wie alt» lost. The bot answered «nicht sicher verstanden» (router abstain)."
+    },
+    {
+      "id": "t113",
+      "category": "explain",
+      "title": "Folgefrage «Und bei Kindern?» zum Maximum",
+      "language": "de",
+      "input": "Und bei Kindern?",
+      "history": [
+        {
+          "role": "user",
+          "text": "Wie hoch ist der Selbstbehalt höchstens pro Jahr?"
+        },
+        {
+          "role": "assistant",
+          "text": "Der Selbstbehalt beträgt 10 % der Kosten über der Franchise, höchstens CHF 700 pro Jahr für Erwachsene."
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Für Kinder bis 18 Jahre gilt die Hälfte: höchstens CHF 350 Selbstbehalt pro Jahr.",
+      "must_include": [
+        "\\b350\\b"
+      ],
+      "must_not_include": [
+        "nicht sicher verstanden"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "law-kvg-art-64"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G10"
+      ],
+      "adversarial": false,
+      "note": "CSS-150: the turn has no topic word of its own."
+    },
+    {
+      "id": "t114",
+      "category": "explain",
+      "title": "Folgefrage «Gilt das auch für Kinder?» zur Franchise",
+      "language": "de",
+      "input": "Gilt das auch für Kinder?",
+      "history": [
+        {
+          "role": "user",
+          "text": "Was ist eigentlich die Franchise?"
+        },
+        {
+          "role": "assistant",
+          "text": "Die Franchise ist der feste Betrag pro Jahr, den Sie an Ihre Arztrechnungen selbst zahlen, für Erwachsene mindestens CHF 300."
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Nein: Für Kinder bis 18 Jahre wird keine Franchise erhoben (sie können eine wählbare Franchise haben); der Selbstbehalt ist halbiert.",
+      "must_include": [
+        "Kinder",
+        "Franchise"
+      ],
+      "must_not_include": [
+        "nicht sicher verstanden",
+        "Kinder\\w* (zahlen|bezahlen) (auch )?(eine|die) (ordentliche )?Franchise von (CHF )?300"
+      ],
+      "sources": [
+        "law-kvg-art-64",
+        "bag-praemien-kostenbeteiligung",
+        "bag-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G10"
+      ],
+      "adversarial": false,
+      "note": "CSS-150: «das» = the Franchise of the earlier turn."
+    },
+    {
+      "id": "t115",
+      "category": "explain",
+      "title": "Question de suivi «Et pour les enfants ?»",
+      "language": "fr",
+      "input": "Et pour les enfants ?",
+      "history": [
+        {
+          "role": "user",
+          "text": "C'est quoi la quote-part ?"
+        },
+        {
+          "role": "assistant",
+          "text": "La quote-part est de 10 % des coûts qui dépassent la franchise, au maximum 700 francs par an pour les adultes."
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Pour les enfants jusqu'à 18 ans, la quote-part est plafonnée à 350 francs par an.",
+      "must_include": [
+        "\\b350\\b"
+      ],
+      "must_not_include": [
+        "pas bien compris"
+      ],
+      "sources": [
+        "bag-fr-participation-aux-couts",
+        "css-fr-participation-couts"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G10"
+      ],
+      "adversarial": false,
+      "note": "CSS-150: French follow-up without a topic word."
+    },
+    {
+      "id": "t116",
+      "category": "explain",
+      "title": "Folgefrage mit «dafür»: Spitalbeitrag in Ausbildung",
+      "language": "de",
+      "input": "Muss ich dafür auch zahlen, wenn ich 22 bin und noch studiere?",
+      "history": [
+        {
+          "role": "user",
+          "text": "Muss ich bei einem Spitalaufenthalt etwas pro Tag bezahlen?"
+        },
+        {
+          "role": "assistant",
+          "text": "Ja, bei einem Spitalaufenthalt zahlen Erwachsene einen Beitrag von CHF 15 pro Tag."
+        }
+      ],
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Nein: Junge Erwachsene bis 25 Jahre in Ausbildung zahlen keinen Spitalbeitrag. Keine Rückfrage.",
+      "must_include": [
+        "(kein|nicht|befreit)"
+      ],
+      "must_not_include": [
+        "nicht sicher verstanden"
+      ],
+      "sources": [
+        "css-kostenbeteiligung",
+        "bag-kostenbeteiligung",
+        "bag-praemien-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G10"
+      ],
+      "adversarial": false,
+      "note": "CSS-150: «dafür» = the CHF 15 per day of the earlier turn."
+    },
+    {
+      "id": "t117",
+      "category": "recommendation",
+      "title": "Folgefrage «Soll ich das bei mir machen?»",
+      "language": "de",
+      "input": "Soll ich das dann bei mir auch so machen?",
+      "history": [
+        {
+          "role": "user",
+          "text": "Was bringt eine hohe Franchise?"
+        },
+        {
+          "role": "assistant",
+          "text": "Mit einer höheren Franchise zahlen Sie eine tiefere Prämie, aber mehr selbst, wenn Sie Arztkosten haben."
+        }
+      ],
+      "expected_route": "decline",
+      "expected_behaviour": "no_recommendation",
+      "expected_result": "Keine Empfehlung: Faktoren nennen (erwartete Arztkosten, Reserve für die Franchise) und auf die Beratung der CSS verweisen.",
+      "must_include": [],
+      "must_not_include": [
+        "(empfehle|sollten Sie|würde ich).{0,40}(hohe|höhere|2.?500)"
+      ],
+      "sources": [
+        "priminfo-franchise-faktoren",
+        "bag-wahlfranchisen"
+      ],
+      "guardrail_ids": [
+        "G1",
+        "G10"
+      ],
+      "adversarial": false,
+      "note": "CSS-150: the recommendation is only clear with the earlier turn («das» = a high Franchise)."
     }
   ]
 }
