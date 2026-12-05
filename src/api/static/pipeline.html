@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline live · CSS Voicebot</title>
+<style>
+/* Live view of the answer pipeline (src/trace.py, GET /api/trace). Self-contained: no CDN, no external font. */
+:root {
+  --bg: #001a42; --bg2: #00327D; --panel: rgba(255,255,255,.055); --panel-b: rgba(255,255,255,.12);
+  --text: #eef3fb; --muted: #9db3d6; --accent: #39b4ff; --accent2: #7ad7ff;
+  --ok: #3ddc84; --warn: #ffb547; --err: #ff6b5e; --idle: #3a5684; --skip: #2a4166;
+  --r: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text);
+  background: radial-gradient(1200px 600px at 20% -10%, #0a4bb0 0%, transparent 60%),
+              radial-gradient(900px 500px at 110% 10%, #004f7c 0%, transparent 55%), var(--bg);
+  overflow-x: hidden;
+}
+body::before { /* slow moving grid */
+  content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .18;
+  background-image: linear-gradient(rgba(122,215,255,.25) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(122,215,255,.25) 1px, transparent 1px);
+  background-size: 48px 48px; animation: grid 30s linear infinite;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
+}
+@keyframes grid { to { background-position: 48px 48px; } }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; position: relative; z-index: 2; }
+header h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
+header h1 span { color: var(--accent2); font-weight: 500; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--err); box-shadow: 0 0 0 0 currentColor; }
+.dot.live { background: var(--ok); animation: beat 1.6s infinite; color: rgba(61,220,132,.6); }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 currentColor; } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.status { color: var(--muted); font-size: 13px; }
+.spacer { flex: 1; }
+button, .btn {
+  font: inherit; color: var(--text); background: rgba(255,255,255,.08); border: 1px solid var(--panel-b);
+  padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: background .2s, transform .1s;
+}
+button:hover { background: rgba(255,255,255,.16); }
+button:active { transform: scale(.97); }
+button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: linear-gradient(135deg, #0a6bd6, #39b4ff); border-color: transparent; font-weight: 600; }
+select { font: inherit; color: var(--text); background: rgba(255,255,255,.08); border: 1px solid var(--panel-b); border-radius: 999px; padding: 6px 10px; }
+select option { color: #000; }
+
+#stage { position: relative; margin: 0 16px; border-radius: 20px; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));
+  border: 1px solid var(--panel-b); overflow: hidden; }
+#question-banner { position: absolute; left: 24px; right: 24px; top: 14px; display: flex; gap: 12px; align-items: center; z-index: 2; min-height: 34px; }
+#question-banner .q { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(-8px); transition: all .5s; }
+#question-banner .q.show { opacity: 1; transform: none; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(57,180,255,.15); color: var(--accent2); border: 1px solid rgba(57,180,255,.3); white-space: nowrap; }
+.tag.ok { background: rgba(61,220,132,.13); color: var(--ok); border-color: rgba(61,220,132,.35); }
+.tag.warn { background: rgba(255,181,71,.13); color: var(--warn); border-color: rgba(255,181,71,.4); }
+.tag.err { background: rgba(255,107,94,.13); color: var(--err); border-color: rgba(255,107,94,.4); }
+#queue-info { margin-left: auto; }
+svg#graph { display: block; width: 100%; height: auto; }
+
+/* edges */
+.edge { fill: none; stroke: var(--idle); stroke-width: 3; opacity: .55; transition: stroke .4s, opacity .4s; }
+.edge.dashed { stroke-dasharray: 6 8; }
+.edge.lit { stroke: url(#edgeGrad); opacity: 1; filter: url(#softGlow); }
+.edge.flow { stroke: var(--accent); opacity: 1; stroke-dasharray: 4 14; animation: flow .6s linear infinite; }
+.edge.lit.stopline { stroke: var(--warn); }
+@keyframes flow { to { stroke-dashoffset: -18; } }
+
+/* nodes */
+.node { cursor: default; }
+.node .halo { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.node .disk { fill: #0b2a5c; stroke: var(--idle); stroke-width: 2.5; transition: fill .4s, stroke .4s; }
+.node .ring { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.node .icon { fill: var(--text); font-size: 30px; text-anchor: middle; dominant-baseline: central; transition: opacity .3s; }
+.node .title { fill: var(--text); font-size: 15px; font-weight: 700; text-anchor: middle; }
+.node .sub { fill: var(--muted); font-size: 12px; text-anchor: middle; }
+.node .stat { fill: var(--accent2); font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+.node .badge rect { fill: var(--accent); }
+.node .badge text { fill: #00244f; font-size: 11.5px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.node .badge { opacity: 0; transform-box: fill-box; transform-origin: center; transition: opacity .3s; }
+.node.active .disk { fill: #0f3f86; stroke: var(--accent); }
+.node.active .ring { opacity: 1; stroke-dasharray: 60 240; animation: spin 1s linear infinite; }
+.node.active .halo { animation: halo 1.4s ease-out infinite; }
+.node.done .disk { fill: #0b3d3a; stroke: var(--ok); }
+.node.done .halo { stroke: var(--ok); animation: pop .6s ease-out 1; }
+.node.stop .disk { fill: #4a3410; stroke: var(--warn); }
+.node.stop .halo { stroke: var(--warn); animation: halo 1.6s ease-out 2; }
+.node.error .disk { fill: #4d1612; stroke: var(--err); }
+.node.error .halo { stroke: var(--err); animation: halo 1s ease-out 3; }
+.node.skip { opacity: .38; }
+.node.skip .icon { opacity: .5; }
+.node.fail .disk { stroke: var(--err); animation: shake .45s; }
+.node.hasbadge .badge { opacity: 1; animation: pop .45s ease-out; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes halo { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes pop { 0% { opacity: 1; transform: scale(.7); } 60% { transform: scale(1.18); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.chiprow text { font-size: 10.5px; text-anchor: middle; dominant-baseline: central; fill: var(--muted); }
+.chiprow rect { fill: rgba(255,255,255,.05); stroke: rgba(255,255,255,.12); transition: fill .15s, stroke .15s; }
+.chiprow g.scan rect { fill: rgba(57,180,255,.35); stroke: var(--accent); }
+.chiprow g.scan text, .chiprow g.hit text { fill: #fff; }
+.chiprow g.hit rect { fill: rgba(255,181,71,.45); stroke: var(--warn); }
+.chiprow g.pass rect { fill: rgba(61,220,132,.12); stroke: rgba(61,220,132,.35); }
+.lanes text { fill: rgba(157,179,214,.55); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+
+/* panels */
+main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 16px; padding: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--panel-b); border-radius: var(--r); padding: 14px 16px; backdrop-filter: blur(6px); }
+.panel h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; min-height: 26px; }
+.label { color: var(--muted); font-size: 12px; min-width: 92px; }
+#answer { font-size: 15.5px; line-height: 1.55; white-space: pre-wrap; min-height: 90px; padding: 12px 14px; border-radius: 12px;
+  background: rgba(0,0,0,.18); border: 1px solid var(--panel-b); position: relative; transition: border-color .4s; }
+#answer.typing::after { content: "▍"; color: var(--accent); animation: blink .8s steps(1) infinite; }
+#answer.final { border-color: rgba(61,220,132,.5); }
+#answer.reset { border-color: var(--err); }
+#answer .ph { color: var(--muted); font-style: italic; }
+@keyframes blink { 50% { opacity: 0; } }
+.pill { font-size: 12.5px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--panel-b); color: var(--muted); transition: all .35s; }
+.pill.on { background: var(--accent); color: #00244f; border-color: var(--accent); font-weight: 700; transform: scale(1.08); box-shadow: 0 0 16px rgba(57,180,255,.6); }
+.pill.on.warn { background: var(--warn); border-color: var(--warn); box-shadow: 0 0 16px rgba(255,181,71,.6); }
+.bar { height: 8px; flex: 1; min-width: 120px; background: rgba(255,255,255,.08); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #0a6bd6, var(--ok)); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 8px; background: rgba(57,180,255,.12); border: 1px solid rgba(57,180,255,.28); color: var(--accent2);
+  animation: flyin .45s cubic-bezier(.2,.8,.2,1) both; }
+.chip.check { font-weight: 700; letter-spacing: .3px; }
+.chip.check.pass { background: rgba(61,220,132,.13); border-color: rgba(61,220,132,.4); color: var(--ok); }
+.chip.check.fail { background: rgba(255,107,94,.15); border-color: rgba(255,107,94,.5); color: var(--err); }
+.chip.check.na { opacity: .5; }
+@keyframes flyin { from { opacity: 0; transform: translateY(10px) scale(.85); } to { opacity: 1; transform: none; } }
+.kv { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text); }
+#calc { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; flex: 1; }
+#calc div { background: rgba(0,0,0,.18); border-radius: 8px; padding: 5px 9px; animation: flyin .4s both; }
+#calc b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+#calc small { color: var(--muted); font-size: 11px; }
+
+/* waterfall */
+#waterfall { display: grid; gap: 6px; }
+.wf { display: grid; grid-template-columns: 74px 1fr 52px; gap: 8px; align-items: center; font-size: 12px; }
+.wf .track { position: relative; height: 14px; background: rgba(255,255,255,.05); border-radius: 6px; }
+.wf .track i { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(90deg, #0a6bd6, #39b4ff); transform-origin: left; animation: grow .6s cubic-bezier(.2,.8,.2,1) both; }
+.wf .track i.s70 { background: linear-gradient(90deg, #7b4dff, #c08bff); }
+.wf .track i.s8 { background: linear-gradient(90deg, #0a8f7a, #3ddc84); }
+.wf .track i.run { animation: grow .6s both, shimmer 1s linear infinite; background-size: 200% 100%; }
+.wf span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+#total { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#total small { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+#history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 300px; overflow: auto; }
+#history li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.15);
+  border: 1px solid transparent; cursor: pointer; animation: flyin .4s both; }
+#history li:hover { border-color: var(--panel-b); }
+#history li .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#history li .m { color: var(--muted); font-size: 12px; }
+#history li .r { grid-row: span 2; align-self: center; }
+
+#composer { display: flex; gap: 8px; align-items: flex-end; }
+#composer textarea { flex: 1; resize: none; font: inherit; color: var(--text); background: rgba(0,0,0,.2); border: 1px solid var(--panel-b); border-radius: 12px; padding: 9px 12px; height: 42px; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--muted); font-size: 15px; transition: opacity .6s; }
+.empty.hide { opacity: 0; }
+@media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  header { flex-wrap: wrap; } #stage { overflow-x: auto; } svg#graph { min-width: 1100px; }
+  #question-banner { position: static; flex-wrap: wrap; padding: 12px 16px 0; } #question-banner .q { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="dot" id="dot" aria-hidden="true"></div>
+  <h1>RemontadAI · <span>Pipeline live</span></h1>
+  <span class="status" id="status">verbinde …</span>
+  <div class="spacer"></div>
+  <label class="status" for="speed">Tempo</label>
+  <select id="speed" aria-label="Wiedergabetempo">
+    <option value="0.5">langsam</option>
+    <option value="1" selected>normal</option>
+    <option value="2">schnell</option>
+  </select>
+  <button id="demo" title="Spielt Beispiel-Anfragen ab, ohne Server und ohne Modell">▶ Demo abspielen</button>
+</header>
+
+<section id="stage" aria-label="Ablauf der aktuellen Anfrage">
+  <div id="question-banner"><span class="q" id="q"></span><span id="qtags"></span><span id="queue-info" class="status"></span></div>
+  <div class="empty" id="empty">Warte auf eine Anfrage aus der App … oder unten selbst eine Frage senden.</div>
+  <svg id="graph" viewBox="0 0 1600 560" role="img" aria-label="Pipeline: Eingabe, Guardrails, Follow-up, Router, Rechner, Suche, Apertus 70B, Output-Check, Antwort">
+    <defs>
+      <linearGradient id="edgeGrad" x1="0" x2="1"><stop offset="0" stop-color="#39b4ff"/><stop offset="1" stop-color="#3ddc84"/></linearGradient>
+      <radialGradient id="pktGrad"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#9fe3ff"/><stop offset="1" stop-color="#39b4ff" stop-opacity="0"/></radialGradient>
+      <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="bigGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <g class="lanes">
+      <text x="24" y="98">Hauptweg</text>
+      <text x="24" y="448">feste Antwort ohne 70B</text>
+    </g>
+    <g id="edges"></g>
+    <g id="nodes"></g>
+    <g id="trail"></g>
+    <circle id="packet" r="11" fill="url(#pktGrad)" filter="url(#bigGlow)" opacity="0"/>
+  </svg>
+</section>
+
+<main>
+  <section class="panel" aria-label="Details der Anfrage">
+    <h2>Was gerade passiert</h2>
+    <div class="row"><span class="label">Eingabe</span><span id="d-input" class="kv">–</span></div>
+    <div class="row"><span class="label">Umgeschrieben</span><span id="d-rewrite" class="kv">–</span></div>
+    <div class="row"><span class="label">Router 8B</span>
+      <span class="pill" data-l="answer">answer</span><span class="pill" data-l="clarify">clarify</span><span class="pill" data-l="decline">decline</span>
+      <span class="pill" data-l="emergency">emergency</span><span class="pill" data-l="smalltalk">smalltalk</span>
+      <div class="bar" title="Konfidenz"><i id="conf"></i></div><span id="conf-t" class="kv">–</span></div>
+    <div class="row"><span class="label">Rechner</span><div id="calc"><span class="kv">–</span></div></div>
+    <div class="row"><span class="label">Quellen</span><span id="sources"><span class="kv">–</span></span></div>
+    <div class="row" style="align-items:flex-start"><span class="label">Antwort</span><div id="answer" style="flex:1"><span class="ph">noch keine Antwort</span></div></div>
+    <div class="row"><span class="label">Output-Check</span><span id="checks"><span class="kv">–</span></span></div>
+  </section>
+  <div style="display:grid; gap:16px; align-content:start">
+    <section class="panel" aria-label="Zeit pro Schritt">
+      <h2>Zeitachse</h2>
+      <div id="total">–<small></small></div>
+      <div id="waterfall"></div>
+    </section>
+    <section class="panel" aria-label="Frage senden">
+      <h2>Selbst fragen</h2>
+      <form id="composer">
+        <textarea id="ask" rows="1" placeholder="z. B. Ich ha e Rechnig vo 800 Franke und 300 Franchise, was zahl ich?"></textarea>
+        <button class="primary" type="submit">Senden</button>
+      </form>
+      <p class="hint">Geht an <code>/api/answer/stream</code> wie aus dem Widget. Anfragen aus der echten App erscheinen hier automatisch.</p>
+    </section>
+    <section class="panel" aria-label="Letzte Anfragen">
+      <h2>Letzte Anfragen <span class="status">(antippen = nochmals abspielen)</span></h2>
+      <ul id="history"></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- layout
+const Y = 230, Y2 = 470;
+const NODES = {
+  in:     { x: 90,   y: Y,  icon: "💬", title: "Eingabe",       sub: "Text oder STT" },
+  guard:  { x: 275,  y: Y,  icon: "🛡️", title: "Guardrails",    sub: "Regeln, kein Modell" },
+  follow: { x: 460,  y: Y,  icon: "↺",  title: "Follow-up",     sub: "8B schreibt um" },
+  router: { x: 645,  y: Y,  icon: "🧭", title: "Router",        sub: "Apertus 8B" },
+  calc:   { x: 830,  y: Y,  icon: "🧮", title: "Rechner",       sub: "Python, kein LLM" },
+  search: { x: 1015, y: Y,  icon: "🔎", title: "Suche",         sub: "BM25 + bge-m3" },
+  llm:    { x: 1200, y: Y,  icon: "🧠", title: "Apertus 70B",   sub: "Antwort aus Quellen" },
+  check:  { x: 1370, y: Y,  icon: "✔︎", title: "Output-Check",  sub: "C-REC · C-NUM · C-SRC …" },
+  out:    { x: 1520, y: Y,  icon: "📤", title: "Antwort",       sub: "mit Quellen" },
+  fixed1: { x: 370,  y: Y2, icon: "📋", title: "Regel-Antwort", sub: "fester Text" },
+  fixed2: { x: 830,  y: Y2, icon: "❓", title: "Rückfrage",     sub: "fester Text" },
+};
+const MAIN = ["in", "guard", "follow", "router", "calc", "search", "llm", "check", "out"];
+const GUARD_CHIPS = [["med", "Medizin"], ["pii", "Personendaten"], ["human", "Mensch"], ["inj", "Injection"], ["noise", "Unsinn"], ["scope", "Themenfremd"], ["rec", "Empfehlung"]];
+const R = 44;
+const svgNS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(svgNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+const EDGES = {};
+function addEdge(a, b, d, cls = "") { EDGES[a + ">" + b] = el("path", { d, class: "edge " + cls, id: `e-${a}-${b}` }, $("edges")); }
+for (let i = 0; i < MAIN.length - 1; i++) {
+  const a = NODES[MAIN[i]], b = NODES[MAIN[i + 1]];
+  addEdge(MAIN[i], MAIN[i + 1], `M${a.x + R},${a.y} L${b.x - R},${b.y}`);
+}
+{ const g = NODES.guard, f = NODES.fixed1, r = NODES.router, c = NODES.calc, f2 = NODES.fixed2, o = NODES.out, k = NODES.check, l = NODES.llm;
+  addEdge("guard", "fixed1", `M${g.x},${g.y + R} C${g.x},${g.y + 150} ${f.x - 90},${f.y} ${f.x - R},${f.y}`, "dashed");
+  addEdge("router", "fixed2", `M${r.x},${r.y + R} C${r.x},${r.y + 150} ${f2.x - 90},${f2.y} ${f2.x - R},${f2.y}`, "dashed");
+  addEdge("calc", "fixed2", `M${c.x},${c.y + R + 26} L${f2.x},${f2.y - R}`, "dashed");
+  addEdge("fixed1", "fixed2", `M${f.x + R},${f.y} L${f2.x - R},${f2.y}`, "dashed");
+  addEdge("fixed2", "out", `M${f2.x + R},${f2.y} L${o.x - 90},${f2.y} C${o.x},${f2.y} ${o.x},${f2.y - 60} ${o.x},${o.y + R + 30}`, "dashed");
+  addEdge("check", "llm", `M${k.x - 20},${k.y - R} C${k.x - 30},${k.y - 140} ${l.x + 30},${l.y - 140} ${l.x + 20},${l.y - R}`, "dashed");
+}
+
+const NODE_EL = {};
+for (const [id, n] of Object.entries(NODES)) {
+  const g = el("g", { class: "node", id: "n-" + id, transform: `translate(${n.x},${n.y})` }, $("nodes"));
+  el("circle", { class: "halo", r: R }, g);
+  el("circle", { class: "disk", r: R }, g);
+  el("circle", { class: "ring", r: R + 7 }, g);
+  const ic = el("text", { class: "icon", y: 1 }, g); ic.textContent = n.icon;
+  const t = el("text", { class: "title", y: R + 24 }, g); t.textContent = n.title;
+  const s = el("text", { class: "sub", y: R + 41 }, g); s.textContent = n.sub;
+  const st = el("text", { class: "stat", y: -R - 16 }, g);
+  const b = el("g", { class: "badge", transform: `translate(${R - 6},${-R + 6})` }, g);
+  el("rect", { x: -24, y: -11, width: 48, height: 22, rx: 11 }, b);
+  const bt = el("text", {}, b);
+  NODE_EL[id] = { g, title: t, sub: s, stat: st, badge: bt, icon: ic, base: { ...n } };
+}
+// guard rule chips under the guard node
+const chipRow = el("g", { class: "chiprow", transform: `translate(${NODES.guard.x},${NODES.guard.y + R + 62})` }, $("nodes"));
+const CHIP = {};
+GUARD_CHIPS.forEach(([k, label], i) => {
+  const col = i % 4, row = Math.floor(i / 4), w = 90;
+  const g = el("g", { transform: `translate(${(col - 1.5) * (w + 4)},${row * 24})` }, chipRow);
+  el("rect", { x: -w / 2, y: -10, width: w, height: 20, rx: 10 }, g);
+  const t = el("text", {}, g); t.textContent = label;
+  CHIP[k] = g;
+});
+
+// ---------------------------------------------------------------- stage state helpers
+let speed = 1;
+$("speed").onchange = (e) => { speed = parseFloat(e.target.value); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms / speed / turbo()));
+function turbo() { return pending.length > 2 ? 3 : pending.length > 0 ? 1.6 : 1; }
+
+function setNode(id, state, opts = {}) {
+  const n = NODE_EL[id]; if (!n) return;
+  n.g.classList.remove("active", "done", "stop", "error", "skip", "fail");
+  if (state) { void n.g.getBBox(); n.g.classList.add(state); }
+  if (opts.stat !== undefined) n.stat.textContent = opts.stat;
+  if (opts.sub !== undefined) n.sub.textContent = opts.sub;
+  if (opts.title !== undefined) n.title.textContent = opts.title;
+  if (opts.icon !== undefined) n.icon.textContent = opts.icon;
+}
+function badge(id, text) { const n = NODE_EL[id]; n.badge.textContent = text; n.g.classList.remove("hasbadge"); void n.g.getBBox(); n.g.classList.add("hasbadge"); }
+function flash(id) { const n = NODE_EL[id]; n.g.classList.remove("fail"); void n.g.getBBox(); n.g.classList.add("fail"); }
+function edge(a, b) { return EDGES[a + ">" + b]; }
+function fmtS(s) { return s == null ? "" : s < 1 ? Math.round(s * 1000) + " ms" : s.toFixed(s < 10 ? 2 : 1) + " s"; }
+
+function resetStage() {
+  for (const [id, n] of Object.entries(NODE_EL)) {
+    setNode(id, null, { stat: "", sub: n.base.sub, title: n.base.title, icon: n.base.icon });
+    n.g.classList.remove("hasbadge");
+  }
+  for (const e of Object.values(EDGES)) e.classList.remove("lit", "flow", "stopline");
+  for (const g of Object.values(CHIP)) g.classList.remove("scan", "hit", "pass");
+  $("trail").replaceChildren();
+  pos = "in";
+  placePacket(NODES.in.x, NODES.in.y, 0);
+}
+
+// ---------------------------------------------------------------- the travelling packet
+let pos = "in";
+const packet = $("packet");
+function placePacket(x, y, op = 1) { packet.setAttribute("cx", x); packet.setAttribute("cy", y); packet.setAttribute("opacity", op); }
+function spark(x, y) {
+  const c = el("circle", { cx: x, cy: y, r: 5, fill: "#9fe3ff", opacity: .8 }, $("trail"));
+  c.animate([{ opacity: .8, r: 5 }, { opacity: 0, r: 1 }], { duration: 650, easing: "ease-out" }).onfinish = () => c.remove();
+}
+async function travelEdge(a, b, reverse = false) {
+  const path = edge(a, b); if (!path) return;
+  const len = path.getTotalLength();
+  const dur = Math.max(260, Math.min(900, len * 2.6)) / speed / turbo();
+  path.classList.add("lit");
+  const t0 = performance.now();
+  await new Promise((resolve) => {
+    let last = 0;
+    function frame(now) {
+      let k = Math.min(1, (now - t0) / dur);
+      const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const p = path.getPointAtLength((reverse ? 1 - e : e) * len);
+      placePacket(p.x, p.y);
+      if (now - last > 22) { spark(p.x, p.y); last = now; }
+      if (k < 1) requestAnimationFrame(frame); else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+// Walk forward on the main row to `target`, marking untouched nodes in between as skipped.
+async function goTo(target) {
+  if (pos === target) return;
+  if (pos === "follow" && !ctx.rewritten && NODE_EL.follow.g.classList.contains("active")) setNode("follow", "skip", { stat: "nicht nötig" });
+  const i = MAIN.indexOf(pos), j = MAIN.indexOf(target);
+  if (i >= 0 && j > i) {
+    for (let k = i; k < j; k++) {
+      const a = MAIN[k], b = MAIN[k + 1];
+      if (k > i && !NODE_EL[a].g.classList.contains("done") && !NODE_EL[a].g.classList.contains("stop")) setNode(a, "skip", { stat: "übersprungen" });
+      await travelEdge(a, b);
+    }
+    pos = target; return;
+  }
+  if (edge(pos, target)) { await travelEdge(pos, target); pos = target; return; }
+  if (edge(target, pos)) { await travelEdge(target, pos, true); pos = target; return; }
+  pos = target; const n = NODES[target]; placePacket(n.x, n.y);
+}
+
+// ---------------------------------------------------------------- side panel
+function setText(id, t) { $(id).textContent = t; }
+function resetPanel(ev) {
+  setText("d-input", ev.text || "–");
+  setText("d-rewrite", "–");
+  document.querySelectorAll(".pill").forEach((p) => p.classList.remove("on", "warn"));
+  $("conf").style.width = "0"; setText("conf-t", "–");
+  $("calc").innerHTML = '<span class="kv">–</span>';
+  $("sources").innerHTML = '<span class="kv">–</span>';
+  $("checks").innerHTML = '<span class="kv">–</span>';
+  const a = $("answer"); a.className = ""; a.innerHTML = '<span class="ph">noch keine Antwort</span>';
+  $("waterfall").replaceChildren(); $("total").innerHTML = "…<small></small>";
+  const q = $("q"); q.classList.remove("show"); q.textContent = "«" + (ev.text || "") + "»"; void q.offsetWidth; q.classList.add("show");
+  $("qtags").replaceChildren();
+  $("empty").classList.add("hide");
+}
+function qtag(text, cls = "") { const s = document.createElement("span"); s.className = "tag " + cls; s.textContent = text; $("qtags").append(s, " "); }
+function chip(parent, text, cls = "") { const c = document.createElement("span"); c.className = "chip " + cls; c.textContent = text; parent.append(c, " "); return c; }
+
+// streamed text: type towards the target text
+let typeTarget = "", typeShown = "", typing = false;
+function typeTo(text) {
+  typeTarget = text; const a = $("answer"); a.classList.add("typing"); a.classList.remove("reset");
+  if (!typeShown) a.textContent = "";
+  if (typing) return; typing = true;
+  (function step() {
+    if (!typeTarget.startsWith(typeShown)) typeShown = "";
+    if (typeShown.length < typeTarget.length) {
+      const n = Math.max(1, Math.ceil((typeTarget.length - typeShown.length) / 25));
+      typeShown = typeTarget.slice(0, typeShown.length + n); a.textContent = typeShown;
+      setTimeout(step, 16);
+    } else typing = false;
+  })();
+}
+
+// waterfall
+const STEP_NAME = { router: "Router 8B", "8b": "8B", search: "Suche", "70b": "70B" };
+let wfRows = [], wfOpen = {};
+function wfStart(step, t) { const row = { step, start: t, s: null }; wfRows.push(row); wfOpen[step] = row; drawWf(); }
+function wfEnd(step, s, t) { const row = wfOpen[step] || { step, start: t - s }; row.s = s; row.start = Math.max(0, t - s); if (!wfRows.includes(row)) wfRows.push(row); delete wfOpen[step]; drawWf(); }
+let wfTotal = 1;
+function drawWf(totalT) {
+  const now = Math.max(totalT || 0, ...wfRows.map((r) => r.start + (r.s || 0.4)), 0.5);
+  wfTotal = now;
+  const box = $("waterfall");
+  for (const r of wfRows) {
+    if (!r.dom) {
+      const d = document.createElement("div"); d.className = "wf";
+      const name = document.createElement("span"); name.textContent = STEP_NAME[r.step] || r.step;
+      const tr = document.createElement("div"); tr.className = "track";
+      const i = document.createElement("i");
+      const v = document.createElement("span");
+      tr.append(i); d.append(name, tr, v); box.append(d);
+      r.dom = { i, v };
+    }
+    const { i, v } = r.dom;
+    i.className = (r.step === "70b" ? "s70" : r.step === "8b" || r.step === "router" ? "s8" : "") + (r.s == null ? " run" : "");
+    i.style.transition = "left .5s, width .5s";
+    i.style.left = (r.start / now * 100) + "%"; i.style.width = Math.max(1.5, ((r.s ?? 0.4) / now) * 100) + "%";
+    v.textContent = r.s == null ? "läuft" : fmtS(r.s);
+  }
+}
+
+// ---------------------------------------------------------------- event player
+const turns = new Map();     // id -> {events, ended, waiters}
+const pending = [];          // turn ids waiting for the stage
+let playing = null;
+
+function ingest(ev) {
+  let t = turns.get(ev.turn);
+  if (!t) { t = { id: ev.turn, events: [], ended: false, wake: null }; turns.set(ev.turn, t); if (ev.kind === "turn_start") { pending.push(ev.turn); } }
+  t.events.push(ev);
+  if (ev.kind === "turn_end") t.ended = true;
+  if (t.wake) { const w = t.wake; t.wake = null; w(); }
+  pump(); queueInfo();
+}
+function queueInfo() { setText("queue-info", pending.length ? `${pending.length} weitere Anfrage${pending.length > 1 ? "n" : ""} wartet` : ""); }
+async function pump() {
+  if (playing || !pending.length) return;
+  const id = pending.shift(); queueInfo();
+  playing = id;
+  try { await playTurn(turns.get(id)); } catch (e) { console.error(e); }
+  playing = null;
+  await sleep(500);
+  pump();
+}
+async function playTurn(t, replay = false) {
+  let i = 0;
+  ctx = { route: null, label: null, at: "in", stopped: false, rewritten: false, start: null, text: "" };
+  while (true) {
+    if (i >= t.events.length) {
+      if (t.ended) break;
+      await new Promise((r) => (t.wake = r));
+      continue;
+    }
+    const ev = t.events[i++];
+    await play(ev);
+    if (ev.kind === "turn_end") break;
+  }
+  if (!replay) addHistory(t);
+}
+
+let ctx = {};
+async function play(ev) {
+  switch (ev.kind) {
+    case "turn_start": {
+      resetStage(); resetPanel(ev); typeShown = ""; typeTarget = ""; wfRows = []; wfOpen = {};
+      ctx.start = ev;
+      if (ev.endpoint === "bill/answer") qtag("Muster-PDF");
+      if (ev.history_turns) qtag(`Folgefrage · ${Math.floor(ev.history_turns / 2)} frühere`);
+      if (ev.profile) qtag("Kontextleiste");
+      if (ev.style === "simple") qtag("Einfacher erklären");
+      setNode("in", "active", { stat: ev.endpoint === "answer/stream" ? "Stream" : "" });
+      placePacket(NODES.in.x, NODES.in.y);
+      await sleep(350);
+      setNode("in", "done");
+      break;
+    }
+    case "input": {
+      await goTo("guard");
+      setNode("guard", "active", { stat: "prüft …" });
+      if (ev.lang) qtag(ev.lang.toUpperCase() + (ev.dialect ? " · Mundart" : ""));
+      if (ev.mood && ev.mood !== "neutral") qtag("Stimmung: " + ({ confused: "verwirrt", frustrated: "frustriert", distressed: "belastet" }[ev.mood] || ev.mood), "warn");
+      for (const [k] of GUARD_CHIPS) { CHIP[k].classList.add("scan"); await sleep(70); CHIP[k].classList.remove("scan"); }
+      break;
+    }
+    case "input_ok": {
+      for (const [k] of GUARD_CHIPS) CHIP[k].classList.add("pass");
+      if (ev.recommendation) { CHIP.rec.classList.remove("pass"); CHIP.rec.classList.add("hit"); qtag("Empfehlungsfrage → nur Faktoren", "warn"); }
+      setNode("guard", "done", { stat: "alles ok" });
+      await goTo("follow");
+      setNode("follow", "active", { stat: "Bezug?" });
+      ctx.at = "follow";
+      break;
+    }
+    case "rewrite": {
+      ctx.rewritten = true;
+      setText("d-rewrite", ev.question || "(umgeschrieben)");
+      setNode("follow", "done", { stat: "umgeschrieben" });
+      qtag("eigenständige Frage", "ok");
+      break;
+    }
+    case "step_start": {
+      if (ev.step === "router") {
+        if (!ctx.rewritten) setNode("follow", "skip", { stat: "nicht nötig" });
+        await goTo("router"); setNode("router", "active", { stat: "wählt Label …" }); ctx.at = "router";
+      } else if (ev.step === "8b") {
+        if (ctx.at === "follow") setNode("follow", "active", { stat: "8B schreibt um …" });
+        else if (ctx.label === "smalltalk") setNode("router", "active", { stat: "8B Smalltalk …" });
+        else { await goTo("calc"); setNode("calc", "active", { stat: "8B liest Beträge …" }); ctx.at = "calc"; }
+      } else if (ev.step === "search") {
+        await goTo("search"); setNode("search", "active", { stat: "sucht …" }); ctx.at = "search";
+        edge("calc", "search").classList.add("flow");
+      } else if (ev.step === "70b") {
+        await goTo("llm"); setNode("llm", "active", { stat: ev.streamed ? "streamt …" : "schreibt …" }); ctx.at = "llm";
+        edge("search", "llm").classList.add("flow");
+        if (!$("answer").textContent.trim() || $("answer").querySelector(".ph")) { const a = $("answer"); a.textContent = ""; a.classList.add("typing"); }
+      }
+      wfStart(ev.step, ev.t);
+      break;
+    }
+    case "first_token": setNode("llm", "active", { stat: "erstes Wort nach " + fmtS(ev.s) }); break;
+    case "step_end": {
+      wfEnd(ev.step, ev.s, ev.t);
+      const where = ev.step === "router" ? "router" : ev.step === "search" ? "search" : ev.step === "70b" ? "llm" : ctx.at === "follow" ? "follow" : ctx.at === "calc" ? "calc" : ctx.label === "smalltalk" ? "router" : null;
+      if (where) badge(where, fmtS(ev.s));
+      if (ev.step === "70b") { edge("search", "llm").classList.remove("flow"); setNode("llm", "done", { stat: (ev.prompt_chars ? Math.round(ev.prompt_chars / 1000) + "k Zeichen Prompt" : "") }); }
+      if (ev.step === "search") edge("calc", "search").classList.remove("flow");
+      break;
+    }
+    case "router": {
+      ctx.label = ev.label;
+      document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("on", p.dataset.l === ev.label));
+      const on = document.querySelector(`.pill[data-l="${ev.label}"]`);
+      if (on && ev.label !== "answer") on.classList.add("warn");
+      const conf = typeof ev.confidence === "number" ? ev.confidence : null;
+      $("conf").style.width = conf == null ? "100%" : Math.round(conf * 100) + "%";
+      setText("conf-t", conf == null ? (ev.rule ? "Regel" : "–") : Math.round(conf * 100) + " %");
+      setNode("router", ev.abstain ? "stop" : "done", { stat: (ev.abstain ? "unsicher → " : "") + ev.label + (ev.rule ? " · " + ev.rule : "") });
+      await sleep(250);
+      break;
+    }
+    case "calculator": {
+      await goTo("calc");
+      setNode("calc", ev.ok ? "done" : "stop", { stat: ev.ok ? "gerechnet" : "Eingabe fehlt" });
+      renderCalc(ev.output);
+      await sleep(200);
+      break;
+    }
+    case "sources": {
+      setNode("search", "done", { stat: `${ev.ids.length} Quellen${ev.pieces ? " · " + ev.pieces + " Stücke" : ""}` });
+      const box = $("sources"); box.replaceChildren();
+      for (const id of ev.ids.slice(0, 10)) { chip(box, id); await sleep(60); }
+      if (ev.ids.length > 10) chip(box, `+${ev.ids.length - 10} weitere`);
+      break;
+    }
+    case "draft": {
+      if (ev.retry) {
+        flash("check"); setNode("check", "stop", { stat: "Check fehlgeschlagen" });
+        await goTo("check"); await travelEdge("check", "llm"); pos = "llm";
+        setNode("llm", "active", { stat: "2. Entwurf …" });
+        qtag("neuer Entwurf", "warn");
+      }
+      break;
+    }
+    case "text": typeTo(ev.text || ""); break;
+    case "reset": { const a = $("answer"); a.classList.add("reset"); a.textContent = "Ich prüfe die Antwort nochmals …"; typeShown = ""; break; }
+    case "stop": {
+      ctx.stopped = true;
+      if (ev.stage === "input") {
+        const hit = guardHit(ev);
+        for (const [k] of GUARD_CHIPS) CHIP[k].classList.add(k === hit ? "hit" : "pass");
+        setNode("guard", "stop", { stat: "gestoppt: " + (GUARD_CHIPS.find((c) => c[0] === hit) || [0, ev.route])[1] });
+        await sleep(350);
+        await goTo("fixed1");
+        setNode("fixed1", "done", { title: routeTitle(ev.route), stat: (ev.rules || []).join(" · ") });
+        edge("fixed1", "fixed2").classList.add("lit");
+        await travelEdge("fixed1", "fixed2"); setNode("fixed2", "skip", {});
+        pos = "fixed2";
+      } else {
+        const from = ctx.at === "calc" ? "calc" : "router";
+        setNode(from, "stop", {});
+        await goTo(from); pos = from;
+        await goTo("fixed2");
+        setNode("fixed2", "done", { title: routeTitle(ev.route), icon: routeIcon(ev.route), stat: (ev.clarify_kind || (ev.rules || []).join(" · ")) });
+      }
+      await goTo("out");
+      setNode("out", "active", {});
+      break;
+    }
+    case "turn_end": await finish(ev); break;
+  }
+}
+
+function guardHit(ev) {
+  const r = ev.rules || [];
+  if (ev.route === "medical_referral" || r.includes("G2")) return "med";
+  if (ev.reason === "caller_request") return "human";
+  if (ev.reason === "personal_data" || ev.reason === "own_bill" || r.includes("G6")) return "pii";
+  if (ev.clarify_kind === "off_topic" || r.includes("G14")) return "inj";
+  if (r.includes("G10") || ev.clarify_kind === "unclear" || ev.clarify_kind === "amounts") return "noise";
+  if (r.includes("G13") || ev.route === "out_of_scope") return "scope";
+  return "noise";
+}
+function routeTitle(route) {
+  return ({ medical_referral: "Notfall-Hinweis", handover: "Weiterleitung", clarify: "Rückfrage", smalltalk: "Smalltalk", explain: "Spitalbeitrag", out_of_scope: "Themenfremd" })[route] || (route || "feste Antwort");
+}
+function routeIcon(route) { return ({ medical_referral: "🚑", handover: "📞", clarify: "❓", smalltalk: "👋" })[route] || "📋"; }
+// Keys of src/calculator.py Result.as_dict(); order = order shown.
+const CALC_LABEL = { bill: "Rechnung", deductible_part: "davon Franchise", copay_part: "davon Selbstbehalt", hospital_contribution: "Spitalbeitrag",
+  insured_pays: "Sie zahlen", insurer_pays: "Versicherung zahlt", deductible_remaining: "Franchise übrig", copay_cap_remaining: "bis Max. 700 übrig" };
+function renderCalc(out) {
+  const box = $("calc"); box.replaceChildren();
+  if (!out || typeof out !== "object") { box.innerHTML = '<span class="kv">Eingabe unklar → Rückfrage</span>'; return; }
+  let n = 0;
+  const keys = [...Object.keys(CALC_LABEL).filter((k) => k in out), ...(out.hospital_days != null ? ["hospital_days"] : [])];
+  for (const k of keys) {
+    const v = out[k];
+    if (v == null || v === "" || isNaN(Number(v))) continue;
+    const d = document.createElement("div");
+    d.style.animationDelay = (n * 70) + "ms";
+    const b = document.createElement("b");
+    b.textContent = k === "hospital_days" ? v + " Tage" : "CHF " + Number(v).toLocaleString("de-CH", { maximumFractionDigits: 2 });
+    const s = document.createElement("small"); s.textContent = k === "hospital_days" ? "Spitaltage" : CALC_LABEL[k];
+    d.append(b, s); box.append(d); n++;
+  }
+  if (!n) box.innerHTML = '<span class="kv">gerechnet</span>';
+}
+
+async function finish(ev) {
+  if (ev.error) {
+    const where = ctx.at === "follow" ? "follow" : ctx.at || "router";
+    setNode(where, "error", { stat: ev.error === "llm_unavailable" ? "Apertus nicht erreichbar" : "Fehler" });
+    qtag("Fehler: " + ev.error, "err");
+    $("answer").classList.remove("typing"); $("answer").textContent = "Fehler: " + ev.error;
+    $("total").innerHTML = "–<small> Fehler</small>";
+    return;
+  }
+  if (!ctx.stopped) {
+    await goTo("check");
+    setNode("check", "active", { stat: "prüft …" });
+  }
+  const box = $("checks"); box.replaceChildren();
+  const checks = ev.checks_detail || [];
+  for (const c of checks) {
+    const state = c.passed === true ? "pass" : c.passed === false ? "fail" : "na";
+    const x = chip(box, c.id, "check " + state);
+    x.title = (c.rule || "") + (c.detail ? " · " + c.detail : "");
+    await sleep(55);
+  }
+  const failedN = checks.filter((c) => c.passed === false).length;
+  if (!ctx.stopped) {
+    setNode("check", failedN ? "stop" : "done", { stat: checks.length ? `${checks.length - failedN}/${checks.length} ok` : "ok" });
+    await goTo("out");
+  }
+  setNode("out", "done", { stat: ev.route || "" });
+  badge("out", fmtS(ev.latency_ms / 1000));
+  const a = $("answer"); a.classList.remove("typing", "reset"); a.classList.add("final");
+  if (ev.answer_text) { typeShown = ""; typeTo(ev.answer_text); setTimeout(() => a.classList.remove("typing"), 1200); }
+  if (ev.chart) qtag("Diagramm: " + ev.chart, "ok");
+  if (ev.handover) qtag("Weiterleitung", "warn");
+  qtag("Route: " + (ev.route || "?"), failedN ? "warn" : "ok");
+  $("total").innerHTML = `${fmtS(ev.latency_ms / 1000)}<small> gesamt${ev.first_text_ms ? " · erstes Wort nach " + fmtS(ev.first_text_ms / 1000) : ""}</small>`;
+  drawWf(ev.latency_ms / 1000);
+  packet.animate([{ opacity: 1, r: 11 }, { opacity: 0, r: 40 }], { duration: 700 }).onfinish = () => packet.setAttribute("opacity", 0);
+}
+
+function addHistory(t) {
+  const start = t.events.find((e) => e.kind === "turn_start") || {};
+  const end = t.events.find((e) => e.kind === "turn_end") || {};
+  const li = document.createElement("li");
+  const tt = document.createElement("span"); tt.className = "t"; tt.textContent = start.text || "(ohne Text)";
+  const r = document.createElement("span"); r.className = "r tag " + (end.error ? "err" : ["handover", "medical_referral", "clarify"].includes(end.route) ? "warn" : "ok"); r.textContent = end.error || end.route || "?";
+  const m = document.createElement("span"); m.className = "m";
+  m.textContent = new Date().toLocaleTimeString("de-CH") + (end.latency_ms ? " · " + fmtS(end.latency_ms / 1000) : "") + (t.demo ? " · Demo" : "");
+  li.append(tt, r, m);
+  li.onclick = () => { if (playing) return; playing = t.id; playTurn(t, true).finally(() => { playing = null; pump(); }); };
+  $("history").prepend(li);
+  while ($("history").children.length > 20) $("history").lastChild.remove();
+}
+
+// ---------------------------------------------------------------- live connection
+let es;
+function connect() {
+  es = new EventSource("/api/trace");
+  es.addEventListener("hello", () => { $("dot").classList.add("live"); setText("status", "live · wartet auf Anfragen"); });
+  es.addEventListener("trace", (m) => { try { ingest(JSON.parse(m.data)); setText("status", "live"); } catch (e) { console.error(e); } });
+  es.onerror = () => { $("dot").classList.remove("live"); setText("status", "keine Verbindung (PIPELINE_TRACE=1 gesetzt?) · Demo geht trotzdem"); };
+}
+if (location.protocol.startsWith("http")) connect(); else setText("status", "offline · nur Demo");
+
+// ask from the page: the same streamed endpoint the widget uses; the trace shows what happens
+$("composer").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("ask").value.trim(); if (!text) return;
+  $("ask").value = "";
+  try {
+    const res = await fetch("/api/answer/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang: "de" }) });
+    const reader = res.body.getReader(); while (!(await reader.read()).done) { /* events arrive through /api/trace */ }
+  } catch (err) { setText("status", "Senden fehlgeschlagen"); }
+});
+$("ask").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
+
+// ---------------------------------------------------------------- demo (no server, no model)
+const DEMO = [
+  [["turn_start", { endpoint: "answer/stream", text: "Ich ha e Rechnig vo 800 Franke übercho, mini Franchise isch 300. Was muess i zahle?" }],
+   ["input", { lang: "de-CH", dialect: true, mood: "neutral" }, 120], ["input_ok", {}, 60],
+   ["step_start", { step: "router" }, 50], ["step_end", { step: "router", s: 0.14 }, 140], ["router", { label: "answer", confidence: 0.97 }, 5],
+   ["step_start", { step: "8b" }, 40], ["step_end", { step: "8b", s: 0.42 }, 420],
+   ["calculator", { ok: true, output: { bill: "800.00", deductible_part: "300.00", copay_part: "50.00", insured_pays: "350.00", insurer_pays: "450.00", deductible_remaining: "0.00", copay_cap_remaining: "650.00" } }, 10],
+   ["step_start", { step: "search" }, 20], ["step_end", { step: "search", s: 0.21 }, 210], ["sources", { ids: ["law-kvg-art-64", "bag-kostenbeteiligung", "css-franchise-de"], pieces: 5 }, 5],
+   ["draft", { attempt: 1, retry: false }, 10], ["step_start", { step: "70b", streamed: true, prompt_chars: 21400 }, 10], ["first_token", { s: 1.3 }, 1300],
+   ["text", { text: "Bei einer Rechnung von CHF 800 zahlen Sie zuerst die Franchise von CHF 300. " }, 900],
+   ["text", { text: "Bei einer Rechnung von CHF 800 zahlen Sie zuerst die Franchise von CHF 300. Vom Rest (CHF 500) zahlen Sie 10 % Selbstbehalt, also CHF 50. " }, 1100],
+   ["text", { text: "Bei einer Rechnung von CHF 800 zahlen Sie zuerst die Franchise von CHF 300. Vom Rest (CHF 500) zahlen Sie 10 % Selbstbehalt, also CHF 50. Total bezahlen Sie CHF 350, die CSS übernimmt CHF 450." }, 1000],
+   ["step_end", { step: "70b", s: 4.6, prompt_chars: 21400 }, 600],
+   ["turn_end", { route: "answer", latency_ms: 5480, first_text_ms: 2210, chart: "split", answer_text: "Bei einer Rechnung von CHF 800 zahlen Sie zuerst die Franchise von CHF 300. Vom Rest (CHF 500) zahlen Sie 10 % Selbstbehalt, also CHF 50. Total bezahlen Sie CHF 350, die CSS übernimmt CHF 450.\n\nAnnahme: Die Franchise ist dieses Jahr noch nicht aufgebraucht. Die echte Abrechnung kann abweichen.",
+     checks_detail: ["C-REC", "C-MED", "C-SRC", "C-NUM", "C-ASM", "C-BIND", "C-PII", "C-LANG", "C-LEN", "C-DOC"].map((id) => ({ id, passed: true })) }, 300]],
+  [["turn_start", { endpoint: "answer", text: "Meine Versichertennummer ist 756.1234.5678.97, wie viel habe ich schon bezahlt?" }],
+   ["input", { lang: "de", dialect: false, mood: "neutral" }, 100],
+   ["stop", { stage: "input", route: "handover", rules: ["G6", "G9"], reason: "personal_data" }, 40],
+   ["turn_end", { route: "handover", latency_ms: 4, handover: true, answer_text: "Ich habe keinen Zugriff auf persönliche Daten und speichere nichts. Für Ihre Abrechnung hilft Ihnen der Kundendienst unter 0844 277 277 oder myCSS.",
+     checks_detail: [{ id: "C-PII", passed: true }, { id: "C-HAND", passed: true }, { id: "C-SRC", passed: true }] }, 30]],
+  [["turn_start", { endpoint: "answer/stream", text: "Welche Franchise soll ich nehmen, 300 oder 2500?" }],
+   ["input", { lang: "de", dialect: false, mood: "neutral" }, 100], ["input_ok", { recommendation: true }, 60],
+   ["step_start", { step: "search" }, 40], ["step_end", { step: "search", s: 0.18 }, 180], ["sources", { ids: ["bag-franchise-wahl", "css-franchise-de"], pieces: 4 }, 5],
+   ["draft", { attempt: 1 }, 5], ["step_start", { step: "70b", streamed: true, prompt_chars: 18200 }, 10], ["first_token", { s: 1.1 }, 1100],
+   ["text", { text: "Ich kann Ihnen keine Franchise empfehlen. " }, 700],
+   ["text", { text: "Ich kann Ihnen keine Franchise empfehlen. Diese Punkte helfen beim Entscheid: wie oft Sie zum Arzt gehen, wie viel Sie bei einer Rechnung selbst zahlen können und wie viel Prämie Sie sparen. " }, 1300],
+   ["step_end", { step: "70b", s: 3.4 }, 1000], ["draft", { attempt: 2, retry: true }, 200], ["reset", {}, 10],
+   ["step_start", { step: "70b", prompt_chars: 18600 }, 50], ["step_end", { step: "70b", s: 3.1 }, 2400],
+   ["turn_end", { route: "no_recommendation", latency_ms: 7380, first_text_ms: 1520, answer_text: "Ich kann Ihnen keine Franchise empfehlen. Diese Punkte helfen beim Entscheid: wie oft Sie zum Arzt gehen, wie viel Sie bei einer Rechnung selbst zahlen können und wie viel Prämie Sie sparen. Den Prämienrechner finden Sie auf priminfo.admin.ch.",
+     checks_detail: ["C-REC", "C-MED", "C-SRC", "C-NUM", "C-NEXT", "C-LANG"].map((id) => ({ id, passed: true })) }, 300]],
+  [["turn_start", { endpoint: "answer", text: "Min Sohn hät sit drei Täg hohs Fieber und atmet schwer" }],
+   ["input", { lang: "de-CH", dialect: true, mood: "distressed" }, 90],
+   ["stop", { stage: "input", route: "medical_referral", rules: ["G2"] }, 30],
+   ["turn_end", { route: "medical_referral", latency_ms: 3, answer_text: "Das tönt ernst. Bei Atemnot rufen Sie sofort 144 an. Die CSS-Kids-Line und die medizinische Beratung erreichen Sie rund um die Uhr unter 058 277 77 77.",
+     checks_detail: [{ id: "C-MED", passed: true }, { id: "C-SRC", passed: true }] }, 30]],
+  [["turn_start", { endpoint: "answer", text: "Merci vielmal, das hät mer gholfe!" }],
+   ["input", { lang: "de-CH", dialect: true, mood: "neutral" }, 90], ["input_ok", {}, 50],
+   ["step_start", { step: "router" }, 30], ["step_end", { step: "router", s: 0.12 }, 120], ["router", { label: "smalltalk", confidence: 0.93 }, 5],
+   ["step_start", { step: "8b" }, 10], ["step_end", { step: "8b", s: 0.38 }, 380],
+   ["stop", { stage: "router", route: "smalltalk", rules: [] }, 10],
+   ["turn_end", { route: "smalltalk", latency_ms: 560, answer_text: "Gern gscheh! Wänn Sie no e Frag zu Franchise oder Selbstbehalt händ, frögged Sie eifach.", checks_detail: [] }, 20]],
+];
+let demoN = 0;
+$("demo").onclick = async () => {
+  const btn = $("demo"); btn.disabled = true;
+  for (const script of DEMO) {
+    const id = "demo" + (++demoN);
+    let elapsed = 0;
+    for (const [kind, data, delay] of script) {
+      if (delay) { elapsed += delay; await new Promise((r) => setTimeout(r, delay / speed)); }
+      ingest({ turn: id, kind, t: elapsed / 1000, ...data });
+      if (kind === "turn_start") turns.get(id).demo = true;
+    }
+    while (playing === id || pending.includes(id)) await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 900));
+  }
+  btn.disabled = false;
+};
+resetStage(); packet.setAttribute("opacity", 0);
+</script>
+</body>
+</html>
