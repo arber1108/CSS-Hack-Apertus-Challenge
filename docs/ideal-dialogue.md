@@ -485,11 +485,10 @@ also shown on screen, so a cut can show the text and read only the first sentenc
    in [stage-2](stage-2-answer-and-speech.md) section 5 does not return this value. Add
    `franchise_open_after = franchise - franchise_used - franchise_part`, otherwise the check
    G4 (every amount must come from the calculator or a source) fails for this number.
-4. **Sources named in `domain.md` and `eval.md` that are not in `src/knowledge/`.**
-   `bag-faq-kostenbeteiligung-2022` and `bag-fr-faq-participation-2022` are cited for test
-   cases 4 and 6 but do not exist. This script cites only sources that do exist (KVV Art. 103
-   for turn 8, the BAG French page for test case 4). Either add those pages or correct the
-   citations.
+4. **Sources named in `domain.md` and `eval.md` that are not in `src/knowledge/`.** Resolved
+   (CSS-24, CSS-179): `domain.md` and `eval.md` no longer cite the two missing ids
+   (`bag-faq-kostenbeteiligung-2022`, `bag-fr-faq-participation-2022`); test cases 4 and 6 cite the
+   Priminfo FAQ pages and KVV Art. 103, which exist. This script cites only sources that exist.
 5. **priminfo.ch.** `domain.md` marks it `[add source]`. `bag-faq-praemien-kosten` backs it
    ("the only official premium calculator of the federal government"), so the marker can go.
 6. **Deadline wording differs between CSS pages.** `css-kostenbeteiligung` says the Franchise
