@@ -34,7 +34,7 @@ from src.knowledge_base import load_sources
 BEHAVIOURS = frozenset({"answer", "clarify", "no_recommendation", "handover", "medical_referral"})
 STAGE2_ROUTES = frozenset({
     "explain", "calculate", "recommendation_redirect", "decline", "personal_data_handover",
-    "out_of_scope_handover", "emergency",
+    "out_of_scope_handover", "emergency", "smalltalk",
 })
 ALLOWED_ROUTES = BEHAVIOURS | STAGE2_ROUTES
 

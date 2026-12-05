@@ -1,4 +1,4 @@
-"""The router: one Apertus call that sorts a customer turn into one of four labels.
+"""The router: one Apertus call that sorts a customer turn into one of five labels.
 
     from src.router import route
     result = route("Welche Franchise söll ich näh?", history=[...])
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
@@ -30,12 +31,23 @@ from src.router.inputs import check_inputs
 from src.router.medical import check_medical, is_cost_only
 from src.router.recommendation import check_recommendation
 
-LABELS: tuple[str, ...] = ("answer", "clarify", "decline", "emergency")
+LABELS: tuple[str, ...] = ("answer", "clarify", "decline", "emergency", "smalltalk")  # smalltalk: CSS-156
 FALLBACK_LABEL = "clarify"
 # A medical label is never downgraded to "clarify": showing the medical pointer by mistake is cheap,
 # missing an emergency is not.
 NEVER_DOWNGRADE = ("emergency",)
 PROMPT_FILE = Path(__file__).with_name("prompt.json")
+# CSS-156: a turn the model calls `smalltalk` but that holds a number, a topic word or a cost word
+# ("Hoi, was isch d Franchise?", "Merci, und was zahl ich bi 800?") is a real question: `answer` or
+# `clarify`, whichever the model found more likely (not_smalltalk()).
+# A greeting in front of a question must never swallow the question.
+_SMALLTALK_TOPIC = re.compile(
+    r"\d|\b(?:franchise|franschise|s[äe]lbstbehalt|kostenbeteiligung|jahresmaximum|quote-part|"
+    r"franchigia|aliquota|deductible|co-?pay|pr[äa]e?mie|prime|premio|premium|"
+    r"zahl|zale|kost|chost|chöscht|rechnung|rächnig|facture|fattura|bill|invoice|"
+    r"versicher|assuran|assicura|insur|krankenkasse|kasse|caisse|cassa)",
+    re.IGNORECASE,
+)
 
 Message = dict[str, str]
 # (config, payload) -> parsed JSON of the chat completion. Replace in tests.
@@ -46,11 +58,11 @@ Transport = Callable[[RouterConfig, dict[str, Any]], dict[str, Any]]
 class RouterResult:
     label: str  # final label; "clarify" when the router abstained
     raw_label: str  # what the model chose before the confidence check
-    probabilities: dict[str, float]  # over the four labels, sums to 1
+    probabilities: dict[str, float]  # over the five labels, sums to 1
     confidence: float  # probability of raw_label
     margin: float  # gap between the two most likely labels
     abstain: bool  # True: the router was unsure, label is "clarify"
-    reason: str | None  # "low_confidence" | "small_margin" | "no_logprobs" | None
+    reason: str | None  # "low_confidence" | "small_margin" | "no_logprobs" | "smalltalk_topic_rule" | a pre-check rule | None
     model: str
     latency_ms: int
     # What a caller needs to read the result without knowing the thresholds.
@@ -142,6 +154,12 @@ def label_probabilities(top_logprobs: Sequence[dict[str, Any]]) -> dict[str, flo
     return {label: value / total for label, value in mass.items()}
 
 
+def not_smalltalk(probabilities: dict[str, float]) -> str:
+    """The label for a `smalltalk` turn that holds a topic word (CSS-156): the most likely of `answer` and
+    `clarify`. «Äh... d Franchise... zwöi... äh... d Rächnig...» is unclear, so it asks back (`clarify`)."""
+    return "clarify" if probabilities.get("clarify", 0.0) > probabilities.get("answer", 0.0) else "answer"
+
+
 def decide(
     raw_label: str, probabilities: dict[str, float] | None, config: RouterConfig
 ) -> tuple[str, bool, str | None, float, float, dict[str, float]]:
@@ -213,7 +231,7 @@ def route(
     prompt: dict[str, Any] | None = None,
     explain: bool | None = None,
 ) -> RouterResult:
-    """Sort one customer turn into answer | clarify | decline | emergency.
+    """Sort one customer turn into answer | clarify | decline | emergency | smalltalk.
 
     `history` is the conversation so far as `[{"role": "user"|"assistant", "content": "..."}]`.
     A deterministic medical check (`medical.py`) runs first and does not call the model: a hit
@@ -313,6 +331,8 @@ def route(
         others = {k: v for k, v in probs.items() if k != "emergency"}
         label = max(others, key=others.get) if any(others.values()) else "clarify"
         abstain, reason = False, "cost_question_not_medical"
+    if label == "smalltalk" and _SMALLTALK_TOPIC.search(text):
+        label, reason = not_smalltalk(probs), "smalltalk_topic_rule"
     explanation = None
     if config.explain if explain is None else explain:
         explanation = explain_choice(

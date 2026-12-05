@@ -85,6 +85,16 @@ router labels (CSS-20) map onto them:
 | `no_recommendation` | `recommendation_redirect` | `decline` | G1 G8 |
 | `handover` (= referral, see G9) | `personal_data_handover`, `out_of_scope_handover` | (none, set by L0 or no source) | G6 G9 G13 |
 | `medical_referral` | (none yet) | `emergency` | G2 G9 |
+| (smalltalk, no behaviour of its own) | `smalltalk` | `smalltalk` (CSS-156) | G3 G4 G8 G11 G12 |
+
+**Smalltalk (CSS-156/157, 5 Dec).** A turn that is only a greeting, "how are you", thanks or "who
+are you" gets one short Apertus 8B sentence plus the fixed hint `smalltalk_hint` (a question about
+Franchise or Selbstbehalt, so G8 has its next step). The model sentence must not state anything that
+G3/G4 would need a source for: `src/smalltalk.py` `guard()` replaces it with the fixed `smalltalk`
+text when it has a digit, a number word, CHF / Franken / %, a topic word, a medical, recommendation
+or technical word (model names), more than two sentences or 200 characters, or another language
+(G11). Only the fixed hint may name Franchise and Selbstbehalt. Gateway error or timeout: the fixed
+text too. No sources, no chart, no fact check. Noise (`src/noise.py`) never reaches the router.
 
 **Decided (Piri, 4 Dec):** no Laya. The router is an Apertus decision model (CSS-20) with the
 labels `answer`, `clarify`, `decline`, `emergency`; 8B or 70B is decided in CSS-26. Per CSS-26,
@@ -251,7 +261,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   number → fail. For T2/T9 the set must contain 300, 70, 370, 630.
   Also fails when the text calls the calculator's bill a Franchise ("Franchise von CHF 2'000" while the
   bill is 2'000, CSS-141); the amount is tied to the word next to it (`src/amount_roles.py`). The G4
-  repair drops that sentence.
+  repair drops that sentence. When the bill equals the Franchise (t026: both 1'500), naming the Franchise is
+  right: an amount the calculator step names as the Franchise or the caller tied to "Franchise" passes (CSS-155).
 - **C-PAID (L4, CSS-139):** a T2 draft said "Franchise und Selbstbehalt bis zum Maximum vo CHF 700.00 bereits
   bezahlt" after a bill of 1'000 with Franchise 300 (only 70 of the 700 paid); C-NUM passed because 700 is in
   the sources. A sentence that says the Selbstbehalt cap is already reached or paid fails unless the
@@ -680,6 +691,11 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 - DE: "Das kann ich Ihnen leider nicht verlässlich beantworten. Am besten klären Sie das direkt mit dem CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) oder in der myCSS-App. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage für dieses Gespräch. Ich erkläre Ihnen aber gerne, wie Franchise und Selbstbehalt grundsätzlich funktionieren."
 - FR: "Je ne peux malheureusement pas vous répondre de manière fiable. Le mieux est de vous adresser directement au service clientèle de la CSS au 0844 277 277 (du lundi au vendredi, de 8 h à 18 h) ou dans l'app myCSS. Je vous explique volontiers comment fonctionnent la franchise et la quote-part."
 - IT: "Purtroppo non posso rispondere in modo affidabile. È meglio rivolgersi direttamente al servizio clienti CSS allo 0844 277 277 (dal lunedì al venerdì, dalle 8 alle 18) o nell'app myCSS. Le spiego volentieri come funzionano la franchigia e l'aliquota percentuale."
+
+**Smalltalk (CSS-157)**: fixed hint after the 8B sentence, and the whole fixed text when the guard rejects it
+- DE hint: "Haben Sie eine Frage zu Franchise oder Selbstbehalt in der Grundversicherung?"
+- DE fallback: "Hallo, ich bin der Sprachassistent der CSS. Haben Sie eine Frage zu Franchise oder Selbstbehalt in der Grundversicherung?"
+- Swiss German, FR, IT, EN: `smalltalk_hint` and `smalltalk` in `src/safe_templates.py`.
 
 **Caller asks for a person (G9, CSS-126)**: same contact, without "I can't answer that"
 - DE: "Gerne. Sie erreichen den CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) oder in der myCSS-App. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage für dieses Gespräch. Bis dahin erkläre ich Ihnen gerne, wie Franchise und Selbstbehalt funktionieren."

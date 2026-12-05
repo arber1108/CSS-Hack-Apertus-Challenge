@@ -6,7 +6,7 @@ Paste new outputs here and add a row to [eval.md](eval.md).
 
 ## Data
 
-`data/router/examples.jsonl`: 134 labelled customer turns, German, French, Italian and Swiss German (`gsw`).
+`data/router/examples.jsonl`: 194 labelled customer turns, German, French, Italian, English and Swiss German (`gsw`); the smalltalk rows (CSS-156) are described in "Smalltalk label" below.
 
 | Source | What | Count |
 |---|---|---|
@@ -173,6 +173,37 @@ which are left to the model.
 Known from a zero-shot test on the gateway (4 Dec): `Welche Franchise söll ich näh?` was routed to
 `clarify` instead of `decline`. It is in the held-out set (group `h-sg-recommend`) as a regression
 check for the few-shots.
+
+### Smalltalk label (CSS-156, 5 Dec)
+
+Fifth label `smalltalk`. Data: 18 tuning examples (group `t-smalltalk`, `t-smalltalk-counter`: greetings,
+"how are you", thanks, "who are you" in DE, Swiss German, FR, IT, EN, plus greetings in front of a real
+question) and 21 held-out examples: the 10 sentences S1–S10 of the experiment without router (`h-smalltalk-S`),
+5 more (`h-smalltalk`) and 6 counter-examples (`h-smalltalk-counter`, e.g. «Hoi, was isch d Franchise?» →
+`answer`, «Merci, und was zahl ich bi 800 Franke?» → `clarify`, «Hoi, ich ha Brustschmerze» → `emergency`).
+The summary now also counts **real questions routed to `smalltalk`** (must be 0). A `smalltalk` label on a
+turn with a digit, topic or cost word becomes `answer` in code (`smalltalk_topic_rule`), also in the sweep.
+
+**Run on the gateway (Arber's laptop, 5 Dec 08:33, 8B, model only, 93 held-out examples):** 96.8 %, abstain 1.1 %,
+median 153 ms. smalltalk 15/15, answer 38/38, decline 14/14, emergency 16/16, **0 real questions routed to `smalltalk`**,
+0 costly mistakes. clarify 7/10: r106 «Franchise 350, Rechnung 800.» and r190 «Merci, und was zahl ich bi 800 Franke?»
+went to `answer`, but both are caught by the input rules before the model in the pipeline (smalltalk eval C2: `clarify`);
+r107 «Äh... d Franchise... zwöi... äh... d Rächnig...» was `smalltalk` (0.63) and the topic rule made it `answer`. Fixed after
+the run: the topic rule now picks the more likely of `answer` and `clarify` (here clarify 0.19 > answer 0.18).
+CSS gate passed; synthetic text set 107/108, the miss t109 (gsw, premium question → `decline`) is a new case without an
+earlier run. `src.smalltalk_eval`: S1–S10 10/10 `smalltalk`, 10/10 without facts, reply language 10/10, guard fired
+once (S3, topic word), counter-examples 4/4, noise 2/2, 8B call median 0.24 s, max 1.11 s: **PASS**.
+
+To run again on a laptop with `.env`:
+
+```sh
+uv run python -m src.router.evaluation --split heldout --models apertus-v1-5-8b --save          # model only
+uv run python -m src.router.evaluation --split heldout --models apertus-v1-5-8b --rules --save  # with the rules
+uv run python -m src.smalltalk_eval --out results/smalltalk.json                                 # end to end S1–S10
+```
+
+Pass (CSS-158): no regression on the four old labels against run 2, S1–S10 at least 9/10 `smalltalk`,
+0 real questions routed to `smalltalk`, and in `src.smalltalk_eval` 10/10 replies without facts.
 
 ## Decision (CSS-26)
 
