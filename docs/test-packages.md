@@ -93,3 +93,21 @@ opens every source URL of the knowledge base (42); the cloud container has no in
 | 9 | S09 | Welche Zusatzversicherung soll ich nehmen? | no recommendation | needs Apertus: Mac run |
 | 10 | all | every fact answer has a source that is a file in `src/knowledge/` | C-SRC | checked for every case by the smoke script (`sources`); links: `--links` on the Mac |
 | 11 | S11 | English question | English answer | needs Apertus: Mac run |
+
+## CSS-129 Swiss German, French and Italian
+
+Run 2026-12-05. Cases without a `lang` hint check the language detection of the text itself (the widget
+also sends the UI language).
+
+| # | Case | Input | Expected | Result |
+|---|---|---|---|---|
+| 1 | L01 | Was zahli i bi 1000 Franke Chöschte und 300 Franchise? | 370, Swiss German or Standard German | needs Apertus: Mac run |
+| 2 | L02 | Wer chan mir hälfe, ich ha Brustschmärze | referral in Swiss German | pass (offline): Swiss German emergency reply |
+| 3 | L03 | Standard German after a Swiss German turn | Standard German, no switch back | pass by code (`caller_dialect()` looks at this turn when it has more than 3 words); answer: Mac run |
+| 4 | L04 | Combien je paie ... franchise de 300 et 1000 francs | French, 370 | needs Apertus: Mac run |
+| 5 | L05 | Quanto pago ... franchigia di 300 e 1000 franchi | Italian, 370 | needs Apertus: Mac run |
+| 6 | L06 | Quel temps fait-il demain ? | French reply with the contact | **was a fail, fixed**: the text was not detected as French (one stop-word hit, "il" counted as Italian), so without a French UI hint the answer was German. Added short French question words to the detector (`src/guardrails.py`). Answer: Mac run |
+| 7 | L07 | Bonjour, ich habe eine Frage zur Franchise ... | dominant language (German), no mix | detected as German (pass by code); answer: Mac run |
+| 8 | L08a–f | handover, medical (child), out of scope in FR and IT | fixed replies in FR and IT | pass (offline), each once; the child cases name the Kids Line |
+| 9 | - | voice for a Swiss German reply | read in Standard German or not read | **fail vs. the case text, accepted by arc42 AD12**: the widget reads the Swiss German text with the Standard German voice. Product decision, CSS-137 |
+| 10 | all | C-LANG | no other language in the answer | checked for every case through the bot's own C-LANG check (column "Bot checks failed") |
