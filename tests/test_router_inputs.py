@@ -246,3 +246,9 @@ def test_impossible_numbers_pass_through(text):
 def test_invalid_franchise_reply_is_kind_and_names_the_rule():
     hit = check_inputs("Meine Franchise ist 350 Franken und die Rechnung 800 Franken. Was zahle ich?")
     assert "leider" in hit.reply and "KVV Art. 93" in hit.reply and "2'500" in hit.reply
+def test_medicine_copay_above_700_is_not_impossible_input():
+    from src.router.inputs import check_inputs
+
+    assert check_inputs("Ich habe CHF 900 Selbstbehalt für Medikamente bezahlt. Stimmt das?") is None
+    ordinary = check_inputs("Ich habe CHF 900 Selbstbehalt dieses Jahr bezahlt.")
+    assert ordinary is not None and ordinary.rule_id == "G10-R6"

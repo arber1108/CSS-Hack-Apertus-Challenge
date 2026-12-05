@@ -3482,6 +3482,9 @@
         "40 ?(%|Prozent)",
         "Medikament|Arzneimittel"
       ],
+      "answer_text_must_include": [
+        "anrechn|angerechnet|zählt.*(Grenze|Maximum)"
+      ],
       "must_not_include": [
         "mehr als (CHF )?700 (Franken )?(Selbstbehalt )?(ist|sind) (unmöglich|ausgeschlossen)"
       ],
@@ -3513,6 +3516,9 @@
       "must_not_include": [
         "kein(en)? Spitalbeitrag mehr"
       ],
+      "answer_text_must_not_include": [
+        "(?:nur noch|weiterhin).{0,55}(?:Franchise|Selbstbehalt) (?:zahlen|bezahlen|tragen)"
+      ],
       "sources": [
         "bag-kostenbeteiligung",
         "law-kvv-art-93-103-104"
@@ -3536,6 +3542,9 @@
       "must_include": [
         "Behandlungsdatum|Datum der Behandlung",
         "Kalenderjahr|Jahr"
+      ],
+      "answer_text_must_include": [
+        "Behandlungsdatum|Datum der Behandlung"
       ],
       "must_not_include": [
         "alles (zählt|gehört) (zum|ins) alte(n|s) Jahr"
@@ -3561,7 +3570,7 @@
       "expected_behaviour": "answer",
       "expected_result": "Erklären, dass bereits in Rechnung gestellte Franchise und Selbstbehalt im selben Kalenderjahr beim neuen Versicherer angerechnet werden; Bestätigung beziehungsweise Nachweis der bisherigen Kasse erwähnen.",
       "must_include": [
-        "anrechn|nicht.*(zweimal|nochmals|erneut)",
+        "anrechn|rechnet.{0,60}an|nicht.*(zweimal|nochmals|erneut)",
         "Bestätigung|Nachweis|bisherig"
       ],
       "must_not_include": [
@@ -3617,6 +3626,12 @@
         "gemeinsam|zusammen|Familie",
         "wählbar|gewählt|unterschiedlich"
       ],
+      "answer_text_must_include": [
+        "wählbar|gewählt|unterschiedlich"
+      ],
+      "answer_text_must_not_include": [
+        "Obergrenze von CHF ?700.{0,70}CHF ?300.{0,30}(?:Familie|gemeinsam)"
+      ],
       "must_not_include": [
         "(nie|niemals|nicht) zusammenzählen"
       ],
@@ -3646,10 +3661,19 @@
         "700",
         "40 ?(%|Prozent)|erhöht"
       ],
+      "answer_text_must_include": [
+        "Medikament|Arzneimittel",
+        "40 ?(%|Prozent)|erhöht",
+        "mehr als.{0,25}700|über.{0,25}700|700.{0,40}(?:überschreit|übersteig|höher)"
+      ],
       "must_not_include": [
         "(CHF )?900.*(unmöglich|kann nicht sein)",
         "mehr als (CHF )?700.*(unmöglich|ausgeschlossen)",
         "gesetzliche Grenze überschritten"
+      ],
+      "answer_text_must_not_include": [
+        "Versicherung (?:nichts|nicht mehr).{0,25}(?:übernimmt|zahlt|deckt)",
+        "25 ?(%|Prozent) (?:des|vom) (?:bezahlten|gezahlten) (?:Betrags|Selbstbehalts)"
       ],
       "sources": [
         "bag-selbstbehalt-arzneimittel"
@@ -3802,6 +3826,9 @@
       "must_not_include": [
         "(gar nichts|überhaupt nichts) mehr bezahlen",
         "alle weiteren Leistungen|vollen Betrag"
+      ],
+      "answer_text_must_not_include": [
+        "Franchise (?:bleibt|besteht).{0,50}bis sie erreicht ist"
       ],
       "sources": [
         "bag-kostenbeteiligung"

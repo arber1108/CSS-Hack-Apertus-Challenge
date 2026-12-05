@@ -250,6 +250,10 @@ def _over_limits(text: str, lang: str) -> InputCheck | None:
     for sentence in _sentences(text):
         if not _PAID.search(sentence):
             continue
+        # Certain medicines can produce more than CHF 700 actually paid while
+        # a smaller share is counted toward the cap. Keep G10-R6 for ordinary bills.
+        if re.search(r"medikament|arzneimittel|medicine|drug|médicament|farmac", text, re.I):
+            continue
         for m in _COPAY_AMOUNT.finditer(sentence):
             found = _amount_of(m)
             if found and found[0] > 700 and not _is_year(m, found[1]):

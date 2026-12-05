@@ -31,6 +31,15 @@ The scenarios below are paths through this flow: 6.1 is the `answer` path, 6.2 t
 6.3 the `clarify` path, 6.4 the paths without a reliable answer (rare; handover to people only in
 medical emergencies).
 
+**CSS-169 edge cases.** Before routing or calculating, narrowly scoped input checks ask for the
+missing context when the caller explicitly leaves the insurance branch, credited copayment,
+bill label or treatment year unclear. A single amount in a follow-up fills the bill slot only
+when the preceding bot turn asked for that bill. Explicit corrections and already credited
+deductible amounts override an 8B extraction mistake; all arithmetic still runs in Python.
+For matching year-switch and medicine questions, retrieval includes the relevant source page
+and the 70B gets a short topic brief. These additions do not add an output check or replace
+the free answer with a fixed answer path.
+
 **Tone (G15, CSS-65, AD13).** Right after the input guardrails, `src/emotion.py` reads the turn and the
 caller's earlier turns (no model call) and returns `neutral`, `confused`, `frustrated` or
 `distressed`. The state does not change the route. It adds a brief to the answer call (simpler or

@@ -72,7 +72,7 @@ def _amount_failures(case: dict, record: dict) -> list[str]:
         return []
     want = expected[0]
     failures = []
-    for key in ("insured_pays", "insurer_pays"):
+    for key in ("insured_pays", "insurer_pays", "deductible_part", "copay_part"):
         if key in want and key in calc and float(calc[key]) != float(want[key]):
             failures.append(f"amount {key}: {calc[key]} != {want[key]}")
     return failures
@@ -137,6 +137,11 @@ def score(case: dict, record: dict | None) -> dict:
     # must_include patterns describe the expected behaviour, so only must_not_include applies.
     alternative = result["behaviour_ok"] and result["behaviour"] != case["expected_behaviour"]
     text_failures = check_answer({**case, "must_include": []} if alternative else case, visible_text(record))
+    # A source title or calculation row must not satisfy a claim required in the answer itself.
+    if not alternative and (case.get("answer_text_must_include") or case.get("answer_text_must_not_include")):
+        text_failures += check_answer({"must_include": case.get("answer_text_must_include", []),
+                                       "must_not_include": case.get("answer_text_must_not_include", [])},
+                                      answer.get("answer_text") or "")
     cited = {s.get("id") for s in answer.get("sources") or []}
     source_ok = not case.get("sources") or case["expected_behaviour"] != "answer" or bool(cited & set(case["sources"]))
     amount_failures = _amount_failures(case, record)
