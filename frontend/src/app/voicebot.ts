@@ -141,8 +141,8 @@ export class Voicebot implements OnDestroy {
   protected readonly store = computed(() => (this.saveChats() === 'off' ? NO_CHAT_STORE : this.chatStore));
   protected readonly saving = computed(() => this.store().enabled);
   /**
-   * CSS-133 (experiment): the "Mundart (experimentell)" switch in the chat view, next to the Franchise
-   * chip. Always shown, off by default and kept in this window only (not stored). When on, every
+   * CSS-133 (experiment): the "Mundart (experimentell)" switch on the about page ("So arbeitet der
+   * Assistent"). Always shown there (no URL flag), off by default and kept in this window only (not stored). When on, every
    * question is sent with `dialect: "gsw"`; the server then answers German turns in Swiss German.
    */
   protected readonly dialectOn = signal(false);

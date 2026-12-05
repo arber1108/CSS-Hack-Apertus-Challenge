@@ -7,14 +7,15 @@ widget, with typed questions sent to a FAKE /api/answer on this page (no model, 
 says whether the request carried `"dialect": "gsw"`; the terminal prints it for each request too.
 
 Try:
-  - Open the assistant, "Akzeptieren": above the chat, next to the Franchise chip, there is a chip
-    "Mundart (experimentell)" with a small switch, off. No URL flag needed. The (i) page has no switch.
-  - Tap the chip (or Tab to it and press Space): the knob moves right, the track turns navy, hovering
-    shows "An: …". Ask "Was ist die Franchise?": the answer starts with "dialect=gsw". Switch it off
-    again: the next answer starts with "dialect=–".
-  - FR / IT / EN switch: the chip is translated, its hint says only German answers change.
+  - Open the assistant, "Akzeptieren": the chat itself has no switch. Tap the (i) button in the
+    header: under "Souverän betrieben" there is a card "Experiment" with the switch
+    "Mundart (experimentell)", off. No URL flag needed.
+  - Tap the row (or Tab to it and press Space): the thumb moves right, the track turns navy, the
+    sub-line says "An: …". Back to the chat, ask "Was ist die Franchise?": the answer starts with
+    "dialect=gsw". Switch it off again: the next answer starts with "dialect=–".
+  - FR / IT / EN switch: the card is translated and says only German answers change.
   - Reload: the switch is off again (kept in this window only, nothing stored).
-  - Narrow window (about 320 px): the chip row scrolls sideways, the switch keeps its size.
+  - Narrow window (about 320 px) and 200 % text: the sub-line wraps, the switch keeps its size.
   CSS-180 (no Swiss German voice):
   - Switch on, ask "Was ist die Franchise?": the answer is Swiss German, "Anhören" under it is greyed out
     (50 %), nothing is read aloud, a click does nothing; hovering shows "Vorlesen auf Mundart noch nicht
@@ -22,7 +23,7 @@ Try:
   - Switch off, ask again: "Anhören" is normal (this page has no voice, so it goes back to idle at once).
   - Switch off, type Swiss German ("Was isch d Franchise und wie vill muess i zahle?"): greyed out again,
     as for a caller who writes Swiss German (CSS-92).
-  - The hint of the switch says Mundart answers cannot be read aloud yet (no "Vorlesen bleibt Hochdeutsch").
+  - The sub-line of the switch says Mundart answers cannot be read aloud yet (no "Vorlesen bleibt Hochdeutsch").
 
 Env: PORT (default 8772), REBUILD=1 to force a widget build, NO_BROWSER=1.
 """

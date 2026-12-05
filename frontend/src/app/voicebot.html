@@ -23,7 +23,7 @@
   @if (view() === 'chat' && consented()) {
   <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle"
            (keydown.escape)="closeBar(ctxPill)">
-    <div class="ctx-chips-row">
+    <div class="ctx-chips-row" role="group" [attr.aria-label]="t().barOpen">
       <!-- CSS-110: one chip. Adult or child is chosen inside the panel; a child shows "· Kind" here. -->
       <button #ctxPill type="button" class="ctx-pill" [class.active]="barOpen()" (click)="toggleBar()"
               [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
@@ -34,14 +34,6 @@
         }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
-      <!-- CSS-133: the experimental Mundart switch, always in the chat view, off by default. -->
-      <button type="button" class="dialect-chip" role="switch" [attr.aria-checked]="dialectOn()"
-              [class.on]="dialectOn()" [title]="dialectOn() ? t().dialectOn : t().dialectOff"
-              aria-describedby="dialect-hint" (click)="toggleDialect()">
-        <span>{{ t().dialectTitle }}</span>
-        <span class="switch mini" [class.on]="dialectOn()" aria-hidden="true"><span class="knob"></span></span>
-      </button>
-      <span class="sr-only" id="dialect-hint">{{ dialectOn() ? t().dialectOn : t().dialectOff }}</span>
     </div>
     @if (barFlash() && profile().origin === 'chat' && !barOpen()) {
       <p class="ctx-toast" role="status">
@@ -134,6 +126,18 @@
         <p class="note" id="withdraw-hint">{{ t().consentWithdrawHint }}</p>
       </div>
     }
+    <!-- CSS-133: the experimental Mundart switch, always shown here, off by default. -->
+    <div class="card experiment">
+      <p class="card-label">{{ t().experiment }}</p>
+      <button type="button" class="switch-row" role="switch" [attr.aria-checked]="dialectOn()"
+              aria-labelledby="exp-title" aria-describedby="exp-hint" (click)="toggleDialect()">
+        <span class="switch-texts">
+          <span class="switch-title" id="exp-title">{{ t().dialectTitle }}</span>
+          <span class="note" id="exp-hint">{{ dialectOn() ? t().dialectOn : t().dialectOff }}</span>
+        </span>
+        <span class="switch" [class.on]="dialectOn()" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+    </div>
     <button type="button" class="btn secondary" (click)="closeAbout()">{{ t().aboutBack }}</button>
     <p class="disclaimer about-disclaimer">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>

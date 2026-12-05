@@ -12,7 +12,7 @@ Answer cards follow the Figma mockup: calculator table (screen 5), factors with 
 (screen 6), handover summary with contact rows (screen 7, no live transfer), "not sure" card with
 quick replies (screen 8), medical line + 144 on a medical referral, sources behind a "Quellen (n)" button next to "Anhören" that opens a pop-up with the numbered list (CSS-78).
 `?stt-only` in the page URL shows only the transcription (stage-1 test).
-The chip "Mundart (experimentell)" next to the Franchise chip switches on Swiss German answers (CSS-133, arc42 AD21; always shown, off by default, not stored).
+The switch "Mundart (experimentell)" on the info page turns on Swiss German answers (CSS-133, arc42 AD21; always shown there, off by default, not stored).
 `?no-stream` turns off the streamed answer (CSS-96): the widget then waits for the whole answer from `POST /api/answer`.
 Manual test of all cards without the gateway: `uv run python -m manual_tests.mvp_cards`.
 

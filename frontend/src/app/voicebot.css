@@ -129,7 +129,11 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .card-label { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--vb-text-muted); }
 .card-label.primary { color: var(--vb-primary); }
 .note { margin: 0; font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
-/* CSS-133: switch (standards board); used small in the Mundart chip. No animation. */
+/* CSS-133: switch row (standards board). The whole row is the switch; no animation. */
+.switch-row { display: flex; align-items: center; gap: var(--vb-space-12); width: 100%; min-height: var(--vb-size-tap); padding: 0; border: 0; background: none; font: inherit; color: var(--vb-text); text-align: left; }
+.switch-row:focus-visible { outline: 2px solid var(--vb-focus); outline-offset: 2px; }
+.switch-texts { flex: 1; display: grid; gap: 2px; }
+.switch-title { font-weight: 600; }
 .switch { flex: none; box-sizing: border-box; display: flex; width: 52px; height: 32px; padding: 2.5px; border-radius: 99px; background: var(--vb-surface-alt); border: 1.5px solid var(--vb-border-strong); }
 .knob { width: 24px; border-radius: 50%; background: var(--vb-border-strong); }
 .switch.on { background: var(--vb-primary); border-color: var(--vb-primary); justify-content: end; }
@@ -249,28 +253,21 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .input-row .send:not(:disabled):hover { background: var(--vb-primary-hover); }
 .disclaimer { margin: 0; display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
 /* Small visuals keep a 44 px tap area (design standards, accessibility). */
-.listen::after, .thumb::after, .ctx-pill::after, .dialect-chip::after, .link-btn.inline::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--vb-size-tap); transform: translateY(-50%); }
+.listen::after, .thumb::after, .ctx-pill::after, .link-btn.inline::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--vb-size-tap); transform: translateY(-50%); }
 .disclaimer svg { width: 14px; height: 14px; }
 
 /* Context bar (CSS-71, Figma variant B): chips under the header, a card with a ring when open. */
 .ctx { position: relative; z-index: 2; background: var(--vb-surface); border-bottom: 1px solid var(--vb-border); }
 .ctx-chips-row { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; }
-.ctx-pill, .dialect-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; position: relative; min-height: 34px; padding: 0 6px 0 12px; border: 0; border-radius: var(--vb-radius-pill); background: var(--vb-primary-tint); color: var(--vb-primary); font-size: 13px; white-space: nowrap; transition: background .15s, color .15s, transform .12s; }
-.ctx-pill span, .dialect-chip > span:first-child { color: var(--vb-text-muted); font-weight: 600; }
+.ctx-pill { display: inline-flex; align-items: center; gap: 4px; flex: none; position: relative; min-height: 34px; padding: 0 6px 0 12px; border: 0; border-radius: var(--vb-radius-pill); background: var(--vb-primary-tint); color: var(--vb-primary); font-size: 13px; white-space: nowrap; transition: background .15s, color .15s, transform .12s; }
+.ctx-pill span { color: var(--vb-text-muted); font-weight: 600; }
 .ctx-pill strong { font-weight: 700; font-variant-numeric: tabular-nums; }
 .ctx-pill svg { width: 14px; height: 14px; transition: transform .2s; }
-.ctx-pill:active, .dialect-chip:active { transform: scale(.96); }
+.ctx-pill:active { transform: scale(.96); }
 .ctx-pill.active { background: var(--vb-primary); color: var(--vb-on-primary); }
 .ctx-pill.active span { color: rgb(255 255 255 / .8); }
 .ctx-pill.active svg { transform: rotate(180deg); }
 .ctx.flash .ctx-pill { animation: ctx-flash 1.6s; }
-/* CSS-133: Mundart chip next to the Franchise chip, a small switch inside (position, not only colour). */
-.dialect-chip { gap: 6px; padding: 0 5px 0 12px; background: var(--vb-surface-alt); }
-.dialect-chip.on { background: var(--vb-primary-tint); }
-.dialect-chip:focus-visible { outline: 2px solid var(--vb-focus); outline-offset: 2px; }
-.switch.mini { width: 34px; height: 22px; padding: 2px; border-width: 1.5px; }
-.switch.mini .knob { width: 15px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ctx-toast { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 0 12px 8px; padding: 6px 12px; border-radius: var(--vb-radius-md); background: var(--vb-success-tint); color: var(--vb-success); font-size: 12px; font-weight: 600; animation: rise .25s backwards; }
 .ctx-toast svg { width: 14px; height: 14px; }
 .ctx-card { position: absolute; left: 12px; right: 12px; top: calc(100% + 8px); display: flex; flex-direction: column; gap: 12px; max-height: min(70vh, 560px); overflow-y: auto; padding: 16px; border-radius: var(--vb-radius-lg); background: var(--vb-surface); box-shadow: var(--vb-shadow-floating); animation: ctx-drop .2s ease-out backwards; }
