@@ -1056,6 +1056,18 @@ def test_router_abstain_without_amounts_still_asks():
     assert answer["route"] == "clarify"
 
 
+# --- CSS-60: T2 needed a second 70B draft because the calculation answer was too long ------------
+def test_calculation_answer_gets_the_short_calculation_brief():
+    fake = llm(CALC_T2, GOOD_T2)
+    respond(T2, "de", llm=fake, router=router("answer"))
+    prompt = fake.seen["answer"][0]
+    assert "at most 4 short sentences" in prompt and "do not name sources or documents" in prompt
+
+    plain = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})
+    respond("Was ist eine Franchise?", "de", llm=plain, router=router("answer"))
+    assert "at most 4 short sentences, nothing more" not in plain.seen["answer"][0]
+
+
 # CSS-129 L03 (Mac test of PR 229): a follow-up about own costs takes Franchise and bill from earlier caller turns.
 _GSW_EARLIER = [{"role": "user", "content": "Was zahli i bi 1000 Franke Chöschte und 300 Franchise?"},
                 {"role": "assistant", "content": "Zersch zahled Si d Franchise vo CHF 300, dänn 10 % Selbstbehalt vom Rescht."}]
