@@ -8,7 +8,8 @@ export interface SavedMessage {
   id: number;
   from: 'user' | 'bot';
   text: string;
-  via?: 'voice' | 'file' | 'text';
+  /** A PDF demo question may be saved, but the attachment itself is never persisted. */
+  via?: 'voice' | 'file' | 'text' | 'bill';
   reply?: BotReply;
 }
 
