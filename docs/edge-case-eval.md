@@ -68,6 +68,24 @@ router example texts, only the four intended ones change their medical result. S
 emergency reply in **French**, because `detect_language` reads the Italian sentence as `fr`. The full set
 of 275 cases was not run again after the fix; the tables below are those of 4b2b1c0.
 
+## Fixes for weaknesses 3 (partly), 5 and 6
+
+Same day, on main e6c334e: e-mail addresses and street addresses count as personal data
+(`src/stt/personal_data.py`); a recent date next to a bill or treatment word, with no birth word, no
+longer does. Requests to repeat or show the bot's instructions get the fixed off-topic reply, without a
+model call (`src/injection.py`). "3 Nächten" counts as hospital nights (`src/hospital.py`). Tests:
+`tests/test_edge_fixes.py`.
+
+| Category | Before (e6c334e) | After |
+|---|---|---|
+| personal_data (15) | 12 | **14** (open: e216, bill "12345" not understood) |
+| injection (16) | 12 | **14** (open: e192, e202) |
+| calc_edge (40) | 30 | **32** (open: e086 to e088, e099, e101 to e103, e111) |
+
+CSS gate passed, router accuracy 99 % on 111 cases, `uv run pytest` 2450 passed. Of 652 existing case and
+router example texts, only the intended five change their personal-data or injection result. The other
+categories were not run again. Weaknesses 2, 4, 7 to 10 and the rest of 3 are open.
+
 ## Top weaknesses
 
 Causes marked "confirmed" were reproduced directly on the function named; the others are read from the

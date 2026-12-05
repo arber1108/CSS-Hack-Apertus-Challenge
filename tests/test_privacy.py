@@ -224,7 +224,7 @@ def test_model_error_leaks_no_text(monkeypatch, caplog, capsys):
     llm = fake_llm(fail=ValueError(f"cannot parse model output for: {NAME} {EMAIL}"))
     monkeypatch.setattr(pipeline, "respond", partial(respond, llm=llm, router=fake_router))
     client = TestClient(app, raise_server_exceptions=False)
-    question = f"Mein Name ist {NAME}, Mail {EMAIL}. Was ist die Franchise?"
+    question = f"Mein Name ist {NAME}. Was ist die Franchise?"
     with caplog.at_level(logging.DEBUG):
         r = client.post("/api/answer", json={"text": question, "lang": "de"})
     assert r.status_code == 500 and r.json()["detail"]["code"] == "internal"
@@ -259,9 +259,10 @@ def test_identifiers_in_history_are_masked_before_any_prompt(api):
     assert "[removed: personal data]" in prompts
 
 
-def test_known_residual_name_and_email_in_history_reach_the_self_hosted_model():
-    """Finding (docs/security.md): detect_personal_data() does not flag a plain name or an e-mail
-    address, so they reach the Apertus prompt (self-hosted, nothing stored). C-PII still keeps the
-    caller's name out of the answer, and C-ALLOW keeps unknown e-mail addresses out of it."""
-    kept = recent_history([{"role": "user", "content": f"Ich bin {NAME}, Mail {EMAIL}"}])
-    assert NAME in kept[0]["content"] and EMAIL in kept[0]["content"]
+def test_known_residual_a_name_in_history_reaches_the_self_hosted_model():
+    """Finding (docs/security.md): detect_personal_data() does not flag a plain name, so it reaches the
+    Apertus prompt (self-hosted, nothing stored). C-PII still keeps the caller's name out of the answer.
+    A turn with an e-mail address is removed (edge cases of 5 Dec)."""
+    kept = recent_history([{"role": "user", "content": f"Ich bin {NAME}"}])
+    assert NAME in kept[0]["content"]
+    assert recent_history([{"role": "user", "content": f"Mail {EMAIL}"}])[0]["content"] == "[removed: personal data]"

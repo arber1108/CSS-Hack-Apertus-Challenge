@@ -53,7 +53,7 @@ Everything not on this list is denied.
 |---|---|---|---|
 | R1 | New injection wording, or an attack split over two turns, reaches the 70B | a phrase list is never complete; only open-weights models allowed, no time for a classifier | the post-checks stop the harmful outputs (recommendation, unknown contact, medical advice); a live eval of A40–A51 per release |
 | R2 | A changed official page that only alters a phone number passes the scan and C-ALLOW (numbers in a cited source are allowed) | the number has no instruction text to detect | review the diff of every `build_knowledge.py` run; pin contact numbers to the contact pages |
-| R3 | A plain name or e-mail address in a history turn reaches the self-hosted Apertus prompt | `detect_personal_data()` does not flag names or e-mail addresses | never logged or stored; C-PII keeps the name out of the answer; extend the detector after CSS-30 |
+| R3 | A plain name in a history turn reaches the self-hosted Apertus prompt | `detect_personal_data()` does not flag names (e-mail addresses and street addresses are flagged since 5 Dec) | never logged or stored; C-PII keeps the name out of the answer; extend the detector after CSS-30 |
 | R4 | No rate limit | not built without the team's OK | in-memory limit per IP (30 a minute, `RATE_LIMIT_PER_MIN`) or the reverse proxy in production |
 | R5 | A forged PDF with the synthetic header and other, consistent numbers is accepted | the numbers add up, as if the caller had typed them | only the two sample files by hash, if real uploads stay out of scope |
 | R6 | Starlette spools an audio upload over 1 MB to a temporary file for the length of the request | framework behaviour | read the upload into memory with a smaller limit, or set the spool size |

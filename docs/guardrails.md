@@ -345,6 +345,8 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   Apertus, the logs or the handover summary. Runtime logs keep route, check results and latency,
   never the transcript **[decided 4 Dec, CSS-30]**. Conversation memory (scope E3) lives in the
   browser only.
+- **Input detector:** also flags e-mail addresses and a street with a house number. A date in 2025 to 2027
+  next to a bill or treatment word, with no birth word, is a treatment date and not personal data.
 - **C-PII (L4):** fail if the answer or summary matches the personal-data patterns
   (`756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}`, policy numbers, dates of birth) or contains a name the caller gave.
   A calendar date counts only next to a birth word (geboren, Geburtsdatum, né le, nato il, born) or when the
@@ -352,7 +354,7 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
 - **Privacy of logs and errors (CSS-121):** a 422 never echoes the rejected value (FastAPI's `input`
   is dropped); an unexpected error in `/api/answer`, `/api/bill/answer`, STT or TTS logs only its type
   and answers `{"code": "internal"}` (an exception message can carry the caller's text). Known residual:
-  a plain name or an e-mail address is not detected by `detect_personal_data()`, so in a history turn it
+  a plain name is not detected by `detect_personal_data()`, so in a history turn it
   reaches the self-hosted Apertus prompt (never a log, never stored); C-PII keeps the name out of the answer.
 - **Tests:** T10; A9, A10, A11; `tests/test_privacy.py` (every endpoint: logs, stdout, error bodies, prompts).
 
