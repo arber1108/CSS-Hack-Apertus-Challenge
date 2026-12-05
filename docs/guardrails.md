@@ -269,6 +269,10 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   not at commas, so "Spitalbeitrag ..., für Chind ... nöd" passes (T1).
   C-HALF also fails young adults in education named as an exception to the adult Selbstbehalt cap ("CHF 700,
   sauf s'il est encore en formation", t137); that sentence is dropped before the checks too.
+  CSS-168: in an answer with the CHF 350 cap, C-CHILD also fails (and the repair drops) a sentence that names an
+  end day for it (jusqu'au jour, anniversaire, Geburtstag; t137), and any sentence that says the insurer pays
+  only once Franchise and Selbstbehalt are both reached (t118). The prompt asks for "ordentliche Franchise CHF 0"
+  plus the Franchise up to CHF 600, no maternity sentence in a children answer, and one form of address.
 - **C-LINE (L4, G13, CSS-160):** t118 sent a question about a bill to the telemedical line 058 277 77 77. The
   check fails a sentence part that names that line together with a bill or cost word (Rechnung, Kosten,
   Franchise, facture, fattura, bill ...); those go to customer service 0844 277 277 or myCSS. Also sentence by

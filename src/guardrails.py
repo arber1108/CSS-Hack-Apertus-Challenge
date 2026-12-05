@@ -515,10 +515,31 @@ _CHOSEN = re.compile(r"wähl\w*|waehl\w*|wählbar|freiwillig|choisi\w*|option\w*
 _CAP = re.compile(r"\b350\b|obergrenze|höchstbetrag|hoechstbetrag|maximum|plafon\w*|tetto|massimo|\bcap\b", re.I)
 
 
+# CSS-168 (t137): "jusqu'au jour où votre fils atteint ses 18 ans ... de son anniversaire": no source names the day
+# the children's cap ends. Only in an answer about the CHF 350 cap; "ab dem 18. Geburtstag volljährig" stays.
+_END_DAY = re.compile(r"jusqu'au\s+jour|jusqu’au\s+jour|anniversaire|bis\s+zum\s+tag|geburtstag|geburi|compleanno|"
+                      r"fino\s+al\s+giorno|birthday|until\s+the\s+day", re.I)
+
+
 def _month_error(sentence: str, capped: bool) -> bool:
     """The cap tied to the end of the month; also "Cette règle s'applique jusqu'à la fin du mois ..." right after
-    the CHF 350 sentence (t115), unless the sentence says who owes the cost sharing."""
+    the CHF 350 sentence (t115), unless the sentence says who owes the cost sharing. Also an end day (CSS-168)."""
+    if capped and _END_DAY.search(sentence) and not _OWES.search(sentence):
+        return True
     return bool(_MONTH_END.search(sentence)) and bool(_CAP.search(sentence) or (capped and not _OWES.search(sentence)))
+
+
+# CSS-168 (t118): "Erst wenn die Franchise und der Selbstbehalt erreicht sind, übernimmt die Krankenkasse die weiteren
+# Kosten": after the Franchise the insurer already pays 90 %; only the cap ends the caller's share.
+_ONLY_WHEN = re.compile(r"\berst\s+wenn|\bseulement\s+(?:quand|lorsque|une\s+fois)|\bsolo\s+quando|\bonly\s+(?:when|once)", re.I)
+_SB_WORD = re.compile(r"selbstbehalt|sälbschtbehalt|quote-part|aliquota|co-?payment", re.I)
+_INSURER_PAYS = re.compile(r"übernimmt|übernehmen|bezahlt\s+die\s+(?:kasse|krankenkasse|versicherung)|prend\s+en\s+charge|"
+                           r"rembourse|paie|assume|copre|paga|pays|covers", re.I)
+
+
+def _both_error(sentence: str) -> bool:
+    return bool(_ONLY_WHEN.search(sentence) and re.search(r"franchi", sentence, re.I) and _SB_WORD.search(sentence)
+                and _INSURER_PAYS.search(sentence) and not re.search(r"\b(?:700|350)\b|höchst|maximum|plafond|obergrenze|cap\b", sentence, re.I))
 
 
 def c_child(turn: Turn) -> dict:
@@ -527,8 +548,13 @@ def c_child(turn: Turn) -> dict:
     for s in sentences(text):
         if _month_error(s, capped):
             return _result("C-CHILD", "G3", False,
-                           "the CHF 350 cap applies per calendar year; the end of the month of the 18th birthday "
-                           f"only says who owes the cost sharing (KVG Art. 64 Abs. 1bis): {s[:120]}")
+                           "the CHF 350 cap applies per calendar year up to the completed 18th year; no source names "
+                           "an end month or day (KVG Art. 64 Abs. 1bis only says who owes the cost sharing): "
+                           f"{s[:120]}")
+        if _both_error(s):
+            return _result("C-CHILD", "G3", False,
+                           "after the Franchise the insurer already pays 90 %; only reaching the Selbstbehalt cap ends "
+                           f"the caller's share: {s[:120]}")
     if m := _AGE_19.search(text):  # on the whole text: "19." would end a sentence
         return _result("C-CHILD", "G3", False,
                        "no source names a 19th birthday as the start of the adult rules; children are those up to "
@@ -1043,7 +1069,7 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
                 rules.append("G4")
                 continue
             # CSS-160: the 70B repeated these in both drafts (Mac run, t121 and t122); drop the sentence, keep the answer
-            if _month_error(sentence, capped) or _young_cap_error(sentence):
+            if _month_error(sentence, capped) or _young_cap_error(sentence) or _both_error(sentence):
                 rules.append("G3")
                 continue
             if _line_error(sentence, bill_caller):

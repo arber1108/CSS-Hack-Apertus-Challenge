@@ -855,3 +855,35 @@ def test_every_fixed_clarify_template_passes_c_clar():
             result = g.c_clar(turn(answer(answer_text=text, route="clarify", sources=[], calculation=[]),
                                    transcript="... Franchise ... zwöi ... äh ... Rechnig ..."))
             assert result["passed"], (kind, lang, result["detail"])
+
+
+# --- CSS-168 ------------------------------------------------------------------------------------------
+def test_an_end_day_for_the_child_cap_fails_and_is_dropped():
+    # Mac run of PR 295 (055795e), t137
+    text = ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'au jour où votre fils atteint "
+            "ses 18 ans révolus. Il ne dépend pas de la fin d'un mois ou de son anniversaire exact, mais de l'âge civil. "
+            "Ensuite, le plafond des adultes de 700 francs s'applique. La franchise ordinaire des enfants est de 0 franc.")
+    assert not g.c_child(turn(answer(answer_text=text)))["passed"]
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert "G3" in rules and "jusqu'au jour" not in repaired["answer_text"]
+    assert "anniversaire" not in repaired["answer_text"]
+
+
+def test_franchise_and_selbstbehalt_both_before_the_insurer_pays_fails_and_is_dropped():
+    # Mac run of PR 295 (055795e), t118
+    text = ("Kinder zahlen keine ordentliche Franchise, aber 10 % Selbstbehalt bis CHF 350 pro Jahr. Erst wenn die "
+            "Franchise und der Selbstbehalt erreicht sind, übernimmt die Krankenkasse die weiteren Kosten. Der "
+            "Spitalbeitrag entfällt für Kinder.")
+    assert not g.c_child(turn(answer(answer_text=text)))["passed"]
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "Erst wenn" not in repaired["answer_text"]
+    assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
+
+
+@pytest.mark.parametrize("text", [
+    "Ab dem 18. Geburtstag sind Sie volljährig.",
+    "Erst wenn das Maximum von CHF 700 Selbstbehalt erreicht ist, übernimmt die Krankenkasse die Kosten ganz.",
+    "Erst wenn die Franchise aufgebraucht ist, übernimmt die Krankenkasse 90 % der Kosten.",
+])
+def test_css_168_rules_pass_true_statements(text):
+    assert g.c_child(turn(answer(answer_text=text)))["passed"]
