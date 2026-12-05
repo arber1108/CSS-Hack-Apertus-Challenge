@@ -502,6 +502,70 @@ _ZUSATZ_BRIEF = (
 )
 
 
+# CSS-176: the cost sharing exemption in pregnancy changes on 1 January 2027 (KVG revision, cost containment
+# package 2). The core pages (bag-kostenbeteiligung, the FR and IT BAG pages) still give only the rule until
+# 31 December 2026 (from week 13). For a pregnancy question the maternity page goes into the prompt (with retrieval
+# on: its pieces with the two rules) and the brief asks for both rules with their dates. There is no Italian
+# maternity page, so Italian cites the German one; English cites German anyway (CSS-77).
+# Miscarriage and abortion words (CSS-176 re-test); also pregnancy words. Not a bare "abort": it is inside
+# "Labortest" and is Swiss German for a toilet. The endings cover Abortus, aborto/i, abortire, abortito/a,
+# abortiva/o (pillola abortiva), abortive (pilule abortive) and abortion(s).
+_MISCARRIAGE_WORDS = (
+    r"fehlgeburt\w*|(?:spontan|fr[üu]h|sp[äa]t)abort\w*|abortk[üu]rettage\w*|schwangerschaftsabbr[uü]ch\w*|"
+    r"abtreibung\w*|fausses?[- ]couches?|avortement\w*|interruption de (?:la )?grossesse|"
+    r"\babort(?:us|o|i|ire|it[oa]|iv[aeo]s?|ions?)\b|interruzione (?:di|della) gravidanza|miscarr\w*")
+_MATERNITY_RE = re.compile(
+    r"schwanger\w*|mutterschaft\w*|\w*geburt\w*|entbindung\w*|niederkunft|wochenbett\w*|hebamme\w*|kaiserschnitt\w*|"
+    r"grossesse|enceinte|maternit\w*|accouch\w*|naissance|sages?-femmes?|c[ée]sarienne|"
+    r"gravidanz\w*|incinta|(?:il|del|al|dal|nel|un|dopo il|prima del|per il) parto\b|partori\w*|nascita|"
+    r"levatric\w*|ostetric\w*|cesareo|"
+    r"pregnan\w*|\w*birth\b|midwi\w*|c-section|ca?esarean|" + _MISCARRIAGE_WORDS, re.I)
+# CSS-176 review: a birth that is not a pregnancy ("seit meiner Geburt versichert", "Geburtsdatum",
+# "Geburtsgebrechen", "date de naissance", "data di nascita", "date of birth") does not bring the brief.
+_NOT_MATERNITY_RE = re.compile(
+    r"geburts(?:tag|datum|jahr|ort|gebrechen)\w*|(?:seit|von|ab)\s+(?:(?:meiner|seiner|ihrer|der|dr|minere?)\s+)?"
+    r"geburt(?:\s+an)?|(?:date|lieu|année) de naissance|depuis (?:ma |sa |la )?naissance|"
+    r"(?:data|luogo|anno) di nascita|dalla (?:mia |sua )?nascita|"
+    r"date of birth|birth ?date|birthday|since birth|from birth|by birth|birth certificate", re.I)
+_MATERNITY_SOURCE = {"de": "bag-mutterschaft", "fr": "bag-fr-maternite", "it": "bag-mutterschaft"}
+_MATERNITY_RULE = re.compile(r"ersten Tag der Schwangerschaft|31\. Dezember 2026|premier jour de la grossesse|"
+                             r"31 décembre 2026", re.I)
+_MATERNITY_BRIEF = (
+    "The caller seems to ask about cost sharing in pregnancy or around a birth. Rules of {source}, give them "
+    "with their dates: (1) the specific maternity services (check-ups during and after pregnancy including "
+    "ultrasound, the birth, breastfeeding advice) are free of Franchise and Selbstbehalt; for a birth preparation "
+    "course the insurance pays only a contribution of CHF 150. "
+    "(2) Other services when ill (illness, nursing care): until 31 December 2026 free from the 13th week of "
+    "pregnancy; from 1 January 2027 free from the first day of pregnancy (then also accident). Both until 8 weeks "
+    "after the birth. Always name rule (2) with both dates: the date of the treatment decides which one applies, "
+    "and the 2027 rule does not apply to treatments in 2026. Write each date with the month as a word "
+    "('31. Dezember 2026', '1. Januar 2027'), never as digits only ('31.12.2026' reads as an ID number). "
+    "Cite {source}. No medical advice. If the question is not about a pregnancy or a birth (for example 'seit "
+    "meiner Geburt versichert'), ignore this note."
+)
+
+
+# CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise ..." contradicted bag-mutterschaft.
+# Its FAQ for 2027 exempts services directly linked to a miscarriage or a legal abortion (bag-fr-maternite says the
+# same); until 31 December 2026 the exemption starts only in week 13, like every other service when ill.
+_MISCARRIAGE_RE = re.compile(_MISCARRIAGE_WORDS, re.I)
+_MISCARRIAGE_RULE = re.compile(r"direktem Zusammenhang mit einer Fehlgeburt|lien directs? avec la fausse couche", re.I)
+_MISCARRIAGE_BRIEF = (
+    "The caller mentions a miscarriage or an abortion. Rules of {source}: from 1 January 2027 the services directly "
+    "linked to a miscarriage or to a legal or medically indicated abortion (for example a curettage) are free of "
+    "Franchise and Selbstbehalt. For treatments until 31 December 2026 rule (2) "
+    "applies: free only from the 13th week of pregnancy. Give both with their dates; the date of the treatment "
+    "decides. Never write that the ordinary Franchise always applies, and never that it is always free. Cite {source}."
+)
+
+
+def maternity_source(text: str, lang: str | None) -> str | None:
+    """The maternity page to cite for a pregnancy question (CSS-176), or None."""
+    if not _MATERNITY_RE.search(_NOT_MATERNITY_RE.sub(" ", text or "")):
+        return None
+    return _MATERNITY_SOURCE.get(source_language(lang or "de"))
+
+
 # CSS-134: Apertus said "Beide Beteiligungen reduzieren Ihre Prämie" (Franchise and Selbstbehalt). Only the
 # Franchise changes the premium; the Selbstbehalt is fixed by law (10 %, KVG Art. 64). The core page of each
 # language states the premium effect of the Franchise and is always in the prompt. C-PREM checks the output.
@@ -556,6 +620,10 @@ def _topic_briefs(text: str, lang: str | None) -> list[str]:
         briefs.append(_ZUSATZ_BRIEF.format(source=_ZUSATZ_SOURCE[lang]))
     if _IPV_RE.search(text):
         briefs.append(_IPV_BRIEF)
+    if source := maternity_source(text, lang):
+        briefs.append(_MATERNITY_BRIEF.format(source=source))
+        if _MISCARRIAGE_RE.search(text):
+            briefs.append(_MISCARRIAGE_BRIEF.format(source=source))
     return briefs
 
 
@@ -573,12 +641,13 @@ def select_sources(text: str, lang: str) -> list[str]:
     The full-context fallback of `select_context` (retrieval off or no hit): this only drops what
     cannot help, to keep the 70B prompt short (latency, flow.md). Cited IDs outside the list fail C-SRC.
     """
+    maternity = maternity_source(text, lang)  # Italian has no maternity page: the German one (CSS-176)
     lang = source_language(lang)
     chosen = []
     for s in _sources():
         if s.id in _ON_TOPIC and not _ON_TOPIC[s.id].search(text):
             continue
-        if s.lang == lang or s.id in _ALWAYS:
+        if s.lang == lang or s.id in _ALWAYS or s.id == maternity:
             chosen.append(s.id)
     return chosen
 
@@ -619,9 +688,17 @@ def select_context(text: str, lang: str, history: Sequence[Message] | None = Non
             # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t099).
             contact = _CONTACT_SOURCE.get(lang, _CONTACT_SOURCE["de"])
             edge = [sid for sid, pattern in _EDGE_TOPIC_PAGES.items() if lang == "de" and pattern.search(text)]
+            # CSS-176: the pieces with the two maternity rules (until 2026 / from 2027), whatever the search ranked,
+            # and for a miscarriage the piece that exempts the services linked to it.
+            maternity = maternity_source(text, lang)
+            if maternity:
+                rules = [*retrieval.pieces_matching(maternity, _MATERNITY_RULE)]
+                if _MISCARRIAGE_RE.search(text):
+                    rules += retrieval.pieces_matching(maternity, _MISCARRIAGE_RULE)
+                pieces = tuple(dict.fromkeys([*pieces, *rules]))
             also = [_CORE_ALSO[lang]] if lang in _CORE_ALSO else []
             ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, *also, contact,
-                                      *topic_pages(text, lang), *edge]))
+                                      *topic_pages(text, lang), *edge, *([maternity] if maternity else [])]))
             return ids, pieces
     return select_sources(text, lang), ()
 

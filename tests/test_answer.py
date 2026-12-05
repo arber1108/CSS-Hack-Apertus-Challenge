@@ -1327,3 +1327,98 @@ def test_ipv_question_gets_the_canton_office_list(text, lang):
 def test_office_list_stays_out_of_other_questions():
     from src.answer import topic_pages
     assert "bag-ipv-kantonale-stellen" not in topic_pages("Wie hoch ist der Selbstbehalt?", "de")
+
+
+@pytest.mark.parametrize("text, lang, source", [
+    ("Ich bin schwanger. Muss ich Franchise zahlen?", "de", "bag-mutterschaft"),
+    ("Was kostet mich die Geburt im Spital?", "de", "bag-mutterschaft"),
+    ("Je suis enceinte, est-ce que je paie la quote-part ?", "fr", "bag-fr-maternite"),
+    ("Sono incinta, pago l'aliquota?", "it", "bag-mutterschaft"),
+    ("I'm pregnant, do I pay the co-payment?", "en", "bag-mutterschaft"),
+    # CSS-176 review: compounds and words without "schwanger" that the first list missed
+    ("Ich hatte eine Fehlgeburt in der 10. Woche. Muss ich Franchise zahlen?", "de", "bag-mutterschaft"),
+    ("Zahle ich Selbstbehalt auf die Geburtskosten?", "de", "bag-mutterschaft"),
+    ("Kostet mich die Hebamme nach dem Kaiserschnitt etwas?", "de", "bag-mutterschaft"),
+    ("Je paie la franchise pour la naissance de mon bébé ?", "fr", "bag-fr-maternite"),
+    ("Pago la franchigia per il parto?", "it", "bag-mutterschaft"),
+    ("Devo pagare l'aliquota per la nascita di mio figlio?", "it", "bag-mutterschaft"),
+    ("Do I pay the deductible for the birth of my baby?", "en", "bag-mutterschaft"),
+    ("I had a miscarriage, do I pay the co-payment?", "en", "bag-mutterschaft"),
+])
+def test_pregnancy_question_gets_both_rules_with_their_dates(text, lang, source):
+    """CSS-176: until 31 December 2026 from week 13, from 1 January 2027 from the first day."""
+    from src.answer import _topic_briefs
+    brief = " ".join(_topic_briefs(text, lang))
+    assert "31 December 2026" in brief and "1 January 2027" in brief and "13th week" in brief
+    assert f"Cite {source}" in brief and "month as a word" in brief
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("Was ist die Franchise?", "de"),
+    ("Ab welchem Geburtstag zahlt mein Kind Franchise?", "de"),
+    ("Mein Geburtsdatum ist geheim, was zahle ich bei 1000 Franken?", "de"),
+    # CSS-176 review: a birth that is not a pregnancy, and Italian "parto" = "I leave"
+    ("Ich bin seit meiner Geburt bei der CSS versichert. Wie hoch ist die Franchise?", "de"),
+    ("Ich habe seit Geburt Asthma, muss ich die Franchise zahlen?", "de"),
+    ("Mein Kind hat ein Geburtsgebrechen, zahle ich Selbstbehalt?", "de"),
+    ("Quelle franchise dois-je indiquer avec ma date de naissance ?", "fr"),
+    ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it"),
+    ("Ho bisogno della mia data di nascita per la franchigia?", "it"),
+    ("What is my deductible? My date of birth is not needed, right?", "en"),
+])
+def test_no_maternity_brief_without_a_pregnancy_word(text, lang):
+    from src.answer import _topic_briefs, maternity_source
+    assert maternity_source(text, lang) is None
+    assert "13th week" not in " ".join(_topic_briefs(text, lang))
+
+
+def test_maternity_brief_names_the_contribution_to_birth_preparation():
+    """CSS-176 review: the course is not free, the insurance pays CHF 150 (bag-mutterschaft)."""
+    from src.answer import _topic_briefs
+    brief = " ".join(_topic_briefs("Ich bin schwanger, zahlt die Kasse den Geburtsvorbereitungskurs?", "de"))
+    assert "contribution of CHF 150" in brief and "ignore this note" in brief
+
+
+@pytest.mark.parametrize("text, lang, source", [
+    ("Ich hatte eine Fehlgeburt. Muss ich Franchise zahlen?", "de", "bag-mutterschaft"),
+    ("J'ai fait une fausse couche, je paie la franchise ?", "fr", "bag-fr-maternite"),
+    ("Ho avuto un aborto spontaneo, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("I had a miscarriage, do I pay the deductible?", "en", "bag-mutterschaft"),
+    # CSS-176 second review: plural and other words for a miscarriage
+    ("Ich hatte einen Spontanabort, zahle ich Selbstbehalt?", "de", "bag-mutterschaft"),
+    ("J'ai fait deux fausses couches cette année, dois-je payer la franchise ?", "fr", "bag-fr-maternite"),
+    ("Ho avuto due aborti spontanei, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("Ho abortito il mese scorso, pago la franchigia?", "it", "bag-mutterschaft"),
+    # final review: medical forms and the medication abortion
+    ("Ich hatte einen Spätabort in der 18. Woche, zahle ich die Franchise?", "de", "bag-mutterschaft"),
+    ("Ich hatte einen Abortus in der 16. Woche, zahle ich die Franchise?", "de", "bag-mutterschaft"),
+    ("Muss ich die Abortkürettage selber zahlen?", "de", "bag-mutterschaft"),
+    ("Devo abortire, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("Ho preso la pillola abortiva, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("J'ai pris la pilule abortive, je paie la franchise ?", "fr", "bag-fr-maternite"),
+])
+def test_miscarriage_question_gets_the_rule_that_exempts_it(text, lang, source):
+    """CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise" contradicted the source.
+    The exemption is in the FAQ for 2027; until 31 December 2026 the week-13 rule applies (second review)."""
+    from src.answer import _topic_briefs
+    brief = " ".join(_topic_briefs(text, lang))
+    assert "linked to a miscarriage" in brief and "from 1 January 2027 the services directly linked" in brief
+    assert "until 31 December 2026 rule (2) applies" in brief and "never that it is always free" in brief
+    assert f"Cite {source}" in brief
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("Wie hoch ist der Selbstbehalt für einen Labortest?", "de"),
+    ("Gilt der Labortarif auch für die Franchise?", "de"),
+    ("Ich bin auf dem Abort ausgerutscht, zahle ich die Franchise?", "de"),
+    ("Can I abort my deductible change?", "en"),
+])
+def test_abort_inside_other_words_is_no_pregnancy(text, lang):
+    """CSS-176 second review: "abort" without a boundary matched "Labortest"."""
+    from src.answer import maternity_source
+    assert maternity_source(text, lang) is None
+
+
+def test_pregnancy_question_without_a_miscarriage_gets_no_miscarriage_rule():
+    from src.answer import _topic_briefs
+    assert "miscarriage" not in " ".join(_topic_briefs("Ich bin schwanger, zahle ich Franchise?", "de"))

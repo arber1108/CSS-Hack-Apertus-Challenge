@@ -161,6 +161,42 @@ def test_calculation_question_always_has_the_main_page_whole(monkeypatch, index,
     assert f'id="{core}"' in prompt and page.text.strip()[:200] in prompt
 
 
+# --- CSS-176: the maternity exemption changes on 1 January 2027 --------------------------------------------
+@pytest.mark.parametrize("text, lang, page", [
+    ("Ich bin schwanger. Muss ich für die Kontrolluntersuchungen Franchise und Selbstbehalt zahlen?", "de", "bag-mutterschaft"),
+    ("Je suis enceinte. Est-ce que je paie la franchise pour une grippe ?", "fr", "bag-fr-maternite"),
+    ("Sono incinta, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("I am pregnant. Do I pay the deductible?", "en", "bag-mutterschaft"),
+])
+def test_pregnancy_question_gets_the_maternity_rule_pieces(monkeypatch, index, text, lang, page):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    monkeypatch.setattr(context, "retrieve", lambda q, lg: (answer._CORE[answer.source_language(lg)] + "#0",))
+    ids, pieces = answer.select_context(text, lang)
+    assert page in ids
+    rule = [p for p in pieces if p.startswith(page + "#")]
+    assert rule, "the pieces with the two rules go in whatever the search ranked"
+    prompt = answer._system_prompt(tuple(ids), pieces)
+    if page == "bag-mutterschaft":
+        assert "ab dem ersten Tag der Schwangerschaft" in prompt and "31. Dezember 2026" in prompt
+    else:
+        assert "premier jour de la grossesse" in prompt and "31 décembre 2026" in prompt
+
+
+def test_other_questions_get_no_maternity_pieces(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    monkeypatch.setattr(context, "retrieve", lambda q, lg: ("bag-kostenbeteiligung#0",))
+    for text in ("Was ist die Franchise?", "Ab welchem Geburtstag zahlt mein Kind eine Franchise?"):
+        ids, pieces = answer.select_context(text, "de")
+        assert "bag-mutterschaft" not in ids and not any(p.startswith("bag-mutterschaft#") for p in pieces), text
+
+
+def test_full_context_has_the_maternity_page_for_italian_too(monkeypatch):
+    monkeypatch.setenv("RETRIEVAL", "off")
+    assert "bag-mutterschaft" in answer.select_sources("Sono incinta, pago la franchigia?", "it")
+    assert "bag-mutterschaft" not in answer.select_sources("Quanto è la franchigia?", "it")
+    assert "bag-fr-maternite" in answer.select_sources("Je suis enceinte, je paie la franchise ?", "fr")
+
+
 def test_italian_prompt_has_the_bag_page_and_keeps_the_priminfo_faq(monkeypatch, index):
     """CSS-178: the Italian BAG page is the core page like DE/FR; the FAQ stays in whole (treatment date)."""
     monkeypatch.setenv("RETRIEVAL", "on")
@@ -187,3 +223,17 @@ def test_language_keyed_source_maps_cite_pages_in_that_language():
                 assert lang_of[sid] == answer.source_language(lang), (name, lang, sid)
     for lang, ids in hospital._NO_BILL_SOURCES.items():
         assert lang_of[ids[0]] == answer.source_language(lang), lang
+
+
+@pytest.mark.parametrize("text, lang, page, words", [
+    ("Ich hatte eine Fehlgeburt. Muss ich Franchise zahlen?", "de", "bag-mutterschaft", "Zusammenhang mit einer Fehlgeburt"),
+    ("J'ai fait une fausse couche, je paie la franchise ?", "fr", "bag-fr-maternite", "avec la fausse couche"),
+    ("I had a miscarriage, do I pay the deductible?", "en", "bag-mutterschaft", "Zusammenhang mit einer Fehlgeburt"),
+])
+def test_miscarriage_question_gets_the_piece_that_exempts_it(monkeypatch, index, text, lang, page, words):
+    """CSS-176 re-test: the answer said the ordinary Franchise applies; the page exempts these services."""
+    monkeypatch.setenv("RETRIEVAL", "on")
+    monkeypatch.setattr(context, "retrieve", lambda q, lg: (answer._CORE[answer.source_language(lg)] + "#0",))
+    ids, pieces = answer.select_context(text, lang)
+    assert page in ids
+    assert words in answer._system_prompt(tuple(ids), pieces)

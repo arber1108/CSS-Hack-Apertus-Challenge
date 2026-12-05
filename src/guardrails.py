@@ -44,12 +44,14 @@ MAX_ITEMS = 4  # G1 factor list (decided 4 Dec)
 MAX_ITEM_WORDS = 25
 
 # --- sentence splitting --------------------------------------------------------------------------
-_ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\. ?B|u\. ?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\. ?ex|ecc|e\. ?g|i\. ?e|approx|incl)\.", re.I)
+# "z. B." may come with a no-break space (U+00A0, U+202F) from the 70B, so \s? and not " ?" (CSS-176 re-test).
+_ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\.\s?B|u\.\s?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\.\s?ex|ecc|e\.\s?g|i\.\s?e|approx|incl)\.", re.I)
 
 
 def sentences(text: str) -> list[str]:
     """Split on . ? ! followed by a space or the end; abbreviations and 1'000.50 do not split."""
-    guarded = _ABBREV.sub(lambda m: m.group(0)[:-1] + "․", text or "")
+    # Every dot of an abbreviation is guarded: "z. B." split after "z." before (CSS-176 re-test, a repair kept "B. CHF 500").
+    guarded = _ABBREV.sub(lambda m: m.group(0).replace(".", "․"), text or "")
     parts = re.split(r"(?<=[.?!])\s+", guarded.strip())
     return [p.replace("․", ".").strip() for p in parts if p.strip()]
 
@@ -696,15 +698,46 @@ def caller_names(transcript: str) -> list[str]:
 _BIRTH = re.compile(r"geboren|geburt|jahrgang|gebore|né(e)? le|naissance|nato il|nata il|nascita|born|birth", re.I)
 
 
-def _personal_date(clean: str, heard: str) -> str | None:
+def _personal_date(clean: str, heard: str, sources: Iterable[str] = ()) -> str | None:
+    # The caller's dates by (day, month, year): "1.7.2026" said is the same date as "1. Juli 2026" written.
+    said = {k for d in _DATE.finditer(heard or "") if (k := _date_key(d.group(0)))}
     for m in _DATE.finditer(clean):
         near = clean[max(0, m.start() - 60):m.end() + 60]
-        if _BIRTH.search(near) or (heard and m.group(0).lower() in heard.lower()):
+        if (heard and m.group(0).lower() in heard.lower()) or _date_key(m.group(0)) in said:
+            return m.group(0)
+        # CSS-176: "ab dem 1. Januar 2027 ... bis acht Wochen nach der Geburt" is the date of a rule, not a birth
+        # date: a date that a source of this turn (in the prompt or cited) states is a fact even next to a birth word.
+        if _BIRTH.search(near) and not _source_states_date(m.group(0), sources):
             return m.group(0)
     return None
 
 
-def _pii_in(text: str, names: Iterable[str], heard: str = "") -> str | None:
+_MONTHS = ("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober",
+           "november", "dezember")
+
+
+def _date_key(date: str) -> tuple[int, int, int] | None:
+    """(day, month, year) of a `_DATE` match: "1. Januar 2027" and "1.1.2027" are the same date."""
+    m = re.match(r"(\d{1,2})\.\s?(\d{1,2}\.|[^\W\d_]+)\s?(\d{4})", date)
+    if not m:
+        return None
+    month = m.group(2).rstrip(".").lower()
+    number = int(month) if month.isdigit() else (_MONTHS.index(month) + 1 if month in _MONTHS else 0)
+    return int(m.group(1)), number, int(m.group(3))
+
+
+@lru_cache(maxsize=None)
+def _dates_of(source_id: str) -> frozenset[tuple[int, int, int]]:
+    text = _source_texts().get(source_id, "")
+    return frozenset(k for m in _DATE.finditer(text) if (k := _date_key(m.group(0))))
+
+
+def _source_states_date(date: str, sources: Iterable[str]) -> bool:
+    key = _date_key(date)
+    return key is not None and any(key in _dates_of(s) for s in sources)
+
+
+def _pii_in(text: str, names: Iterable[str], heard: str = "", sources: Iterable[str] = ()) -> str | None:
     clean = _PHONE_RE.sub(" ", text or "")
     if detect_personal_data(clean):
         # The word "Versichertennummer" in "lesen Sie mir Ihre Versichertennummer nicht vor" is fine:
@@ -712,7 +745,7 @@ def _pii_in(text: str, names: Iterable[str], heard: str = "") -> str | None:
         for pattern in (_AHV, _LONG_ID):
             if m := pattern.search(clean):
                 return m.group(0)
-        if hit := _personal_date(clean, heard):
+        if hit := _personal_date(clean, heard, sources):
             return hit
     for name in names:
         if re.search(rf"\b{re.escape(name)}\b", text or ""):
@@ -732,7 +765,8 @@ def c_pii(turn: Turn) -> dict:
         # CSS-164: an office number written in a cited source (the cantonal IPV offices) is not personal data;
         # any other number still counts, and C-ALLOW refuses a number that is in no source. The facts are built
         # from the caller's words, not from a source, so no phone number in them is let through.
-        if hit := _pii_in(strip_allowed_phones(text, cited) if allow else text, names, turn.transcript or ""):
+        if hit := _pii_in(strip_allowed_phones(text, cited) if allow else text, names, turn.transcript or "",
+                          [*cited, *(turn.retrieved_sources or [])] if allow else ()):
             return _result("C-PII", "G6", False, f"personal data in {label}: {hit}")
     return _result("C-PII", "G6", True)
 
@@ -837,7 +871,12 @@ _STOP = {
     # CSS-129: short French questions ("Quel temps fait-il demain ?", "J'ai mal à la poitrine") had one hit only.
     " quel quelle quels quelles combien comment pourquoi mon mes suis ai fait",
     "it": "il lo gli e è non lei suo sua io una di del della per con che sono può al alla le dei nel"
-    " questo quanto",
+    " questo quanto"
+    # CSS-176 re-test: "Parto per un anno all'estero, devo ancora pagare la franchigia?" came out French ("un",
+    # "la"). Only words no other caller language uses: "la" and "un" stay French only (with "il" they turned French
+    # questions Italian), "devo" is Swiss German for "davon", "posso", "pago", "quando" and "cosa" are Portuguese
+    # or Spanish too.
+    " ho ancora anche perché dell nell dall sull franchigia aliquota",
     # CSS-77. Only words that are not also German, Swiss German, French or Italian ("in", "is", "do", "my",
     # "will", "so" are left out: "Was mues i zahle", "my Franchise", "do isch").
     "en": "the you your what how does and of to it for this that are can if with which have has much pay"

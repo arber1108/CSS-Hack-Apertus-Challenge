@@ -986,3 +986,80 @@ def test_ipv_answer_keeps_what_the_sources_write():
     # Outside premium reduction the repair does nothing (a Franchise change is told to the insurer in writing).
     other = {"answer_text": "Den Antrag für den Wechsel senden Sie per Post bis 30. November. Er gilt ab 1. Januar."}
     assert g._drop_label_and_paid(other, {"transcript": "Wie wechsle ich die Franchise?"}) == (other, [])
+
+
+def test_c_pii_passes_a_rule_date_from_the_sources_next_to_a_birth_word():
+    """CSS-176: the maternity rule names the birth right after the date; that date is in bag-mutterschaft."""
+    for text in ("Ab dem 1. Januar 2027 gilt die Befreiung bis acht Wochen nach der Geburt.",
+                 "Bis 31. Dezember 2026 gilt sie ab der 13. Woche bis nach der Geburt."):
+        assert g.c_pii(turn(answer(answer_text=text, sources=["bag-mutterschaft"])))["passed"], text
+        assert g.c_pii(turn(answer(answer_text=text), retrieved=["bag-mutterschaft"]))["passed"], text
+        # only the sources of this turn count (in the prompt or cited), not any page of the knowledge base
+        assert not g.c_pii(turn(answer(answer_text=text, sources=["bag-kostenbeteiligung"]),
+                                retrieved=["bag-kostenbeteiligung"]))["passed"], text
+
+
+def test_c_pii_still_fails_on_a_birth_date_no_source_states_or_the_caller_gave():
+    assert not g.c_pii(turn(answer(answer_text="Ihr Kind ist am 3. März 2026 geboren, also ...")))["passed"]
+    said = "Mein Kind kam am 1. Januar 2027 zur Welt. Was zahle ich?"
+    assert not g.c_pii(turn(answer(answer_text="Ab dem 1. Januar 2027, der Geburt Ihres Kindes, ..."),
+                            transcript=said))["passed"]
+
+
+def test_c_pii_compares_the_callers_date_by_day_month_and_year():
+    """CSS-176 review: 1 July 2026 is in a source, but the caller gave it as the birth date in another format."""
+    said = "Meine Tochter (1.7.2026) war beim Arzt, Rechnung 400 Franken, Franchise 0. Was zahle ich?"
+    reply = "Ihre Tochter, geboren am 1. Juli 2026, zahlt keine Franchise."
+    assert not g.c_pii(turn(answer(answer_text=reply), transcript=said))["passed"]
+    assert not g.c_pii(turn(answer(answer_text="Ab dem 1.7.2026 gilt ..."),
+                            transcript="Geboren am 1. Juli 2026, was zahle ich?"))["passed"]
+
+
+def test_sentences_do_not_split_inside_an_abbreviation():
+    """CSS-176 re-test: a repair kept "B. CHF 500 ..." because "z. B." was split after "z."."""
+    text = ("Die Franchise beträgt CHF 300 pro Kalenderjahr. Sie können eine höhere wählen (z. B. CHF 500 oder "
+            "2 500), was die Prämie senkt. Das gilt u. a. für Erwachsene, vgl. Art. 64 Abs. 2 KVG.")
+    assert g.sentences(text) == [
+        "Die Franchise beträgt CHF 300 pro Kalenderjahr.",
+        "Sie können eine höhere wählen (z. B. CHF 500 oder 2 500), was die Prämie senkt.",
+        "Das gilt u. a. für Erwachsene, vgl. Art. 64 Abs. 2 KVG.",
+    ]
+
+
+@pytest.mark.parametrize("space", [" ", "\u00a0", "\u202f"])
+def test_sentences_keep_z_b_with_a_no_break_space(space):
+    """CSS-176 Mac re-test: the 70B writes "z. B." with a no-break space; the repair then kept "B. CHF 500"."""
+    text = f"Die Franchise beträgt CHF 300. Sie können eine höhere wählen (z.{space}B. CHF 500), was die Prämie senkt."
+    assert g.sentences(text) == ["Die Franchise beträgt CHF 300.",
+                                 f"Sie können eine höhere wählen (z.{space}B. CHF 500), was die Prämie senkt."]
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it"),  # CSS-176 re-test: was "fr"
+    ("J'ai mal à la poitrine", "fr"),
+    ("Combien coûte un séjour à la clinique ?", "fr"),
+    ("Quelle est la franchise pour un enfant ?", "fr"),
+    # CSS-176 second review: "la" and "un" for Italian turned these French; they stay French only
+    ("Il faut payer la franchise après un accident ?", "fr"),
+    ("Il paie la franchise ou la caisse ?", "fr"),
+    ("Il faut payer la franchise pour un séjour à l'hôpital ?", "fr"),
+])
+def test_detect_language_with_italian_only_words(text, lang):
+    assert g.detect_language(text) == lang
+
+
+@pytest.mark.parametrize("text", ["Quand faut-il changer la franchise ?",
+                                  "Chan i d Franchise la ändere, wenn i e Rächnig ha?",
+                                  "Cha mer d Franchise la erhöhe, wenn mer e Rächnig het?",
+                                  # final review: "devo" is Swiss German for "davon"; Portuguese is no Italian
+                                  "I han e Rächnig, wieviel devo zahl i?",
+                                  "E Rächnig vom Spital: Was devo mues i zahle?",
+                                  "Quando pago a franquia?",
+                                  "Posso mudar a minha franquia quando quiser?"])
+def test_french_swiss_german_and_portuguese_are_never_italian(text):
+    assert g.detect_language(text) != "it"
+
+
+def test_italian_miscarriage_question_is_not_french():
+    # "un" and "la" are French stop words; "ho" and "franchigia" are Italian only: a tie keeps the caller's hint
+    assert g.detect_language("Ho avuto un aborto spontaneo, pago la franchigia?") != "fr"
