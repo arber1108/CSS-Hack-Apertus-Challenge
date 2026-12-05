@@ -216,8 +216,11 @@
                 {{ t().simplified }}
               </span>
             }
-            <div class="bubble" [class.error]="m.reply?.error" [class.pending]="m.pending">
-              @if (m.pending) {
+            <div class="bubble" [class.error]="m.reply?.error" [class.pending]="m.pending && !m.partial"
+                 [class.streaming]="m.pending && !!m.partial" [attr.aria-busy]="m.pending ? 'true' : null">
+              @if (m.pending && m.partial) {
+                <span class="text">{{ m.partial }}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              } @else if (m.pending) {
                 <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 @let step = pendingText(m);
                 <span class="text step" [attr.data-step]="step">{{ step }}</span>
@@ -260,7 +263,7 @@
                 }
               </div>
             }
-            @if (m.pending) {
+            @if (m.pending && !m.partial) {
               <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
             }
             @if (m.reply?.amountsChf?.length) {
@@ -451,9 +454,10 @@
         </div>
       }
       <form class="input-row" (submit)="$event.preventDefault(); submitText()">
-        <input #textInput type="text" [value]="draft()" (input)="draft.set(textInput.value)"
-               [placeholder]="t().placeholder" [attr.aria-label]="t().placeholder" [disabled]="mode() !== 'idle'"
-               autocomplete="off" />
+        <textarea #textInput class="text-field" rows="1" [value]="draft()" (input)="draft.set(textInput.value)"
+                  (keydown.enter)="onEnter($event)" [class.multi]="multiline()"
+                  [placeholder]="t().placeholder" [attr.aria-label]="t().placeholder" [disabled]="mode() !== 'idle'"
+                  autocomplete="off"></textarea>
         <label class="icon-btn" [attr.aria-label]="t().upload" [title]="t().upload" [class.disabled]="mode() !== 'idle'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
           <input type="file" accept="audio/*" (change)="onFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />

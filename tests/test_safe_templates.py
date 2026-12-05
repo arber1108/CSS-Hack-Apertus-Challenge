@@ -16,8 +16,8 @@ def _digits(s: str) -> str:
 
 
 @pytest.mark.parametrize("kind", TEMPLATES)
-def test_every_template_has_de_fr_it_en(kind):
-    assert set(TEMPLATES[kind]) == {"de", "fr", "it", "en"}
+def test_every_template_has_de_gsw_fr_it_en(kind):
+    assert set(TEMPLATES[kind]) == {"de", "gsw", "fr", "it", "en"}
 
 
 @pytest.mark.parametrize("kind", TEMPLATES)
@@ -57,3 +57,35 @@ def test_language_fallback():
 def test_english_cites_the_german_sources():
     assert source_language("en") == "de"
     assert source_language("fr-CH") == "fr"
+
+
+# --- Swiss German (CSS-89) ---------------------------------------------------------------------
+NUMBER = re.compile(r"\d+")
+
+
+@pytest.mark.parametrize("kind", TEMPLATES)
+def test_swiss_german_has_the_same_numbers_as_german(kind):
+    """Same phone numbers, opening hours and no extra number: only the wording changes."""
+    assert sorted(NUMBER.findall(TEMPLATES[kind]["gsw"])) == sorted(NUMBER.findall(TEMPLATES[kind]["de"]))
+
+
+@pytest.mark.parametrize("kind", TEMPLATES)
+def test_swiss_german_is_swiss_german_and_passes_the_post_checks(kind):
+    from src.dialect import is_swiss_german
+    from src.guardrails import check_answer, detect_language
+
+    text = TEMPLATES[kind]["gsw"]
+    assert is_swiss_german(text)
+    assert detect_language(text) in ("de", None)  # C-LANG treats Swiss German as German
+    answer = {"route": "clarify", "language": "gsw", "answer_text": text, "calculation": [], "sources": []}
+    checks = {c["id"]: c for c in check_answer(answer, None, None, "", "de")["checks"]}
+    assert checks["C-REC"]["passed"] and checks["C-NUM"]["passed"] and checks["C-LANG"]["passed"], checks
+
+
+def test_dialect_flag():
+    assert template("handover", "de", dialect=True) == TEMPLATES["handover"]["gsw"]
+    assert template("handover", "de-CH-VS", dialect=True) == TEMPLATES["handover"]["gsw"]
+    assert template("handover", "de") == TEMPLATES["handover"]["de"]
+    assert template("handover", "fr", dialect=True) == TEMPLATES["handover"]["fr"]
+    assert template("handover", "en", dialect=True) == TEMPLATES["handover"]["en"]
+    assert base_language("gsw") == "de"  # unchanged: gsw is never a key for sources

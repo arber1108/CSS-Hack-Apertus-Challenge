@@ -123,7 +123,7 @@ describe('Voicebot', () => {
 
   it('removes a selected PDF without losing the drafted question', async () => {
     const { fixture, backend, root } = await setup();
-    const question = root().querySelector<HTMLInputElement>('.input-row input[type=text]')!;
+    const question = root().querySelector<HTMLTextAreaElement>('.input-row textarea')!;
     question.value = 'Wie hoch ist der Selbstbehalt?';
     question.dispatchEvent(new Event('input'));
     const input = root().querySelector<HTMLInputElement>('input[accept="application/pdf,.pdf"]')!;
@@ -137,6 +137,24 @@ describe('Voicebot', () => {
     expect(root().querySelector('.selected-pdf')).toBeNull();
     expect(question.value).toBe('Wie hoch ist der Selbstbehalt?');
     expect(backend.calls).toEqual([]);
+  });
+
+  it('sends with Enter and keeps a new line with Shift+Enter (CSS-107)', async () => {
+    const { fixture, backend, root } = await setup();
+    const field = root().querySelector<HTMLTextAreaElement>('.input-row textarea')!;
+    field.value = 'Erste Zeile';
+    field.dispatchEvent(new Event('input'));
+    const shift = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true });
+    field.dispatchEvent(shift);
+    await fixture.whenStable();
+    expect(shift.defaultPrevented).toBe(false);
+    expect(backend.calls).toEqual([]);
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    field.dispatchEvent(enter);
+    await fixture.whenStable();
+    expect(enter.defaultPrevented).toBe(true);
+    expect(backend.calls).toEqual([{ kind: 'text', text: 'Erste Zeile' }]);
+    expect(field.value).toBe('');
   });
 
   it('sends a suggestion as text', async () => {
@@ -421,7 +439,7 @@ describe('Voicebot', () => {
     await fixture.whenStable();
     await new Promise((r) => setTimeout(r));
     expect(backend.calls.length).toBe(calls);
-    expect(root().querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('Schon an die Franchise angerechnet: CHF ');
+    expect(root().querySelector<HTMLTextAreaElement>('.input-row textarea')!.value).toBe('Schon an die Franchise angerechnet: CHF ');
   });
 
   it('offers the allowed Franchises when the named one does not exist (G10-R1)', async () => {
@@ -932,6 +950,72 @@ describe('Voicebot saved chats (CSS-66)', () => {
       expect(backend.contexts[0].history).toEqual([]);
       const order = [...root().querySelectorAll('.row:not(:has(.greeting))')].map((r) => (r.querySelector('.simpler-badge') ? 'S' : r.classList.contains('user') ? 'U' : 'B'));
       expect(order).toEqual(['U', 'B', 'S', 'U', 'B', 'S']);
+    });
+  });
+
+  describe('streamed answer (CSS-96)', () => {
+    class StreamingBackend extends FakeBackend {
+      release!: () => void;
+      override async send(input: unknown, ctx: ChatContext) {
+        this.calls.push(input);
+        this.contexts.push(ctx);
+        ctx.onPartial?.('Die Franchise ist ein fester Betrag.');
+        await new Promise<void>((r) => (this.release = r));
+        return this.reply;
+      }
+    }
+
+    async function streamSetup() {
+      const backend = new StreamingBackend();
+      TestBed.configureTestingModule({
+        imports: [Voicebot],
+        providers: [{ provide: CHAT_BACKEND, useValue: backend }, { provide: CHAT_STORE, useValue: new LocalChatStore(new MemoryStorage()) }],
+      });
+      const fixture = TestBed.createComponent(Voicebot);
+      await fixture.whenStable();
+      const root = () => (fixture.nativeElement as HTMLElement).shadowRoot!;
+      root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
+      await fixture.whenStable();
+      root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+      return { fixture, backend, root };
+    }
+
+    async function settle(fixture: { whenStable(): Promise<unknown>; detectChanges(): void }, backend: StreamingBackend) {
+      backend.release();
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('shows the streamed text in the bubble, without the status line or skeleton', async () => {
+      const { fixture, backend, root } = await streamSetup();
+      const bubble = root().querySelector('.bubble.streaming')!;
+      expect(bubble.textContent).toContain('Die Franchise ist ein fester Betrag.');
+      expect(bubble.getAttribute('aria-busy')).toBe('true');
+      expect(root().querySelector('.skeleton')).toBeNull();
+      expect(root().querySelector('.answer-actions')).toBeNull();
+      backend.release();
+      await fixture.whenStable();
+    });
+
+    it('replaces the streamed text with the final answer, also a different one', async () => {
+      const { fixture, backend, root } = await streamSetup();
+      backend.reply = { text: 'Dazu kann ich keine verlässliche Antwort geben.', route: 'handover' };
+      await settle(fixture, backend);
+      expect(root().querySelector('.bubble.streaming')).toBeNull();
+      const bubbles = [...root().querySelectorAll('.row.bot .bubble')].map((b) => b.textContent?.trim());
+      expect(bubbles.at(-1)).toBe('Dazu kann ich keine verlässliche Antwort geben.');
+      expect(root().textContent).not.toContain('Die Franchise ist ein fester Betrag.');
+    });
+
+    it('shows the offline text when the stream fails', async () => {
+      const { fixture, backend, root } = await streamSetup();
+      backend.reply = { text: 'Server down', error: true };
+      await settle(fixture, backend);
+      expect(root().querySelector('.bubble.error')?.textContent).toContain('Server down');
+      expect(root().textContent).not.toContain('Die Franchise ist ein fester Betrag.');
     });
   });
 });

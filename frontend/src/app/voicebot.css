@@ -28,6 +28,8 @@
 .user .bubble { background: var(--vb-primary); color: var(--vb-on-primary); border-bottom-right-radius: 4px; }
 .bubble.error { border-color: var(--vb-error); background: var(--vb-error-tint); color: var(--vb-error); }
 .bubble.pending { color: var(--vb-text-muted); display: flex; align-items: center; gap: 8px; }
+/* CSS-96: streamed answer: checked sentences so far, then the dots after the last one (Figma 6a). */
+.bubble.streaming .dots { display: inline-flex; margin-left: 8px; vertical-align: middle; }
 .via { display: flex; align-items: center; gap: 4px; font-size: 12px; opacity: .85; margin-bottom: 2px; }
 .via svg { width: 14px; height: 14px; }
 .dots { display: inline-flex; gap: 3px; flex: none; }
@@ -219,10 +221,14 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .pdf-hint { margin: 0; color: var(--vb-text-muted); font-size: 12px; line-height: 16px; text-align: center; }
 /* Composer: text field pill, audio file, then mic (empty) or send (text typed). */
 .footer.compact { background: var(--vb-surface); border-top: 1px solid var(--vb-border); }
-.input-row { width: 100%; display: flex; align-items: center; gap: var(--vb-space-4); }
-.input-row input[type='text'] { flex: 1; min-width: 0; height: 48px; padding: 0 var(--vb-space-16); border: 1px solid var(--vb-border-strong); border-radius: var(--vb-radius-pill); background: var(--vb-surface); font: inherit; color: inherit; outline: none; }
-.input-row input[type='text']::placeholder { color: var(--vb-text-muted); opacity: 1; }
-.input-row input[type='text']:focus { border-color: var(--vb-focus); box-shadow: inset 0 0 0 1px var(--vb-focus); }
+.input-row { width: 100%; display: flex; align-items: flex-end; gap: var(--vb-space-4); }
+.input-row > .icon-btn, .input-row > .mic.small { margin-bottom: 2px; }
+/* Text field wraps long text and grows up to 5 lines (22 px each), then scrolls (CSS-107). */
+.input-row .text-field { flex: 1; min-width: 0; height: 48px; max-height: 136px; padding: 12px var(--vb-space-16); border: 1px solid var(--vb-border-strong); border-radius: var(--vb-radius-pill); background: var(--vb-surface); font: inherit; font-size: 15px; line-height: 22px; color: inherit; outline: none; resize: none; overflow-y: hidden; overflow-wrap: anywhere; display: block; box-sizing: border-box; }
+.input-row .text-field.multi { border-radius: var(--vb-radius-lg); }
+.input-row .text-field.scroll { overflow-y: auto; }
+.input-row .text-field::placeholder { color: var(--vb-text-muted); opacity: 1; }
+.input-row .text-field:focus { border-color: var(--vb-focus); box-shadow: inset 0 0 0 1px var(--vb-focus); }
 .input-row .send, .mic.small { width: var(--vb-size-tap); height: var(--vb-size-tap); background: var(--vb-primary); color: var(--vb-on-primary); box-shadow: none; }
 .input-row .send:not(:disabled):hover { background: var(--vb-primary-hover); }
 .disclaimer { margin: 0; display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }

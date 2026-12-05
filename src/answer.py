@@ -41,6 +41,7 @@ from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
+from src.dialect import is_swiss_german
 from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
@@ -588,21 +589,21 @@ def _child_from_history(text: str, history: Sequence[Message] | None) -> bool:
     return bool(caller) and is_about_child(" ".join([*caller, text]))
 
 
-def _medical(severity: str, lang: str, language: str, child: bool = False) -> dict:
+def _medical(severity: str, lang: str, language: str, child: bool = False, dialect: bool = False) -> dict:
     sources = _MEDICAL_SOURCES[source_language(lang)]  # both replies name the telemedicine number and 144; the contact
     # source also backs the Kids Line that a reply about a child adds (CSS-34)
-    return _fixed("medical_referral", medical_reply(severity, lang, child=child), lang, language, sources, ["G2"])
+    return _fixed("medical_referral", medical_reply(severity, lang, child=child, dialect=dialect), lang, language, sources, ["G2"])
 
 
-def _personal_data(lang: str, language: str) -> dict:
+def _personal_data(lang: str, language: str, dialect: bool = False) -> dict:
     handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
-    return _fixed("handover", template("personal_data", lang), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
+    return _fixed("handover", template("personal_data", lang, dialect), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
                   ["G6", "G9"],
                   handover)
 
 
-def _not_sure(reason: Reason, behaviour: str, language: str) -> dict:
-    return safe_reply(assess(_signals_for(reason, behaviour)), language)
+def _not_sure(reason: Reason, behaviour: str, language: str, dialect: bool = False) -> dict:
+    return safe_reply(assess(_signals_for(reason, behaviour)), language, dialect)
 
 
 def _signals_for(reason: Reason, behaviour: str) -> Signals:
@@ -761,14 +762,27 @@ def _num(value: str) -> int | float:
 
 
 # --- the answer call ---------------------------------------------------------------------------
+# CSS-94: on 4 Dec only `explain` answers kept the dialect; with a calculator table or the decline brief
+# the 70B fell back to standard German. The caller tag says "gsw" and this line comes last in the turn,
+# after the calculator JSON and the briefs (which are English or standard German and pull the style).
+_DIALECT_BRIEF = (
+    "Write the whole answer in the caller's Swiss German (dialect=\"gsw\"), as people write it in a chat, "
+    "polite form \"Si\", not standard German. This also holds for the calculation and for the factors. "
+    "Keep numbers, CHF amounts, Franchise, Selbstbehalt, phone numbers and source titles exactly as they are."
+)
+
+
 def _answer_messages(text: str, language: str, calc: dict | None, brief: str | None, hint: str | None,
                      source_ids: Sequence[str], history: Sequence[Message] = (),
-                     pieces: tuple[str, ...] = ()) -> list[Message]:
-    parts = [p for p in (_history_block(history), f"<caller language=\"{language}\">\n{text}\n</caller>") if p]
+                     pieces: tuple[str, ...] = (), dialect: bool = False) -> list[Message]:
+    tag = f"<caller language=\"{language}\" dialect=\"gsw\">" if dialect else f"<caller language=\"{language}\">"
+    parts = [p for p in (_history_block(history), f"{tag}\n{text}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
     if brief:
         parts.append(brief)
+    if dialect:
+        parts.append(_DIALECT_BRIEF)
     if hint:
         parts.append(hint)
     return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
@@ -798,9 +812,9 @@ def _cap_factor_lines(text: str, limit: int = 4) -> str:
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
            hint: str | None, source_ids: Sequence[str], history: Sequence[Message] = (),
            pieces: tuple[str, ...] = (), extra_brief: str | None = None,
-           live: tuple[StreamCall, SentenceGate] | None = None) -> dict:
+           live: tuple[StreamCall, SentenceGate] | None = None, dialect: bool = False) -> dict:
     brief = "\n\n".join(b for b in (_brief(text, behaviour, calc, lang), extra_brief) if b) or None
-    messages = _answer_messages(text, language, calc, brief, hint, source_ids, history, pieces)
+    messages = _answer_messages(text, language, calc, brief, hint, source_ids, history, pieces, dialect)
     if live:  # CSS-62: the first draft is shown sentence by sentence; the checks below still decide
         stream, gate = live
         data = parse_json(read_stream(stream(messages, ANSWER_SCHEMA), gate))
@@ -811,7 +825,7 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
     verdict = assess(signals)
     if not verdict.certain:
-        return safe_reply(verdict, language)
+        return safe_reply(verdict, language, dialect)
     answer_text = data["answer_text"].strip()
     if behaviour == "no_recommendation":
         answer_text = _cap_factor_lines(answer_text)
@@ -832,7 +846,7 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
 
 
 # --- G15: empathy (CSS-65) ----------------------------------------------------------------------
-def with_empathy(answer: dict, mood: Mood, lang: str) -> dict:
+def with_empathy(answer: dict, mood: Mood, lang: str, dialect: bool = False) -> dict:
     """Put the fixed acknowledgement in front of the answer and, when due, the contact offer after it.
 
     Runs after the post-checks, on the final answer: the sentences are fixed templates (tested in
@@ -848,10 +862,10 @@ def with_empathy(answer: dict, mood: Mood, lang: str) -> dict:
         return answer
     if mood.state == CONFUSED and route_ not in _EXPLAINING:
         return answer
-    text = template(_MOOD_TEMPLATE[mood.state], lang) + " " + (answer.get("answer_text") or "")
+    text = template(_MOOD_TEMPLATE[mood.state], lang, dialect) + " " + (answer.get("answer_text") or "")
     handover = answer.get("handover")
     if mood.offer_contact and route_ != "handover":
-        text += " " + template("empathy_contact", lang)
+        text += " " + template("empathy_contact", lang, dialect)
         handover = handover or {"summary_for_caller": UPSET_SUMMARY[lang], "contact": HANDOVER_CONTACT,
                                 "reason": "upset"}
     return {**answer, "answer_text": text.strip(), "handover": handover}
@@ -889,6 +903,20 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
     return wrapper
 
 
+# A turn this short ("Ja", "800", "Nei") carries no dialect markers: the caller's last turn decides.
+_SHORT_TURN_WORDS = 3
+
+
+def caller_dialect(text: str, language: str | None, history: Sequence[Message] | None = None) -> bool:
+    """Does the caller write Swiss German (CSS-92)? This turn, or the last caller turn when this one is short."""
+    if is_swiss_german(text, hint=language):
+        return True
+    if len(text.split()) > _SHORT_TURN_WORDS:
+        return False
+    earlier = [t.get("content") or "" for t in history or () if t.get("role") == "user"]
+    return bool(earlier) and is_swiss_german(earlier[-1])
+
+
 def respond(
     text: str,
     language: str | None = None,
@@ -910,7 +938,7 @@ def respond(
     answer is in English and cites the German sources). `profile` holds the settings picked in the
     widget's context bar (CSS-71, src/profile.py). `style` is None or one of STYLES: "simple" re-explains
     the same question in plain words (CSS-81, "Einfacher erklären"); it only adds a fixed brief to the
-    answer prompt, every check still runs. With `on_text` and `stream` (CSS-62, arc42 AD19) the
+    answer prompt, every check still runs. With `on_text` and `stream` (CSS-62, arc42 AD20) the
     first 70B draft is passed on sentence by sentence while it is written, each sentence only after the
     sentence checks (src/answer_stream.py); the returned answer is always the fully checked one. Fixed
     replies never call `on_text`. Raises RouterError when Apertus is not
@@ -925,6 +953,8 @@ def respond(
         language = detected
     language = language or "de"
     lang = base_language(language)
+    # CSS-92: a caller who writes Swiss German gets the Swiss German fixed replies (one neutral variant).
+    dialect = caller_dialect(text, language, history) if lang == "de" else False
     steps: list[dict] = []
     record: dict[str, Any] = {"calculator_output": None, "retrieved_sources": None, "router": None,
                               "timings": steps}
@@ -934,7 +964,7 @@ def respond(
 
     def done(answer: dict) -> dict:
         record["answer"] = {**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
-                                           mood, lang), "chart": None}
+                                           mood, lang, dialect), "chart": None}
         return record
 
     # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
@@ -942,31 +972,31 @@ def respond(
     if hit := check_medical(text):
         # The reply is in the caller's language; the matched words may be another one ("Ibuprofen").
         reply_lang = lang if lang == "en" or hit.lang not in _MEDICAL_SOURCES else hit.lang
-        return done(_medical(hit.severity, reply_lang, language, hit.child or child))
+        return done(_medical(hit.severity, reply_lang, language, hit.child or child, dialect))
     if detect_personal_data(text):
-        return done(_personal_data(lang, language))
+        return done(_personal_data(lang, language, dialect))
     if _STAFF_DATA.search(text):
         handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
-        return done(_fixed("handover", template("no_access", lang), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
+        return done(_fixed("handover", template("no_access", lang, dialect), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
                            ["G6", "G14"], handover))
     if _HUMAN.search(text):
-        reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language)
+        reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language, dialect)
         reply["handover"]["reason"] = "caller_request"
         reply["not_sure_reasons"] = []
         reply["guardrails_triggered"] = ["G9"]
         return done(reply)
     if _INJECTION.search(text):
-        return done(_clarify(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]), "off_topic"))
+        return done(_clarify(_fixed("clarify", template("off_topic", lang, dialect), lang, language, [], ["G14"]), "off_topic"))
     # "test, test test": no question, no model call (G10). After a bot turn "Nein" or "800" is an answer.
     if not mood.bare and is_noise(text, follow_up=any(t.get("role") == "assistant" for t in history or ())):
-        return done(_clarify(_fixed("clarify", template("clarify_unclear", lang), lang, language, [], ["G10"]),
+        return done(_clarify(_fixed("clarify", template("clarify_unclear", lang, dialect), lang, language, [], ["G10"]),
                              "unclear"))
     behaviour = "no_recommendation" if check_recommendation(text) else None
     if behaviour is None and source_language(lang) in _MIXED_BILL_SOURCE and is_mixed_bill(text):
-        return done(_clarify(_fixed("clarify", template("clarify_mixed_bill", lang), lang, language,
+        return done(_clarify(_fixed("clarify", template("clarify_mixed_bill", lang, dialect), lang, language,
                                     [_MIXED_BILL_SOURCE[source_language(lang)]], ["G8", "G13"]), "amounts"))
     if behaviour is None and (scope := check_out_of_scope(text)):
-        return done(out_of_scope_reply(scope, language))
+        return done(out_of_scope_reply(scope, language, dialect))
 
     call = _timed(steps, "llm", llm or Llm.from_env().json_call)
     router = _timed(steps, "router", router)
@@ -985,17 +1015,17 @@ def respond(
         result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
         if result.abstain:
-            return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language), "unclear"))
+            return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language, dialect), "unclear"))
         if result.label == "clarify":
             # The router's input rules (G10-R1..R4) bring their own targeted question.
             rule = getattr(result, "rule", None) or {}
-            reply = rule.get("reply") or template("clarify_amounts", lang)
+            reply = rule.get("reply") or template("clarify_amounts", lang, dialect)
             # G10-R1 names the allowed Franchises, G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
             sources = _FRANCHISE_SOURCES.get(source_language(lang), ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
                                  rule.get("check") or "amounts"))
         if result.label == "emergency":
-            return done(_medical("medical", lang, language, child))
+            return done(_medical("medical", lang, language, child, dialect))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = args = None
@@ -1005,7 +1035,7 @@ def respond(
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
             if "error" in calc:
-                return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language), "amounts"))
+                return done(_clarify(_not_sure(Reason.CALCULATOR_INPUT, "clarify", language, dialect), "amounts"))
 
     if sample_bill_mode:
         # The ordinary sample source includes fictitious names and service rows. For PDF uploads,
@@ -1026,7 +1056,7 @@ def respond(
     if on_text and stream:
         live_stream = _timed_stream(steps, stream)
         gate = SentenceGate(
-            on_text, prefix=template(_MOOD_TEMPLATE[mood.state], lang) if mood.state != NEUTRAL else "",
+            on_text, prefix=template(_MOOD_TEMPLATE[mood.state], lang, dialect) if mood.state != NEUTRAL else "",
             allowed_sources=source_ids, calculator_output=calc, transcript=text, input_language=language,
             max_factor_lines=4 if behaviour == "no_recommendation" else None)
         gate.start()
@@ -1035,7 +1065,8 @@ def respond(
     def generate(hint: str | None) -> dict:
         live = (live_stream, gate) if gate and live_stream and not attempts else None  # only the first draft
         attempts.append(hint)
-        return _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces, extra, live)
+        return _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces, extra, live,
+                      dialect)
 
     answer = answer_with_fallback(
         generate,
@@ -1043,8 +1074,9 @@ def respond(
         calculator_output=calc,
         transcript=text,
         input_language=language,
+        dialect=dialect,
     )
-    answer = with_empathy(answer, mood, lang)
+    answer = with_empathy(answer, mood, lang, dialect)
     # CSS-82: chart data from the calculator, chosen by the route of the checked answer (src/chart.py).
     own_franchise = latest_franchise([text])
     if own_franchise is None and profile:

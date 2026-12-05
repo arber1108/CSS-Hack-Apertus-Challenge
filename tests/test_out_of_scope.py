@@ -146,3 +146,37 @@ def test_mixed_basic_and_supplementary_bill_is_not_out_of_scope_handover():
     assert is_mixed_bill(text)
     assert not is_mixed_bill("Was kostet die Zusatzversicherung?")
     assert not is_mixed_bill("Zahlt die Zusatzversicherung meinen Selbstbehalt?")
+
+
+# --- Swiss German replies (CSS-91) ---------------------------------------------------------------
+def _gsw_numbers(text):
+    import re
+    return sorted(re.findall(r"\d+", text))
+
+
+@pytest.mark.parametrize("topic", sorted(__import__("src.out_of_scope", fromlist=["SUMMARY"]).SUMMARY))
+def test_every_topic_has_a_swiss_german_text(topic):
+    from src.dialect import is_swiss_german
+    from src.guardrails import check_answer, sentences
+    from src.out_of_scope import out_of_scope_text
+
+    gsw, de = out_of_scope_text(topic, "de", dialect=True), out_of_scope_text(topic, "de")
+    assert gsw != de and is_swiss_german(gsw)
+    assert _gsw_numbers(gsw) == _gsw_numbers(de)
+    assert len(sentences(gsw)) <= 6 and len(gsw.split()) <= 120
+    answer = {"route": "handover", "language": "de", "answer_text": gsw, "calculation": [], "sources": []}
+    checks = {c["id"]: c["passed"] for c in check_answer(answer, None, None, "", "de")["checks"]}
+    assert checks["C-REC"] and checks["C-NUM"] and checks["C-LEN"], checks
+
+
+def test_swiss_german_reply_keeps_language_sources_and_summary():
+    from src.out_of_scope import SUMMARY, ScopeHit, out_of_scope_reply
+
+    hit = ScopeHit("accident", ("unfall",))
+    gsw, de = out_of_scope_reply(hit, "de-CH-BE", dialect=True), out_of_scope_reply(hit, "de-CH-BE")
+    assert gsw["answer_text"] != de["answer_text"]
+    assert gsw["language"] == de["language"] == "de-CH-BE"
+    assert gsw["sources"] == de["sources"] and gsw["handover"] == de["handover"]
+    assert gsw["handover"]["summary_for_caller"] == SUMMARY["accident"]["de"]  # staff reads it: standard German
+    fr = ScopeHit("accident", ("accident",))
+    assert out_of_scope_reply(fr, "fr", dialect=True) == out_of_scope_reply(fr, "fr")

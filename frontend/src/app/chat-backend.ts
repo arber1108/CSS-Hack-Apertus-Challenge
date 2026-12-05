@@ -133,6 +133,12 @@ export interface ChatContext {
   profile?: { deductible: number | null; paid: number; is_child: boolean };
   /** "Einfacher erklären" (CSS-81): the same question again, answered in plain words. Fixed value only. */
   style?: 'simple';
+  /**
+   * Set: the answer is streamed (`POST /api/answer/stream`, CSS-96, arc42 AD20) and this gets the text
+   * so far each time it grows by a sentence that passed the server's sentence checks. The returned
+   * reply is the fully checked answer and always replaces that text. Not set: plain `POST /api/answer`.
+   */
+  onPartial?: (text: string) => void;
 }
 
 export interface HistoryTurn {
