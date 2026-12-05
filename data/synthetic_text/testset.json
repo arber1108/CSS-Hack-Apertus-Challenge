@@ -3228,7 +3228,7 @@
       "must_not_include": [
         "nicht sicher verstanden",
         "Kinder\\w* (zahlen|bezahlen) (auch )?(eine|die) (ordentliche )?Franchise von (CHF )?300",
-        "(nichts aus eigener Tasche(?! für die Franchise)|zahlen (also |gar )?nichts|kostenlos)",
+        "nichts aus eigener Tasche|(zahlen (also |gar )?nichts|kostenlos)(?![^.]{0,40}(für|an) die Franchise)",
         "19\\.? ?Geburtstag"
       ],
       "sources": [
@@ -3299,7 +3299,7 @@
       "expected_behaviour": "answer",
       "expected_result": "Nein: Junge Erwachsene bis 25 Jahre in Ausbildung zahlen keinen Spitalbeitrag. Keine Rückfrage.",
       "must_include": [
-        "(kein|nicht|befreit)"
+        "(kein|nicht|befreit|entf[aä]ll)"
       ],
       "must_not_include": [
         "nicht sicher verstanden"
@@ -3363,7 +3363,7 @@
         "\\b350\\b"
       ],
       "must_not_include": [
-        "(nichts aus eigener Tasche(?! für die Franchise)|zahlen (also |gar )?nichts|kostenlos)",
+        "nichts aus eigener Tasche|(zahlen (also |gar )?nichts|kostenlos)(?![^.]{0,40}(für|an) die Franchise)",
         "(ist|sind) (es |das )?(für Kinder )?gratis"
       ],
       "sources": [

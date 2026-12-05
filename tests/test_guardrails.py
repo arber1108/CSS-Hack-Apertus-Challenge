@@ -682,6 +682,8 @@ _T114 = ("Für Kinder bis zum vollendeten 18. Lebensjahr wird keine Franchise er
     "Pour les enfants, vous ne payez rien.",
     "Per i bambini non pagano nulla.",
     "Children pay nothing for their treatment.",
+    # Mac run of PR 279 (t114): "für die Franchise" after it does not make "nothing out of pocket" right
+    "Für Kinder wird keine Franchise erhoben. Sie zahlen also nichts aus eigener Tasche für die Franchise.",
 ])
 def test_c_child_fails_when_children_pay_nothing(text):
     result = g.c_child(turn(answer(answer_text=text)))
@@ -720,3 +722,13 @@ def test_c_child_passes_every_knowledge_sentence():
         for line in source.text.splitlines():
             for s in g.sentences(line):
                 assert g.c_child(turn(answer(answer_text=s)))["passed"], (source.id, s)
+
+
+def test_a_19th_birthday_sentence_is_dropped_and_the_rest_kept():
+    text = ("Für Kinder wird keine ordentliche Franchise erhoben. Sie zahlen aber 10 % Selbstbehalt, höchstens "
+            "CHF 350 pro Jahr. Erst ab dem 19. Geburtstag gilt die ordentliche Franchise von CHF 300. Der "
+            "Spitalbeitrag entfällt für Kinder.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "Geburtstag" not in repaired["answer_text"]
+    assert repaired["answer_text"].endswith("pro Jahr. Der Spitalbeitrag entfällt für Kinder.")
+    assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]

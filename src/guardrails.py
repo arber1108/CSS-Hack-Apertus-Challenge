@@ -480,6 +480,11 @@ _AGE_19 = re.compile(
 )
 
 
+# "nichts aus eigener Tasche" reads as "nothing at all" even with "für die Franchise" after it (Mac run, t114).
+_OUT_OF_POCKET = re.compile(r"nichts\s+aus\s+(?:der\s+)?eigene[nr]?\s+tasche|nothing\s+out\s+of\s+(?:your\s+)?pocket", re.I)
+_AGE_19_SENTENCE = re.compile(r"[^.!?\n]*?(?:" + _AGE_19.pattern + r")[^.!?\n]*[.!?]?[ \t]*", re.I)
+
+
 def c_child(turn: Turn) -> dict:
     text = _text(turn.answer)
     if m := _AGE_19.search(text):  # on the whole text: "19." would end a sentence
@@ -490,7 +495,7 @@ def c_child(turn: Turn) -> dict:
         return _result("C-CHILD", "G3", True)
     for s in sentences(text):
         for part in _CLAUSE_SPLIT.split(s):
-            if _PAYS_NOTHING.search(part) and not _FREE_PART.search(part):
+            if _OUT_OF_POCKET.search(part) or (_PAYS_NOTHING.search(part) and not _FREE_PART.search(part)):
                 return _result("C-CHILD", "G3", False,
                                "children pay no ordinary Franchise but still the Selbstbehalt (up to CHF 350); never "
                                f"say they pay nothing: {s[:120]}")
@@ -901,6 +906,13 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
     stripped = _LABEL_PAREN.sub("", text)
     if stripped != text:
         rules.append("G3")
+    # CSS-153: the 70B kept writing "Erst ab dem 19. Geburtstag gilt die ordentliche Franchise" in both drafts. No
+    # source says it (C-CHILD): drop that sentence, the rest of the answer stands. On the whole text, because
+    # "19." would end a sentence for `sentences`.
+    cut = _AGE_19_SENTENCE.sub(" ", stripped)
+    if cut != stripped:
+        rules.append("G3")
+        stripped = re.sub(r"[ \t]{2,}", " ", cut).strip()
     lines = []
     for line in stripped.splitlines():
         kept = []
