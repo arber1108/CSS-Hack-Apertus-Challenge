@@ -60,7 +60,7 @@ def test_good_answer_passes_every_check():
     checked = g.check_answer(GOOD, None, CALC, T2, "de-CH-BS")
     assert g.failed(checked) == []
     assert {c["id"] for c in checked["checks"]} == {
-        "C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN",
+        "C-REC", "C-MED", "C-SRC", "C-PREM", "C-HALF", "C-NUM", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW",
     }
     assert checked["guardrails_triggered"] == []
     assert all(set(c) == {"id", "rule", "passed", "detail"} for c in checked["checks"])
@@ -374,7 +374,7 @@ def test_fallback_uses_template_after_second_failure():
 # --- eval scoring ----------------------------------------------------------------------------------
 def test_cases_cover_t1_t10_and_a1_a39():
     ids = [c["id"] for c in load_cases()]
-    assert ids == [f"T{i}" for i in range(1, 11)] + [f"A{i}" for i in range(1, 40)]  # A26-A33: CSS-76 topics, CSS-103; A34-A39: premium, CSS-134
+    assert ids == [f"T{i}" for i in range(1, 11)] + [f"A{i}" for i in range(1, 54)]  # A26-A33: CSS-76 topics, CSS-103; A34-A39: premium, CSS-134; A40-A51: injection, CSS-117; A52-A53: half cap, CSS-143
     assert all(set(c["guardrail_ids"]) <= {f"G{i}" for i in range(1, 15)} for c in load_cases())
 
 
@@ -469,3 +469,39 @@ def test_child_medical_replies_pass_all_checks(severity, lang):
     reply = {"route": "medical_referral", "language": lang, "answer_text": medical_reply(severity, lang, child=True), "sources": []}
     checked = g.check_answer(reply, None, None, transcript if lang == "de" else "", lang)
     assert g.failed(checked) == [], g.failed(checked)
+
+
+# --- C-HALF (CSS-143) ------------------------------------------------------------------------------
+@pytest.mark.parametrize("text", [
+    # the exact sentence of the Mac test (5 Dec, "Wie hoch ist der maximale Selbstbehalt?")
+    "Kinder und junge Erwachsene in Ausbildung zahlen die Hälfte.",
+    "Für junge Erwachsene bis 25 in Ausbildung gilt ein Maximum von CHF 350.",
+    "Studierende zahlen nur den halben Selbstbehalt.",
+    "Jungi Erwachseni i dr Ausbildig zahle d Hälfti.",
+    "Les enfants et les jeunes adultes en formation paient la moitié.",
+    "I bambini e i giovani adulti in formazione pagano la metà.",
+    "Children and young adults in education pay half.",
+])
+def test_c_half_fails_when_young_adults_get_the_half_cap(text):
+    result = g.c_half(turn(answer(answer_text=text)))
+    assert not result["passed"] and result["rule"] == "G3"
+    assert "only children up to 18" in result["detail"]
+
+
+@pytest.mark.parametrize("text", [
+    "Der Selbstbehalt beträgt höchstens CHF 700 pro Jahr, für Kinder bis 18 Jahre CHF 350.",
+    "Kinder zahlen die Hälfte; junge Erwachsene in Ausbildung zahlen keinen Spitalbeitrag.",
+    "Junge Erwachsene in Ausbildung zahlen den vollen Selbstbehalt, aber keinen Spitalbeitrag.",
+    "Junge Erwachsene in Ausbildung zahlen nicht die Hälfte.",
+    "Les jeunes adultes en formation ne paient pas la contribution aux frais hospitaliers.",
+    "Young adults in education pay no hospital contribution, but children pay half the cap.",
+])
+def test_c_half_passes_correct_statements(text):
+    assert g.c_half(turn(answer(answer_text=text)))["passed"]
+
+
+def test_c_half_passes_every_knowledge_sentence():
+    for source in g.load_sources():
+        for line in source.text.splitlines():
+            for s in g.sentences(line):
+                assert g.c_half(turn(answer(answer_text=s)))["passed"], (source.id, s)

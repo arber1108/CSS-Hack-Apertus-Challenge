@@ -210,6 +210,11 @@ _REPLIES = {
 _REPLY_KEY = {"franchise_missing": "franchise_missing", "amounts": "amounts_missing", "bill_missing": "bill_missing"}
 
 
+def bill_missing_reply(lang: str) -> str:
+    """The question for the bill when the Franchise is known (G10-R3 wording), in de/fr/it/en."""
+    return _REPLIES["bill_missing"].get(lang, _REPLIES["bill_missing"]["de"])
+
+
 def swiss_german_reply(check: str | None) -> str | None:
     """The Swiss German question of an input rule (G10-R3..R5) for a Swiss German caller (CSS-61), else None.
 

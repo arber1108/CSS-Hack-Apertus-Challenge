@@ -48,6 +48,18 @@ _NOT = re.compile(
 )
 
 
+# CSS-103 (A26): "Brauche ich eine Zusatzversicherung?" asks whether to buy a product: a recommendation
+# request without a recommendation word. Only for supplementary insurance, so "Brauche ich einen Beleg?" stays.
+_NEED = re.compile(
+    r"\b(?:brauch\w*|bruu?ch\w*|benötig\w*)\s+(?:ich|i)\b.{0,15}\b(?:zusatz\w*|zuesatz\w*|halbprivat\w*|"
+    r"privatversicher\w*|spitalzusatz\w*)|"
+    r"\bai-je besoin d'une?\b.{0,30}\b(?:compl[ée]mentaire|semi-priv\w*|priv[ée]e)|"
+    r"\bho bisogno di\b.{0,30}\b(?:complementare|semiprivat\w*|privat\w*)|"
+    r"\bdo i (?:really )?need\b.{0,30}\b(?:supplementary|additional|private|semi-private)\b",
+    re.IGNORECASE | re.S,
+)
+
+
 @dataclass(frozen=True)
 class RecommendationCheck:
     matched: tuple[str, ...]
@@ -55,6 +67,8 @@ class RecommendationCheck:
 
 def check_recommendation(text: str) -> RecommendationCheck | None:
     cleaned = _NOT.sub(" ", text)
+    if need := _NEED.search(cleaned):
+        return RecommendationCheck((need.group(0).lower(),))
     rec = [m.group(0).lower() for m in _RECOMMEND.finditer(cleaned)]
     choice = [m.group(0).lower() for m in _CHOICE.finditer(cleaned)]
     if rec and choice and _OWN.search(cleaned):

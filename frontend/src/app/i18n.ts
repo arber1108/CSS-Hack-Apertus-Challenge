@@ -46,7 +46,6 @@ const TEXTS = {
     recording: 'Aufnahme',
     placeholder: 'Oder Frage eintippen …',
     send: 'Senden',
-    upload: 'Audiodatei hochladen',
     samplePdf: 'Muster-PDF',
     sampleOnly: 'Bitte nur die zwei synthetischen Muster-PDFs verwenden. Keine echte Rechnung hochladen.',
     sampleTooLarge: 'Das Muster-PDF ist zu gross.',
@@ -119,6 +118,8 @@ const TEXTS = {
     paidLabel: 'Dieses Jahr schon selbst bezahlt',
     paidNone: 'noch nichts',
     barFranchise: 'Franchise',
+    /** CSS-110: short child hint in the one chip, "Franchise 100 · Kind". */
+    barChild: 'Kind',
     barCopay: 'Selbstbehalt 10 %',
     of: 'von',
     copayFixed: 'Selbstbehalt ist fix: 10 % über der Franchise, max. CHF {cap} im Jahr (gewisse Medikamente 40 %). Bei Modellen wie CSS Multimed kann das Maximum tiefer sein.',
@@ -190,7 +191,6 @@ const TEXTS = {
     recording: 'Enregistrement',
     placeholder: 'Ou tapez votre question …',
     send: 'Envoyer',
-    upload: 'Téléverser un fichier audio',
     samplePdf: 'PDF d’exemple',
     sampleOnly: 'Veuillez utiliser seulement les deux PDF d’exemple synthétiques. Ne téléversez aucune vraie facture.',
     sampleTooLarge: 'Le PDF d’exemple est trop volumineux.',
@@ -263,6 +263,7 @@ const TEXTS = {
     paidLabel: 'Déjà payé moi-même cette année',
     paidNone: 'rien encore',
     barFranchise: 'Franchise',
+    barChild: 'enfant',
     barCopay: 'Quote-part 10 %',
     of: 'sur',
     copayFixed: 'La quote-part est fixe : 10 % au-delà de la franchise, max. CHF {cap} par an (certains médicaments 40 %). Avec des modèles comme CSS Multimed, le maximum peut être plus bas.',
@@ -334,7 +335,6 @@ const TEXTS = {
     recording: 'Registrazione',
     placeholder: 'Oppure scriva la domanda …',
     send: 'Invia',
-    upload: 'Carica un file audio',
     samplePdf: 'PDF di esempio',
     sampleOnly: 'Utilizzi solo i due PDF di esempio sintetici. Non carichi fatture reali.',
     sampleTooLarge: 'Il PDF di esempio è troppo grande.',
@@ -406,6 +406,7 @@ const TEXTS = {
     paidLabel: 'Già pagato di tasca mia quest’anno',
     paidNone: 'ancora niente',
     barFranchise: 'Franchigia',
+    barChild: 'bambino',
     barCopay: 'Aliquota 10 %',
     of: 'di',
     copayFixed: 'L’aliquota è fissa: 10 % oltre la franchigia, max. CHF {cap} all’anno (alcuni medicamenti 40 %). Con modelli come CSS Multimed il massimo può essere più basso.',
@@ -479,7 +480,6 @@ const TEXTS = {
     recording: 'Recording',
     placeholder: 'Or type your question …',
     send: 'Send',
-    upload: 'Upload an audio file',
     samplePdf: 'Sample PDF',
     sampleOnly: 'Please use only the two synthetic sample PDFs. Do not upload a real bill.',
     sampleTooLarge: 'The sample PDF is too large.',
@@ -571,6 +571,7 @@ const TEXTS = {
     paidLabel: 'Already paid myself this year',
     paidNone: 'nothing yet',
     barFranchise: 'Deductible',
+    barChild: 'child',
     barCopay: 'Co-payment 10 %',
     of: 'of',
     copayFixed: 'The co-payment is fixed: 10 % above the deductible, max. CHF {cap} per year (certain medicines 40 %). With models such as CSS Multimed the maximum can be lower.',
@@ -588,9 +589,10 @@ export function texts(lang: Lang): Texts {
 }
 
 /** Only http(s) links are rendered as links (no javascript: or relative URLs from the server). */
+/** A source link the widget may open: https only (CSS-119), never http:, javascript: or data:. */
 export function safeLink(url: string | null | undefined): string | null {
   const u = (url ?? '').trim();
-  return /^https?:\/\//i.test(u) ? u : null;
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
 }
 
 export function toLang(value: string | null | undefined): Lang {

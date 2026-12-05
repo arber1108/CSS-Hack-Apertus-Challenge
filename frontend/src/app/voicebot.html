@@ -21,17 +21,17 @@
   </header>
 
   @if (view() === 'chat' && consented()) {
-  <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle">
+  <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle"
+           (keydown.escape)="closeBar(ctxPill)">
     <div class="ctx-chips-row" role="group" [attr.aria-label]="t().barOpen">
-      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'who'" (click)="openBar('who')"
-              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
-        <strong>{{ profile().child ? t().child : t().adult }}</strong>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
-      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'franchise'" (click)="openBar('franchise')"
+      <!-- CSS-110: one chip. Adult or child is chosen inside the panel; a child shows "· Kind" here. -->
+      <button #ctxPill type="button" class="ctx-pill" [class.active]="barOpen()" (click)="toggleBar()"
               [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
         <span>{{ t().barFranchise }}</span>
         <strong>{{ profile().franchise !== null ? amount(profile().franchise!) : '–' }}</strong>
+        @if (profile().child) {
+          <strong class="ctx-kind">· {{ t().barChild }}</strong>
+        }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
     </div>
@@ -178,7 +178,7 @@
 
     @for (m of messages(); track m.id) {
       @if (m.from === 'user') {
-        <div class="row user">
+        <div class="row user" [attr.data-message-id]="m.id">
           <div class="bubble">
             @if (m.attachment; as attachment) {
               <div class="attachment-card sent-attachment">
@@ -207,7 +207,7 @@
           </div>
         </div>
       } @else {
-        <div class="row bot">
+        <div class="row bot" [attr.data-message-id]="m.id">
           <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 13.5s1.5 2.5 4 2.5 4-2.5 4-2.5" /><path d="M9 9v.5M15 9v.5" /></svg></span>
           <div class="bot-col">
             @if (m.simpler && !m.pending && !m.reply?.error) {
@@ -287,7 +287,8 @@
                 }
               </div>
             }
-            @if (m.reply?.calculation?.length) {
+            <!-- CSS-109: one breakdown per answer. The table only when there is no stacked bar. -->
+            @if (m.reply?.calculation?.length && m.reply?.chart?.type !== 'split') {
               <div class="card calc" role="table" [attr.aria-label]="t().calcTitle">
                 <p class="card-label">{{ t().calcTitle }}</p>
                 @for (c of m.reply!.calculation!; track $index) {
@@ -301,6 +302,9 @@
             @if (m.reply?.chart; as ch) {
               @if (ch.type === 'split') {
                 <css-vb-split-bar [chart]="ch" [lang]="activeLang()" />
+                @if (m.reply?.calculation?.length) {
+                  <p class="note">{{ t().calcNote }} {{ m.reply!.uncertainty ?? '' }}</p>
+                }
               }
               @if (ch.type === 'curve') {
                 <css-vb-cost-curve [chart]="ch" [lang]="m.reply!.lang || activeLang()" />
@@ -458,10 +462,6 @@
                   (keydown.enter)="onEnter($event)" [class.multi]="multiline()"
                   [placeholder]="t().placeholder" [attr.aria-label]="t().placeholder" [disabled]="mode() !== 'idle'"
                   autocomplete="off"></textarea>
-        <label class="icon-btn" [attr.aria-label]="t().upload" [title]="t().upload" [class.disabled]="mode() !== 'idle'">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7l-7.5 7.5a2 2 0 0 0 3 3L19 10a4 4 0 0 0-6-6l-7.5 7.5a6 6 0 0 0 8.5 8.5L20 14" /></svg>
-          <input type="file" accept="audio/*" (change)="onFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />
-        </label>
         <label class="icon-btn pdf-btn" [attr.aria-label]="t().samplePdf" [title]="t().samplePdf" [class.disabled]="mode() !== 'idle'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" /><path d="M14 3v5h5M8.5 12.5h7m-7 4h5" /></svg>
           <input type="file" accept="application/pdf,.pdf" (change)="onBillFile($event)" [disabled]="mode() !== 'idle'" class="sr-only" />

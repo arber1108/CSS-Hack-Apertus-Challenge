@@ -92,4 +92,62 @@ def hospital_exempt(turns: Iterable[str]) -> str | None:
     return None
 
 
-__all__ = ["hospital_days", "hospital_exempt"]
+# A24 (CSS-87): "Ich war 3 Tage im Spital, was zahle ich?" names the stay but no bill. The bot cannot
+# compute the whole amount, but it can answer: the rule (Franchise, 10 % Selbstbehalt, cap 700, KVG
+# Art. 64 / priminfo FAQ) and the hospital contribution for the days the caller said (KVV Art. 104),
+# then ask for the bill. Numbers in the text: only the law's and the calculator's (CHF 15 x days).
+_NO_BILL = {
+    "de": "Bei einem Spitalaufenthalt zahlen Sie wie bei jeder Rechnung zuerst Ihre Franchise und danach 10 % "
+          "Selbstbehalt, höchstens CHF 700 im Jahr. Dazu kommt der Spitalbeitrag von CHF 15 pro Tag; der "
+          "Austrittstag zählt nicht. Für Ihren Aufenthalt sind das {days} Tage, also CHF {amount}. Wenn Sie mir "
+          "die Höhe der Spitalrechnung und Ihre Franchise sagen, rechne ich Ihnen den ganzen Betrag aus.",
+    "gsw": "Bimne Spitalufenthalt zahled Si wie bi jeder Rechnung zersch Ihri Franchise und dänn 10 % "
+           "Selbstbehalt, höchstens CHF 700 im Jahr. Dezue chunnt de Spitalbiitrag vo CHF 15 pro Tag; de "
+           "Ustrittstag zellt nöd. Für Ihre Ufenthalt sind das {days} Täg, also CHF {amount}. Wänn Si mir "
+           "säged, wie höch d Spitalrechnung isch und weli Franchise Si händ, rächne ich Ihne de ganz Betrag us.",
+    "fr": "Pour un séjour à l'hôpital, vous payez comme pour toute facture d'abord votre franchise, puis 10 % "
+          "de quote-part, au maximum CHF 700 par année. S'y ajoute la contribution aux frais de séjour "
+          "hospitalier de CHF 15 par jour ; le jour de sortie ne compte pas. Pour votre séjour, cela fait {days} "
+          "jours, donc CHF {amount}. Si vous me donnez le montant de la facture de l'hôpital et votre franchise, "
+          "je calcule le montant total.",
+    "it": "Per una degenza in ospedale paga, come per ogni fattura, prima la sua franchigia e poi il 10 % di "
+          "aliquota percentuale, al massimo CHF 700 all'anno. In più c'è il contributo ai costi di degenza "
+          "ospedaliera di CHF 15 al giorno; il giorno d'uscita non conta. Per la sua degenza sono {days} giorni, "
+          "quindi CHF {amount}. Se mi dice l'importo della fattura dell'ospedale e la sua franchigia, le calcolo "
+          "l'importo totale.",
+    "en": "For a hospital stay you pay, as for any bill, first your deductible (Franchise) and then 10 % "
+          "co-payment (Selbstbehalt), at most CHF 700 a year. On top comes the hospital contribution of CHF 15 "
+          "a day; the day you leave does not count. For your stay that is {days} days, so CHF {amount}. If you "
+          "tell me the amount of the hospital bill and your deductible, I will work out the whole amount.",
+}
+_NO_BILL_SOURCES = {
+    "de": ("law-kvv-art-93-103-104", "priminfo-faq-kostenbeteiligung"),
+    "fr": ("law-kvv-art-93-103-104", "priminfo-fr-faq-participation-couts"),
+    "it": ("law-kvv-art-93-103-104", "priminfo-it-faq-partecipazione-costi"),
+    "en": ("law-kvv-art-93-103-104", "priminfo-faq-kostenbeteiligung"),
+}
+HOSPITAL_DAY_FEE = 15  # CHF per chargeable day, KVV Art. 104 para. 1 (src/calculator.py uses the same)
+
+
+def stay_without_bill(text: str) -> int | None:
+    """Chargeable days when `text` names a hospital stay and no other number (no bill, no Franchise), else None."""
+    days = hospital_days(text)
+    if days is None or days == 0:
+        return None
+    rest = _NIGHTS.sub(" ", text) if _NIGHTS.search(text) else _DAYS.sub(" ", text, count=1)
+    return None if re.search(r"\d", rest) else days
+
+
+def no_bill_reply(days: int, lang: str, dialect: bool = False) -> tuple[str, tuple[str, ...], dict]:
+    """(text, source ids, calculator-like output) for a stay without a bill. The output carries the
+    contribution so the number check (C-NUM, G4) sees where CHF 15 x days comes from."""
+    lang = lang if lang in _NO_BILL else "de"
+    key = "gsw" if dialect and lang == "de" else lang
+    amount = days * HOSPITAL_DAY_FEE
+    text = _NO_BILL[key].format(days=days, amount=amount)
+    output = {"hospital_days": days, "hospital_day_fee": f"{HOSPITAL_DAY_FEE}.00",
+              "hospital_contribution": f"{amount}.00"}
+    return text, _NO_BILL_SOURCES[lang], output
+
+
+__all__ = ["HOSPITAL_DAY_FEE", "hospital_days", "hospital_exempt", "no_bill_reply", "stay_without_bill"]

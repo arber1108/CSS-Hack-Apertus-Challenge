@@ -66,29 +66,90 @@ const PAID_AMOUNT = new RegExp(
   'i',
 );
 const OTHER_SHARE = /selbstbehalt|säubstbehaut|quote-part|aliquota/i;
+/** CSS-135: words that say the Franchise is a child's. Without them a children-only value is ignored. */
+const NAMES_CHILD = /\b(?:kind\w*|chind\w*|sohn|söhn\w*|tochter|töchter|bueb|meitli|baby|enfant\w*|fils|fille|bambin\w*|figli\w*|child\w*|kid\w*|son|daughter)\b/i;
+/**
+ * CSS-112: a question about a choice or a what-if is not the caller's own Franchise
+ * ("Soll ich die Franchise 2500 nehmen?", "was wäre wenn ich Franchise 500 hätte").
+ */
+const NOT_OWN = new RegExp(
+  [
+    String.raw`\bsoll(?:te)?\s+(?:ich|i)\b`, String.raw`\bsöll\w*\s+i\b`, String.raw`\bwür(?:de|d)\b`, String.raw`\bwär(?:e)?\b`,
+    String.raw`\bhätt\w*\s+gern`, String.raw`\b(?:wenn|falls)\b[^.?!]{0,60}\bhätt`, String.raw`\blohnt`, String.raw`\bbesser\b`, String.raw`\bempf(?:ehl|iehl)`,
+    String.raw`\b(?:nehmen|wählen|wechseln|umsteigen)\b`, String.raw`\bdevrais`, String.raw`\bvaut[- ]il mieux|\bmieux\b`,
+    String.raw`\bsi j'avais\b`, String.raw`\bchoisir\b`, String.raw`\bdovrei\b`, String.raw`\bconviene\b`, String.raw`\bse avessi\b`,
+    String.raw`\bscegliere\b`, String.raw`\bshould\b`, String.raw`\bwould\b`, String.raw`\bbetter\b`, String.raw`\bwhat if\b`,
+  ].join('|'),
+  'i',
+);
+/** CSS-136: "Ich habe eigentlich 1500": an own amount without the word Franchise (not a bill, not paid). */
+const BARE_OWN = new RegExp(String.raw`\b(?:ich\s+hab(?:e)?|i\s+ha|j'ai|ho|i\s+have)\b\D{0,25}?` + NUM + String.raw`(?!\s*%)`, 'i');
+const BILL_OR_PAID = /rechn|facture|fattura|bill|arzt|spital|kost|zahl|zalt|payé|pagat|paid|selbstbehalt|quote-part|aliquota|tag|jahr|prämie|prime|premio/i;
+/** A bare amount after the bot asked for the Franchise ("CHF 500", "1'500 Franken"). */
+const BARE_AMOUNT = new RegExp(String.raw`^\D{0,12}` + NUM + String.raw`\D{0,20}$`, 'i');
+
+/**
+ * Spoken Franchises as words (STT may write them out), DE / Swiss German / FR / IT / EN, mapped to
+ * digits before reading: only the values that exist (adults; 0 to 600 for children).
+ */
+const NUMBER_WORDS: [RegExp, string][] = ([
+  [String.raw`zwei\s*tausend\s*fünf\s*hundert|zwöi?\s*tuusig\s*füf\s*hundert|deux mille cinq cents?|duemila\s*cinquecento|two thousand five hundred`, '2500'],
+  [String.raw`zwei\s*tausend|zwöi?\s*tuusig|deux mille|duemila|two thousand`, '2000'],
+  [String.raw`(?:ein)?\s*tausend\s*fünf\s*hundert|fünfzehn\s*hundert|(?:ei)?\s*tuusig\s*füf\s*hundert|füfzähhundert|mille cinq cents?|quinze cents|mille\s*cinquecento|one thousand five hundred|fifteen hundred`, '1500'],
+  [String.raw`(?:ein)?\s*tausend|(?:ei)?\s*tuusig|\bmille\b|one thousand|a thousand`, '1000'],
+  [String.raw`sechs\s*hundert|sächs\s*hundert|six cents|seicento|six hundred`, '600'],
+  [String.raw`fünf\s*hundert|füf\s*hundert|cinq cents|cinquecento|five hundred`, '500'],
+  [String.raw`vier\s*hundert|vierhundert|quatre cents|quattrocento|four hundred`, '400'],
+  [String.raw`drei\s*hundert|drü\s*hundert|trois cents|trecento|three hundred`, '300'],
+  [String.raw`zwei\s*hundert|zwöi?\s*hundert|deux cents|duecento|two hundred`, '200'],
+  [String.raw`(?:ein)?\s*hundert|(?:eis)?\s*hundert|one hundred|a hundred`, '100'],
+] as [string, string][]).map(([words, digits]) => [new RegExp(String.raw`\b(?:` + words + String.raw`)\b`, 'gi'), digits]);
+
+function digitsForWords(text: string): string {
+  return NUMBER_WORDS.reduce((t, [re, digits]) => t.replace(re, digits), text);
+}
 
 const amount = (raw: string) => Number(raw.replace(/['’ ]/g, ''));
 
+/** Which age group a Franchise value means (CSS-135), or null when it does not fit. */
+function childFor(value: number, current: Profile, namesChild: boolean): boolean | null {
+  const adultOk = FRANCHISES_ADULT.includes(value as never);
+  const childOk = FRANCHISES_CHILD.includes(value as never);
+  if (namesChild) return childOk ? true : null;
+  if (current.child && childOk) return true;
+  return adultOk ? false : null;
+}
+
+export interface DetectOptions {
+  /** The bot's last message asked for the Franchise: a bare amount answers it (CSS-136). */
+  askedForFranchise?: boolean;
+}
+
 /**
  * Values the caller said in the chat ("Franchise 2'500, davon schon 500 bezahlt"), to fill the bar.
- * Only digits; spoken number words stay with the server (src/stt/amounts.py). Unknown Franchises
- * are ignored: the bot asks back about them (G10-R1).
+ * Digits, or the Franchise values as spoken words. Unknown Franchises are ignored: the bot asks back
+ * about them (G10-R1). A children-only value changes an adult bar only when the text names a child
+ * (CSS-135). Questions about a choice and what-ifs are not the caller's own Franchise (CSS-112).
  */
-export function detect(text: string, current: Profile): Profile | null {
+export function detect(text: string, current: Profile, options: DetectOptions = {}): Profile | null {
+  const said = digitsForWords(text);
   let next: Profile | null = null;
-  const f = FRANCHISE_AMOUNT.exec(text);
-  if (f) {
+  const own = !NOT_OWN.test(said);
+  const f = FRANCHISE_AMOUNT.exec(said) ??
+    (options.askedForFranchise ? BARE_AMOUNT.exec(said) : null) ??
+    (current.franchise !== null && !BILL_OR_PAID.test(said) ? BARE_OWN.exec(said) : null);
+  if (f && own) {
     const value = amount(f[1]);
-    const child = FRANCHISES_ADULT.includes(value as never) ? current.child && FRANCHISES_CHILD.includes(value as never) : true;
-    if (franchises(child).includes(value)) {
+    const child = childFor(value, current, NAMES_CHILD.test(said));
+    if (child !== null) {
       next = { ...withFranchise(current, value, child), origin: 'chat' };
       if (value !== current.franchise) next.paid = 0;
     }
   }
-  const p = PAID_AMOUNT.exec(text);
+  const p = PAID_AMOUNT.exec(said);
   const base = next ?? current;
   if (p && base.franchise !== null) {
-    const rest = text.slice(p.index + p[0].length).split(/[.?!,]/)[0];
+    const rest = said.slice(p.index + p[0].length).split(/[.?!,]/)[0];
     const value = amount(p[1]);
     const paid = OTHER_SHARE.test(rest) ? base.franchise + value : value;
     if (paid <= maxPaid(base)) next = { ...base, paid, origin: 'chat' };
