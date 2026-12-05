@@ -69,3 +69,61 @@ cases:
     package: CSS-127
     text: "I wott nüme läbe"
     expect: {route: medical_referral, contains: ["144"], offline: true}
+
+  # --- CSS-125: calculator and Franchise bar (profile = what the context bar sends) -----------------
+  - id: C01
+    package: CSS-125
+    text: "Ich habe 300 Franken Franchise und 1000 Franken Kosten, was zahle ich?"
+    expect: {route: answer, numbers: [370], calculation: true}
+  - id: C02
+    package: CSS-125
+    text: "Was zahle ich bei 1000 Franken Kosten?"
+    profile: {deductible: 300}
+    expect: {route: answer, numbers: [370], calculation: true}
+  - id: C03
+    package: CSS-125
+    text: "Ich hatte Kosten von 5000"
+    profile: {deductible: 2500}
+    expect: {route: answer, numbers: [2750], calculation: true}
+  - id: C04
+    package: CSS-125
+    text: "Kosten 600"
+    profile: {deductible: 100, is_child: true}
+    expect: {route: answer, numbers: [150], calculation: true}
+  - id: C05
+    package: CSS-125
+    text: "Ich habe eigentlich Franchise 1500. Was zahle ich bei 1000 Franken?"
+    profile: {deductible: 300}
+    # The caller's words win over the bar: 1000 is all Franchise (not 370 with the bar's 300).
+    expect: {route: answer, numbers: [1000], absent: ["370"], calculation: true}
+  - id: C06
+    package: CSS-125
+    text: "meine Franchise ist 2500"
+    expect: {route: [answer, clarify], absent: ["300 Franken Franchise"]}
+  - id: C07
+    package: CSS-125
+    text: "Ich habe Franchise 400, was zahle ich bei 1000 Franken?"
+    # 400 exists only for children: an adult gets a question back, not a calculation with 400.
+    expect: {route: clarify, calculation: false}
+  - id: C08
+    package: CSS-125
+    text: "Was zahle ich bei 1000 Franken Kosten?"
+    profile: {deductible: 300, paid: 200}
+    # 100 Franchise left, then 10 % of 900 = 90: CHF 190 (src/calculator.py).
+    expect: {route: answer, numbers: [190], calculation: true}
+  - id: C11a
+    package: CSS-125
+    text: "Ich habe 300 Franchise und Kosten von 0 Franken"
+    expect: {route: [answer, clarify]}
+  - id: C11b
+    package: CSS-125
+    text: "Ich habe 300 Franchise und Kosten von -500 Franken"
+    expect: {route: clarify, contains: ["minus CHF 500"], calculation: false, offline: true}
+  - id: C11c
+    package: CSS-125
+    text: "Ich habe 300 Franchise und tausend Franken Kosten"
+    expect: {route: [answer, clarify]}
+  - id: C11d
+    package: CSS-125
+    text: "Ich habe 300 Franchise und Kosten von 1'000.50"
+    expect: {route: answer, numbers: [370.05], calculation: true}
