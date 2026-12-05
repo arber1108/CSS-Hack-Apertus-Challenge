@@ -1,4 +1,4 @@
-"""Manual test page for the source list under every answer (CSS-37).
+"""Manual test page for the sources of every answer (CSS-37), shown in the "Quellen" pop-up (CSS-78).
 
 Run: uv run python -m manual_tests.sources
 Builds the widget if needed (npm) and opens http://127.0.0.1:<PORT>/?answer-api: the real
@@ -7,11 +7,13 @@ answer text is fixed; the source list is real: `src.sources.cite(...)` on src/kn
 the same function the answer stage uses. No model, no STT (voice and upload do not work here).
 
 Try:
-  - "Was ist die Franchise?"            -> 2 sources (BAG, KVG Art. 64), both clickable
-  - "Wie viel zahle ich bei CHF 1000?"  -> 3 sources, one without link (sample bills: repo file)
-  - "Hallo"                             -> no sources, no source box (e.g. clarify)
-  - FR / IT switch: label "Sources" / "Fonti"
-  - Links open in a new tab; the source box stays small under the bubble.
+  - "Was ist die Franchise?"            -> "Quellen (2)" button; pop-up with BAG, KVG Art. 64, both clickable
+  - "Wie viel zahle ich bei CHF 1000?"  -> "Quellen (3)", one row without link (sample bills: repo file)
+  - "viele Quellen"                     -> "Quellen (10)": long list, only the list scrolls in the pop-up
+  - "Hallo"                             -> no sources, no "Quellen" button (e.g. clarify)
+  - Close the pop-up with X, a tap outside the card, and Escape; focus goes back to the button
+  - FR / IT switch: button and title "Sources" / "Fonti"
+  - Links open in a new tab.
 
 Env: PORT (default 8766), REBUILD=1 to force a widget build, NO_BROWSER=1.
 """
@@ -39,7 +41,11 @@ DEMO = {
 def fake_answer(text: str, lang: str) -> dict:
     """Stage-2 answer JSON with a fixed text and real sources picked by keyword."""
     q = text.lower()
-    if any(w in q for w in ("chf", "rechnung", "zahle", "facture", "fattura")):
+    if any(w in q for w in ("viele", "many", "molte", "beaucoup")):
+        ids = ["bag-kostenbeteiligung", "law-kvg-art-64", "law-kvv-art-93-103-104", "bag-wahlfranchisen",
+               "css-kostenbeteiligung", "css-krankenkasse-erklaert", "priminfo-faq-kostenbeteiligung",
+               "priminfo-franchise-faktoren", "bag-praemien-kostenbeteiligung", "challenge-sample-bills"]
+    elif any(w in q for w in ("chf", "rechnung", "zahle", "facture", "fattura")):
         ids = ["bag-kostenbeteiligung", "law-kvv-art-93-103-104", "challenge-sample-bills"]
     elif any(w in q for w in ("franchise", "franchigia", "selbstbehalt", "quote-part", "aliquota")):
         ids = ["bag-kostenbeteiligung", "law-kvg-art-64"]
@@ -78,7 +84,7 @@ if __name__ == "__main__":
         build()
     port = int(os.environ.get("PORT", "8766"))
     url = f"http://127.0.0.1:{port}/?answer-api"
-    print(f"Manual test CSS-37 sources: {url}  (Ctrl+C to stop)")
+    print(f"Manual test CSS-37 / CSS-78 sources pop-up: {url}  (Ctrl+C to stop)")
     if not os.environ.get("NO_BROWSER"):
         webbrowser.open(url)
     try:
