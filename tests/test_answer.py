@@ -1115,6 +1115,26 @@ def test_an_earlier_bill_stays_when_the_franchise_is_corrected(bar, extracted):
     assert run_tool(args)["insured_pays"] == "1000.00"
 
 
+def test_copay_already_paid_is_not_taken_as_franchise_counted():
+    """CSS-148 (t027): the 8B put "schon 680 Franken Selbstbehalt bezahlt" into deductible_used."""
+    from src.calculator import run_tool
+    text = ("Franchise 300 ist bezahlt, und ich habe dieses Jahr schon 680 Franken Selbstbehalt bezahlt. "
+            "Jetzt kommt noch eine Rechnung von 400 Franken. Was muss ich noch zahlen?")
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 400, "deductible": 300,
+                                           "deductible_used": 680}
+    args = calculator_inputs(text, fake)
+    assert args == {"bill": 400, "deductible": 300, "deductible_used": 300, "copay_used": 680}
+    out = run_tool(args)
+    assert out["insured_pays"] == "20.00" and out["insurer_pays"] == "380.00"
+
+
+def test_franchise_counted_stays_when_no_copay_is_said():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 800, "deductible": 1000,
+                                           "deductible_used": 600}
+    args = calculator_inputs("Franchise 1000, davon schon 600 angerechnet. Rechnung 800, was zahle ich?", fake)
+    assert args["deductible_used"] == 600 and "copay_used" not in args
+
+
 def test_a_new_bill_in_this_turn_wins_over_an_earlier_one():
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 300, "deductible": 300}
     args = calculator_inputs("Franchise 300, und jetzt eine Rechnung von 2000", fake, _BILL_EARLIER)
