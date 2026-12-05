@@ -261,7 +261,7 @@ def test_the_brief_keeps_to_the_wording_the_checks_accept():
     from src.answer import _AGE_BRIEF, _topic_briefs
     assert "Geburtstag" in _AGE_BRIEF and "no 'Geburtstag'" in _AGE_BRIEF
     assert "usually the parents" not in _AGE_BRIEF
-    assert "already insured" in _AGE_BRIEF and "Never write that the insurance is transferred" in _AGE_BRIEF
+    assert "already insured" in _AGE_BRIEF and "Never write that the insurance or the policy" in _AGE_BRIEF
     assert "never point to another insurer" in _AGE_BRIEF
     for text in ("Est-ce que je peux mettre le contrat de mes parents à mon nom ?", "Can I move my parents' policy to my own name?"):
         assert is_age_question(text), text
@@ -269,3 +269,33 @@ def test_the_brief_keeps_to_the_wording_the_checks_accept():
     # Premium reductions have their own brief and pages.
     ipv = "Bis zu welchem Alter bekomme ich in Ausbildung Prämienverbilligung bei der Krankenkasse meiner Eltern?"
     assert not any("from what age they can take over" in b for b in _topic_briefs(ipv, "de"))
+
+
+# --- Mac re-test of PR 364: source IDs in the text, ordinals split as sentence ends ---------------------------------
+
+def test_an_ordinal_does_not_end_a_sentence():
+    from src.guardrails import sentences
+    text = "Ab dem 18. Lebensjahr zahlen Sie selbst. Am 1. Januar gilt das. Die Franchise beträgt CHF 300. Danach 10 %."
+    assert sentences(text) == ["Ab dem 18. Lebensjahr zahlen Sie selbst.", "Am 1. Januar gilt das.",
+                               "Die Franchise beträgt CHF 300.", "Danach 10 %."]
+
+
+def test_source_ids_in_brackets_are_dropped_from_any_answer(monkeypatch):
+    monkeypatch.setenv("RETRIEVAL", "off")
+    text = ("Mit 18 Jahren sind Sie volljährig (law-zgb-art-12-14). Kinder bis 18 Jahre zahlen keine ordentliche "
+            "Franchise und höchstens CHF 350 Selbstbehalt pro Jahr (bag-kostenbeteiligung, law-kvg-art-64). Den "
+            "Rest klärt der CSS-Kundenservice [css-kontakt-medizinischer-rat].")
+
+    def llm(messages, schema, fast):
+        if fast:
+            return {"question": messages[-1]["content"]} if "question" in schema.get("properties", {}) else \
+                {"needs_calculation": False, "bill": None, "deductible": None}
+        return {"answer_text": text, "sources": ["law-zgb-art-12-14", "bag-kostenbeteiligung"], "assumptions": [],
+                "not_covered": False}
+
+    router = lambda t, h=None: SimpleNamespace(label="answer", abstain=False, confidence=0.9, rule=None)  # noqa: E731
+    answer = respond(WIDGET_TURNS[2], "de", [], llm=llm, router=router)["answer"]
+    assert answer["route"] == "explain", answer
+    for sid in ("law-zgb-art-12-14", "bag-kostenbeteiligung", "law-kvg-art-64", "css-kontakt-medizinischer-rat"):
+        assert sid not in answer["answer_text"]
+    assert "volljährig." in answer["answer_text"] and "Kundenservice." in answer["answer_text"]
