@@ -1,4 +1,4 @@
-import { BotReply, CalcStep, ChatBackend, ChatContext, ChatInput, Factor, SourceRef } from './chat-backend';
+import { BotReply, CalcStep, ChartData, ChatBackend, ChatContext, ChatInput, Factor, SourceRef } from './chat-backend';
 import { SttChatBackend } from './stt-backend';
 import { texts } from './i18n';
 
@@ -13,6 +13,7 @@ export interface AnswerResult {
   handover?: { summary_for_caller?: string; contact?: string; reason?: string } | null;
   not_sure_reasons?: string[];
   clarify_kind?: string | null;
+  chart?: ChartData | null;
 }
 
 /**
@@ -78,6 +79,7 @@ export function toAnswerReply(r: AnswerResult): BotReply {
       : null,
     notSure: r.not_sure_reasons ?? [],
     clarifyKind: r.clarify_kind ?? null,
+    chart: r.chart ?? null,
     speech: r.answer_text?.trim() || undefined,
     lang: r.language,
   };
