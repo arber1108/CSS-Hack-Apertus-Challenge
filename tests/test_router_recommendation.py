@@ -97,3 +97,24 @@ def test_savings_question_is_a_recommendation_request(text):
                                   "Was ist der Selbstbehalt?", "Ich habe 300 Franchise, was zahle ich?"])
 def test_savings_calculation_and_plain_questions_pass(text):
     assert check_recommendation(text) is None
+
+
+# CSS-103 (A26): "do I need supplementary insurance?" is a recommendation request without a recommendation word.
+@pytest.mark.parametrize("text", [
+    "Brauche ich eine Zusatzversicherung?",
+    "Bruuch i e Zuesatzversicherig?",
+    "Ai-je besoin d'une assurance complémentaire ?",
+    "Ho bisogno di un'assicurazione complementare?",
+    "Do I need supplementary insurance?",
+])
+def test_need_for_supplementary_insurance_is_a_recommendation_request(text):
+    assert check_recommendation(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Brauche ich für die Franchise einen Beleg?",
+    "Muss die Krankenkasse mich in die Zusatzversicherung aufnehmen?",
+    "Was ist der Unterschied zwischen der Grundversicherung und einer Zusatzversicherung?",
+])
+def test_supplementary_facts_are_not_recommendation_requests(text):
+    assert check_recommendation(text) is None

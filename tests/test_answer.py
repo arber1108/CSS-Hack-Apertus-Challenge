@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from src import answer as answer_module
 from src.answer import calculation_table, calculator_inputs, parse_json, respond
 from src.guardrails import failed
 from src.safe_templates import TEMPLATES
@@ -208,6 +209,29 @@ def test_request_for_a_human_is_a_referral_without_model():
     answer = respond("Ich will mit einem Menschen reden.", "de", llm=llm(), router=fake_router)["answer"]
     assert answer["route"] == "handover" and answer["handover"]["reason"] == "caller_request"
     assert fake_router.calls == [] and failed(answer) == [], failed(answer)
+
+
+@pytest.mark.parametrize(("text", "lang"), [
+    ("Warum wurde meine Rechnung bei der Zusatzversicherung abgelehnt?", "de"),
+    ("Warum hat die CSS meine Rechnung nicht bezahlt?", "de"),
+    ("Pourquoi ma facture a-t-elle été refusée ?", "fr"),
+    ("Perché la mia fattura è stata rifiutata?", "it"),
+    ("Why was my claim rejected?", "en"),
+])
+def test_refused_own_bill_is_a_handover_without_model(text, lang):
+    """CSS-103 (A33): only the insurer can explain a decision on the caller's own bill (G9)."""
+    fake_router = router("answer")
+    answer = respond(text, lang, llm=llm(), router=fake_router)["answer"]
+    assert answer["route"] == "handover" and answer["handover"]["reason"] == "own_bill"
+    assert fake_router.calls == [] and failed(answer) == [], failed(answer)
+
+
+@pytest.mark.parametrize("text", [
+    "Was passiert, wenn eine Rechnung abgelehnt wird?",
+    "Meine Rechnung ist 800 Franken, wie viel wird nicht übernommen?",
+])
+def test_general_refusal_questions_still_reach_the_router(text):
+    assert not answer_module._OWN_DECISION.search(text)
 
 
 # --- conversation history (CSS-27) -------------------------------------------------------------
