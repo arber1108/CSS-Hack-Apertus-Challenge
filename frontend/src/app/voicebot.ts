@@ -32,6 +32,7 @@ export interface ChatMessage {
   from: 'user' | 'bot';
   text: string;
   /** How the user sent it; shown as a small label on the bubble. */
+  /** 'file' only in chats saved before the audio upload was removed (CSS-113); shown like voice. */
   via?: 'voice' | 'file' | 'bill' | 'text';
   attachment?: { name: string; kind: 'audio' | 'pdf'; size: number };
   pending?: boolean;
@@ -135,8 +136,6 @@ export class Voicebot implements OnDestroy {
    */
   protected readonly profile = signal<Profile>(EMPTY_PROFILE);
   protected readonly barOpen = signal(false);
-  /** Which chip opened the card (highlighted). */
-  protected readonly barFocus = signal<'who' | 'franchise'>('franchise');
   /** Short highlight when the chat filled the bar. */
   protected readonly barFlash = signal(false);
   protected readonly franchiseOptions = computed(() => franchises(this.profile().child));
@@ -397,14 +396,6 @@ export class Voicebot implements OnDestroy {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
-  protected async onFile(event: Event): Promise<void> {
-    const el = event.target as HTMLInputElement;
-    const file = el.files?.[0];
-    el.value = '';
-    if (!file || this.mode() !== 'idle' || !this.consented()) return;
-    await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file', { name: file.name, kind: 'audio', size: file.size });
-  }
-
   protected onBillFile(event: Event): void {
     const el = event.target as HTMLInputElement;
     const file = el.files?.[0];
@@ -424,6 +415,10 @@ export class Voicebot implements OnDestroy {
     const q = text.trim() || (bill ? this.t().sampleDefaultQuestion : '');
     if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
+    // Typed and sent within one frame, the binding never saw the typed text: '' to '' is no change, so
+    // [value] would leave the sent text in the field. Empty it here.
+    const field = this.textInput()?.nativeElement;
+    if (field) field.value = '';
     this.selectedBill.set(null);
     if (bill) await this.send({ kind: 'bill', pdf: bill, text: q }, q, 'bill', { name: bill.name, kind: 'pdf', size: bill.size });
     else await this.send({ kind: 'text', text: q }, q, 'text');
@@ -481,18 +476,16 @@ export class Voicebot implements OnDestroy {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
+  /** The one chip (CSS-110) and "Fertig" open and close the card. */
   protected toggleBar(): void {
     this.barOpen.update((open) => !open);
   }
 
-  /** A chip opens the card; the same chip again closes it (Figma CSS-71, variant B). */
-  protected openBar(focus: 'who' | 'franchise'): void {
-    if (this.barOpen() && this.barFocus() === focus) {
-      this.barOpen.set(false);
-      return;
-    }
-    this.barFocus.set(focus);
-    this.barOpen.set(true);
+  /** Escape in the bar closes the card; the focus goes back to the chip (CSS-110). */
+  protected closeBar(chip: HTMLElement): void {
+    if (!this.barOpen()) return;
+    this.barOpen.set(false);
+    chip.focus();
   }
 
   /** Swiss number without "CHF", e.g. 2'500. */
@@ -550,8 +543,8 @@ export class Voicebot implements OnDestroy {
   }
 
   /** What the caller said can fill the bar ("Franchise 2'500, schon 500 bezahlt"). */
-  private learnFrom(text: string): void {
-    const next = detect(text, this.profile());
+  private learnFrom(text: string, askedForFranchise = false): void {
+    const next = detect(text, this.profile(), { askedForFranchise });
     if (!next) return;
     this.profile.set(next);
     this.barFlash.set(true);
@@ -661,6 +654,9 @@ export class Voicebot implements OnDestroy {
     this.player.unlock(); // still inside the user's click or key press
     this.mode.set('busy');
     const history = recentHistory(this.messages());
+    // CSS-112: a Franchise typed in the question fills the bar before sending, so this answer uses it too.
+    const asked = askedForFranchise(this.messages());
+    if (input.kind === 'text') this.learnFrom(input.text, asked);
     const user = this.push({ from: 'user', text: userText, via, attachment });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, via, pending: true });
     this.waited.set(0);
@@ -685,13 +681,14 @@ export class Voicebot implements OnDestroy {
       list.map((m) => {
         if (m.id === bot.id) return { ...m, text: reply.text, pending: false, partial: undefined, checking: undefined, reply };
         // Voice turns show what we understood in the user's own bubble, as in the mockup.
-        if (m.id === user.id && (via === 'voice' || via === 'file') && reply.transcript) {
+        if (m.id === user.id && via === 'voice' && reply.transcript) {
           return { ...m, text: reply.transcript };
         }
         return m;
       }),
     );
-    if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
+    // Voice: the bar learns from the transcript once it is back (typed text was read before sending).
+    if (!reply.error && input.kind !== 'text' && reply.transcript) this.learnFrom(reply.transcript, asked);
     // CSS-77: an English caller gets an English answer; the labels around it follow.
     if (!reply.error && toLang(reply.lang) === 'en') this.activeLang.set('en');
     this.mode.set('idle');
@@ -728,6 +725,12 @@ export class Voicebot implements OnDestroy {
  * The last finished exchanges of the chat as `{role, content}`, oldest first (CSS-27).
  * Pending and failed bot bubbles are left out, and so is the user turn they belong to.
  */
+/** CSS-136: the bot's last answer asked for the Franchise, so a bare amount ("CHF 500") answers it. */
+export function askedForFranchise(messages: ChatMessage[]): boolean {
+  const last = [...messages].reverse().find((m) => m.from === 'bot' && !m.pending);
+  return !!last && last.reply?.route === 'clarify' && /franchi|franschi/i.test(last.text);
+}
+
 export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHANGES): HistoryTurn[] {
   const turns: HistoryTurn[] = [];
   for (let i = 0; i + 1 < messages.length; i++) {

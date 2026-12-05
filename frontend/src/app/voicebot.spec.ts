@@ -84,22 +84,11 @@ describe('Voicebot', () => {
     expect(root().querySelector('h1')?.textContent).toContain('Assistente');
   });
 
-  it('sends an uploaded audio file, shows the transcription as the user message, then the answer', async () => {
-    const { fixture, backend, root } = await setup();
-    const input = root().querySelector<HTMLInputElement>('input[type=file]')!;
-    const file = new File(['abc'], 'frage.wav', { type: 'audio/wav' });
-    Object.defineProperty(input, 'files', { value: [file] });
-    input.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-
-    expect(backend.calls).toEqual([{ kind: 'audio', audio: file, filename: 'frage.wav' }]);
-    expect(root().querySelector('.user .bubble')?.textContent).toContain('Hallo');
-    expect(root().querySelector('.user .via')?.textContent).toContain('Audiodatei');
-    expect(root().querySelector('.user .sent-attachment .attachment-icon svg')).not.toBeNull();
-    expect(root().querySelector('.user .sent-attachment .attachment-details strong')?.textContent).toBe(file.name);
-    expect(root().querySelector('.bot-col .bubble')?.textContent).toContain('Ich habe verstanden');
-    expect(root().querySelector('.chip')?.textContent).toBe('CHF 1’200');
-    expect(root().querySelectorAll('.suggestion').length).toBe(0);
+  it('has no audio file upload, only the PDF input (CSS-113)', async () => {
+    const { root } = await setup();
+    expect(root().querySelector('input[type=file][accept="audio/*"]')).toBeNull();
+    const files = [...root().querySelectorAll<HTMLInputElement>('.input-row input[type=file]')];
+    expect(files.map((f) => f.accept)).toEqual(['application/pdf,.pdf']);
   });
 
   it('attaches a sample PDF and sends the default explanation question', async () => {
@@ -155,6 +144,20 @@ describe('Voicebot', () => {
     expect(enter.defaultPrevented).toBe(true);
     expect(backend.calls).toEqual([{ kind: 'text', text: 'Erste Zeile' }]);
     expect(field.value).toBe('');
+  });
+
+  it('empties the field when Enter follows the typing before the view updated', async () => {
+    const { fixture, backend, root } = await setup();
+    const field = root().querySelector<HTMLTextAreaElement>('.input-row textarea')!;
+    for (const text of ['Erste Frage', 'Zweite Frage']) {
+      // Typed and sent within one frame: no change detection runs between the input and the Enter.
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      await fixture.whenStable();
+      expect(field.value).toBe('');
+    }
+    expect(backend.calls).toEqual([{ kind: 'text', text: 'Erste Frage' }, { kind: 'text', text: 'Zweite Frage' }]);
   });
 
   it('sends a suggestion as text', async () => {
@@ -383,6 +386,30 @@ describe('Voicebot', () => {
     expect(rows[2].classList).toContain('total');
     expect(rows[2].textContent).toContain('370');
     expect(root().textContent).toContain('Gerechnet vom Rechner');
+    expect(root().querySelector('css-vb-split-bar')).toBeNull(); // no chart: the table stays (CSS-109)
+  });
+
+  it('shows a calculation only once: the stacked bar, no table, the note stays (CSS-109)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'Sie zahlen CHF 350.',
+      route: 'calculate',
+      calculation: [
+        { step: 'Franchise', chf: 300 }, { step: '10 % Selbstbehalt', chf: 50 },
+        { step: 'Ihr Anteil', chf: 350 }, { step: 'Versicherung', chf: 450 },
+      ],
+      uncertainty: 'Vereinfachtes Beispiel.',
+      chart: {
+        type: 'split', rechnung: 800, franchise: 300, selbstbehalt: 50, versicherung: 450, selbst_bezahlt: 350,
+        franchise_gewaehlt: 300, franchise_offen: 0, selbstbehalt_offen: 650, max_selbstbehalt: 700, kind: false,
+      },
+    };
+    await ask(fixture, root);
+    expect(root().querySelector('.card.calc')).toBeNull();
+    expect(root().querySelectorAll('css-vb-split-bar').length).toBe(1);
+    const note = root().querySelector('css-vb-split-bar + .note');
+    expect(note?.textContent).toContain('Gerechnet vom Rechner');
+    expect(note?.textContent).toContain('Vereinfachtes Beispiel.');
   });
 
   it('shows summary and contact rows on a handover, no live transfer (Figma screen 7)', async () => {
@@ -667,7 +694,7 @@ describe('Voicebot interaction polish (CSS-69)', () => {
   });
 
   describe('context bar (CSS-71)', () => {
-    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const pill = (root: () => ShadowRoot) => root().querySelector<HTMLButtonElement>('.ctx-pill')!;
     const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
 
     it('is hidden until consent', async () => {
@@ -678,7 +705,32 @@ describe('Voicebot interaction polish (CSS-69)', () => {
     it('starts empty', async () => {
       const { root } = await setup();
       expect(pill(root).textContent).toContain('–');
-      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(1); // CSS-110: one chip
+      expect(pill(root).textContent).not.toContain('Kind');
+    });
+
+    it('has one Franchise chip; adult or child is picked inside the panel (CSS-110)', async () => {
+      const { fixture, backend, root } = await setup();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('false');
+      expect(pill(root).getAttribute('aria-controls')).toBe('ctx-panel');
+      expect(root().querySelector('.ctx')!.getAttribute('aria-label')).toBeTruthy();
+      pill(root).click();
+      await fixture.whenStable();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('true');
+      expect(root().querySelector('#ctx-panel .segmented')).not.toBeNull();
+      expect(root().querySelectorAll('#ctx-panel .ctx-tile').length).toBe(6);
+      root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
+      await fixture.whenStable();
+      [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.trim() === '100')!.click();
+      await fixture.whenStable();
+      // Escape closes the card and gives the focus back to the chip.
+      root().querySelector('#ctx-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(root().querySelector('#ctx-panel')).toBeNull();
+      expect(root().activeElement).toBe(pill(root));
+      expect([...pill(root).querySelectorAll('span, strong')].map((e) => e.textContent?.trim())).toEqual(['Franchise', '100', '· Kind']);
+      await askSuggestion(fixture, root);
+      expect(backend.contexts[0].profile).toEqual({ deductible: 100, paid: 0, is_child: true });
     });
 
     it('sends the picked Franchise and paid amount with the question', async () => {
@@ -717,9 +769,68 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> })
         .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
       await fixture.whenStable();
-      expect(backend.contexts[0].profile).toBeUndefined();
+      // CSS-112: read before sending, so this answer already uses the stated values.
+      expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
       expect(bar(root).textContent).toContain('2’500');
       expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
+    });
+
+    type Bot = { submitText(t: string): Promise<void>; send(i: unknown, u: string, v: string): Promise<void>; profile(): { origin: string; paid: number; franchise: number | null } };
+
+    it('changes again on a second Franchise, resets paid, and the flash ends (CSS-112)', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { fixture, backend, root } = await setup();
+        backend.reply = { text: 'ok' };
+        const bot = fixture.componentInstance as unknown as Bot;
+        await bot.submitText('Franchise 2500, davon schon 500 bezahlt');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 2500, paid: 500, origin: 'chat' });
+        expect(root().querySelector('.ctx.flash')).not.toBeNull();
+        vi.advanceTimersByTime(1700);
+        await fixture.whenStable();
+        expect(root().querySelector('.ctx.flash')).toBeNull();
+        await bot.submitText('Nein, meine Franchise ist 1000');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 1000, paid: 0, origin: 'chat' });
+        expect(bar(root).textContent).toContain('1’000');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('fills the bar from a voice transcript, number words included (CSS-112)', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = { text: 'ok', transcript: 'Mini Franchise isch füfhundert' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, 'Sprachnachricht', 'voice');
+      await fixture.whenStable();
+      expect(bot.profile()).toMatchObject({ franchise: 500, origin: 'chat' });
+      expect(bar(root).textContent).toContain('500');
+    });
+
+    it('takes a bare "CHF 500" after the bot asked for the Franchise (CSS-136)', async () => {
+      const { fixture, backend } = await setup();
+      const bot = fixture.componentInstance as unknown as Bot;
+      backend.reply = { text: 'Welche Franchise haben Sie?', route: 'clarify' };
+      await bot.submitText('Rechnung 800, was zahle ich?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      backend.reply = { text: 'Sie zahlen CHF 350.' };
+      await bot.submitText('CHF 500');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBe(500);
+      expect(backend.contexts[1].profile).toEqual({ deductible: 500, paid: 0, is_child: false });
+    });
+
+    it('does not set the bar from a question about choosing a Franchise (CSS-112)', async () => {
+      const { fixture, backend } = await setup();
+      backend.reply = { text: 'ok' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.submitText('Soll ich die Franchise 2500 nehmen?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      expect(backend.contexts[0].profile).toBeUndefined();
     });
   });
 });
@@ -799,6 +910,21 @@ describe('Voicebot saved chats (CSS-66)', () => {
     expect(chats.map((c) => c.id)).toEqual(['old']);
     expect(chats[0].createdAt).toBe(5);
     expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('opens an old saved chat with an audio file message without errors (CSS-113)', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save({
+      ...saved,
+      messages: [
+        { id: 1, from: 'user', text: 'Was ist die Franchise?', via: 'file' },
+        { id: 2, from: 'bot', text: 'Der Betrag, den Sie zuerst selber zahlen.', reply: { text: 'Der Betrag, den Sie zuerst selber zahlen.' } },
+      ],
+    });
+    const { root } = await setup('de', true, { chatId: 'old' }, store);
+    expect(root().querySelector('.user .bubble')?.textContent).toContain('Was ist die Franchise?');
+    expect(root().querySelector('.user .via')?.textContent).toContain('Audiodatei');
+    expect(root().querySelector('.bot-col .bubble')?.textContent).toContain('Der Betrag');
   });
 
   it('starts a new chat for an unknown chat-id, and "Neues Gespräch" saves under a new id', async () => {

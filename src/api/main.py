@@ -230,7 +230,7 @@ class ProfileIn(BaseModel):
 
 class AnswerRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
-    lang: str | None = None  # UI language or detected dialect; the text's own language wins
+    lang: str | None = Field(default=None, max_length=16)  # UI language or detected dialect; the text's own language wins
     # Earlier turns, [{"role": "user"|"assistant", "content": ...}], kept in the browser (CSS-27, CSS-30).
     # The pipeline uses the last 5 exchanges; the cap only bounds the request.
     history: list[dict[str, str]] | None = Field(default=None, max_length=40)
