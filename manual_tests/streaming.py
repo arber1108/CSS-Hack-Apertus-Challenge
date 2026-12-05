@@ -17,6 +17,9 @@ Check by hand:
      nochmals …" for ~2 s (the `reset` event of CSS-98), then the final answer.
   5. Type "fieber": no streaming (fixed reply), the answer comes at once as before.
   6. Type "fehler": a sentence streams, then an `error` event: the offline text replaces it.
+  CSS-114 (scroll): with a small window, "rechnung" and "empfehlen" follow the bottom while short; once
+     the answer is taller than the chat, its first line stays at the top and the view stops following.
+     After the answer, its first line is visible, not its end. A new question scrolls to the bottom.
   7. Add `?no-stream` to the URL: no streaming, the whole answer comes at the end (plain /api/answer).
 
 Env: PORT (default 8771), STEP seconds between sentences (default 0.8), REBUILD=1, NO_BROWSER=1.

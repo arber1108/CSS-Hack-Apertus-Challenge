@@ -96,6 +96,8 @@ def read_sample_bill(data: bytes) -> SampleBill:
             insured_pays=insured_pays, insurer_pays=insurer_pays,
             annual_deductible_after=annual_deductible_after, annual_copay_after=annual_copay_after,
         )
-    except ValueError as error:
+    # ArithmeticError: an amount too large for the calculator's rounding (decimal.InvalidOperation) gave a
+    # 500 before CSS-120; it is an unreadable statement like any other that does not reconcile.
+    except (ValueError, ArithmeticError) as error:
         raise SampleBillError("unreadable_pdf") from error
     return SampleBill(split, deductible, deductible_used_before, copay_used_before)

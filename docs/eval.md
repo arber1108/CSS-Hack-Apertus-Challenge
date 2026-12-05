@@ -230,6 +230,30 @@ t099, plus t013 and t073, which fail the same pattern in both runs); t004 passes
 three are differences in the 70B wording, not in the extractor (none of them has an amount). **Result: no case
 lost to the skip, 16 fewer 8B calls (~0.3 s each); the default stays on.**
 
+## Shorter 70B call: how to run (CSS-101)
+
+Knobs, one at a time on the same commit: `ANSWER_MAX_TOKENS` (70B answer call, default 700),
+`RETRIEVAL_TOP_K` (default 5), `ANSWER_HISTORY_EXCHANGES` (default 5). A 70B reply without a JSON object
+(cut off by the token cap) is marked `empty` in `record["timings"]` and counted by `src.eval_compare`.
+
+```
+run() { env "$@" uv run --group search python -m src.answer_eval --out "results/css101-$(echo "$*" | tr ' =' '_-').json"; }
+run ANSWER_MAX_TOKENS=700                      # baseline
+run ANSWER_MAX_TOKENS=350
+run RETRIEVAL_TOP_K=4
+run RETRIEVAL_TOP_K=3
+run ANSWER_HISTORY_EXCHANGES=3
+uv run python -m src.eval_compare results/css101-ANSWER_MAX_TOKENS-700.json results/css101-*.json
+```
+
+With the streaming endpoint (CSS-62) the time to the first words matters too:
+`uv run python scripts/demo_latency.py --stream` against a server started with the variant's env value shows it.
+
+Keep a variant as the new default only if it saves at least 0.5 s median on the 70B call, T1–T10 stay
+10/10 and the text set stays at or above the baseline. Variant (d), shortening `src/prompts/answer.md`
+and `correctness_prompt()`, is not tried yet: it changes guardrail wording and needs its own run.
+Results: "Shorter 70B call: results (CSS-101)" above.
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,

@@ -6,15 +6,21 @@ no gateway). The fake reads the `profile` the widget sends and calculates with t
 (src/calculator.py), so you see at once whether the bar's values arrive.
 
 Check by hand:
-  1. Accept the banner: below the header two chips appear: "Erwachsen" and "Franchise –".
+  1. Accept the banner: below the header one chip appears: "Franchise –" (CSS-110; a child shows
+     "Franchise 100 · Kind"). Escape in the open card closes it and focuses the chip.
   2. Tap "Franchise": a card opens with Erwachsen / Kind bis 18, Franchise tiles (Kind: 0 to 600), the note that
      the Selbstbehalt is fixed (10 %, max. 700 / 350). Pick 2'500: a ring (paid of Franchise + cap) and a slider
      "schon selbst bezahlt" (0 to 3'200) appear; the ring fills blue (Franchise), then orange (Selbstbehalt).
   3. Type "Rechnung 800, was zahle ich?": the table uses the bar's Franchise and paid amount; the bubble
      shows which profile arrived. Without a Franchise in the bar the bot asks for it (clarify).
   4. Type "Meine Franchise ist 300, davon schon 200 bezahlt. Rechnung 1000?": the caller's words win,
-     and afterwards the Franchise chip shows 300 (card: 200 paid), glows green and a green note "Aus dem Gespräch übernommen" appears.
-  5. Reload the page: the bar is empty again (nothing stored).
+     and the Franchise chip shows 300 (read before sending, CSS-112) (card: 200 paid), glows green and a green note "Aus dem Gespräch übernommen" appears.
+  5. CSS-112/135/136, the bar fills from the chat only when the caller states their own Franchise:
+     "Soll ich die Franchise 2500 nehmen?" and "was wäre wenn ich Franchise 500 hätte": no change.
+     Bar adult 300, "Franchise 400": no change (400 exists only for children); "Mein Kind hat Franchise 100":
+     switches to child 100. Bar 300, "Ich habe eigentlich 1500": switches to 1'500 and this answer uses it.
+     Empty bar, "Rechnung 800, was zahle ich?" (bot asks for the Franchise), then "CHF 500": the bar shows 500.
+  6. Reload the page: the bar is empty again (nothing stored).
 
 Env: PORT (default 8770), REBUILD=1, NO_BROWSER=1.
 """
