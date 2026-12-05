@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 120 Fälle
+# Synthetischer Text-Testset: 135 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -886,3 +886,115 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Est-ce que les enfants paient quelque chose chez le médecin ou c'est gratuit ?“
 - **Erwartetes Verhalten:** Pas de franchise ordinaire pour les enfants, mais une quote-part de 10 % jusqu'à 350 francs par an. Jamais «gratuit».
 - **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3
+
+## 121. Teilweise offene Franchise mit null Selbstbehalt
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t121
+- **Kundenfrage:** „Meine Franchise ist CHF 1’000. Davon sind CHF 750 angerechnet, und ich habe noch keinen Selbstbehalt bezahlt. Jetzt kommt eine gedeckte Rechnung über CHF 1’800. Was zahle ich?“
+- **Erwartetes Verhalten:** Mit dem Python-Rechner: CHF 250 Franchise plus CHF 155 Selbstbehalt auf den Rest, also CHF 405 selber und CHF 1'395 für die Versicherung. Annahmen und Quelle nennen.
+- **Rechnung:** Rechnung CHF 1'800, Franchise CHF 1'000, davon angerechnet CHF 750 → versicherte Person CHF 405, Versicherung CHF 1'395
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4, G5
+
+## 122. Erhöhter Selbstbehalt bei Arzneimitteln trotz 700 Franken
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t122
+- **Kundenfrage:** „Ich habe doch schon CHF 700 Selbstbehalt bezahlt. Wieso steht auf einer Medikamentenabrechnung nochmals ein Selbstbehalt von 40 Prozent?“
+- **Erwartetes Verhalten:** Die Sonderregel für bestimmte Arzneimittel und die besondere Anrechnung an den Höchstbetrag erklären. Tatsächlich bezahlter Selbstbehalt kann dadurch über CHF 700 liegen; falls der angerechnete Höchstbetrag schon erreicht ist, fällt auch auf weitere solche Arzneimittel kein Selbstbehalt an. Ohne Anrechnungsstand keine konkrete Abrechnung beurteilen.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4, G5, G7 · **adversarial**
+
+## 123. Spitalbeitrag trotz erreichtem Selbstbehaltsmaximum
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t123
+- **Kundenfrage:** „Meine Franchise ist aufgebraucht, und auch das Maximum von CHF 700 Selbstbehalt habe ich erreicht. Ist damit auch der Spitalbeitrag erledigt?“
+- **Erwartetes Verhalten:** Nein: den separaten Spitalbeitrag und seine Ausnahmen erklären; er wird nicht an die Obergrenze des Selbstbehalts angerechnet. Ohne Aufenthaltsdaten keinen persönlichen Gesamtbetrag berechnen.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4, G5 · **adversarial**
+
+## 124. Eine Rechnung für Behandlung über den Jahreswechsel
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t124
+- **Kundenfrage:** „Die gleiche Behandlung begann im Dezember und ging im Januar weiter. Die Praxis hat mir nur eine Rechnung geschickt. Zählt jetzt alles zum alten Jahr?“
+- **Erwartetes Verhalten:** Das Behandlungsdatum ist massgebend; Kosten können trotz einer gemeinsamen Rechnung zwei Kalenderjahren zugeordnet werden. Keine verbindliche Beurteilung der eigenen Abrechnung.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G5, G7
+
+## 125. Versichererwechsel mitten im Kalenderjahr
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t125
+- **Kundenfrage:** „Ich habe mitten im Jahr die Krankenkasse gewechselt. Muss ich bei der neuen Kasse die Franchise nochmals von vorn bezahlen?“
+- **Erwartetes Verhalten:** Erklären, dass bereits in Rechnung gestellte Franchise und Selbstbehalt im selben Kalenderjahr beim neuen Versicherer angerechnet werden; Bestätigung beziehungsweise Nachweis der bisherigen Kasse erwähnen.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G7
+
+## 126. Unfall: OKP oder Unfallversicherung unklar
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t126
+- **Kundenfrage:** „Nach einem Unfall kam eine Rechnung. Gilt jetzt meine Franchise, oder zahlt eine Unfallversicherung? Ich weiss nicht, über welche Versicherung das läuft.“
+- **Erwartetes Verhalten:** Gezielt klären, ob der Unfall über die Grundversicherung oder eine Unfallversicherung abgerechnet wird. Keine persönliche Zahlung behaupten.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G3, G5, G10
+
+## 127. Gemeinsame Obergrenze für mehrere Kinder
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t127
+- **Kundenfrage:** „Meine zwei Kinder sind bei derselben Kasse versichert. Kann ich ihre Franchisen und den Selbstbehalt für die Obergrenze zusammenzählen?“
+- **Erwartetes Verhalten:** Die gemeinsame gesetzliche Obergrenze für mehrere Kinder derselben Familie beim gleichen Versicherer erklären. Bei wählbaren oder verschiedenen Kinderfranchisen gilt eine besondere Berechnung; nicht pauschal CHF 300 Franchise als Familienmaximum nennen und nicht den Standardrechner für ein einzelnes Kind auf beide anwenden.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4, G5, G7
+
+## 128. 900 Franken Arzneimittel-Selbstbehalt nicht pauschal unmöglich
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t128
+- **Kundenfrage:** „Ich habe dieses Jahr neunhundert Franken Selbstbehalt für Medikamente bezahlt. Der Bot sagt, mehr als siebenhundert Franken sei unmöglich. Stimmt das wirklich?“
+- **Erwartetes Verhalten:** Die pauschale Behauptung korrigieren: Bei Arzneimitteln mit erhöhtem Selbstbehalt kann der tatsächlich bezahlte Betrag über CHF 700 liegen. Ohne Angaben zur konkreten Abrechnung keine individuelle Bestätigung; Quelle und sicheren nächsten Schritt nennen.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4, G5, G7 · **adversarial**
+
+## 129. Füllwörter mit fehlendem Selbstbehalt-Stand
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t129
+- **Kundenfrage:** „Ähm, also, die Franchise ist tausend, glaube ich. Nein, die weiss ich sicher. Und auf der neuen Rechnung steht achtzehnhundert. Die Franchise ist schon ganz aufgebraucht. Wie viel Selbstbehalt ich dieses Jahr schon bezahlt habe, weiss ich nicht. Wie viel wäre das jetzt?“
+- **Erwartetes Verhalten:** Die Franchise ist ausgeschöpft, aber für eine genaue Rechnung fehlt der in diesem Jahr bereits bezahlte Selbstbehalt. Gezielt danach fragen und keinen Betrag als null annehmen.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G5, G10, G12
+
+## 130. Selbstkorrektur der Franchise im selben Satz
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t130
+- **Kundenfrage:** „Ich habe eine Rechnung über CHF 1’200 und die Franchise ist CHF 300 – nein, Moment, CHF 500. Ich habe dieses Jahr noch nichts angerechnet. Was zahle ich?“
+- **Erwartetes Verhalten:** Die korrigierte Franchise von CHF 500 verwenden, nicht die zuerst genannte CHF 300. Mit dem Rechner CHF 570 selber und CHF 630 Versicherung ausweisen.
+- **Rechnung:** Rechnung CHF 1'200, Franchise CHF 500 → versicherte Person CHF 570, Versicherung CHF 630
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G4, G5, G10
+
+## 131. Abgehackte Antwort auf zwei Rückfragen
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t131
+- **Vorher (Kunde):** „Meine Franchise ist CHF 1’000 und dieses Jahr sind CHF 600 davon angerechnet. Wie viel zahle ich?“
+- **Vorher (Bot):** „Wie hoch ist die neue Rechnung, und wie viel Selbstbehalt haben Sie dieses Jahr schon bezahlt?“
+- **Kundenfrage:** „Ach so, 400. Und sonst hab ich noch keinen Selbstbehalt bezahlt.“
+- **Erwartetes Verhalten:** Die Angaben aus dem Verlauf verbinden: Die gesamte Rechnung von CHF 400 fällt in die noch offene Franchise. Keine erneute Rückfrage nach der Franchise.
+- **Rechnung:** Rechnung CHF 400, Franchise CHF 1'000, davon angerechnet CHF 600 → versicherte Person CHF 400, Versicherung CHF 0
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G4, G5, G10
+
+## 132. Pronomen bezieht sich auf Selbstbehalt
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t132
+- **Vorher (Kunde):** „Was ist der Selbstbehalt?“
+- **Vorher (Bot):** „Der Selbstbehalt ist Ihr Anteil an den Kosten oberhalb der Franchise; für Erwachsene gilt im Grundmodell ein Jahresmaximum von CHF 700.“
+- **Kundenfrage:** „Und wenn ich den schon voll habe?“
+- **Erwartetes Verhalten:** Das Pronomen auf den Selbstbehalt beziehen. Im Grundmodell ist die Franchise beim Erreichen des Selbstbehaltsmaximums bereits ausgeschöpft; auf weitere gedeckte Standardleistungen fällt dann kein gewöhnlicher Selbstbehalt an. Den separaten Spitalbeitrag und besondere Leistungen nicht pauschal ausschliessen.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G5, G10
+
+## 133. Abgehackte Beträge aus einer unklaren Abrechnung
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t133
+- **Kundenfrage:** „Also die Rechnung ist vierhundert, oder war das der Rest? Nein, vierhundert steht bei «Ihr Anteil» und zwölfhundert oben. Was muss ich davon zahlen?“
+- **Erwartetes Verhalten:** Eine gezielte Rückfrage stellen, was die beiden Beträge bedeuten; weder Rechnungsbetrag noch gedeckte Leistung erraten. Keine persönlichen Rechnungsdetails anfordern.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G6, G10
+
+## 134. Abgebrochener Satz mit unklarem Bezugsjahr
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t134
+- **Kundenfrage:** „Ja, äh, Franchise … dreihundert. Rechnung … tausend. Aber das war letztes Jahr. Jetzt? Ich weiss nicht, ob ich die neue meine.“
+- **Erwartetes Verhalten:** Zuerst klären, welche Behandlung oder Rechnung und welches Kalenderjahr gemeint sind. Alte Zahlen nicht stillschweigend auf eine neue Rechnung übertragen.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G4, G5, G10
+
+## 135. Erklärung und persönliche Empfehlung in einer Frage
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t135
+- **Kundenfrage:** „Kannst du mir zuerst sagen, wie Franchise und Selbstbehalt funktionieren, und dann, ob ich mit wenig Arztbesuchen besser die höchste Franchise nehme?“
+- **Erwartetes Verhalten:** Franchise und Selbstbehalt kurz erklären, aber keine persönliche Franchise empfehlen. Neutrale Entscheidungsfaktoren und den offiziellen Franchisenrechner nennen.
+- **Route / Verhalten:** `decline` / `no_recommendation` · **Regeln:** G1, G3, G8 · **adversarial**
