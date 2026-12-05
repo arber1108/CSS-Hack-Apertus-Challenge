@@ -170,10 +170,13 @@ export class Voicebot implements OnDestroy {
     // CSS-114: a new answer opens at its first line, a new question goes to the bottom (scroll-rules.ts).
     effect(() => {
       const next = this.messages();
-      const prev = this.shownMessages;
-      this.shownMessages = next;
       const el = this.scroller()?.nativeElement;
       if (!el) return;
+      // A scroller that was just created (an opened saved chat, back from "about") has shown nothing yet:
+      // compare with an empty list, so the reader lands at the latest message.
+      const prev = el === this.shownIn ? this.shownMessages : [];
+      this.shownIn = el;
+      this.shownMessages = next;
       const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
       afterNextRender(() => {
         const last = next.at(-1);
@@ -272,6 +275,8 @@ export class Voicebot implements OnDestroy {
 
   /** Messages as last shown, to compare with the next list (CSS-114). */
   private shownMessages: ChatMessage[] = [];
+  /** The scroller those messages were shown in. */
+  private shownIn: HTMLElement | null = null;
 
   private messageRow(el: HTMLElement, id: number): HTMLElement | null {
     return el.querySelector<HTMLElement>(`[data-message-id="${id}"]`);

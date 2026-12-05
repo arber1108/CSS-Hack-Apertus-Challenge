@@ -847,6 +847,27 @@ describe('Voicebot saved chats (CSS-66)', () => {
     expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
   });
 
+  it('opens a saved chat at its latest message, not at the greeting (CSS-114)', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save(saved);
+    // jsdom has no layout: the log is 1200 px high; record what the widget writes to its scrollTop.
+    const writes: number[] = [];
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      return this.getAttribute('role') === 'log' ? 1200 : 0;
+    });
+    const top = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, v: number) {
+      if (this.getAttribute('role') === 'log') writes.push(v);
+    });
+    try {
+      const { fixture } = await setup('de', true, { chatId: 'old' }, store);
+      await fixture.whenStable();
+      expect(writes).toContain(1200);
+    } finally {
+      height.mockRestore();
+      top.mockRestore();
+    }
+  });
+
   it('opens an old saved chat with an audio file message without errors (CSS-113)', async () => {
     const store = new LocalChatStore(new MemoryStorage());
     store.save({
