@@ -16,6 +16,7 @@ Architecture documentation for this submission.
 | `stage-2-answer-and-speech.md` | Spec for routing, answer generation, calculator and optional text to speech; guardrails live in `guardrails.md`. |
 | `personas.md` | The two personas (Lea, Marc): background, dialect, situation, goal, prior knowledge, pain points. |
 | `ideal-dialogue.md` | Script of the ideal customer-bot conversation for the main scenario, mapped to the 10 test cases. Template for the prompt, the tests and the demo video. |
+| `pitch-chart-scenarios.md` | Demo questions for the pitch that always show a chart (curve or bar), what breaks the chart, and the test that guards them. |
 
 ## How this relates to the technical report
 
