@@ -156,6 +156,16 @@ _PLAIN_BRIEF = (
     "Plain explanation without calculator result: at most 4 sentences and 80 words. No example with "
     "amounts, no Spitalbeitrag or choice of Franchise unless the caller asked."
 )
+# CSS-60 (T2): with a calculator result the 70B wrote every step as its own sentence plus a source line
+# and a remark about the rest of the year: 8-9 sentences, C-LEN failed in 6 of 6 drafts (PR 243) and the
+# second 70B call doubled the wait. The table under the answer already shows each step.
+_CALC_BRIEF = (
+    "Calculator result given: answer_text has at most 4 short sentences, nothing more. 1) The Franchise "
+    "is paid first (amount). 2) Of the rest, 10 % Selbstbehalt (amount). 3) The caller's share in total "
+    "and what the insurance pays. 4) Optional: the table below shows the steps. Do not write each step "
+    "as its own sentence, do not name sources or documents in answer_text (they go in `sources`), and "
+    "say nothing about the rest of the year or the yearly maximum unless the caller asked about it."
+)
 _DECLINE_BRIEF = (
     "The caller asks for a recommendation (Franchise, model or insurer). Do not recommend. Exactly this "
     "shape: one first sentence that you cannot recommend which one fits; then exactly 3 neutral factors "
@@ -869,6 +879,8 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
 def _brief(text: str, behaviour: str, calc: dict | None, lang: str | None = None) -> str | None:
     if behaviour == "no_recommendation":
         return _DECLINE_BRIEF
+    if behaviour == "answer" and calc and "error" not in calc:
+        return _CALC_BRIEF
     if behaviour != "answer" or calc:
         return None
     brief = _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF

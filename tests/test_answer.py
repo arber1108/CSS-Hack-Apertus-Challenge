@@ -1012,3 +1012,15 @@ def test_router_clarify_with_only_the_franchise_asks_for_the_bill():
 def test_router_abstain_without_amounts_still_asks():
     answer = respond("Was zahle ich?", "de", llm=llm(), router=router("clarify", abstain=True))["answer"]
     assert answer["route"] == "clarify"
+
+
+# --- CSS-60: T2 needed a second 70B draft because the calculation answer was too long ------------
+def test_calculation_answer_gets_the_short_calculation_brief():
+    fake = llm(CALC_T2, GOOD_T2)
+    respond(T2, "de", llm=fake, router=router("answer"))
+    prompt = fake.seen["answer"][0]
+    assert "at most 4 short sentences" in prompt and "do not name sources or documents" in prompt
+
+    plain = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})
+    respond("Was ist eine Franchise?", "de", llm=plain, router=router("answer"))
+    assert "at most 4 short sentences, nothing more" not in plain.seen["answer"][0]
