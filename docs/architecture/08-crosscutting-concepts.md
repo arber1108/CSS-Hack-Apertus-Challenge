@@ -82,16 +82,25 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
 - The summary to take along is shown on screen and may be saved in a browser chat after consent
   (AD16); it is never saved on the server. CSS-57 demonstrates the two synthetic challenge PDFs.
   The server checks their synthetic header and layout, parses them in memory and logs no file
-  content. Real bills, photos, scans and other uploads remain prohibited (AD18).
+  content. Real bills, photos, scans and other uploads remain prohibited (AD22).
 - Everything sent leaves the machine only to Apertus on the Keera Gateway (Switzerland).
 
 ## 8.5 Multilingualism and dialect
 
-> Which languages and dialects are handled, at which stage (ASR, retrieval,
-> generation), and where quality drops. The challenge asks for recognition
-> quality across dialects to be considered and disclosed.
-
-**TODO**
+- **Languages:** German (incl. Swiss German), French, Italian and English, in the widget labels
+  (`frontend/src/app/i18n.ts`), the fixed replies and the answers. The knowledge base is German and
+  French with partial Italian; English answers cite the German sources (AD17).
+- **ASR:** one Swiss German Whisper model for all languages (AD3). It writes **Standard German** for
+  Swiss German speech, so the dialect is not in the transcript (`src/stt/service.py`). No word error
+  rate per dialect yet (no reference transcripts); the 10 CSS audios are in
+  [eval.md](../eval.md) and [stt/](../stt/css-9-whisper-swiss-german.md).
+- **Retrieval:** the top pieces in the caller's language, German if there are none (AD11).
+- **Generation:** the answer follows the language of the question (G11, C-LANG). A caller who *writes*
+  Swiss German (`src/dialect.py`) gets Swiss German fixed replies (CSS-92) and a Swiss German answer
+  brief (CSS-61); an opt-in switch answers every German turn in Swiss German (AD21). Quality per dialect
+  is measured in the dialect experiment of [eval.md](../eval.md); written dialect from Apertus is the
+  weakest point, so amounts, sources and checks work on the content and not on the wording.
+- **Voice:** Standard German, French, Italian and English only, no dialect voice (AD12).
 
 ## 8.6 Models, datasets and licences
 
@@ -108,7 +117,7 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` (dense embeddings, 1024 dim) | runtime, embeddings for the hybrid search (CSS-50, `src/retrieval/`); open weights, no external API | MIT | local, `sentence-transformers` on CPU/GPU in our own process; in Docker a copy in `/models/embed` (stage `embed-weights`), index built at image build time |
 | Nunito Sans (font, not a model) | variable woff2, latin subset, from `@fontsource-variable/nunito-sans` 5.3.0 | runtime: UI font of the widget and demo page, inlined in the bundle, no CDN (AD15, `docs/design-standards.md`) | SIL Open Font License 1.1 (`frontend/src/assets/fonts/OFL.txt`) | in the browser, from our own bundle |
 | ElevenLabs text to speech | **TODO** model/version | development only: synthetic test audio (`data/synthetic_audio/`, CSS-46); never at runtime (AD2) | proprietary | ElevenLabs cloud, invented text only |
-| Claude (Anthropic), via Claude Code | **TODO** exact model versions per team member | development only: coding assistant for code, docs and tests; never at runtime | proprietary | Anthropic cloud, public repo content only |
+| Claude (Anthropic), via Claude Code | `claude-sonnet-5-5` (documentation update, 5 Dec); **TODO** exact versions of the other team members | development only: coding assistant for code, docs and tests; never at runtime | proprietary | Anthropic cloud, public repo content only |
 | **TODO** other development assistants used by team members | | development only | | |
 
 `pypdf` in CSS-57 is a deterministic text extraction library, not a model. No OCR
@@ -183,10 +192,20 @@ module is the enforcement point for:
 - **Giving up.** When retries are used up, the user gets a handover, not a
   guess. No other LLM is used as a fallback (TC1).
 
-Status: the client module is not written yet. Timeout, retry count and cache
-location are fixed when it is, and recorded here.
+**Status (5 Dec): not built as described above.** There is no shared client module, no retry and
+no disk cache. What exists: the answer calls (`Llm` in `src/answer.py`) time out after 60 s
+(`ANSWER_TIMEOUT_S`, token cap `ANSWER_MAX_TOKENS`, default 700) and the router call after 20 s
+(`ROUTER_TIMEOUT_S`). A failed call is not retried; `POST /api/answer` returns HTTP 502
+`llm_unavailable` (HTTP 500 `internal` for other errors), only the error type is logged, and the
+widget shows "Apertus ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut." (DE/FR/IT/EN).
+No other LLM is used as a fallback (TC1). A draft that fails the post-checks twice, or a reply the bot
+is not sure about, becomes a fixed template with a contact (`src/certainty.py`, [guardrails.md](../guardrails.md)).
 
-**TODO** — ASR failure, empty retrieval.
+**Other failures.** Speech to text not ready or failing: `POST /api/stt` answers 503
+`stt_unavailable`. Text to speech off, still loading or failed: `POST /api/tts` answers 503 and the
+widget stays silent, the text is unaffected (§6.0.1). Retrieval index missing or no hit: the answer uses
+the full context and logs "hybrid search unavailable, using the full context" (AD11). No source for
+the question: the certainty gate returns a "not sure" reply instead of a guess.
 
 ## 8.9 Testing and evaluation
 
@@ -194,9 +213,9 @@ location are fixed when it is, and recorded here.
 > the expected behaviour is one of answer / clarify / refuse / refer. Record the
 > numbers in the technical report and the method here.
 
-**TODO:** method for the 10 audio cases (V1–V6, see [eval.md](../eval.md)).
+**Method for the audio cases.** `uv run python -m src.audio_eval` transcribes the 10 CSS audios (and the synthetic ElevenLabs test audio) with the Swiss German Whisper, scores the transcript (key terms, amounts, word error rate against the Standard German reference) and runs the transcripts through the answer pipeline; the behaviour is then scored with V1–V6 as in [eval.md](../eval.md). `--stt-only` needs no Apertus key.
 
-**Guardrail checks and per-rule scoring (CSS-44).** Every draft answer runs through fourteen
+**Guardrail checks and per-rule scoring (CSS-44).** Every draft answer runs through seventeen
 machine checks in `src/guardrails.py` before it is shown (output check, flow step 7): C-REC
 (recommendation), C-MED (medical advice, emergency wording), C-SRC (cited IDs exist, were
 retrieved, URL matches), C-PREM (never ties the Selbstbehalt or "both" kinds of cost sharing to a
@@ -210,7 +229,7 @@ numbers from the contact sources, link hosts of the index, no HTML or `javascrip
 `src/allowlist.py`). Before the model, L0 (`src/injection.py`, CSS-117) spots rule attacks also in
 spelling tricks, and caller text is quoted so it cannot close the prompt's `<caller>` tag. One failure → one regeneration with the failed checks named;
 a second failure → fixed template via the certainty gate. The eval (`src/guardrail_eval.py`) scores
-each case of T1–T10 and A1–A25 per rule ID and reports a pass rate for G1 to G14 next to V1–V6.
+each case of T1–T10 and A1–A53 per rule ID and reports a pass rate for G1 to G14 next to V1–V6.
 
 ---
 

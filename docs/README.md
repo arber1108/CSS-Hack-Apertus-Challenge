@@ -12,7 +12,16 @@ Architecture documentation for this submission.
 | `setup-inference.md` | Step-by-step setup of inference access (Keera Gateway, `.env`, hello-world test, troubleshooting). Start here after cloning. |
 | `resources.md` | Hackathon resources and credits (CSCS/Keera, Hugging Face, ElevenLabs, Edit with Ava), Apertus v1.5 facts and the model rules. |
 | `stage-1-speech-to-text.md` | Spec for the speech-to-text stage: flow, output JSON, model options, privacy, acceptance criteria. |
-| `guardrails.md` | All rules every answer must follow (G1 to G14): enforcement, checks, wording, test cases. |
+| `guardrails.md` | All rules every answer must follow (G1 to G15): enforcement, checks, wording, test cases. |
+| `security.md` | Security: output allowlist, never list, threat model with controls and tests, residual risks, red-team run (CSS-124, CSS-131). |
+| `design-standards.md` | Design standards for every UI change: `--vb-*` tokens, font, components, accessibility (CSS-72). |
+| `domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms. |
+| `router.md`, `router-evaluation.md` | The router module (interface, config) and its measurements. |
+| `eval.md` | The 10 CSS test cases, required content and the results table per run. |
+| `test-packages.md` | Pass/fail per case of the quality test packages (CSS-125 to CSS-130). |
+| `knowledge-sources.md`, `source-verification.md` | Source catalogue of the knowledge base and the fact check of its key statements (German). |
+| `file-upload.md` | The synthetic sample bill PDF demo (CSS-57). |
+| `stt/`, `tts/`, `scalability/` | Measurement results: speech to text, spoken answers, load test. |
 | `stage-2-answer-and-speech.md` | Spec for routing, answer generation, calculator and optional text to speech; guardrails live in `guardrails.md`. |
 | `personas.md` | The two personas (Lea, Marc): background, dialect, situation, goal, prior knowledge, pain points. |
 | `ideal-dialogue.md` | Script of the ideal customer-bot conversation for the main scenario, mapped to the 10 test cases. Template for the prompt, the tests and the demo video. |

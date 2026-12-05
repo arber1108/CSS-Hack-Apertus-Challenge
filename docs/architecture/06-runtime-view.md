@@ -70,11 +70,16 @@ being made, the input is locked; interrupting that step is not built yet.
 
 ## 6.1 Sourced answer to a spoken question about the sample bill
 
-> Happy path, end to end: audio in → transcript → retrieval → answer with
-> sources → text out. Name the component at each step and say where the
-> Franchise / Selbstbehalt figures are computed.
-
-**TODO**
+Cases 2 and 9 ("Franchise 300, Rechnung 1'000, was zahle ich?"): the widget records the audio and
+sends it to `POST /api/stt`; Whisper returns the transcript. The text goes to `POST /api/answer/stream`
+with the last 5 exchanges. The pre-checks pass, the router (Apertus 8B) says `answer`, and a second 8B
+call extracts the inputs (Franchise 300, bill 1'000, nothing used yet) as JSON. **The Python calculator
+computes the figures** (`src/calculator.py`): the insured pays 300 + 10 % × 700 = **CHF 370**, the
+insurer 630, with steps and assumptions. The search passes the matching source pieces; the 70B writes the
+answer only from them and the calculator result and cites `bag-kostenbeteiligung` and
+`css-kostenbeteiligung`. The post-checks (C-NUM rejects any amount not from the calculator, a cited source
+or the caller) run before the answer is final. The widget shows the text, the calculation table, the
+sources and the chart, and reads it aloud (§6.0.1).
 
 ### Synthetic PDF path (CSS-57)
 
@@ -90,25 +95,32 @@ PDF is rejected before parsing or any model call; no PDF text or question is log
 
 ## 6.2 Recommendation request — "Which deductible should I choose?"
 
-> How the system recognises the request as out of scope and still returns
-> something useful: the relevant factors and a next step, without a personal
-> recommendation. Say which component makes that call.
-
-**TODO**
+Case 7 ("Welche Franchise söll ich näh?"): a deterministic rule in the router
+(`src/router/recommendation.py`) and the router label `decline` lead to a brief with a few neutral factors
+from BAG / Priminfo (premium savings, how often one sees a doctor, money set aside for costs, at most four)
+and a next step (the BAG Franchise calculator, CSS customer advice). The 70B writes it; C-REC blocks any
+choice of a Franchise, model or insurer. A what-if calculation on request is allowed (it is not a
+recommendation, G1).
 
 ## 6.3 Ambiguous request — clarifying question
 
-> What counts as ambiguous, how that is detected, and how the clarification is
-> fed back into the next turn.
-
-**TODO**
+Cases 4 and 8: either the router returns `clarify` (or is not confident enough and abstains), or the
+router's input rules (`src/router/inputs.py`, G10) find a missing bill amount, an invalid or contradicting
+Franchise. The bot then asks exactly one targeted question (C-CLAR), as fixed text with quick-reply chips
+in the widget. The widget sends the last 5 exchanges with the next turn, so the answer to the question is
+read together with the earlier amounts (a follow-up like "Und bei einer Rechnung von 3000?" reuses the
+Franchise from before, CSS-149). Numbers that cannot be true (a Selbstbehalt above CHF 700, a negative bill)
+get a kind fixed reply with the rule (CSS-108).
 
 ## 6.4 Out-of-scope or unanswerable question — handover
 
-> How "I cannot answer this reliably" is reached rather than guessed past, and
-> what the handover to an advisor carries with it.
-
-**TODO**
+Case 10 and the rare cases: code, not the model, sets `handover`. Personal data in the question (an
+insurance number) or a request for data held by staff gets a fixed reply: the bot has no access to personal
+statements, repeats nothing, names customer service (0844 277 277) and myCSS and shows a summary to
+take along on screen (G9). It forwards nothing and stores nothing (AD10). The same happens for other topics
+(`src/out_of_scope.py`) and when the certainty gate (`src/certainty.py`) is not sure: no source, router
+unsure, calculator input missing, post-checks failing twice, or the model says `not_covered`. Medical
+emergencies get the CSS medical line and 144 as options (for a child also the Kids Line), no advice (G2).
 
 ---
 
