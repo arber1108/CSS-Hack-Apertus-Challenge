@@ -20,7 +20,9 @@ tach", `src/noise.py`) is still caught before the router without any model. A gr
 a real question never becomes `smalltalk`: the prompt says so, and in code a `smalltalk` label on a
 turn with a digit, a topic word (Franchise, Selbstbehalt, Prämie ...) or a cost word (zahlen,
 Rechnung, Kasse ...) becomes `answer` (`reason: "smalltalk_topic_rule"`). The medical, recommendation
-and input rules still run first; medical always wins.
+and input rules still run first; medical always wins. The follow-up rewrite (CSS-150) skips a
+short turn that is only smalltalk phrases («Merci, das hät mer gholfe!», «ça va?»), because its
+"das" or "ça" points back by wording only (`looks_like_smalltalk` in `src/smalltalk.py`).
 
 Labels and routing follow [guardrails.md](guardrails.md) section 2. The router is **not** asked
 about everything: the input check L0 sets `handover` in code for personal data (test case 10), and

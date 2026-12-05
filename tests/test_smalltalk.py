@@ -7,7 +7,12 @@ import pytest
 from src.answer import respond
 from src.router import RouterError
 from src.safe_templates import TEMPLATES
-from src.smalltalk import guard, smalltalk_language, smalltalk_reply
+from src.smalltalk import (
+    guard,
+    looks_like_smalltalk,
+    smalltalk_language,
+    smalltalk_reply,
+)
 
 # The 10 smalltalk sentences of the experiment without router (results/no_router/norouter.json).
 S = {
@@ -183,3 +188,26 @@ def test_smalltalk_eval_flags_a_swallowed_question_and_a_fact():
     hint = TEMPLATES["smalltalk_hint"]["de"]
     assert ev.model_sentence(f"Gern! {hint}", "de") == "Gern!"
     assert ev.model_sentence(TEMPLATES["smalltalk"]["de"], "de") == ""
+
+
+# ---- CSS-150 follow-up rewrite: smalltalk is not rewritten -----------------------------------------
+
+AFTER_ANSWER = [{"role": "user", "content": "Was ist die Franchise?"},
+                {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie jedes Jahr zuerst selbst zahlen."}]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Merci, das hät mer gholfe!", True), ("ça va?", True), ("Super, danke!", True), ("Hoi zäme", True),
+    ("Danke, und wie isch das bi Kinder?", False), ("Und das?", False), ("Was bedeutet das?", False),
+    ("Hoi, was isch d Franchise?", False), ("Merci, und was zahl ich bi 800 Franke?", False),
+])
+def test_looks_like_smalltalk(text, expected):
+    assert looks_like_smalltalk(text) is expected
+
+
+def test_thanks_after_an_answer_reaches_the_router_unchanged():
+    fake, llm = router(), model()  # the fake model fails on any prompt other than the smalltalk one
+    record = respond("Merci, das hät mer gholfe!", history=AFTER_ANSWER, router=fake, llm=llm)
+    assert fake.calls == ["Merci, das hät mer gholfe!"]
+    assert record["answer"]["route"] == "smalltalk" and "follow_up" not in record
+    assert len(llm.calls) == 1

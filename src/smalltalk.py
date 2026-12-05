@@ -25,6 +25,9 @@ from collections.abc import Callable
 
 from src.guardrails import detect_language
 from src.out_of_scope import detect_english
+from src.router.core import (
+    _SMALLTALK_TOPIC,  # the words that turn a smalltalk label into `answer`
+)
 from src.router.errors import RouterError
 from src.router.medical import check_medical
 from src.safe_templates import template
@@ -93,6 +96,38 @@ def smalltalk_language(text: str, lang: str, dialect: bool) -> str:
     if lang == "de":
         return "gsw" if dialect else "de"
     return lang if lang in KEYS else "de"
+
+
+# --- does a turn look like smalltalk? (before the follow-up rewrite, CSS-150) --------------------------
+# «Merci, das hät mer gholfe!» or «ça va?» after a bot turn hold a word that points back ("das", "ça"), so the
+# follow-up rewrite (src/follow_up.py) would turn them into a question about the last topic. A short turn
+# that is a smalltalk phrase and nothing else is left as it is, so the router can call it `smalltalk`.
+_PHRASE = re.compile(
+    r"\b(?:merci(?: vielmal| viu mau| beaucoup| bien)?|danke(?: vielmal| schön| sehr)?|vielen dank|thanks?(?: a lot)?|"
+    r"thank you|grazie(?: mille)?|ça va|ca va|wie gaht'?s?|wie gohts?|wie goht's|wie geht'?s|wie geht es|"
+    r"how are you|how's it going|come stai|come va|tutto bene|hoi|hallo|hello|hi|hey|salut|sali|salü|bonjour|"
+    r"bonsoir|ciao|grüezi|grüessech|guten (?:tag|morgen|abend)|was geht(?: ab)?|what'?s up|alles klar|"
+    r"wer bisch|wer bist|who are you|qui êtes|qui es-tu|chi sei|tschüss|tschau|bye|adieu|au revoir|"
+    r"arrivederci|super|perfekt|toll|cool|parfait|perfetto|great|zäme|zusammen|mitenand)\b",
+    re.IGNORECASE,
+)
+_QUESTION_WORD = re.compile(
+    r"\b(?:wie|was|wer|wo|wann|warum|wieso|weshalb|welche[rsnm]?|wieviel|wie viel|wele|wär|wänn|"
+    r"comment|combien|quand|pourquoi|quel(?:le)?s?|que|quoi|qui|come|quanto|quando|perché|quale|cosa|chi|"
+    r"how|what|when|why|which|who|where|und|and|et|aber|but|mais|ma|e)\b",
+    re.IGNORECASE,
+)
+_MAX_SMALLTALK_WORDS = 8
+
+
+def looks_like_smalltalk(text: str) -> bool:
+    """True for a short turn that is only smalltalk phrases ("ça va?", "Merci, das hät mer gholfe!").
+
+    Any digit, topic or cost word (the router's smalltalk rule), a question word left after the phrase, or
+    more than 8 words: False, so "Danke, und wie isch das bi Kinder?" is still rewritten (CSS-150)."""
+    if len(text.split()) > _MAX_SMALLTALK_WORDS or _SMALLTALK_TOPIC.search(text) or not _PHRASE.search(text):
+        return False
+    return not _QUESTION_WORD.search(_PHRASE.sub(" ", text))
 
 
 def base_of(key: str) -> str:
@@ -175,4 +210,4 @@ def smalltalk_reply(text: str, key: str, call: JsonCall) -> tuple[str, str | Non
     return f"{reply} {template('smalltalk_hint', lang, dialect)}", None
 
 
-__all__ = ["KEYS", "MAX_CHARS", "SCHEMA", "base_of", "guard", "messages", "smalltalk_language", "smalltalk_reply"]
+__all__ = ["KEYS", "MAX_CHARS", "SCHEMA", "base_of", "guard", "looks_like_smalltalk", "messages", "smalltalk_language", "smalltalk_reply"]

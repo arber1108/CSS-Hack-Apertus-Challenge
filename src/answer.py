@@ -59,7 +59,7 @@ from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.noise import is_noise
-from src.smalltalk import base_of, smalltalk_language, smalltalk_reply
+from src.smalltalk import base_of, looks_like_smalltalk, smalltalk_language, smalltalk_reply
 from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
                                 source_language, template)
 from src.sources import cite
@@ -1246,7 +1246,9 @@ def respond(
     selected = profile.sentence() if profile else ""
     # CSS-150: a follow-up that points back ("Wie alt muss ich für das sein?") is rewritten into one standalone
     # question by the 8B; the router and the search read that, the answer gets it as a reading hint.
-    standalone = standalone_question(text, history, call) if behaviour is None and not reexplain else None
+    # CSS-156: "Merci, das hät mer gholfe!" or "ça va?" point back by their words only: smalltalk is not rewritten.
+    rewrite = behaviour is None and not reexplain and not looks_like_smalltalk(text)
+    standalone = standalone_question(text, history, call) if rewrite else None
     if standalone:
         record["follow_up"] = True  # only that a rewrite happened, never its text (CSS-30)
     question = standalone or text
