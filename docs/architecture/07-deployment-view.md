@@ -59,7 +59,7 @@ yet, and the GPU requirements for 70B are not measured.
 | ffmpeg (audio decoding) | ✅ apt package | ✅ local binary | ✅ | LGPL/GPL |
 | Base images `python:3.12-slim`, `ghcr.io/astral-sh/uv` (pinned by digest) | ✅ pulled during `docker build` | ✅ python only, uv not in the final image | ✅ | PSF / MIT, Apache-2.0 |
 | Embedding model `BAAI/bge-m3` and the search index (AD11) | ✅ weights downloaded and index built from `src/knowledge/` during `docker build` | ✅ local disk only | ✅ | MIT |
-| Source corpus `src/knowledge/` (44 files, each with URL and retrieval date) | ✅ fetched by `scripts/build_knowledge.py`, committed | ✅ files in the image | ✅ | federal pages free to use with source, laws not protected (URG Art. 5), CSS pages named by CSS as challenge sources |
+| Source corpus `src/knowledge/` (46 files, each with URL and retrieval date) | ✅ fetched by `scripts/build_knowledge.py`, committed; checksums and index checked in CI (CSS-179) | ✅ files in the image | ✅ | federal pages free to use with source, laws not protected (URG Art. 5), CSS pages named by CSS as challenge sources |
 
 ## 7.4 Build and delivery (CI)
 

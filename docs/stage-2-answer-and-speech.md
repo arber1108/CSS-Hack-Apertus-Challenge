@@ -171,6 +171,60 @@ computed in the browser with the same formula; only the costs move, the Franchis
 }
 ```
 
+**More scenarios (CSS-87).** All on the two existing routes, chosen by rule from the caller's words, never
+by the model. On `explain` the order is: maternity, age groups, maximum, curve; only one chart per answer.
+
+- **Several bills in a year** (route `calculate`): when the caller said what earlier bills already cost them
+  this year (`deductible_used` / `copay_used` reach the calculator), the `split` chart carries six more keys and
+  the split card shows a year bar under the bill: the Franchise filling up and the Selbstbehalt up to the
+  annual maximum, before and with this bill.
+
+  ```json
+  { "type": "split", "...": "...",
+    "franchise_bisher": 400, "selbstbehalt_bisher": 100,  // what earlier bills cost (the calculator inputs)
+    "jahr_bisher": 500, "jahr_rechnung": 190,              // before this bill, this bill (Franchise + Selbstbehalt)
+    "max_selbst_bezahlt": 1200, "jahr_offen": 510 }        // annual maximum, what can still come after this bill
+  ```
+
+- **`jahr`** (route `explain`, «How much can I pay at most?», a maximum word and a how-much word): a bar up to
+  the annual maximum (Franchise + Selbstbehalt cap, `year_status` in `src/calculator.py`) with a marker where
+  the caller stands, from the context bar's «already paid» for the same Franchise. Without an own Franchise the
+  ordinary one as `beispiel` and no marker. Not for insurance models, 40 % medicines, the hospital contribution,
+  families, dental care or premiums, and not when the question states an amount other than the Franchise («Der
+  Selbstbehalt ist maximal 1000, richtig?» must not get a bar that seems to confirm it).
+
+  ```json
+  { "type": "jahr", "franchise": 1000, "max_selbstbehalt": 700, "max_selbst_bezahlt": 1700,
+    "franchise_bisher": 450, "selbstbehalt_bisher": 0, "bisher_bezahlt": 450, "noch_offen": 1250,  // null when not said
+    "beispiel": false, "kind": false }
+  ```
+
+- **`alter`** (route `explain`, children and adults both named, not about the hospital contribution or premiums): two explainer curves for the age groups,
+  each with its **ordinary** Franchise (300 adults, 0 children; KVV Art. 103, KVG Art. 64 para. 4). These are
+  age groups, not Franchises to choose between: the caller's own Franchise never enters this chart (G1).
+
+  ```json
+  { "type": "alter", "satz": 0.1,
+    "erwachsene_franchise": 300, "erwachsene_max_selbstbehalt": 700, "erwachsene_kosten_bis_max": 7300, "erwachsene_max": 1000,
+    "kinder_franchise": 0, "kinder_max_selbstbehalt": 350, "kinder_kosten_bis_max": 3500, "kinder_max": 350,
+    "beispiel": true }
+  ```
+
+- **`mutterschaft`** (route `explain`, pregnancy or maternity and costs, not a premium-only question): a timeline of when cost sharing stops
+  for general treatments: treatments until 31.12.2026 from week 13, treatments from 1.1.2027 from the first day,
+  both until 8 weeks after birth (no retroactive effect); maternity services (check-ups, birth) are always free
+  (KVG Art. 64 para. 7, `bag-mutterschaft`, `bag-kostenbeteiligung`). `geburt_woche` only places the birth on the
+  timeline; the widget labels it «Geburt», never a week.
+
+  ```json
+  { "type": "mutterschaft", "befreit_ab_woche_bisher": 13, "befreit_ab_woche_neu": 1, "neue_regel_ab_jahr": 2027,
+    "wochen_nach_geburt": 8, "geburt_woche": 40 }
+  ```
+
+Drawn by `frontend/src/app/chart-year.ts` (also inside the split card), `chart-age.ts` and
+`chart-maternity.ts`. Manual test: `uv run python -m manual_tests.chart_scenarios`. Figma frames follow
+(the Figma quota ran out on 5 Dec; built in code first, follow-up issue).
+
 No chart (`null`): clarify, decline (`recommendation_redirect`), handover, medical, out of scope, other
 explain questions, and any answer the post-checks or the fact check replaced with a template.
 The `// comments` above are documentation only; the API sends plain JSON.
@@ -180,7 +234,10 @@ same calculator numbers (four bills), that a `chart` the model puts into its JSO
 decline, emergency, noise, nonsense and greetings get `null`, that a curve never carries two Franchises, and
 that every chart value is a number, a flag or a fixed code word. The answer eval (`src/answer_eval.py`,
 `chart_failures`) runs the same checks on every case: a wrong chart type for the route, a chart number that
-differs from the calculator or the table, or a second Franchise fails the case.
+differs from the calculator or the table, or a second Franchise fails the case. CSS-87 adds: the new types
+only on `explain`; the year bar's maximum is Franchise + cap and its open amount adds up; the age curves carry
+the ordinary Franchises only; the maternity timeline carries the weeks of the law; and none of the new
+scenarios fires on the ten CSS questions or their transcripts, so their charts stay as before.
 
 Answers are short: at most about 6 sentences before the calculation table. Plain words, no unexplained jargon, in the caller's language. **Swiss German input gets an answer in the same dialect** (decision 4 Dec, CSS: "talking the customer language"): Valais German in, Valais German out; not Bernese German and not standard German. Standard German only as a fallback when the dialect is not recognised. Amounts, legal terms and source titles stay exact.
 

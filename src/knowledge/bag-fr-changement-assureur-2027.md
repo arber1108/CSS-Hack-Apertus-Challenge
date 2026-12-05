@@ -9,7 +9,7 @@ format: "pdf"
 sha256: "cae15d1cb560584b"
 ---
 
-# bag-fr-changement-assureur-2027
+# OFSP Fiche d'information : changement de caisse-maladie 2027 (état au 29.9.2026)
 
 Département fédéral de l'intérieur DFI 
 Office fédéral de la santé publique OFSP 

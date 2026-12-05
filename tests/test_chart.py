@@ -1,6 +1,8 @@
 """Chart data in the answer JSON (CSS-82, src/chart.py): numbers from the calculator, type chosen by the route."""
 
+import re
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -270,3 +272,193 @@ def test_eval_case_per_chart_type(case, text, calc, good, label, chart_type):
     record = respond(text, "de", llm=llm(calc, good), router=router(label))
     assert record["answer"]["chart"]["type"] == chart_type
     assert chart_failures(record) == []
+
+
+# --- CSS-87: more chart scenarios (year bar, age-group curves, maternity timeline) --------------------------
+from src.calculator import year_status  # noqa: E402
+from src.chart import (age_chart, is_age_question, is_max_question, is_maternity_question,  # noqa: E402
+                       maternity_chart, year_chart)
+from src.answer_eval import CHART_FOR_ROUTE  # noqa: E402
+
+
+def test_year_status_counts_the_franchise_first():
+    year = year_status(1000, 1200)
+    assert (year.annual_max, year.deductible_used, year.copay_used, year.remaining) == (1700, 1000, 200, 500)
+    assert year_status(300, None).paid is None and year_status(0, None, is_child=True).annual_max == 350
+    with pytest.raises(ValueError):
+        year_status(300, 1001)  # more than Franchise + cap
+    with pytest.raises(ValueError):
+        year_status(350)  # no such Franchise
+
+
+def test_year_chart_example_own_franchise_and_paid():
+    assert year_chart() == {"type": "jahr", "franchise": 300, "max_selbstbehalt": 700, "max_selbst_bezahlt": 1000,
+                            "franchise_bisher": None, "selbstbehalt_bisher": None, "bisher_bezahlt": None,
+                            "noch_offen": None, "beispiel": True, "kind": False}
+    own = year_chart(1000, paid=450)
+    assert (own["max_selbst_bezahlt"], own["franchise_bisher"], own["selbstbehalt_bisher"], own["noch_offen"]) == \
+        (1700, 450, 0, 1250) and own["beispiel"] is False
+    child = year_chart(is_child=True)
+    assert child["franchise"] == 0 and child["max_selbst_bezahlt"] == 350
+    assert year_chart(paid=450)["bisher_bezahlt"] is None  # paid belongs to an own Franchise, never to the example
+
+
+def test_split_gets_the_year_keys_only_when_earlier_bills_were_named():
+    calc = calculate(bill=1000, deductible=500, deductible_used=400, copay_used=100).as_dict()
+    chart = split_chart(calc, 500, False, 400, 100)
+    assert (chart["franchise_bisher"], chart["selbstbehalt_bisher"], chart["jahr_bisher"], chart["jahr_rechnung"],
+            chart["max_selbst_bezahlt"], chart["jahr_offen"]) == (400, 100, 500, 190, 1200, 510)
+    # what is open after this bill = maximum - before - this bill = the calculator's two open amounts
+    assert chart["jahr_offen"] == chart["franchise_offen"] + chart["selbstbehalt_offen"]
+    plain = split_chart(calculate(bill=1000, deductible=300).as_dict(), 300)
+    assert not {"franchise_bisher", "jahr_offen", "max_selbst_bezahlt"} & plain.keys()
+
+
+def test_split_year_keys_through_the_pipeline():
+    text = "Meine Franchise ist 500 Franken, davon habe ich schon 400 Franken bezahlt. Neue Rechnung 1000 Franken."
+    args = {"needs_calculation": True, "bill": 1000, "deductible": 500, "deductible_used": 400, "copay_used": None}
+    good = {"answer_text": "Sie zahlen CHF 190 selbst: CHF 100 Franchise und CHF 90 Selbstbehalt. Die Versicherung zahlt CHF 810.",
+            "sources": ["bag-kostenbeteiligung"], "assumptions": [], "uncertainty": None, "not_covered": False}
+    record = respond(text, "de", llm=llm(args, good), router=router("answer"))
+    chart = record["answer"]["chart"]
+    assert record["answer"]["route"] == "calculate", record["answer"]["answer_text"]
+    assert (chart["franchise_bisher"], chart["selbstbehalt_bisher"], chart["jahr_rechnung"], chart["jahr_offen"]) == \
+        (400, 0, 190, 610)
+    assert chart_failures(record) == []
+
+
+def test_age_chart_has_the_ordinary_franchise_of_each_group_only():
+    chart = age_chart()
+    assert (chart["erwachsene_franchise"], chart["erwachsene_max"], chart["erwachsene_kosten_bis_max"]) == (300, 1000, 7300)
+    assert (chart["kinder_franchise"], chart["kinder_max"], chart["kinder_kosten_bis_max"]) == (0, 350, 3500)
+    assert chart["beispiel"] is True
+    # the caller's own Franchise never enters the age chart: two age groups, not two Franchises to choose from
+    text = "Was ist der Unterschied bei Franchise und Selbstbehalt zwischen Kindern und Erwachsenen?"
+    assert chart_for({"route": "explain"}, None, None, text, deductible=2500) == chart
+
+
+def test_maternity_chart_is_the_law():
+    assert maternity_chart() == {"type": "mutterschaft", "befreit_ab_woche_bisher": 13, "befreit_ab_woche_neu": 1,
+                                 "neue_regel_ab_jahr": 2027, "wochen_nach_geburt": 8, "geburt_woche": 40}
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Wie viel muss ich im Jahr maximal selber zahlen?", True),
+    ("Wie viel zahle ich höchstens mit Franchise 1000?", True),
+    ("Wie hoch ist der maximale Selbstbehalt?", True),
+    ("Combien je paie au maximum par année ?", True),
+    ("Quanto pago al massimo all'anno?", True),
+    ("How much do I pay at most in a year?", True),
+    ("Der Selbstbehalt ist maximal 1000 Franken im Jahr, richtig?", False),          # states its own maximum
+    ("Ich habe das Multimed-Modell. Wie viel zahle ich maximal?", False),           # model with its own cap
+    ("Wie viel zahle ich maximal bei 40 Prozent Selbstbehalt auf Medikamente?", False),
+    ("Wie viel zahle ich im Spital höchstens?", False),                              # hospital contribution has no cap
+    ("Wie viel zahlen wir maximal für zwei Kinder zusammen?", False),                # family rule (KVV Art. 93)
+    ("Gibt es eine Grenze für den Selbstbehalt?", False),                            # no how-much word: curve, as today
+    ("Wie viel Prämie zahle ich maximal?", False),                                   # premiums are not in the bar
+])
+def test_max_questions(text, expected):
+    assert is_max_question(text, 1000 if "1000?" in text else None) is expected
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Ich bin schwanger. Muss ich für die Kontrolluntersuchungen auch Franchise und Selbstbehalt zahlen?", True),
+    ("Je suis enceinte, est-ce que je dois payer la franchise ?", True),
+    ("Sono incinta, devo pagare l'aliquota?", True),
+    ("I'm pregnant, do I pay the deductible?", True),
+    ("Mein Geburtstag ist morgen, was kostet die Franchise?", False),
+    ("Ich bin schwanger.", False),  # nothing about costs
+    ("Muss ich in der Schwangerschaft weiter Prämie zahlen?", False),  # premium, not cost sharing
+    ("Schwanger: zahle ich Prämie und Franchise?", True),
+])
+def test_maternity_questions(text, expected):
+    assert is_maternity_question(text) is expected
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Was ist der Unterschied bei der Franchise zwischen Kindern und Erwachsenen?", True),
+    ("Quelle est la différence entre enfants et adultes pour la franchise ?", True),
+    ("Children and adults: how does the deductible work?", True),
+    ("Wie funktioniert der Selbstbehalt bei meinem Kind?", False),  # one group: the child curve, as today
+    ("Und bei Kindern?", False),
+    ("Zahlen Kinder und junge Erwachsene in Ausbildung einen Spitalbeitrag?", False),  # hospital contribution
+    ("Zahlen Kinder weniger Prämie als Erwachsene?", False),                          # premiums
+])
+def test_age_questions(text, expected):
+    assert is_age_question(text) is expected
+
+
+@pytest.mark.parametrize(("text", "chart_type"), [
+    ("Ich bin schwanger. Muss ich für die Kontrolluntersuchungen auch Franchise und Selbstbehalt zahlen?", "mutterschaft"),
+    ("Was ist der Unterschied bei Franchise und Selbstbehalt zwischen Kindern und Erwachsenen?", "alter"),
+    ("Wie viel muss ich im Jahr maximal selber zahlen?", "jahr"),
+    ("Was ist der Unterschied zwischen Franchise und Selbstbehalt?", "curve"),
+    ("Wie lange dauert eine Rückerstattung?", None),
+])
+def test_explain_route_picks_one_chart(text, chart_type):
+    chart = chart_for({"route": "explain"}, None, None, text)
+    assert (chart or {}).get("type") == chart_type
+    assert chart_type is None or chart_type in CHART_FOR_ROUTE["explain"]
+
+
+@pytest.mark.parametrize("route", ["recommendation_redirect", "clarify", "handover", "medical_referral", "calculate"])
+@pytest.mark.parametrize("text", [
+    "Ich bin schwanger. Muss ich Franchise und Selbstbehalt zahlen?",
+    "Was ist der Unterschied bei der Franchise zwischen Kindern und Erwachsenen?",
+    "Wie viel muss ich im Jahr maximal selber zahlen?",
+])
+def test_new_charts_never_on_other_routes(route, text):
+    assert chart_for({"route": route}, None, None, text) is None
+
+
+def test_year_bar_uses_the_context_bar_only_for_its_own_franchise():
+    text = "Wie viel muss ich im Jahr maximal selber zahlen?"
+    answer = respond(text, "de", profile=Profile(deductible=1000, paid=Decimal(450)), llm=llm(None, PLAIN),
+                     router=router("answer"))["answer"]
+    assert answer["route"] == "explain" and answer["chart"]["type"] == "jahr"
+    assert (answer["chart"]["franchise"], answer["chart"]["bisher_bezahlt"], answer["chart"]["noch_offen"]) == (1000, 450, 1250)
+    said = respond("Mit Franchise 2500: wie viel muss ich maximal selber zahlen?", "de",
+                   profile=Profile(deductible=1000, paid=Decimal(450)), llm=llm(None, PLAIN), router=router("answer"))
+    chart = said["answer"]["chart"]
+    assert chart["franchise"] == 2500 and chart["bisher_bezahlt"] is None  # the bar's 450 belong to 1000
+
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+# The ten CSS questions (ground truth, DE and FR as written in data_description.md) and the STT transcripts.
+CSS_QUESTIONS = re.findall(r"\*\*Kundenfrage[^*]*\*\* „(.+?)“", (DATA / "data_description.md").read_text(encoding="utf-8"))
+CSS_TRANSCRIPTS = [p.read_text(encoding="utf-8") for p in sorted(DATA.glob("[01][0-9]_*.txt"))]
+
+
+@pytest.mark.parametrize("text", CSS_QUESTIONS + CSS_TRANSCRIPTS)
+def test_css_cases_keep_their_chart(text):
+    """None of the new detectors fires on the CSS cases, so their charts stay as they were before CSS-87."""
+    assert not is_maternity_question(text) and not is_age_question(text) and not is_max_question(text)
+    chart = chart_for({"route": "explain"}, None, None, text)
+    assert chart is None or chart["type"] == "curve"
+
+
+def test_css_questions_were_found():
+    assert len(CSS_QUESTIONS) == 12 and len(CSS_TRANSCRIPTS) == 10  # 10 cases, the two French ones also in German
+
+
+@pytest.mark.parametrize(("chart", "route", "problem"), [
+    ({"type": "alter", "erwachsene_franchise": 2500, "kinder_franchise": 0, "erwachsene_max_selbstbehalt": 700,
+      "kinder_max_selbstbehalt": 350, "satz": 0.1}, "explain", "erwachsene_franchise 2500 is not the ordinary 300"),
+    ({**maternity_chart(), "befreit_ab_woche_bisher": 12}, "explain", "befreit_ab_woche_bisher 12 != law 13"),
+    ({**year_chart(1000, paid=450), "noch_offen": 1000}, "explain", "chart year open 1000 != maximum - paid 1250.0"),
+    ({**year_chart(), "max_selbst_bezahlt": 900}, "explain", "chart max_selbst_bezahlt 900 != Franchise + cap"),
+    (year_chart(), "calculate", "chart jahr on route calculate"),
+])
+def test_eval_chart_check_flags_wrong_new_charts(chart, route, problem):
+    assert any(problem in f for f in chart_failures({"answer": {"route": route, "chart": chart}})), \
+        chart_failures({"answer": {"route": route, "chart": chart}})
+
+
+def test_new_chart_values_are_numbers_never_model_text():
+    calc = calculate(bill=1000, deductible=500, deductible_used=400, copay_used=100).as_dict()
+    charts = [year_chart(), year_chart(1000, paid=450), age_chart(), maternity_chart(), split_chart(calc, 500, False, 400, 100)]
+    fixed_words = {"split", "jahr", "alter", "mutterschaft", None}
+    for chart in charts:
+        assert chart_failures({"answer": {"route": "calculate" if chart["type"] == "split" else "explain", "chart": chart}}) == []
+        for key, value in chart.items():
+            assert isinstance(value, (int, float, bool)) or value in fixed_words, (key, value)

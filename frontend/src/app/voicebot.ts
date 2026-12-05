@@ -23,6 +23,9 @@ import { CONSENT_STORE } from './consent-store';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { EMPTY_PROFILE, Profile, cap, detect, franchises, maxPaid, PAID_STEP, split, toRequest, withFranchise } from './context-bar';
 import { CostCurve } from './chart-curve';
+import { YearBar, yearViewOf } from './chart-year';
+import { AgeCurves } from './chart-age';
+import { MaternityTimeline } from './chart-maternity';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
@@ -83,7 +86,7 @@ const NO_STREAM = typeof location !== 'undefined' && new URLSearchParams(locatio
  */
 @Component({
   selector: 'css-voicebot-chat',
-  imports: [SplitBar, CostCurve],
+  imports: [SplitBar, CostCurve, YearBar, AgeCurves, MaternityTimeline],
   templateUrl: './voicebot.html',
   styleUrls: ['./tokens.css', './voicebot.css'],
   encapsulation: ViewEncapsulation.ShadowDom,
@@ -159,6 +162,8 @@ export class Voicebot implements OnDestroy {
   /** Voice output (CSS-70): the answer whose "Listen" button is playing, null if none. In memory only. */
   protected readonly playingId = signal<number | null>(null);
   protected readonly chf = chf;
+  /** CSS-87: the standalone year bar reads the `jahr` chart JSON as is. */
+  protected readonly yearViewOf = yearViewOf;
   protected readonly link = safeLink;
   /** The answer whose sources are open in the pop-up (CSS-78), null when it is closed. In memory only. */
   protected readonly sourcesFor = signal<ChatMessage | null>(null);

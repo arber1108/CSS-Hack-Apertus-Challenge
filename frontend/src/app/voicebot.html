@@ -371,6 +371,16 @@
               @if (ch.type === 'curve') {
                 <css-vb-cost-curve [chart]="ch" [lang]="m.reply!.lang || activeLang()" />
               }
+              <!-- CSS-87: more chart scenarios on the explain route -->
+              @if (ch.type === 'jahr') {
+                <css-vb-year-bar [chart]="yearViewOf(ch)" [lang]="activeLang()" />
+              }
+              @if (ch.type === 'alter') {
+                <css-vb-age-curves [chart]="ch" [lang]="m.reply!.lang || activeLang()" />
+              }
+              @if (ch.type === 'mutterschaft') {
+                <css-vb-maternity-timeline [chart]="ch" [lang]="activeLang()" />
+              }
             }
             @if (m.reply && uncertain(m.reply)) {
               <div class="card uncertain" role="note">

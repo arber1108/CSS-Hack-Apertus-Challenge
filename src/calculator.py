@@ -35,6 +35,8 @@ COPAY_CAP_ADULT = Decimal("700")
 COPAY_CAP_CHILD = Decimal("350")
 DEDUCTIBLES_ADULT = frozenset(Decimal(v) for v in (300, 500, 1000, 1500, 2000, 2500))
 DEDUCTIBLES_CHILD = frozenset(Decimal(v) for v in (0, 100, 200, 300, 400, 500, 600))
+ORDINARY_DEDUCTIBLE_ADULT = Decimal(300)  # KVV Art. 103 para. 1
+ORDINARY_DEDUCTIBLE_CHILD = Decimal(0)  # KVG Art. 64 para. 4: no Franchise for children by default
 HOSPITAL_DAY_FEE = Decimal("15")  # KVV Art. 104 para. 1
 MAX_HOSPITAL_DAYS = 366  # one calendar year; more is a typo, not a stay
 # Why no hospital contribution is due (KVV Art. 104 para. 2), as the chart JSON and the API spell it.
@@ -288,6 +290,47 @@ def calculate(
         hospital_contribution=None if hospital is None else hospital.quantize(CENT, ROUND_HALF_UP),
         hospital_exempt=exempt,
     )
+
+
+@dataclass(frozen=True)
+class YearStatus:
+    """Where the insured person stands in one calendar year (CSS-87 year bar), without the premium.
+
+    The annual maximum is Franchise + Selbstbehalt cap (KVG Art. 64, KVV Art. 103). The hospital
+    contribution and the extra Selbstbehalt on some medicines are not part of it.
+    """
+
+    deductible: Decimal
+    copay_cap: Decimal
+    annual_max: Decimal  # deductible + copay_cap
+    deductible_used: Decimal | None  # None: the caller did not say what they paid
+    copay_used: Decimal | None
+    paid: Decimal | None  # deductible_used + copay_used
+    remaining: Decimal | None  # annual_max - paid: the most that can still come this year
+
+
+def year_status(
+    deductible: Decimal | float | int | str,
+    paid: Decimal | float | int | str | None = None,
+    is_child: bool = False,
+) -> YearStatus:
+    """The year bar for a Franchise and what was paid this year (`paid`, None = not said).
+
+    Paid amounts count to the Franchise first, then to the Selbstbehalt (as the context bar, CSS-71).
+    Raises ValueError for a Franchise that does not exist or more paid than the annual maximum.
+    """
+    deductible_ = _money(deductible, "Franchise")
+    if deductible_ not in (DEDUCTIBLES_CHILD if is_child else DEDUCTIBLES_ADULT):
+        raise ValueError(f"Franchise {deductible_} ist für {'Kinder' if is_child else 'Erwachsene'} nicht möglich")
+    cap = COPAY_CAP_CHILD if is_child else COPAY_CAP_ADULT
+    annual_max = deductible_ + cap
+    if paid is None:
+        return YearStatus(deductible_, cap, annual_max, None, None, None, None)
+    paid_ = _money(paid, "Bereits bezahlt")
+    if paid_ > annual_max:
+        raise ValueError(f"Bereits bezahlt {paid_} ist mehr als das Jahresmaximum {annual_max}")
+    used = min(paid_, deductible_)
+    return YearStatus(deductible_, cap, annual_max, used, paid_ - used, paid_, annual_max - paid_)
 
 
 def reconcile_statement(
