@@ -263,3 +263,55 @@ def test_sample_bill_endpoint_rejects_unknown_pdf_without_model(monkeypatch, set
         assert r.status_code == 413
     finally:
         app.state.stt = None
+
+
+def test_answer_stream_endpoint(monkeypatch, settings, caplog):
+    """CSS-95: text events, then exactly one final; the log line holds no text (CSS-30)."""
+    from src import answer as pipeline
+
+    secret = "Lea Muster 756.1234.5678.97"
+
+    class FakeLlm:
+        json_call = stream_call = None
+
+    def fake(text, lang=None, history=None, **kw):
+        kw["on_text"]("Erster Satz.")
+        return {"router": {"label": "answer", "abstain": False, "confidence": 0.9},
+                "answer": {"route": "explain", "answer_text": f"Erster Satz. {text}", "sources": [],
+                           "checks": [{"id": "C-SRC", "passed": True}]}}
+
+    monkeypatch.setattr(pipeline.Llm, "from_env", classmethod(lambda cls: FakeLlm()))
+    monkeypatch.setattr(pipeline, "respond", fake)
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        with caplog.at_level("INFO", logger="voicebot"):
+            r = TestClient(app).post("/api/answer/stream", json={"text": secret, "lang": "de"})
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+        events = [e for e in r.text.split("\n\n") if e]
+        assert events[0].startswith("event: text") and "Erster Satz." in events[0]
+        assert events[-1].startswith("event: final") and sum(e.startswith("event: final") for e in events) == 1
+        logged = "\n".join(r.getMessage() for r in caplog.records)
+        assert "Lea" not in logged and "756" not in logged and "Erster" not in logged
+        assert "first_text_ms" in logged and '"route": "explain"' in logged
+    finally:
+        app.state.stt = None
+
+
+def test_answer_stream_error_event(monkeypatch, settings):
+    from src import answer as pipeline
+    from src.router import RouterError
+
+    class FakeLlm:
+        json_call = stream_call = None
+
+    def down(*a, **k):
+        raise RouterError("gateway down")
+
+    monkeypatch.setattr(pipeline.Llm, "from_env", classmethod(lambda cls: FakeLlm()))
+    monkeypatch.setattr(pipeline, "respond", down)
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        r = TestClient(app).post("/api/answer/stream", json={"text": "Was ist die Franchise?"})
+        assert r.text.strip() == 'event: error\ndata: {"code": "llm_unavailable"}'
+    finally:
+        app.state.stt = None
