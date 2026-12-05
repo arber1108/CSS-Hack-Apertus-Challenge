@@ -115,6 +115,16 @@ Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 
 (`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
 run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
 
+## Demo latency baseline (CSS-100)
+
+`uv run python scripts/demo_latency.py [--runs 2] [--stream]` sends T1–T10 through a running backend
+(`POST /api/answer`, after `/health` and one warm-up question) and prints per question the route, the
+total and the seconds per step (router, 8b, search, 70b), then median and max per step. The step times
+come from the `Server-Timing` header; the server log line has the same values under `steps`. Paste both
+runs here, with date, commit and machine.
+
+No baseline run yet (needs the gateway key in `.env` on the demo Mac).
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,

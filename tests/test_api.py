@@ -1,4 +1,5 @@
 import base64
+import json
 from pathlib import Path
 
 import pytest
@@ -175,6 +176,38 @@ def test_answer_log_has_no_personal_data(monkeypatch, settings, caplog):
         assert "Lea" not in logged and "756" not in logged
         assert '"route": "explain"' in logged and '"C-LEN": false' in logged and "latency_ms" in logged
         assert "RouterError" in logged
+    finally:
+        app.state.stt = None
+
+
+def test_answer_log_has_step_timings_but_no_text(monkeypatch, settings, caplog):
+    """CSS-100: the log line and the Server-Timing header carry seconds per step, keyed only by
+    whitelisted step names; a step name made of caller text never reaches either."""
+    from src import answer as pipeline
+
+    secret = "Lea Muster 756.1234.5678.97"
+
+    def fake(text, lang=None, history=None, **kw):
+        return {
+            "router": {"label": "answer", "abstain": False, "confidence": 0.9},
+            "timings": [{"step": "router", "s": 0.4}, {"step": "8b", "s": 1.1}, {"step": "search", "s": 0.1},
+                        {"step": "70b", "s": 6.5, "prompt_chars": 22000}, {"step": "70b", "s": 3.25},
+                        {"step": text, "s": 9.9}, {"step": "llm", "s": "Lea"}],
+            "answer": {"route": "explain", "answer_text": f"Hallo {text}", "sources": [], "checks": []},
+        }
+
+    monkeypatch.setattr(pipeline, "respond", fake)
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        c = TestClient(app)
+        with caplog.at_level("INFO", logger="voicebot"):
+            r = c.post("/api/answer", json={"text": secret, "history": [{"role": "user", "content": secret}]})
+        logged = "\n".join(rec.getMessage() for rec in caplog.records)
+        assert "Lea" not in logged and "756" not in logged and "Muster" not in logged
+        line = json.loads(logged.split("answer ", 1)[1].splitlines()[0])
+        assert line["steps"] == {"router": 0.4, "8b": 1.1, "search": 0.1, "70b": 9.75}
+        assert r.headers["server-timing"] == "router;dur=400, 8b;dur=1100, search;dur=100, 70b;dur=9750"
+        assert "Lea" not in r.headers["server-timing"]
     finally:
         app.state.stt = None
 
