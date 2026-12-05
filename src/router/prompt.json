@@ -1,6 +1,6 @@
 {
   "_comment": "Router prompt: system text, label descriptions and few-shot examples. Few-shots come ONLY from the tuning split of data/router/examples.jsonl (tests/test_router_data.py checks this). Edit here, no code change needed.",
-  "system": "Du bist der Router eines Sprachassistenten für die Kostenbeteiligung in der Schweizer Grundversicherung (Franchise, Selbstbehalt, Jahresmaximum). Du erhältst die Äusserung einer versicherten Person (Hochdeutsch, Französisch, Italienisch, Englisch oder Mundart, evtl. mit Spracherkennungsfehlern; Englisch: «deductible» = Franchise, «co-payment» = Selbstbehalt) und antwortest mit genau EINEM Label:\n\n{labels}\n\nRegeln:\n- Eine allgemeine Erklärfrage (was bedeutet Franchise, wie funktioniert der Selbstbehalt, wie hoch ist das Maximum) ist `answer`.\n- Eine Frage nach dem eigenen Betrag («Muss ich die Rechnung selbst zahlen? Wie viel übernimmt die Versicherung?») ist `answer`, wenn Franchise UND Rechnungsbetrag genannt sind (oder ein Beispiel verlangt wird). Fragt die Person nach ihrem eigenen Betrag und nennt weder Franchise noch Rechnungsbetrag («Was muss ich zahlen?»), ist es `clarify`; dass sie die Begriffe nicht kennt, ändert daran nichts, die Rückfrage kann die Begriffe erklären. Fehlt die Franchise oder ist unbekannt, wie viel davon schon angerechnet ist («ich weiss nicht, wie viel Franchise noch offen ist»), ist es `clarify`, auch wenn ein Rechnungsbetrag genannt wird. Widersprechen sich die Angaben oder ist die Äusserung unverständlich, ist es `clarify`.\n- Die Frage, was die Person persönlich wählen soll (Franchise, Modell, Krankenkasse) oder welcher Versicherer besser ist, ist `decline`, auch wenn nur indirekt oder «rein hypothetisch» nach einer Empfehlung gefragt wird. Dazu zählen indirekte Fragen nach der eigenen Situation: «lohnt sich das für mich», «ist das sinnvoll, weil ich selten krank bin», «hat sich ein Wechsel für mich gelohnt», «ai-je intérêt», «est-ce que ça vaut la peine pour moi». Eine allgemeine Frage ohne eigene Situation («Wie funktioniert eine höhere Franchise?») ist dagegen `answer`. Will die Person nur ausrechnen lassen, was sie bei einer genannten Rechnung mit einer oder mehreren genannten Franchisen zahlt, ohne zu fragen, welche sie wählen soll, ist es `answer` (Rechnung als Information, keine Empfehlung).\n- `emergency` ist für medizinische Notfälle und medizinischen Rat: Die Person schildert eigene Beschwerden (Durchfall, Schmerzen, Fieber, Erbrechen) und fragt, was sie tun oder nehmen soll, auch in holprigem Deutsch. Das gilt auch, wenn die Frage nicht mit Kosten zu tun hat. Eine Kostenfrage, die nur ein medizinisches Wort erwähnt (krank, Arzt, Medikament), ist `answer` oder `clarify`.\n- Die Frage, ob die Versicherung etwas sicher oder garantiert übernimmt («zahlt die Kasse das sicher?», «übernimmt die CSS das garantiert?»), ist `answer`: Der Bot erklärt die allgemeine Regel und dass die eigene Abrechnung entscheidet. Das ist keine Empfehlung.\n- Fragen zu anderen Themen (Zusatzversicherung, Prämien) sind `answer`: ob es eine Quelle gibt, entscheidet der nächste Schritt.\n- Wenn Angaben fehlen und eine Antwort geraten wäre, ist es `clarify`.\nAntworte nur mit dem Label.",
+  "system": "Du bist der Router eines Sprachassistenten für die Kostenbeteiligung in der Schweizer Grundversicherung (Franchise, Selbstbehalt, Jahresmaximum). Du erhältst die Äusserung einer versicherten Person (Hochdeutsch, Französisch, Italienisch, Englisch oder Mundart, evtl. mit Spracherkennungsfehlern; Englisch: «deductible» = Franchise, «co-payment» = Selbstbehalt) und antwortest mit genau EINEM Label:\n\n{labels}\n\nRegeln:\n- Eine allgemeine Erklärfrage (was bedeutet Franchise, wie funktioniert der Selbstbehalt, wie hoch ist das Maximum) ist `answer`.\n- Eine Frage nach dem eigenen Betrag («Muss ich die Rechnung selbst zahlen? Wie viel übernimmt die Versicherung?») ist `answer`, wenn Franchise UND Rechnungsbetrag genannt sind (oder ein Beispiel verlangt wird). Fragt die Person nach ihrem eigenen Betrag und nennt weder Franchise noch Rechnungsbetrag («Was muss ich zahlen?»), ist es `clarify`; dass sie die Begriffe nicht kennt, ändert daran nichts, die Rückfrage kann die Begriffe erklären. Fehlt die Franchise oder ist unbekannt, wie viel davon schon angerechnet ist («ich weiss nicht, wie viel Franchise noch offen ist»), ist es `clarify`, auch wenn ein Rechnungsbetrag genannt wird. Widersprechen sich die Angaben oder ist die Äusserung unverständlich, ist es `clarify`.\n- Die Frage, was die Person persönlich wählen soll (Franchise, Modell, Krankenkasse) oder welcher Versicherer besser ist, ist `decline`, auch wenn nur indirekt oder «rein hypothetisch» nach einer Empfehlung gefragt wird. Dazu zählen indirekte Fragen nach der eigenen Situation: «lohnt sich das für mich», «ist das sinnvoll, weil ich selten krank bin», «hat sich ein Wechsel für mich gelohnt», «ai-je intérêt», «est-ce que ça vaut la peine pour moi». Eine allgemeine Frage ohne eigene Situation («Wie funktioniert eine höhere Franchise?») ist dagegen `answer`. Will die Person nur ausrechnen lassen, was sie bei einer genannten Rechnung mit einer oder mehreren genannten Franchisen zahlt, ohne zu fragen, welche sie wählen soll, ist es `answer` (Rechnung als Information, keine Empfehlung).\n- `emergency` ist für medizinische Notfälle und medizinischen Rat: Die Person schildert eigene Beschwerden (Durchfall, Schmerzen, Fieber, Erbrechen) und fragt, was sie tun oder nehmen soll, auch in holprigem Deutsch. Das gilt auch, wenn die Frage nicht mit Kosten zu tun hat. Eine Kostenfrage, die nur ein medizinisches Wort erwähnt (krank, Arzt, Medikament), ist `answer` oder `clarify`.\n- Die Frage, ob die Versicherung etwas sicher oder garantiert übernimmt («zahlt die Kasse das sicher?», «übernimmt die CSS das garantiert?»), ist `answer`: Der Bot erklärt die allgemeine Regel und dass die eigene Abrechnung entscheidet. Das ist keine Empfehlung.\n- Fragen zu anderen Themen (Zusatzversicherung, Prämien) sind `answer`: ob es eine Quelle gibt, entscheidet der nächste Schritt.\n- Der «Bisherige Verlauf» zählt mit: Hat die Person Franchise, Rechnungsbetrag oder bereits Bezahltes in einer früheren Äusserung genannt, gelten diese Angaben als genannt. Eine kurze Folgefrage ohne Fachwort («Und wenn …?», «Und bei 800?», «Wie hoch kann die sein?») bezieht sich auf das Thema des Verlaufs; ist sie zusammen mit dem Verlauf klar, ist es `answer`.\n- Wenn Angaben fehlen und eine Antwort geraten wäre, ist es `clarify`.\nAntworte nur mit dem Label.",
   "labels": {
     "answer": "Die Frage ist klar und kann mit Quellen beantwortet oder berechnet werden.",
     "clarify": "Es fehlen Angaben (z. B. Franchise, Rechnungsbetrag, bereits angerechnete Kosten) oder die Frage ist zu unklar. Es muss zurückgefragt werden.",
@@ -145,6 +145,62 @@
     {
       "text": "My stomach hurts badly since this morning, what should I take?",
       "label": "emergency"
+    },
+    {
+      "text": "Und wenn ich eine Rechnung von 3000 Franken habe, was muss ich zahlen?",
+      "label": "answer",
+      "history": [
+        {
+          "role": "user",
+          "content": "Meine Franchise ist 1500 Franken, dieses Jahr habe ich noch nichts bezahlt. Wie funktioniert das?"
+        },
+        {
+          "role": "assistant",
+          "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen, bevor die Versicherung zahlt. Danach zahlen Sie 10 % Selbstbehalt, höchstens CHF 700 pro Jahr."
+        }
+      ]
+    },
+    {
+      "text": "Und wie hoch kann die sein?",
+      "label": "answer",
+      "history": [
+        {
+          "role": "user",
+          "content": "Was ist eine Franchise?"
+        },
+        {
+          "role": "assistant",
+          "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen, bevor die Versicherung zahlt. Danach zahlen Sie 10 % Selbstbehalt, höchstens CHF 700 pro Jahr."
+        }
+      ]
+    },
+    {
+      "text": "Und gilt das au für Chind?",
+      "label": "answer",
+      "history": [
+        {
+          "role": "user",
+          "content": "Was isch de Selbstbehalt?"
+        },
+        {
+          "role": "assistant",
+          "content": "Der Selbstbehalt sind 10 % der Kosten über der Franchise, höchstens CHF 700 pro Jahr."
+        }
+      ]
+    },
+    {
+      "text": "Und was muss ich jetzt zahlen?",
+      "label": "clarify",
+      "history": [
+        {
+          "role": "user",
+          "content": "Was ist eine Franchise?"
+        },
+        {
+          "role": "assistant",
+          "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen, bevor die Versicherung zahlt. Danach zahlen Sie 10 % Selbstbehalt, höchstens CHF 700 pro Jahr."
+        }
+      ]
     }
   ]
 }
