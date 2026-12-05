@@ -40,13 +40,13 @@ import httpx
 
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
-from src.hospital import hospital_days, hospital_exempt
+from src.hospital import hospital_days, hospital_exempt, no_bill_reply, stay_without_bill
 from src.injection import INJECTION, is_injection, quote
 from src.allowlist import violations as allowlist_violations
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.dialect import is_swiss_german
-from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect as detect_mood
+from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, caller_turns, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
@@ -800,6 +800,14 @@ def paired_amounts(turn: str, keyword: str) -> list[float]:
     return found
 
 
+# A follow-up about the caller's own costs without new numbers ("Wie hoch ist mein Selbstbehalt?").
+_OWN_COST_FOLLOW_UP = re.compile(
+    r"zahl|zahle|zale|kost|chöscht|s[äe]lb\w{0,4}b\w{0,2}halt|franchise|rechn|rächn|"
+    r"pai|pay|quote-part|franchigia|aliquota|pag|co-?pay|deductible",
+    re.I,
+)
+
+
 def latest_franchise(turns: Sequence[str]) -> int | None:
     """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
     in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
@@ -1103,6 +1111,10 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
     return wrapper
 
 
+# CSS-133: experimental Swiss German answers for every German turn. Off unless ANSWER_DIALECT=gsw.
+ANSWER_DIALECT = os.environ.get("ANSWER_DIALECT", "").strip().lower()
+DIALECT_MODES = ("gsw",)
+
 # A turn this short ("Ja", "800", "Nei") carries no dialect markers: the caller's last turn decides.
 _SHORT_TURN_WORDS = 3
 
@@ -1131,6 +1143,7 @@ def respond(
     on_text: Callable[[str], None] | None = None,
     stream: StreamCall | None = None,
     on_reset: Callable[[], None] | None = None,
+    dialect_mode: str | None = None,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
@@ -1150,8 +1163,11 @@ def respond(
         raise ValueError("text must not be empty")
     if style is not None and style not in STYLES:
         raise ValueError("unknown style")
+    if dialect_mode is not None and dialect_mode not in DIALECT_MODES:
+        raise ValueError("unknown dialect mode")
     if language is not None and not _LANGUAGE_TAG.fullmatch(str(language)):
         language = None  # CSS-117: the hint goes into the prompt tag; only a plain tag such as "de-CH-VS" is kept
+    hinted = bool(language)
     detected = "en" if detect_english(text) else detect_language(text)
     if detected and base_language(language) != detected:
         language = detected
@@ -1159,6 +1175,10 @@ def respond(
     lang = base_language(language)
     # CSS-92: a caller who writes Swiss German gets the Swiss German fixed replies (one neutral variant).
     dialect = caller_dialect(text, language, history) if lang == "de" else False
+    # CSS-133 (experiment, off by default): `dialect_mode="gsw"` or ANSWER_DIALECT=gsw answers every German
+    # turn in Swiss German, like a caller who writes Swiss German (CSS-92/94). Every check still runs.
+    if lang == "de" and (dialect_mode or ANSWER_DIALECT) == "gsw":
+        dialect = True
     steps: list[dict] = []
     record: dict[str, Any] = {"calculator_output": None, "retrieved_sources": None, "router": None,
                               "timings": steps}
@@ -1175,7 +1195,11 @@ def respond(
     child = is_about_child(text) or _child_from_history(text, history) or bool(profile and profile.is_child)
     if hit := check_medical(text):
         # The reply is in the caller's language; the matched words may be another one ("Ibuprofen").
-        reply_lang = lang if lang == "en" or hit.lang not in _MEDICAL_SOURCES else hit.lang
+        # A text whose language is clear keeps it; a short one ("J'ai mal à la poitrine") takes the language of
+        # the matched words, and the answer says so, so the check and the voice use it too (CSS-127).
+        reply_lang = lang if detected or lang == "en" or hit.lang not in _MEDICAL_SOURCES else hit.lang
+        if reply_lang != lang:
+            language, lang, dialect = reply_lang, reply_lang, dialect and reply_lang == "de"
         return done(_medical(hit.severity, reply_lang, language, hit.child or child, dialect))
     if detect_personal_data(text):
         return done(_personal_data(lang, language, dialect))
@@ -1206,6 +1230,14 @@ def respond(
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language, dialect))
 
+    # A24 (CSS-87): a hospital stay with days but no bill: answer with the rule and the CHF 15 per day for the
+    # days said, then ask for the bill. No model call; children and exemptions go the usual way.
+    if (behaviour is None and (detected or hinted or dialect) and _PAY_CUE.search(text) and not child and not hospital_exempt([text])
+            and not (profile and profile.deductible is not None) and (days := stay_without_bill(text))):
+        reply, sources, output = no_bill_reply(days, lang, dialect)
+        record["calculator_output"] = output
+        return done(_fixed("explain", reply, lang, language, sources, ["G4", "G13"]))
+
     call = _timed(steps, "llm", llm or Llm.from_env().json_call)
     router = _timed(steps, "router", router)
     history = recent_history(history)
@@ -1230,6 +1262,20 @@ def respond(
             if known is None and profile and profile.deductible is not None:
                 known = profile.deductible
             bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
+            if known is not None and not bills and Decimal(known) in all_numbers(text):
+                # CSS-142: "Ich habe eigentlich 1500" corrects the Franchise after "Rechnung 1000?" in an
+                # earlier turn: the bill the caller tied to a bill word there counts (CSS-140).
+                caller = [t["content"] for t in history if t["role"] == "user"]
+                bills = next((b for b in (paired_amounts(t, "bill") for t in reversed(caller)) if b), [])
+            if known is None and not bills and _OWN_COST_FOLLOW_UP.search(text) and not re.search(r"\d", text):
+                # CSS-129 L03: "Wie hoch ist mein Selbstbehalt?" after a turn that gave Franchise and bill:
+                # the amounts of the earlier caller turns count (the calculator extractor reads them too).
+                earlier = caller_turns(history)
+                known = latest_franchise(earlier)
+                bills = [a for t in earlier for a in extract_amounts(t)
+                         if known is None or Decimal(str(a)) != Decimal(known)]
+                if known is None or not bills:
+                    known, bills = None, []
             if known is not None and bills:
                 result = SimpleNamespace(label="answer", abstain=False, rule=None)
                 record["router"]["overridden"] = "amounts_known"
@@ -1329,5 +1375,5 @@ def respond_for_eval(text: str, language: str | None = None, history: Sequence[M
     return respond(text, language, history, style=style)
 
 
-__all__ = ["Llm", "calculation_table", "with_empathy", "calculator_inputs", "parse_json", "recent_history", "respond",
+__all__ = ["ANSWER_DIALECT", "DIALECT_MODES", "Llm", "calculation_table", "with_empathy", "calculator_inputs", "parse_json", "recent_history", "respond",
            "respond_for_eval"]

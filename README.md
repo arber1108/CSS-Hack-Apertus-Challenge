@@ -39,7 +39,7 @@ Keep the files and directories as shown below — don't rename or move them.
 | `LICENSE` | Apache-2.0 |
 | `src/` | Your code |
 
-Project docs: [docs/scope.md](docs/scope.md) (what we build) and [docs/architecture/](docs/architecture/README.md) (arc42), at a glance: [six diagrams](docs/architecture/overview.md).
+Project docs: [docs/scope.md](docs/scope.md) (what we build), [docs/security.md](docs/security.md) (allowlist, threat model, residual risks) and [docs/architecture/](docs/architecture/README.md) (arc42), at a glance: [six diagrams](docs/architecture/overview.md).
 
 ## Environment
 

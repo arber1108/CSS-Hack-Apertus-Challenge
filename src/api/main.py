@@ -26,13 +26,14 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import anyio.to_thread
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, Field
@@ -177,6 +178,15 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    """422 without the rejected value (CSS-121): FastAPI echoes `input`, which can be the caller's text."""
+    detail = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in error.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
 if WIDGET.is_dir():  # only after `npm run build` in frontend/
     app.mount("/widget", StaticFiles(directory=WIDGET, html=True), name="widget")
 
@@ -217,8 +227,8 @@ def speech_to_text(request: Request, audio: UploadFile = File(...)) -> SttResult
         return stt.transcribe(data)
     except AudioError as e:
         raise _error(422, e.code) from None
-    except Exception:
-        log.exception("STT failed")  # no audio or transcript in logs
+    except Exception as error:
+        log.error("STT failed: %s", type(error).__name__)  # type only: no audio or transcript in logs (CSS-121)
         raise _error(503, "stt_unavailable") from None
 
 
@@ -229,16 +239,21 @@ class ProfileIn(BaseModel):
 
 
 class AnswerRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    # At least one character that is not a space (CSS-122: "   " reached respond() and gave a 500).
+    text: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     lang: str | None = Field(default=None, max_length=16)  # UI language or detected dialect; the text's own language wins
     # Earlier turns, [{"role": "user"|"assistant", "content": ...}], kept in the browser (CSS-27, CSS-30).
     # The pipeline uses the last 5 exchanges; the cap only bounds the request.
-    history: list[dict[str, str]] | None = Field(default=None, max_length=40)
+    # Each value at most 4,000 characters (CSS-122): 40 turns of any size made the body unbounded; the
+    # pipeline keeps only 600 characters per turn anyway (src/answer.py, recent_history()).
+    history: list[dict[str, Annotated[str, Field(max_length=4000)]]] | None = Field(default=None, max_length=40)
     # Context bar of the widget (CSS-71): {"deductible", "paid", "is_child"}. Kept in the browser,
     # never stored or logged here (CSS-30).
     profile: ProfileIn | None = None
     # "Einfacher erklären" (CSS-81): a fixed value only, never free text into the prompt.
     style: Literal["simple"] | None = None
+    # CSS-133 experiment: "gsw" answers a German turn in Swiss German. A fixed value only; off when missing.
+    dialect: Literal["gsw"] | None = None
 
 
 # Step names of record["timings"] (src/answer.py _timed) that may reach the log and the
@@ -296,11 +311,15 @@ def answer(body: AnswerRequest, response: Response) -> dict:
     except ValueError:
         raise HTTPException(422, detail={"code": "invalid_profile"}) from None
     try:
-        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile, style=body.style)
+        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile, style=body.style,
+                                         **({"dialect_mode": body.dialect} if body.dialect else {}))
     except RouterError as error:
         # Only the error type: a model error message can echo the caller's words (CSS-30).
         log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
         raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
+    except Exception as error:  # CSS-121: an unhandled error would put its message (caller text) in the server log
+        log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
+        raise HTTPException(500, detail={"code": "internal"}) from None
     latency_ms = round((time.perf_counter() - start) * 1000)
     record["style"] = body.style
     log.info("answer %s", json.dumps(turn_log(record, latency_ms), ensure_ascii=False))
@@ -341,7 +360,8 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
             llm = answer_pipeline.Llm.from_env()
             record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile,
                                              style=body.style, llm=llm.json_call, on_text=on_text,
-                                             stream=llm.stream_call, on_reset=lambda: events.put(("reset", {})))
+                                             stream=llm.stream_call, on_reset=lambda: events.put(("reset", {})),
+                                             **({"dialect_mode": body.dialect} if body.dialect else {}))
             record["style"] = body.style
             latency_ms = round((time.perf_counter() - start) * 1000)
             info = {**turn_log(record, latency_ms), "first_text_ms": round(first[0] * 1000) if first else None}
@@ -395,7 +415,8 @@ async def answer_sample_bill(request: Request) -> dict:
         lang = payload.get("lang", "de")
         if not isinstance(question, str) or len(question) > 2000 or lang not in BILL_DEFAULT_QUESTION:
             raise ValueError("invalid question or language")
-    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
+    # RecursionError: deeply nested JSON ("[[[[..." within the body limit) gave a 500 before CSS-120.
+    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error, RecursionError):
         raise _bill_error(422, "invalid_pdf") from None
     try:
         bill = read_sample_bill(pdf)
@@ -410,6 +431,9 @@ async def answer_sample_bill(request: Request) -> dict:
         log.error("bill answer failed: %s latency_ms=%d", type(error).__name__,
                   round((time.perf_counter() - start) * 1000))
         raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
+    except Exception as error:  # CSS-121: type only, never the message
+        log.error("bill answer failed: %s", type(error).__name__)
+        raise HTTPException(500, detail={"code": "internal"}) from None
     log.info("bill answer %s", json.dumps(turn_log(record, round((time.perf_counter() - start) * 1000)),
                                     ensure_ascii=False))
     return record["answer"]
@@ -447,8 +471,8 @@ def text_to_speech(body: TtsRequest, request: Request) -> StreamingResponse:
             # the old answer. cancel() also wakes the abandoned reader thread.
             while (chunk := await anyio.to_thread.run_sync(synthesis.next_chunk, abandon_on_cancel=True)) is not None:
                 yield chunk
-        except Exception:
-            log.exception("TTS failed")  # no text in logs; the stream just ends
+        except Exception as error:
+            log.error("TTS failed: %s", type(error).__name__)  # type only, no text in logs (CSS-121); the stream ends
         finally:
             synthesis.cancel()
 

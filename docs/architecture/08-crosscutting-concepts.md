@@ -49,7 +49,9 @@ No recommendation of a deductible, model or insurer (neutral factors only); no m
 caller's own bill; caller text cannot change the rules. The bot never forwards anything to CSS
 staff: it names the contact and gives the caller a summary to take along. Enforced by the input
 guardrail, the router, the prompt and the output check; tested with the 10 CSS cases and 25
-adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md).
+adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md). Allowlist, threat
+model with a control and a test per threat, residual risks and the red-team run (CSS-131):
+[security.md](../security.md).
 
 ## 8.4 Data protection and privacy
 
@@ -198,7 +200,8 @@ location are fixed when it is, and recorded here.
 machine checks in `src/guardrails.py` before it is shown (output check, flow step 7): C-REC
 (recommendation), C-MED (medical advice, emergency wording), C-SRC (cited IDs exist, were
 retrieved, URL matches), C-PREM (never ties the Selbstbehalt or "both" kinds of cost sharing to a
-lower premium, CSS-134), C-NUM (every amount from the calculator, a cited source or the caller),
+lower premium, CSS-134), C-HALF (never gives young adults in education the children's half
+Selbstbehalt cap, CSS-143), C-NUM (every amount from the calculator, a cited source or the caller),
 C-ASM (assumptions on calculations), C-PII (no personal data or caller name), C-BIND (no binding
 promise), C-NEXT (refusals give a next step), C-HAND (referral with contact and summary, nothing
 "forwarded"), C-CLAR (exactly one targeted question), C-LANG (answer language = caller language),
