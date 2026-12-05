@@ -345,7 +345,8 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
             latency_ms = round((time.perf_counter() - start) * 1000)
             info = {**turn_log(record, latency_ms), "first_text_ms": round(first[0] * 1000) if first else None}
             log.info("answer %s", json.dumps(info, ensure_ascii=False))
-            events.put(("final", {"answer": record["answer"]}))
+            # `steps`: seconds per whitelisted step, as in the log line (CSS-100, scripts/demo_latency.py).
+            events.put(("final", {"answer": record["answer"], "steps": step_seconds(record)}))
         except RouterError as error:
             # Only the error type: a model error message can echo the caller's words (CSS-30).
             log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)

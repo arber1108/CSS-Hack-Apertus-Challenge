@@ -315,3 +315,22 @@ def test_answer_stream_error_event(monkeypatch, settings):
         assert r.text.strip() == 'event: error\ndata: {"code": "llm_unavailable"}'
     finally:
         app.state.stt = None
+
+
+def test_stream_final_event_has_step_timings(monkeypatch, settings):
+    """CSS-100: the final event of /api/answer/stream carries the whitelisted step seconds."""
+    from src import answer as pipeline
+
+    def fake(text, lang=None, history=None, **kw):
+        return {"timings": [{"step": "router", "s": 0.4}, {"step": text, "s": 1.0}],
+                "answer": {"route": "explain", "answer_text": "ok", "sources": [], "checks": []}}
+
+    monkeypatch.setattr(pipeline, "respond", fake)
+    monkeypatch.setattr(pipeline.Llm, "from_env", classmethod(lambda cls: cls("http://gw", "k", "m", "m")))
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        body = TestClient(app).post("/api/answer/stream", json={"text": "Lea Muster"}).text
+        final = json.loads(body.split("event: final\ndata: ", 1)[1].split("\n", 1)[0])
+        assert final["steps"] == {"router": 0.4} and "Lea" not in json.dumps(final["steps"])
+    finally:
+        app.state.stt = None

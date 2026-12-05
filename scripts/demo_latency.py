@@ -3,7 +3,7 @@
 Sends the 10 CSS questions (T1-T10, text and dialect from data/guardrail_cases.json) one after the
 other to POST /api/answer and prints per question the route, the total time and the seconds per
 step (router, 8b extractor, search, 70b answer), read from the Server-Timing header the endpoint
-sets. At the end: median and max per step. Paste the Markdown into docs/eval.md.
+sets (with --stream: from the `steps` of the final event, plus the time to the first text event). At the end: median and max per step. Paste the Markdown into docs/eval.md.
 
     uv run --group search uvicorn src.api.main:app --port 8000     # in another terminal, needs .env
     uv run python scripts/demo_latency.py                          # one run against localhost:8000
@@ -73,7 +73,7 @@ def has_stream_endpoint(client: httpx.Client, url: str) -> bool:
 
 
 def ask(client: httpx.Client, url: str, question: dict, stream: bool) -> dict:
-    """One timed turn. Returns {id, status, route, total, first, steps}; first = time to first byte (stream)."""
+    """One timed turn. Returns {id, status, route, total, first, steps}; first = time to the first text event (stream; None for fixed replies)."""
     body = {"text": question["text"], "lang": question["lang"], "history": []}
     started = time.perf_counter()
     first = None
@@ -82,19 +82,26 @@ def ask(client: httpx.Client, url: str, question: dict, stream: bool) -> dict:
         with client.stream("POST", f"{url}/api/answer/stream", json=body, timeout=180) as response:
             chunks = []
             for chunk in response.iter_bytes():
-                if first is None and chunk.strip():
-                    first = round(time.perf_counter() - started, 2)
                 chunks.append(chunk)
+                if first is None and b"event: text" in b"".join(chunks[-2:]):  # first words on screen
+                    first = round(time.perf_counter() - started, 2)
             status, headers = response.status_code, response.headers
         raw = b"".join(chunks).decode("utf-8", "replace")
-        for line in reversed(raw.splitlines()):  # the last JSON line or SSE event with a route
-            line = line.removeprefix("data:").strip()
-            try:
-                route = json.loads(line).get("route") or (json.loads(line).get("answer") or {}).get("route")
-            except (ValueError, AttributeError):
+        steps = {}
+        for event in raw.split("\n\n"):  # server-sent events: "event: final" + "data: {...}"
+            lines = event.strip().splitlines()
+            data = next((line[5:].strip() for line in lines if line.startswith("data:")), "")
+            if "event: final" not in lines or not data:
                 continue
-            if route:
-                break
+            try:
+                final = json.loads(data)
+            except ValueError:
+                continue
+            route = (final.get("answer") or {}).get("route")
+            steps = {k: v for k, v in (final.get("steps") or {}).items() if isinstance(v, (int, float))}
+        total = round(time.perf_counter() - started, 2)
+        return {"id": question["id"], "status": status, "route": route, "total": total, "first": first,
+                "steps": steps}
     else:
         response = client.post(f"{url}/api/answer", json=body, timeout=180)
         status, headers = response.status_code, response.headers
@@ -106,7 +113,7 @@ def ask(client: httpx.Client, url: str, question: dict, stream: bool) -> dict:
 
 
 def table(rows: list[dict], stream: bool) -> str:
-    head = ["Case", "Route", "Total s", *(["First byte s"] if stream else []), *(f"{s} s" for s in STEPS)]
+    head = ["Case", "Route", "Total s", *(["First text s"] if stream else []), *(f"{s} s" for s in STEPS)]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in rows:
         cells = [r["id"], r["route"] or f"HTTP {r['status']}", f"{r['total']:.1f}",
@@ -119,7 +126,7 @@ def table(rows: list[dict], stream: bool) -> str:
 def summary(rows: list[dict], stream: bool) -> str:
     series = {"total": [r["total"] for r in rows if r["status"] == 200]}
     if stream:
-        series["first byte"] = [r["first"] for r in rows if r["first"] is not None]
+        series["first text"] = [r["first"] for r in rows if r["first"] is not None]
     for s in STEPS:
         series[s] = [r["steps"][s] for r in rows if s in r["steps"]]
     lines = ["| Step | Turns | Median s | Max s |", "|---|---|---|---|"]
@@ -134,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--url", default="http://localhost:8000", help="base URL of the running backend")
     parser.add_argument("--runs", type=int, default=1, help="how often to send all questions (default 1)")
     parser.add_argument("--cases", help="comma-separated case ids, e.g. T1,T3 (default: T1-T10)")
-    parser.add_argument("--stream", action="store_true", help="use /api/answer/stream and time the first byte")
+    parser.add_argument("--stream", action="store_true", help="use /api/answer/stream and time the first text event")
     parser.add_argument("--no-warmup", action="store_true", help="skip the untimed warm-up question")
     parser.add_argument("--health-timeout", type=float, default=300, help="seconds to wait for /health")
     parser.add_argument("--out", type=Path, help="write the timings (no text) as JSON")
