@@ -55,17 +55,19 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM ${PYTHON_IMAGE} AS embed-weights
 COPY --from=uv /uv /uvx /usr/local/bin/
 ENV UV_PYTHON_DOWNLOADS=never
-# bge-m3 for the hybrid search (AD11, arc42 8.6). Dense model only: the ONNX copy, the ColBERT and
-# sparse heads and the images are not needed (one --exclude per pattern: further words would be
-# read as file names to download). TODO: pin the revision to a commit like the others.
+# bge-m3 for the hybrid search (AD11, arc42 8.6). Dense model only: config, tokenizer and weights; the
+# ONNX copy, the ColBERT/sparse heads and the images are left out. One --include per pattern: `hf download`
+# reads further words as file names (a list after one --exclude downloaded no config.json, main 50dd775).
+# TODO: pin the revision to a commit like the others.
 ARG EMBED_MODEL_REPO=BAAI/bge-m3
 ARG EMBED_MODEL_REVISION=main
 RUN --mount=type=cache,target=/root/.cache/uv \
     uvx --from "huggingface-hub==2.5.0" hf download "$EMBED_MODEL_REPO" \
         --revision "$EMBED_MODEL_REVISION" --local-dir /models/embed \
-        --exclude "onnx/*" --exclude "imgs/*" --exclude "colbert_linear.pt" \
-        --exclude "sparse_linear.pt" --exclude "*.onnx" \
-    && rm -rf /models/embed/.cache
+        --include "*.json" --include "1_Pooling/*" --include "sentencepiece.bpe.model" \
+        --include "pytorch_model.bin" --include "model.safetensors" \
+    && rm -rf /models/embed/.cache \
+    && test -f /models/embed/config.json && test -f /models/embed/modules.json
 
 # --- deps ----------------------------------------------------------------------------------
 FROM ${PYTHON_IMAGE} AS deps
