@@ -62,6 +62,16 @@ export interface SplitChart {
   selbstbehalt_offen: number;
   max_selbstbehalt: number;
   kind: boolean;
+  /** Inputs of the bill slider (CSS-87): Selbstbehalt rate and what was still open before this bill. */
+  satz?: number;
+  franchise_offen_vorher?: number;
+  selbstbehalt_offen_vorher?: number;
+  /** Hospital stay only (CSS-87): CHF 15 per chargeable day, as its own block. */
+  spitalbeitrag?: number;
+  spital_tage?: number;
+  spital_tagesbeitrag?: number;
+  /** Why no contribution is due, or null. */
+  spital_befreit?: 'kind' | 'ausbildung' | 'mutterschaft' | null;
 }
 
 export interface CurveChart {
@@ -133,6 +143,12 @@ export interface ChatContext {
   profile?: { deductible: number | null; paid: number; is_child: boolean };
   /** "Einfacher erklären" (CSS-81): the same question again, answered in plain words. Fixed value only. */
   style?: 'simple';
+  /**
+   * Set: the answer is streamed (`POST /api/answer/stream`, CSS-96, arc42 AD20) and this gets the text
+   * so far each time it grows by a sentence that passed the server's sentence checks. The returned
+   * reply is the fully checked answer and always replaces that text. Not set: plain `POST /api/answer`.
+   */
+  onPartial?: (text: string) => void;
 }
 
 export interface HistoryTurn {

@@ -24,7 +24,7 @@
 | AD19 | "Einfacher erklären" (CSS-81): a **style flag** `style: "simple"` on `POST /api/answer`, not a changed question. The same question runs through the whole pipeline again (router, calculator, search, all checks); only the answer call gets a fixed plain-language brief. Only fixed values are accepted | accepted | 2026-12-05 | Same guardrails and sources as every answer, no free text from the client in the prompt; one more full answer call per tap (latency like a normal answer), the facts can in theory differ from the first answer, so the checks run again |
 | AD17 | English (CSS-77, Samuel, 5 Dec): a caller who writes or speaks English gets the **whole answer in English** (text, fixed replies, widget labels, voice) instead of the standard German fallback of G11. No new model: Apertus, Whisper large-v3 and Qwen3-TTS all know English. The knowledge base stays DE/FR/IT; English answers cite the German sources. **Supersedes** the English fallback of G11 (4 Dec) | accepted | 2026-12-05 | English callers are served in their language; all keyword checks (medical, recommendation, personal data, out of scope, amounts like `CHF 2,500`) needed English words; English STT accuracy of the Swiss German fine-tune is not measured yet (§11 R9) |
 | AD18 | CSS-57 demonstrates the two synthetic sample PDFs; synthetic header and layout check in the API, in-memory text extraction, calculator reconciliation, numeric-only Apertus context | accepted for demo | 2026-12-04 | Demonstrates upload without changing the prohibition on real personal bills; scans and other layouts require a later privacy and product decision |
-| AD19 | Streaming (CSS-62): the first 70B draft is streamed **sentence by sentence through the sentence-local checks**; the fully checked final answer always replaces the streamed text; fixed replies are not streamed | accepted | 2026-12-05 | First words before the 70B is done; a failed full check (C-SRC, C-LEN, C-ASM) never stays on screen, but may replace text the caller already read |
+| AD20 | Streaming (CSS-62): the first 70B draft is streamed **sentence by sentence through the sentence-local checks**; the fully checked final answer always replaces the streamed text; fixed replies are not streamed | accepted | 2026-12-05 | First words before the 70B is done; a failed full check (C-SRC, C-LEN, C-ASM) never stays on screen, but may replace text the caller already read |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -424,6 +424,13 @@
   `chart-curve.spec.ts`.
   Interactive (CSS-85): a cost slider and tap / drag on the chart; only the costs move, the Franchise stays
   fixed, so the chart never offers a Franchise choice (G1).
+- **Hospital stay and interactive bar (CSS-87, Arber 5 Dec):** of the backlog scenarios the hospital stay was
+  built first (builds on the bar, frequent question). The calculator adds the Spitalbeitrag (CHF 15 per
+  chargeable day, KVV Art. 104) when the caller names a stay; the days and the exemptions (child, education up
+  to 25, maternity) are read **by rule** from the caller's words (`src/hospital.py`), not by the 8B, because
+  they decide an amount (G4). The bar shows it as its own block. The bar is interactive like the curve: sliders
+  for the bill amount and the days, recomputed in the widget from the `*_vorher` balances with the
+  calculator's formula; the Franchise stays fixed (G1).
 
 ## AD19 — "Einfacher erklären" as a style flag
 
@@ -442,7 +449,7 @@
 - **Consequences:** every guardrail runs on the simpler answer; only `simple` is accepted (422
   otherwise); the turn log gets the style value only. Cost: one more router + answer call per tap.
 
-## AD19 — Stream the answer sentence by sentence behind the sentence checks (CSS-62)
+## AD20 — Stream the answer sentence by sentence behind the sentence checks (CSS-62)
 
 - **Context:** without streaming the caller waits for the whole 70B answer (median 7.8 s, max 16.2 s
   per question, Lauf 9) with nothing on screen. The post-checks (`src/guardrails.py`) and the certainty

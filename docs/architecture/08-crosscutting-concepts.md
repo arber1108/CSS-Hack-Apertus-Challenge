@@ -73,8 +73,10 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
   consent, at most 20 chats and 30 days, delete one or all in the chat history, questions with personal
   data saved as a placeholder. The search in past chats also runs in the browser only. No cookie, so nothing of it reaches the server.
 - Logs: one line per turn with route, router label and confidence, triggered rules, check
-  results, cited source IDs and latency (`turn_log()` in `src/api/main.py`, tested in
-  `tests/test_api.py`). No transcript, no answer text; errors log only their type.
+  results, cited source IDs, latency and the seconds per step (`steps`: router, 8b, search, 70b;
+  CSS-100) (`turn_log()` in `src/api/main.py`, tested in `tests/test_api.py`). Step names come from
+  a whitelist; the same values go to the `Server-Timing` response header for `scripts/demo_latency.py`.
+  No transcript, no answer text; errors log only their type.
 - The summary to take along is shown on screen and may be saved in a browser chat after consent
   (AD16); it is never saved on the server. CSS-57 demonstrates the two synthetic challenge PDFs.
   The server checks their synthetic header and layout, parses them in memory and logs no file

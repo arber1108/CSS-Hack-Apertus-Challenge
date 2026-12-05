@@ -12,6 +12,7 @@ Answer cards follow the Figma mockup: calculator table (screen 5), factors with 
 (screen 6), handover summary with contact rows (screen 7, no live transfer), "not sure" card with
 quick replies (screen 8), medical line + 144 on a medical referral, sources behind a "Quellen (n)" button next to "Anhören" that opens a pop-up with the numbered list (CSS-78).
 `?stt-only` in the page URL shows only the transcription (stage-1 test).
+`?no-stream` turns off the streamed answer (CSS-96): the widget then waits for the whole answer from `POST /api/answer`.
 Manual test of all cards without the gateway: `uv run python -m manual_tests.mvp_cards`.
 
 ## Run
@@ -99,7 +100,7 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 | `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, upload, text input |
 | `src/app/chat-backend.ts` | `ChatBackend` interface: the one seam to the server |
 | `src/app/stt-backend.ts` | Current implementation: `POST /api/stt`, transcription as reply |
-| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript), answer JSON -> reply with sources (CSS-37); default backend (`?stt-only` switches it off); cards: `uv run python -m manual_tests.mvp_cards` |
+| `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript), answer JSON -> reply with sources (CSS-37); default backend (`?stt-only` switches it off); streams the answer from `POST /api/answer/stream` (CSS-96, falls back to `/api/answer` on 404, `?no-stream` turns it off: `uv run python -m manual_tests.streaming`); cards: `uv run python -m manual_tests.mvp_cards` |
 | `src/app/recorder.ts` | MediaRecorder wrapper; audio stays in memory |
 | `src/app/offline-info.ts` | Contacts and static facts shown after "Decline" in the consent banner (CSS-38) |
 | `src/app/i18n.ts` | DE / FR / IT texts, CHF formatting |

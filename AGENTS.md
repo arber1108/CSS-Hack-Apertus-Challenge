@@ -47,7 +47,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router`
 - Run the backend: `uv run --group search uvicorn src.api.main:app --port 8000` (`--group search` + a built index for retrieval, else silent fallback to the full context; README "Answer with retrieval"), the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
   text answers: `POST /api/answer {"text", "lang", "history", "profile", "style"}` (`src/answer.py`, history = last 5 exchanges, CSS-27; profile = context bar Franchise/paid, CSS-71; style = `"simple"` only, "Einfacher erklären", CSS-81);
-  streamed: `POST /api/answer/stream` (same body; server-sent events `text`, `final`, `error`; CSS-62, arc42 AD19)
+  streamed: `POST /api/answer/stream` (same body; server-sent events `text`, `final`, `error`; CSS-62, arc42 AD20)
 - Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
   numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
   Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
@@ -58,6 +58,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
+- Demo latency (CSS-100), seconds per step for T1–T10 through the running backend: `uv run python scripts/demo_latency.py --runs 2` (table for `docs/eval.md`)
 - Load test (CSS-39), STT and answer with 1/5/10 users: `uv run python scripts/load_test.py --target stt|answer` (`docs/scalability/`)
 - Add a knowledge source: one line in `scripts/knowledge_urls.txt`, then `uv run scripts/build_knowledge.py --new`
   (preview first: `uv run --with httpx --with trafilatura --with pypdf python -m manual_tests.knowledge_sources`)

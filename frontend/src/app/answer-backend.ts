@@ -20,7 +20,8 @@ export interface AnswerResult {
  * Questions go to `POST {apiBase}/api/answer` as `{text, lang, history, profile}` (history only when
  * there is one, CSS-27; profile only when the context bar is set, CSS-71; style "simple" only for
  * "Einfacher erklären", CSS-81). Voice and audio files go to speech to text first (`POST /api/stt`);
- * the transcript is then sent to /api/answer like a typed question. Behind the `?answer-api`
+ * the transcript is then sent to /api/answer like a typed question. With `ctx.onPartial` (CSS-96) the
+ * question goes to `/api/answer/stream` instead and the text so far is passed on while it is written. Behind the `?answer-api`
  * the default in main.ts (`?stt-only` switches back to transcripts only).
  */
 export class AnswerChatBackend implements ChatBackend {
@@ -66,24 +67,68 @@ export class AnswerChatBackend implements ChatBackend {
 
   private async answer(text: string, ctx: ChatContext): Promise<BotReply> {
     const t = texts(ctx.lang);
+    const onPartial = ctx.onPartial;
+    const body = JSON.stringify({
+      text,
+      lang: ctx.lang,
+      ...(ctx.history?.length ? { history: ctx.history } : {}),
+      ...(ctx.profile ? { profile: ctx.profile } : {}),
+      ...(ctx.style ? { style: ctx.style } : {}),
+    });
+    const post = (path: string) =>
+      this.fetchFn(`${ctx.apiBase}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
     try {
-      const res = await this.fetchFn(`${ctx.apiBase}/api/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text,
-          lang: ctx.lang,
-          ...(ctx.history?.length ? { history: ctx.history } : {}),
-          ...(ctx.profile ? { profile: ctx.profile } : {}),
-          ...(ctx.style ? { style: ctx.style } : {}),
-        }),
-      });
+      // CSS-96: with onPartial the answer is streamed (server-sent events, arc42 AD20). A backend
+      // without the stream endpoint (404) gets the plain request instead.
+      let res = await post(onPartial ? '/api/answer/stream' : '/api/answer');
+      const streamed = onPartial && res.status !== 404;
+      if (onPartial && !streamed) res = await post('/api/answer');
       if (!res.ok) return { text: t.offline, error: true };
-      return toAnswerReply((await res.json()) as AnswerResult);
+      if (!streamed) return toAnswerReply((await res.json()) as AnswerResult);
+      const final = await readAnswerStream(res, onPartial!);
+      return final ? toAnswerReply(final) : { text: t.offline, error: true };
     } catch {
       return { text: t.offline, error: true };
     }
   }
+}
+
+/**
+ * Reads the server-sent events of `POST /api/answer/stream` (CSS-62, arc42 AD20): each `text` event
+ * holds the whole answer so far and goes to `onPartial`; the one `final` event is the fully checked
+ * answer. Returns null when the stream ends without it (`error` event, or the connection was cut).
+ */
+export async function readAnswerStream(res: Response, onPartial: (text: string) => void): Promise<AnswerResult | null> {
+  const reader = res.body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let final: AnswerResult | null = null;
+  const handle = (block: string) => {
+    const event = /^event: ?(.+)$/m.exec(block)?.[1]?.trim();
+    const data = /^data: ?(.+)$/m.exec(block)?.[1];
+    if (!event || !data) return;
+    let payload: { text?: unknown; answer?: AnswerResult };
+    try {
+      payload = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (event === 'text' && typeof payload.text === 'string') onPartial(payload.text);
+    else if (event === 'final' && payload.answer) final = payload.answer;
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, '\n');
+    let end: number;
+    while ((end = buffer.indexOf('\n\n')) >= 0) {
+      handle(buffer.slice(0, end));
+      buffer = buffer.slice(end + 2);
+    }
+    if (done) break;
+  }
+  if (buffer.trim()) handle(buffer);
+  return final;
 }
 
 /** Answer JSON -> what the widget shows. Sources without a title are left out. */

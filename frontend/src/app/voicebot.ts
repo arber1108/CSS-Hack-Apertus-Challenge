@@ -6,6 +6,7 @@ import {
   OnDestroy,
   ViewEncapsulation,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -34,6 +35,8 @@ export interface ChatMessage {
   via?: 'voice' | 'file' | 'bill' | 'text';
   attachment?: { name: string; kind: 'audio' | 'pdf'; size: number };
   pending?: boolean;
+  /** CSS-96: the answer so far while it is streamed; the checked answer replaces it at the end. */
+  partial?: string;
   reply?: BotReply;
   /** Thumbs up/down under an answer (CSS-69). Kept in this window only, never sent or stored. */
   feedback?: 'up' | 'down';
@@ -44,6 +47,9 @@ export interface ChatMessage {
 }
 
 type Mode = 'idle' | 'listening' | 'busy';
+
+/** `?no-stream` turns streaming off (CSS-96): the widget then waits for the whole answer as before. */
+const NO_STREAM = typeof location !== 'undefined' && new URLSearchParams(location.search).has('no-stream');
 
 /**
  * The chat widget. Exported as the custom element `<css-voicebot>` (see main.ts).
@@ -147,7 +153,9 @@ export class Voicebot implements OnDestroy {
   private meterTimer?: ReturnType<typeof setInterval>;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
-  private readonly textInput = viewChild<ElementRef<HTMLInputElement>>('textInput');
+  private readonly textInput = viewChild<ElementRef<HTMLTextAreaElement>>('textInput');
+  /** The text field holds more than one line: rounder corners instead of a pill (CSS-107). */
+  protected readonly multiline = signal(false);
 
   constructor() {
     this.player.onSpeaking = (on) => {
@@ -159,6 +167,11 @@ export class Voicebot implements OnDestroy {
       this.messages();
       const el = this.scroller()?.nativeElement;
       if (el) queueMicrotask(() => (el.scrollTop = el.scrollHeight));
+    });
+    // Grow the text field with its text after every draft change, typed or set in code (CSS-107).
+    afterRenderEffect(() => {
+      this.draft();
+      this.fitTextField();
     });
   }
 
@@ -308,6 +321,26 @@ export class Voicebot implements OnDestroy {
 
   protected closeAbout(): void {
     this.view.set('chat');
+  }
+
+  /** Height follows the text up to the CSS max-height (5 lines); beyond that the field scrolls. */
+  private fitTextField(): void {
+    const el = this.textInput()?.nativeElement;
+    if (!el) return;
+    el.style.height = 'auto';
+    const max = parseFloat(getComputedStyle(el).maxHeight) || Infinity;
+    const full = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    el.style.height = `${Math.max(48, Math.min(full, max))}px`;
+    el.classList.toggle('scroll', full > max);
+    this.multiline.set(full > 48);
+  }
+
+  /** Enter sends, Shift+Enter adds a new line; never send mid IME composition. */
+  protected onEnter(event: Event): void {
+    const e = event as KeyboardEvent;
+    if (e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    void this.submitText();
   }
 
   /** Header back arrow: leaves the transparency screen first, otherwise tells the host app. */
@@ -600,13 +633,14 @@ export class Voicebot implements OnDestroy {
         history,
         profile: toRequest(this.profile()),
         style: 'simple',
+        onPartial: this.partialFor(pending.id),
       });
     } catch {
       reply = { text: this.t().offline, error: true };
     }
     this.messages.update((all) =>
       all.map((x) => {
-        if (x.id === pending.id) return { ...x, text: reply.text, pending: false, reply };
+        if (x.id === pending.id) return { ...x, text: reply.text, pending: false, partial: undefined, reply };
         if (x.id === m.id) return { ...x, simplify: reply.error ? undefined : ('done' as const) };
         return x;
       }),
@@ -635,6 +669,7 @@ export class Voicebot implements OnDestroy {
         apiBase: this.apiBase(),
         history,
         profile: toRequest(this.profile()),
+        onPartial: this.partialFor(bot.id),
       });
     } catch {
       reply = { text: this.t().offline, error: true };
@@ -643,7 +678,7 @@ export class Voicebot implements OnDestroy {
     }
     this.messages.update((list) =>
       list.map((m) => {
-        if (m.id === bot.id) return { ...m, text: reply.text, pending: false, reply };
+        if (m.id === bot.id) return { ...m, text: reply.text, pending: false, partial: undefined, reply };
         // Voice turns show what we understood in the user's own bubble, as in the mockup.
         if (m.id === user.id && (via === 'voice' || via === 'file') && reply.transcript) {
           return { ...m, text: reply.transcript };
@@ -659,6 +694,15 @@ export class Voicebot implements OnDestroy {
     // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.
     const answered = this.messages().find((m) => m.id === bot.id);
     if (answered && reply.speech && !reply.error) this.toggleListen(answered);
+  }
+
+  /**
+   * CSS-96: shows the streamed text in the pending bubble `id`. Off with `?no-stream` (plain /api/answer).
+   * The final reply always replaces this text, so nothing that failed a check stays on screen.
+   */
+  private partialFor(id: number): ((text: string) => void) | undefined {
+    if (NO_STREAM) return undefined;
+    return (partial) => this.messages.update((list) => list.map((m) => (m.id === id && m.pending ? { ...m, partial } : m)));
   }
 
   private push(m: Omit<ChatMessage, 'id'>): ChatMessage {
