@@ -262,6 +262,10 @@ class Llm:
     model: str  # answer model, LLM_NAME (70B)
     fast_model: str  # extraction model, LLM_NAME_FAST (8B)
     timeout_s: float = 60.0
+    # CSS-101: token cap of the 70B answer call (ANSWER_MAX_TOKENS). A valid answer is at most
+    # 6 sentences / 120 words plus the JSON fields; a reply cut off here parses as {} and the output
+    # check asks for a second draft, so a cap that is too low costs time instead of saving it.
+    max_tokens: int = 700
 
     @classmethod
     def from_env(cls) -> Llm:
@@ -276,9 +280,12 @@ class Llm:
         if not base_url or not model:
             raise RouterError("LLM_BASE_URL and LLM_NAME must be set (docs/setup-inference.md)")
         return cls(base_url, env.get("LLM_API_KEY", "").strip(), model,
-                   env.get("LLM_NAME_FAST", "").strip() or model, float(env.get("ANSWER_TIMEOUT_S", "60")))
+                   env.get("LLM_NAME_FAST", "").strip() or model, float(env.get("ANSWER_TIMEOUT_S", "60")),
+                   int(env.get("ANSWER_MAX_TOKENS", "700")))
 
-    def json(self, messages: list[Message], schema: dict, *, fast: bool = False, max_tokens: int = 700) -> dict:
+    def json(self, messages: list[Message], schema: dict, *, fast: bool = False, max_tokens: int | None = None) -> dict:
+        if max_tokens is None:
+            max_tokens = 700 if fast else self.max_tokens  # the 8B extractor keeps its 700
         payload = {
             "model": self.fast_model if fast else self.model,
             "messages": messages,
@@ -308,7 +315,7 @@ class Llm:
         """The 70B answer as text chunks while it is written (CSS-62, `stream: true`, server-sent events)."""
         if not self.api_key:
             raise RouterError("LLM_API_KEY is not set (see docs/setup-inference.md)")
-        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": 700,
+        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.max_tokens,
                    "structured_outputs": {"json": schema}, "stream": True}
         try:
             with httpx.stream("POST", self.base_url.rstrip("/") + "/chat/completions", json=payload,
@@ -967,7 +974,10 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
             step["prompt_chars"] = sum(len(m.get("content") or "") for m in args[0])
         started = time.perf_counter()
         try:
-            return fn(*args, **kwargs)
+            result = fn(*args, **kwargs)
+            if name == "llm" and result == {}:
+                step["empty"] = True  # no JSON object in the reply, e.g. cut off by max_tokens (CSS-101)
+            return result
         finally:
             step["s"] = round(time.perf_counter() - started, 2)
             steps.append(step)

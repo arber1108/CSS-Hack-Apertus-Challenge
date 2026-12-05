@@ -855,6 +855,62 @@ def test_no_amount_skips_the_extractor_call():
     assert fake.seen["calc"] == 1
 
 
+# --- CSS-101: token cap of the 70B call and empty replies in the timings -----------------------
+def test_answer_max_tokens_from_env(monkeypatch):
+    from src import answer as pipeline
+
+    sent = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "{\"answer_text\": \"ok\"}"}}]}
+
+    monkeypatch.setattr(pipeline.httpx, "post", lambda url, json, headers, timeout: sent.append(json) or Reply())
+    for key, value in {"LLM_BASE_URL": "http://gw", "LLM_NAME": "apertus-70b", "LLM_API_KEY": "k",
+                       "ANSWER_MAX_TOKENS": "350"}.items():
+        monkeypatch.setenv(key, value)
+    llm_ = pipeline.Llm.from_env()
+    llm_.json_call([{"role": "user", "content": "x"}], {}, False)
+    llm_.json_call([{"role": "user", "content": "x"}], {}, True)
+    assert [p["max_tokens"] for p in sent] == [350, 700]  # the 8B extractor keeps 700
+
+
+def test_answer_max_tokens_also_caps_the_streamed_call(monkeypatch):
+    from contextlib import contextmanager
+
+    from src import answer as pipeline
+
+    sent = []
+
+    class Stream:
+        def raise_for_status(self):
+            pass
+
+        def iter_lines(self):
+            return iter(["data: [DONE]"])
+
+    @contextmanager
+    def fake_stream(method, url, json, headers, timeout):
+        sent.append(json)
+        yield Stream()
+
+    monkeypatch.setattr(pipeline.httpx, "stream", fake_stream)
+    list(pipeline.Llm("http://gw", "k", "m", "m", max_tokens=350).stream_call([{"role": "user", "content": "x"}], {}))
+    assert sent[0]["max_tokens"] == 350 and sent[0]["stream"] is True
+
+
+def test_empty_answer_reply_is_marked_in_the_timings():
+    from src.answer import _timed
+
+    steps = []
+    _timed(steps, "llm", lambda m, s, f: {})([{"content": "x"}], {}, False)
+    _timed(steps, "llm", lambda m, s, f: {"a": 1})([{"content": "x"}], {}, False)
+    assert steps[0]["empty"] is True and "empty" not in steps[1]
+
+
 # --- CSS-108: numbers that cannot be true -------------------------------------------------------
 def test_copay_over_cap_from_the_calculator_gets_the_kind_template():
     """The extractor finds 900 Selbstbehalt paid: the calculator rejects it and the bot names the cap."""
