@@ -525,7 +525,8 @@ _CAP = re.compile(r"\b350\b|obergrenze|höchstbetrag|hoechstbetrag|maximum|plafo
 # CSS-168 (t137): "jusqu'au jour où votre fils atteint ses 18 ans ... de son anniversaire": no source names the day
 # the children's cap ends. Only in an answer about the CHF 350 cap; "ab dem 18. Geburtstag volljährig" stays.
 _END_DAY = re.compile(r"jusqu'au\s+jour|jusqu’au\s+jour|anniversaire|bis\s+zum\s+tag|geburtstag|geburi|compleanno|"
-                      r"fino\s+al\s+giorno|birthday|until\s+the\s+day", re.I)
+                      r"fino\s+al\s+giorno|birthday|until\s+the\s+day|date\s+de\s+naissance|geburtsdatum|data\s+di\s+nascita|date\s+of\s+birth",
+                      re.I)
 
 
 # The clause the end day is cut from becomes the wording of the sources (PR 312, t137 lost "until when").

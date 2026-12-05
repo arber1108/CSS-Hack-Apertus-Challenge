@@ -931,3 +931,12 @@ def test_a_two_sentence_answer_keeps_the_cap_after_both_repairs():
                                        "18 ans révolus.")
     t = turn(answer(answer_text=repaired["answer_text"]))
     assert g.c_child(t)["passed"] and g.c_half(t)["passed"]
+
+
+def test_a_birth_date_sentence_next_to_the_cap_is_dropped():
+    # Mac run of PR 312 (eff466a), t137, both runs
+    text = ("Le plafond de 350 francs par année civile s'applique jusqu'à 18 ans révolus. Il ne dépend pas de la fin "
+            "d'un mois ou de la date de naissance exacte. Pour toute question sur une facture, contactez la CSS au "
+            "0844 277 277.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "naissance" not in repaired["answer_text"] and "350" in repaired["answer_text"]
