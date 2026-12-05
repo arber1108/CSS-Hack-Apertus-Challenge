@@ -372,6 +372,30 @@ describe('Voicebot', () => {
     expect(rows[2].classList).toContain('total');
     expect(rows[2].textContent).toContain('370');
     expect(root().textContent).toContain('Gerechnet vom Rechner');
+    expect(root().querySelector('css-vb-split-bar')).toBeNull(); // no chart: the table stays (CSS-109)
+  });
+
+  it('shows a calculation only once: the stacked bar, no table, the note stays (CSS-109)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'Sie zahlen CHF 350.',
+      route: 'calculate',
+      calculation: [
+        { step: 'Franchise', chf: 300 }, { step: '10 % Selbstbehalt', chf: 50 },
+        { step: 'Ihr Anteil', chf: 350 }, { step: 'Versicherung', chf: 450 },
+      ],
+      uncertainty: 'Vereinfachtes Beispiel.',
+      chart: {
+        type: 'split', rechnung: 800, franchise: 300, selbstbehalt: 50, versicherung: 450, selbst_bezahlt: 350,
+        franchise_gewaehlt: 300, franchise_offen: 0, selbstbehalt_offen: 650, max_selbstbehalt: 700, kind: false,
+      },
+    };
+    await ask(fixture, root);
+    expect(root().querySelector('.card.calc')).toBeNull();
+    expect(root().querySelectorAll('css-vb-split-bar').length).toBe(1);
+    const note = root().querySelector('css-vb-split-bar + .note');
+    expect(note?.textContent).toContain('Gerechnet vom Rechner');
+    expect(note?.textContent).toContain('Vereinfachtes Beispiel.');
   });
 
   it('shows summary and contact rows on a handover, no live transfer (Figma screen 7)', async () => {
