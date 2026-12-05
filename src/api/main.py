@@ -94,12 +94,25 @@ async def lifespan(app: FastAPI):
         log.info("STT ready: %s", service.backend.name)
     if not hasattr(app.state, "tts"):  # tests set their own (or None)
         app.state.tts = None
+        _preload_transformers()
         # In the background: the chat works (text only) while the voice loads, and /health is "ok" early.
         threading.Thread(target=load_tts, args=(app,), name="tts-load", daemon=True).start()
     # Hybrid search (AD11): load the index and bge-m3 now, not on the first question. In the background,
     # so /health answers early; a question before it is ready waits for the same load.
     threading.Thread(target=load_search, name="search-load", daemon=True).start()
     yield
+
+
+def _preload_transformers() -> None:
+    """Resolve transformers' lazy imports once, before the TTS and search threads load in parallel.
+
+    Both import it at the same time otherwise, and one of them can then get "cannot import name
+    'AutoTokenizer'": the voice silently fails to load (seen with `--group search` on the Mac).
+    """
+    try:
+        from transformers import AutoTokenizer  # noqa: F401
+    except Exception:  # not installed (slim setups): nothing to race on
+        pass
 
 
 def load_search() -> None:

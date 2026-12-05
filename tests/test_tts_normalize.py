@@ -91,3 +91,11 @@ def test_english_amounts_with_comma_thousands_are_read_as_words():
 def test_english_phone_numbers_and_language():
     assert "zero eight four four" in normalize("Call 0844 277 277.", "en")
     assert base_language("en-GB") == "en"
+
+
+def test_every_language_has_a_model_language():
+    """CSS-77: a language the normaliser reads must also be known to the TTS model (else KeyError)."""
+    from src.tts.backends import MODEL_LANGUAGE
+    from src.tts.normalize import LANGS
+
+    assert set(LANGS) <= set(MODEL_LANGUAGE)
