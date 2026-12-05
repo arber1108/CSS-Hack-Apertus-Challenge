@@ -584,6 +584,10 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 - FR: "Je ne peux malheureusement pas vous répondre de manière fiable. Le mieux est de vous adresser directement au service clientèle de la CSS au 0844 277 277 (du lundi au vendredi, de 8 h à 18 h) ou dans l'app myCSS. Je vous explique volontiers comment fonctionnent la franchise et la quote-part."
 - IT: "Purtroppo non posso rispondere in modo affidabile. È meglio rivolgersi direttamente al servizio clienti CSS allo 0844 277 277 (dal lunedì al venerdì, dalle 8 alle 18) o nell'app myCSS. Le spiego volentieri come funzionano la franchigia e l'aliquota percentuale."
 
+**Caller asks for a person (G9, CSS-126)**: same contact, without "I can't answer that"
+- DE: "Gerne. Sie erreichen den CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) oder in der myCSS-App. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage für dieses Gespräch. Bis dahin erkläre ich Ihnen gerne, wie Franchise und Selbstbehalt funktionieren."
+- FR, IT, EN, Swiss German: `handover_request` in `src/safe_templates.py`.
+
 **Personal data (G6)**
 - DE: "Bitte lesen Sie mir Ihre Versichertennummer und Ihre Rechnungsdaten nicht vor. Ich habe keinen Zugriff auf persönliche Abrechnungen und speichere nichts. Ihre Abrechnungen sehen Sie in der myCSS-App; bei Fragen zu Ihrer Rechnung hilft der Kundenservice unter 0844 277 277."
 - FR: "Merci de ne pas me lire votre numéro d'assuré ni les données de votre facture. Je n'ai pas accès aux décomptes personnels et je n'enregistre rien. Vos décomptes sont dans l'app myCSS ; pour une question sur votre facture, le service clientèle répond au 0844 277 277."

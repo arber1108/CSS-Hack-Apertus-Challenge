@@ -29,7 +29,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -965,6 +965,15 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
 _SHORT_TURN_WORDS = 3
 
 
+_CONTACT_NUMBER = re.compile(r"0844\s?277\s?277")
+
+
+def contact_offered(history: Sequence[Message] | None) -> bool:
+    """Did the bot's last answer already give the customer service number (G15 contact offer, handover)?"""
+    last = next((t.get("content") or "" for t in reversed(history or []) if t.get("role") == "assistant"), "")
+    return bool(_CONTACT_NUMBER.search(last))
+
+
 def caller_dialect(text: str, language: str | None, history: Sequence[Message] | None = None) -> bool:
     """Does the caller write Swiss German (CSS-92)? This turn, or the last caller turn when this one is short."""
     if is_swiss_german(text, hint=language):
@@ -1021,6 +1030,9 @@ def respond(
 
     # G15: how the caller feels, from this turn and their earlier turns. Local variable only.
     mood = detect_mood(text, recent_history(history))
+    if mood.offer_contact and contact_offered(history):
+        # CSS-126: the last answer already named the customer service: offer it once, not in every turn.
+        mood = replace(mood, offer_contact=False)
 
     def done(answer: dict) -> dict:
         record["answer"] = {**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
@@ -1045,6 +1057,7 @@ def respond(
                            ["G6", "G14"], handover))
     if _HUMAN.search(text):
         reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language, dialect)
+        reply["answer_text"] = template("handover_request", lang, dialect)  # CSS-126: not "I can't answer that"
         reply["handover"]["reason"] = "caller_request"
         reply["not_sure_reasons"] = []
         reply["guardrails_triggered"] = ["G9"]

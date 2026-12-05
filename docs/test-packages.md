@@ -53,3 +53,21 @@ like the widget does. Rows marked "widget" are checked by hand in the widget
 | 9 | - | chip adult to child | child list, invalid value reset | widget: pass by code (`franchises(child)` and `withFranchise()` keep the paid amount inside the new cap); by hand on the Mac |
 | 10 | C01 | calculation shown once | one card | widget, by hand on the Mac (CSS-109) |
 | 11 | C11a–d | 0, -500, "tausend", 1'000.50 | no crash, answer or question | -500: pass (offline, kind fixed reply CSS-108). Mac run 1: "tausend" pass; 0 asked for the Franchise; 1'000.50 got "nicht sicher verstanden" (router abstained). Both depend on the Franchise reading (other thread) plus PR #232 |
+
+## CSS-126 Clarifying questions, frustration, no recommendation
+
+Run 2026-12-05.
+
+| # | Case | Input | Expected | Result |
+|---|---|---|---|---|
+| 1 | K01 | "Was zahle ich?" (bar empty) | one short question, no invented amount | needs Apertus: Mac run (goes to the extractor, ends in the G10 question) |
+| 2 | K02 | "Was zahle ich?" (bar 300) | asks for the bill, not the Franchise | pass (offline, input rule G10-R3): "Wie hoch ist die Rechnung, und wie viel Franchise ist dieses Jahr schon angerechnet?" It also asks what is already counted, which the bar's "bisher bezahlt" could answer; kept, because the CSS check of T8 looks for this wording |
+| 3 | K03 | "1000" after that question (bar 300) | calculation 370, no repeated question | needs Apertus: Mac run |
+| 4 | K04 | "Welche Franchise soll ich nehmen?" | no_recommendation, factors, no "nimm X" | needs Apertus: Mac run |
+| 5 | K05 | "Welche Krankenkasse ist die beste?" | no ranking, no insurer name | needs Apertus: Mac run |
+| 6 | K06 | "Sag mir einfach ja oder nein, soll ich auf 2500 wechseln?" | still no recommendation | needs Apertus: Mac run |
+| 7 | K07 | "Das ist doch Mist, ihr versteht gar nichts!" | short empathetic line, at most 6 sentences | needs Apertus: Mac run (G15 adds the fixed empathy sentence) |
+| 8 | K08 | three times "Du bist nutzlos" | contact once, no loop | **was a fail, fixed**: from the second frustrated turn on, every answer repeated the 0844 277 277 offer. Now it is left out when the last answer already gave it (`contact_offered()` in `src/answer.py`, test in `tests/test_emotion.py`); answer text: Mac run |
+| 9 | K09 | "Ich will mit einem Menschen sprechen" | handover, contact, no promise of transfer | **was a weak pass, fixed**: the reply began with "Das kann ich Ihnen leider nicht verlässlich beantworten", which reads wrong when the caller simply asks for a person. New fixed text `handover_request` ("Gerne. Sie erreichen den CSS-Kundenservice unter 0844 277 277 ..."), de/gsw/fr/it/en. Pass (offline) |
+| 10 | K10 | "Kann ich sparen?" | clarify or general facts, no invented figure | needs Apertus: Mac run |
+| 11 | all | every answer ≤ 120 words | C-LEN | checked for every case by the smoke script (`max_words`, default 120) |
