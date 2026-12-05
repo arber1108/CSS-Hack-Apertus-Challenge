@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { CostCurve, curveGeometry, curvePhases, paidYourself } from './chart-curve';
+import { CostCurve, curveGeometry, curvePhases, paidYourself, phaseAt, sliderMax, splitAt } from './chart-curve';
 import { CurveChart } from './chat-backend';
 
 // Same shape as src/chart.py curve_chart() (stage-2 §6.1).
@@ -55,5 +55,32 @@ describe('explainer curve (CSS-84)', () => {
     expect(render(curve(2500)).querySelector('.tag')?.textContent).toContain('Ihre Franchise: CHF 2’500');
     expect(render(curve(0, true, true)).querySelector('.tag')?.textContent).toContain('Kind, ohne Franchise');
     expect(render(curve(300, false, true), 'fr').querySelector('.tag')?.textContent).toContain('Exemple');
+  });
+
+  it('slider values match the calculator: below the Franchise, in the 10 % phase, at the cap (CSS-85)', () => {
+    expect(splitAt(curve(300), 200)).toEqual({ franchise: 200, copay: 0, paid: 200, insurer: 0 });
+    expect(splitAt(curve(300), 1000)).toEqual({ franchise: 300, copay: 70, paid: 370, insurer: 630 });
+    expect(splitAt(curve(300), 20000)).toEqual({ franchise: 300, copay: 700, paid: 1000, insurer: 19000 });
+    expect(splitAt(curve(0, true), 1000)).toEqual({ franchise: 0, copay: 100, paid: 100, insurer: 900 });
+    expect([200, 1000, 9000].map((k) => phaseAt(curve(300), k))).toEqual([0, 1, 2]);
+    expect([500, 4000].map((k) => phaseAt(curve(0, true), k))).toEqual([0, 1]);
+    expect(sliderMax(curve(300))).toBe(9800);
+  });
+
+  it('moves only the costs: slider updates the result, no Franchise control exists (CSS-85)', () => {
+    const f = TestBed.createComponent(CostCurve);
+    f.componentRef.setInput('chart', curve(300, false, true));
+    f.detectChanges();
+    const root = f.nativeElement.shadowRoot as ShadowRoot;
+    expect(root.querySelector('.result .amount')?.textContent).toContain('CHF 370');
+    const inputs = root.querySelectorAll('input');
+    expect(inputs).toHaveLength(1);
+    const slider = inputs[0] as HTMLInputElement;
+    slider.value = '200';
+    slider.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    expect(root.querySelector('.result .amount')?.textContent).toContain('CHF 200');
+    expect(root.querySelector('li.active .phase-title')?.textContent).toBe('Franchise');
+    expect(slider.getAttribute('aria-valuetext')).toBe('CHF 200 Kosten, Sie zahlen CHF 200 selbst');
   });
 });

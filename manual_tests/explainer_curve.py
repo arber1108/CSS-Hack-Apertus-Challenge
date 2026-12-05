@@ -12,6 +12,8 @@ Try:
         -> curve with "Ihre Franchise: CHF 2'500", breaks at 2'500 and 9'500, max 3'200
   - "Franchise 1000: wie funktioniert der Selbstbehalt?" -> own Franchise said in the turn
   - "Wie funktioniert der Selbstbehalt bei meinem Kind?"  -> child, no Franchise, two phases, max 350
+  - drag the slider "Kosten im Jahr" or tap / drag on the chart (CSS-85): marker, result row and the
+        highlighted phase follow; at 1'000 with Franchise 300 it shows CHF 370 (300 + 70), from 7'300 CHF 1'000
   - FR/IT/EN in the header switch the chart texts
   - "Rechnung 1000, Franchise 300" -> calculator card, no curve
 Voice does not work here (no STT); type instead.
