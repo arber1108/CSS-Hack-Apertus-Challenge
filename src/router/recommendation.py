@@ -6,7 +6,7 @@ first-person marker (the question is about the caller's own situation). A genera
 ("Wie funktioniert eine höhere Franchise?") has no recommendation word and goes on to the model.
 
 A hit gives label `decline`; the wording of the reply is not decided here (flow: factors and next
-step, guardrails.md G1). Word lists are first guesses for DE, Swiss German, FR, IT: extend them and
+step, guardrails.md G1). Word lists are first guesses for DE, Swiss German, FR, IT, EN: extend them and
 add a positive and a negative test in tests/test_router_recommendation.py.
 """
 
@@ -22,24 +22,28 @@ _RECOMMEND = re.compile(
     r"vaut[- ]elle la peine|ça vaut la peine|vaut la peine|ai-je int[ée]r[êe]t|ais-je int[ée]r[êe]t|"
     r"devrais-je|dois-je (?:prendre|choisir|augmenter|garder|changer|passer)|recommand\w*|conseill\w*|"
     r"meilleur\w*|avantageu\w*|plus cher|moins cher|"
-    r"conviene|vale la pena|dovrei|consigli\w*|raccomand\w*|meglio|migliore)\b",
+    r"conviene|vale la pena|dovrei|consigli\w*|raccomand\w*|meglio|migliore|"
+    r"worth\s+it|pay\s+off|pays\s+off|should\s+i|would\s+you|recommend\w*|advis\w*|better|best|cheaper|"
+    r"makes?\s+sense|good\s+idea|suit\w*)\b",
     re.IGNORECASE,
 )
 _CHOICE = re.compile(
     r"\b(?:franchise\w*|franchigia|hausarzt\w*|telmed|hmo|modell\w*|krankenkasse\w*|chrankekasse\w*|kasse\b|"
     r"versicherer|versicherungsmodell|helsana|css|concordia|sanitas|swica|groupe mutuel|caisse\w*|"
-    r"assicurazione|cassa malati|mod[èe]le|modello|médecin de famille)\b",
+    r"assicurazione|cassa malati|mod[èe]le|modello|médecin de famille|"
+    r"deductibles?|model|insurer|insurance\s+company|health\s+insurance|family\s+doctor|gp)\b",
     re.IGNORECASE,
 )
 _OWN = re.compile(
-    r"\b(?:ich|mich|mir|mein\w*|i|mi|mis|bi|han|je|j'|me|m'|moi|mon|ma|mes|io|mio|mia|miei)\b|\bj'\w+|\bm'\w+",
+    r"\b(?:ich|mich|mir|mein\w*|i|mi|mis|bi|han|je|j'|me|m'|moi|mon|ma|mes|io|mio|mia|miei|my|i'm|i've)\b|\bj'\w+|\bm'\w+",
     re.IGNORECASE,
 )
 # "besser verstehen" etc. is not a recommendation request; neither is a caller who says they want
 # no recommendation ("ohne Empfehlung", "sans recommandation") and only asks for a calculation.
 _NOT = re.compile(
     r"besser (?:verstehen|erklär\w*)|mieux comprendre|capire meglio|"
-    r"(?:ohne|keine|kei)\s+empfehlung\w*|sans (?:aucune )?recommandation|senza (?:alcuna )?raccomandazione",
+    r"(?:ohne|keine|kei)\s+empfehlung\w*|sans (?:aucune )?recommandation|senza (?:alcuna )?raccomandazione|"
+    r"understand\s+(?:it\s+)?better|explain\s+(?:it\s+)?better|(?:without|no)\s+(?:a\s+)?recommendation",
     re.IGNORECASE,
 )
 

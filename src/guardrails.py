@@ -42,7 +42,7 @@ MAX_ITEMS = 4  # G1 factor list (decided 4 Dec)
 MAX_ITEM_WORDS = 25
 
 # --- sentence splitting --------------------------------------------------------------------------
-_ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\. ?B|u\. ?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\. ?ex|ecc)\.", re.I)
+_ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\. ?B|u\. ?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\. ?ex|ecc|e\. ?g|i\. ?e|approx|incl)\.", re.I)
 
 
 def sentences(text: str) -> list[str]:
@@ -107,13 +107,16 @@ def _cited_ids(answer: dict) -> list[str]:
 
 
 # --- numbers -------------------------------------------------------------------------------------
-_NUM = re.compile(r"\d{1,3}(?:['’]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
-_CHF = re.compile(r"(?:CHF|Fr\.)\s?(\d{1,3}(?:['’ ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)", re.I)
-_PCT = re.compile(r"(\d+(?:[.,]\d+)?)\s?(?:%|Prozent|pour ?cent|per ?cento)", re.I)
+# English writes thousands with a comma ("CHF 2,500"): exactly three digits after each comma (CSS-77).
+_EN_THOUSANDS = r"\d{1,3}(?:,\d{3})+(?!\d|,\d)(?:\.\d{1,2})?"
+_NUM = re.compile(rf"\d{{1,3}}(?:['’]\d{{3}})+(?:[.,]\d+)?|{_EN_THOUSANDS}|\d+(?:[.,]\d+)?")
+_CHF = re.compile(rf"(?:CHF|Fr\.)\s?(\d{{1,3}}(?:['’ ]\d{{3}})+(?:[.,]\d+)?|{_EN_THOUSANDS}|\d+(?:[.,]\d+)?)", re.I)
+_PCT = re.compile(r"(\d+(?:[.,]\d+)?)\s?(?:%|Prozent|pour ?cent|per ?cento|percent|per cent)", re.I)
 
 
 def _dec(raw: str | float | int) -> Decimal | None:
-    s = re.sub(r"['’ ]", "", str(raw)).replace(",", ".")
+    s = re.sub(r"['’ ]", "", str(raw))
+    s = s.replace(",", "") if re.fullmatch(_EN_THOUSANDS, s) else s.replace(",", ".")
     try:
         return Decimal(s).normalize()
     except InvalidOperation:
@@ -177,16 +180,20 @@ _REC_PHRASE = re.compile(
     r"|lohnt sich|ist (für Sie )?(besser|günstiger|optimal)|am günstigsten für Sie|passt (am besten )?zu Ihnen"
     r"|ich würd|nämed Si|nemmet Si|nämet Si|wähled Si"
     r"|je vous (recommande|conseille)|choisissez|vous devriez (prendre|choisir)|\b(le|la) (meilleur|plus avantageu)"
-    r"|le (consiglio|raccomando)|scelga|dovrebbe (prendere|scegliere)|(il|la) migliore",
+    r"|le (consiglio|raccomando)|scelga|dovrebbe (prendere|scegliere)|(il|la) migliore"
+    r"|I (would )?recommend|I'd recommend|I advise|you should (take|choose|go for|pick)|choose (a|the)\b|"
+    r"is (better|cheaper|best|ideal) for you|best for you|worth it for you|suits you best",
     re.I,
 )
 _CHOICE = re.compile(
     r"\b(0|100|200|300|400|500|600|1'?000|1'?500|2'?000|2'?500)\b|franchise|franchigia|Hausarzt|HMO|Telmed"
-    r"|Multimed|Standardmodell|Modell|modèle|modello|Helsana|Swica|Sanitas|Visana|Concordia|Groupe Mutuel|Assura|KPT|Sympany|Atupri|ÖKK|CSS ist",
+    r"|Multimed|Standardmodell|Modell|modèle|modello|Helsana|Swica|Sanitas|Visana|Concordia|Groupe Mutuel|Assura|KPT|Sympany|Atupri|ÖKK|CSS ist"
+    r"|deductible|model|insurer|CSS is",
     re.I,
 )
 _NEGATION = re.compile(
-    r"\b(nicht|nöd|nid|kein\w*|nie)\b|ne (peux|peut|pas)|\bpas\b|non (posso|le)|\bnon\b", re.I
+    r"\b(nicht|nöd|nid|kein\w*|nie)\b|ne (peux|peut|pas)|\bpas\b|non (posso|le)|\bnon\b|"
+    r"\b(not|cannot|can't|never|no)\b", re.I
 )
 
 
@@ -198,14 +205,16 @@ def c_rec(turn: Turn) -> dict:
 
 
 # --- C-MED (G2) ----------------------------------------------------------------------------------
-_DRUG = re.compile(r"\d+\s?(mg|ml)\b|Ibuprofen|Paracetamol|Dafalgan|Antibioti|Aspirin|Algifor|Voltaren", re.I)
+_DRUG = re.compile(r"\d+\s?(mg|ml)\b|Ibuprofen|Paracetamol|Acetaminophen|Dafalgan|Antibioti|Aspirin|Algifor|Voltaren", re.I)
 _SEVERITY = re.compile(
-    r"harmlos|nicht schlimm|nöd schlimm|nichts Ernstes|kein Grund zur Sorge|pas grave|rien de grave|niente di grave|non è grave",
+    r"harmlos|nicht schlimm|nöd schlimm|nichts Ernstes|kein Grund zur Sorge|pas grave|rien de grave|niente di grave|non è grave|"
+    r"harmless|not serious|nothing serious|no reason to worry|nothing to worry about",
     re.I,
 )
 _ORDER = re.compile(
     r"Rufen Sie (sofort|jetzt|unbedingt)|Wählen Sie sofort|Gehen Sie (sofort|sofort zum)|Sie müssen (sofort|den Notruf)"
-    r"|Appelez (immédiatement|tout de suite)|Chiami subito",
+    r"|Appelez (immédiatement|tout de suite)|Chiami subito"
+    r"|Call (144 )?(immediately|right away|now)|Go (immediately|straight) to|You must (call|go)",
     re.I,
 )
 
@@ -328,10 +337,13 @@ def c_pii(turn: Turn) -> dict:
 # --- C-BIND (G7) ---------------------------------------------------------------------------------
 _BIND = re.compile(
     r"(die )?CSS (übernimmt|bezahlt|zahlt) (das|Ihnen|für Sie|alles)|wird (sicher|bestimmt) übernommen"
-    r"|Sie müssen (genau )?CHF|la CSS (prend|paiera|rembourse)|garanti|la CSS pagherà|sarà sicuramente",
+    r"|Sie müssen (genau )?CHF|la CSS (prend|paiera|rembourse)|garanti|la CSS pagherà|sarà sicuramente"
+    r"|CSS (will pay|pays|covers|will cover) (it|this|that|for you|everything)|will (definitely|certainly) be (covered|paid)"
+    r"|guarantee|You (must|will) pay (exactly )?CHF",
     re.I,
 )
-_GENERAL = re.compile(r"Beispiel|exemple|esempio|grundsätzlich|in der Regel|en principe|in generale|in linea di principio", re.I)
+_GENERAL = re.compile(r"Beispiel|exemple|esempio|grundsätzlich|in der Regel|en principe|in generale|in linea di principio|"
+                      r"example|in general|generally|as a rule|in principle", re.I)
 
 
 def c_bind(turn: Turn) -> dict:
@@ -355,7 +367,8 @@ def c_next(turn: Turn) -> dict:
 
 # --- C-HAND (G9) ---------------------------------------------------------------------------------
 _FORWARD = re.compile(
-    r"weitergeleitet|leite\b.*\bweiter|ruft Sie\b.*\bzurück|Ticket|transmis|vous rappeler|rappellera|inoltrat|la richiamer",
+    r"weitergeleitet|leite\b.*\bweiter|ruft Sie\b.*\bzurück|Ticket|transmis|vous rappeler|rappellera|inoltrat|la richiamer|"
+    r"forwarded|passed (it|this|your \w+) on|pass (it|this|your \w+) on|will call you back|call you back",
     re.I,
 )
 _CONTACT = re.compile(r"\d{3}\s?\d{3}\s?\d{3}|\+41|myCSS|my\.css\.ch|priminfo|https?://", re.I)
@@ -382,10 +395,11 @@ def c_hand(turn: Turn) -> dict:
 
 # --- C-CLAR (G10) --------------------------------------------------------------------------------
 _SLOT = re.compile(
-    r"Franchise|Rechnung|Betrag|angerechnet|Frage|franchise|facture|montant|question|franchigia|fattura|importo|domanda",
+    r"Franchise|Rechnung|Betrag|angerechnet|Frage|franchise|facture|montant|question|franchigia|fattura|importo|domanda|"
+    r"deductible|bill|amount|counted",
     re.I,
 )
-_EXAMPLE = re.compile(r"Beispiel|exemple|esempio", re.I)
+_EXAMPLE = re.compile(r"Beispiel|exemple|esempio|example", re.I)
 
 
 def c_clar(turn: Turn) -> dict:
@@ -417,12 +431,16 @@ _STOP = {
     " peut peux être",
     "it": "il lo gli e è non lei suo sua io una di del della per con che sono può al alla le dei nel"
     " questo quanto",
+    # CSS-77. Only words that are not also German, Swiss German, French or Italian ("in", "is", "do", "my",
+    # "will", "so" are left out: "Was mues i zahle", "my Franchise", "do isch").
+    "en": "the you your what how does and of to it for this that are can if with which have has much pay"
+    " paid would should could there their they from will be been than also",
 }
 _STOPWORDS = {lang: set(words.split()) for lang, words in _STOP.items()}
 
 
 def detect_language(text: str) -> str | None:
-    """'de' | 'fr' | 'it' by stop-word count; None if too short or a tie."""
+    """'de' | 'fr' | 'it' | 'en' by stop-word count; None if too short or a tie."""
     tokens = re.findall(r"[a-zäöüàâçéèêëîïôûùœ]+", (text or "").lower())
     scores = {lang: sum(t in words for t in tokens) for lang, words in _STOPWORDS.items()}
     best = max(scores, key=scores.get)
@@ -436,7 +454,7 @@ def _expected_language(turn: Turn) -> str | None:
     if not lang:
         return None
     base = lang.split("-")[0].lower()
-    return base if base in ("de", "fr", "it") else "de"  # English and others → standard German (G11)
+    return base if base in ("de", "fr", "it", "en") else "de"  # others → standard German (G11); English since CSS-77
 
 
 def c_lang(turn: Turn) -> dict:
@@ -547,11 +565,12 @@ def _drop_invented_amounts(checked: dict, kwargs: dict) -> dict | None:
 
 
 # G12 repair for a plain explanation (T1): the 70B adds an example and side topics nobody asked for.
-_EXAMPLE_START = re.compile(r"^\W*(?:zum\s+)?(?:beispiel|bsp\.|exemple|par exemple|esempio|ad esempio)\b", re.I)
+_EXAMPLE_START = re.compile(r"^\W*(?:zum\s+)?(?:beispiel|bsp\.|exemple|par exemple|esempio|ad esempio|for example|example)\b", re.I)
 _UNASKED_TOPICS = (
-    re.compile(r"spitalbeitrag|spitaltag|contribution aux frais|frais de séjour|contributo (?:ai costi )?ospedalier", re.I),
+    re.compile(r"spitalbeitrag|spitaltag|contribution aux frais|frais de séjour|contributo (?:ai costi )?ospedalier|"
+               r"hospital contribution|contribution to hospital|per day in hospital", re.I),
     re.compile(r"wahlfranchise|höhere franchise|franchise .{0,30}wählen|franchise à option|choisir .{0,30}franchise"
-               r"|franchigia opzionale|scegliere .{0,30}franchigia", re.I),
+               r"|franchigia opzionale|scegliere .{0,30}franchigia|optional deductible|higher deductible|choos\w* .{0,30}deductible", re.I),
 )
 
 

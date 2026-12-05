@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-from src.safe_templates import CONTACT_SOURCES, HANDOVER_CONTACT, HANDOVER_SUMMARY, base_language, template
+from src.safe_templates import CONTACT_SOURCES, HANDOVER_CONTACT, HANDOVER_SUMMARY, base_language, source_language, template
 from src.sources import cite
 
 INDEX_FILE = Path(__file__).parent / "knowledge" / "index.json"
@@ -154,5 +154,5 @@ def safe_reply(verdict: Verdict, language: str | None) -> dict:
 
 
 def _contact_source(lang: str) -> dict:
-    wanted = dict(zip(("de", "fr", "it"), CONTACT_SOURCES))[lang]
+    wanted = dict(zip(("de", "fr", "it"), CONTACT_SOURCES))[source_language(lang)]
     return cite([wanted], INDEX_FILE)[0]

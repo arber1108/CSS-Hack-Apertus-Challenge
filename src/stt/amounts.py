@@ -45,7 +45,8 @@ _MONEY_NOUNS = ("franchise", "rechnung", "rächnig", "rechnig", "betrag", "koste
                 "facture", "montant", "quote-part", "fattura", "importo")
 
 _TOKEN = re.compile(
-    r"\d{1,3}(?:['’ .]\d{3})+(?:[.,]\d{1,2})?"  # 1'000 / 1 000 / 1.000(,50)
+    r"\d{1,3}(?:,\d{3})+(?!\d|,\d)(?:\.\d{1,2})?"  # English 2,500 / 1,000.50 (CSS-77)
+    r"|\d{1,3}(?:['’ .]\d{3})+(?:[.,]\d{1,2})?"  # 1'000 / 1 000 / 1.000(,50)
     r"|\d+(?:[.,]\d{1,2})?"
     r"|[a-zäöüßéèàâêîôûç]+(?:-[a-zäöüßéèàâêîôûç]+)*"
     r"|%|\S"
@@ -80,6 +81,8 @@ def _digit_value(token: str) -> float | None:
     if not token[0].isdigit():
         return None
     t = re.sub(r"['’ ]", "", token)
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?", t):  # English 2,500
+        return float(t.replace(",", ""))
     if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?", t):  # 1.000,50
         t = t.replace(".", "").replace(",", ".")
     return float(t.replace(",", "."))

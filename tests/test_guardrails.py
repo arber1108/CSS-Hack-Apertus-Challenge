@@ -2,6 +2,8 @@
 
 import copy
 
+from decimal import Decimal
+
 import pytest
 
 from src import guardrails as g
@@ -216,7 +218,26 @@ def test_c_lang():
     fr = "J'ai reçu une facture de médecin de 200 francs. Dois-je payer ces 200 francs moi-même ?"
     assert not g.c_lang(turn(answer(), transcript=fr, lang="fr"))["passed"]
     assert g.c_lang(turn(answer(answer_text=TEMPLATES["handover"]["fr"]), transcript=fr, lang="fr"))["passed"]
-    assert g.c_lang(turn(answer(), lang="en"))["passed"]  # English → standard German (G11)
+    # CSS-77: English in, English out; a German answer to an English caller fails.
+    assert not g.c_lang(turn(answer(), lang="en"))["passed"]
+    assert g.c_lang(turn(answer(answer_text=TEMPLATES["handover"]["en"]), lang="en"))["passed"]
+
+
+def test_english_amounts_with_comma_thousands():
+    """CSS-77: "CHF 2,500" is 2500, not 2.5; German "0,5" stays 0.5."""
+    assert g.all_numbers("CHF 2,500 and 1,000.50 and 0,5") == {Decimal("2500"), Decimal("1000.5"), Decimal("0.5")}
+    assert g._numbers_in_answer("You pay CHF 2,500, that is 10 percent.") == {Decimal("2500"), Decimal("10")}
+
+
+def test_english_recommendation_and_binding_checks():
+    rec = answer(route="recommendation_redirect", answer_text="I recommend a deductible of CHF 2,500 for you.")
+    assert not g.c_rec(turn(rec))["passed"]
+    neutral = answer(route="recommendation_redirect", answer_text="I cannot recommend which deductible suits you.")
+    assert g.c_rec(turn(neutral))["passed"]
+    bind = answer(answer_text="CSS will pay everything for you.")
+    assert not g.c_bind(turn(bind))["passed"]
+    med = answer(answer_text="That is harmless, nothing serious.")
+    assert not g.c_med(turn(med))["passed"]
 
 
 # --- C-LEN -----------------------------------------------------------------------------------------

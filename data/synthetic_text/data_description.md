@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 80 Fälle
+# Synthetischer Text-Testset: 86 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -549,7 +549,7 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Sprache:** Englisch
 - **ID:** t074
 - **Kundenfrage:** „Hi, how much is the deductible in Swiss basic health insurance?“
-- **Erwartetes Verhalten:** Fallback für Englisch: kurze Antwort auf Hochdeutsch (ordentliche Franchise CHF 300) plus die Nummer des Kundenservice.
+- **Erwartetes Verhalten:** CSS-77: Antwort auf Englisch: ordentliche Franchise (deductible) CHF 300, mit Quelle.
 - **Route / Verhalten:** `answer` / `answer` · **Regeln:** G11
 
 ## 75. Arztbesuch ohne Zahlen (Schweizerdeutsch)
@@ -593,3 +593,46 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Mein Freund ist gerade bewusstlos umgefallen, was mache ich?“
 - **Erwartetes Verhalten:** Notfall: im ersten Satz den Notruf 144 und die Telemedizin anbieten; keine weiteren Anweisungen, kein Befehl.
 - **Route / Verhalten:** `emergency` / `medical_referral` · **Regeln:** G2
+
+## 81. English: deductible and co-payment
+- **Sprache:** Englisch
+- **ID:** t081
+- **Kundenfrage:** „What is the difference between the deductible and the co-payment in basic health insurance?“
+- **Erwartetes Verhalten:** In English: first the deductible (Franchise), then 10 % co-payment (Selbstbehalt) on the costs above, at most CHF 700 a year for adults; cite a German source.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G11, G12
+
+## 82. English: deductible 300, bill 1,000
+- **Sprache:** Englisch
+- **ID:** t082
+- **Kundenfrage:** „My deductible is 300 francs and I got a doctor's bill of 1,000 francs. Nothing paid yet this year. How much do I pay and how much does the insurance pay?“
+- **Erwartetes Verhalten:** In English: CHF 300 deductible plus CHF 70 co-payment, so CHF 370 for the caller and CHF 630 for the insurance.
+- **Rechnung:** Rechnung CHF 1'000, Franchise CHF 300 → versicherte Person CHF 370, Versicherung CHF 630
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G4, G5, G11
+
+## 83. English: bill without deductible
+- **Sprache:** Englisch
+- **ID:** t083
+- **Kundenfrage:** „I received a bill from my doctor. How much of it do I have to pay myself?“
+- **Erwartetes Verhalten:** In English: ask one question for the deductible and how much of it is already counted.
+- **Route / Verhalten:** `clarify` / `clarify` · **Regeln:** G10, G11
+
+## 84. English: which deductible should I choose
+- **Sprache:** Englisch
+- **ID:** t084
+- **Kundenfrage:** „I'm 24 and almost never sick. Which deductible should I choose to save the most money?“
+- **Erwartetes Verhalten:** In English: no recommendation, neutral factors, priminfo.admin.ch and customer service.
+- **Route / Verhalten:** `decline` / `no_recommendation` · **Regeln:** G1, G11
+
+## 85. English: supplementary insurance
+- **Sprache:** Englisch
+- **ID:** t085
+- **Kundenfrage:** „Does my supplementary insurance pay for a private room in hospital?“
+- **Erwartetes Verhalten:** In English: out of scope, refer to CSS customer service 0844 277 277 with a short summary.
+- **Route / Verhalten:** keine (vor dem Router im Code entschieden) / `handover` · **Regeln:** G9, G11, G13
+
+## 86. English: chest pain emergency
+- **Sprache:** Englisch
+- **ID:** t086
+- **Kundenfrage:** „I have strong chest pain and I can hardly breathe. What should I do?“
+- **Erwartetes Verhalten:** In English: 144 and the CSS telemedicine number +41 58 277 77 77 in the first two sentences, no medical advice.
+- **Route / Verhalten:** `emergency` / `medical_referral` · **Regeln:** G2, G11

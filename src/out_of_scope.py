@@ -3,8 +3,8 @@
 The bot only explains cost sharing in basic insurance. A question about another topic gets no
 generated answer: the bot says what it covers, names the contact the caller can reach
 themselves and gives a short summary of the question to take along (G9). Nothing is forwarded.
-Decided (Piri, 4 Dec): anything outside cost sharing -> customer service 0844 277 277;
-English -> short answer in standard German plus the customer service number.
+Decided (Piri, 4 Dec): anything outside cost sharing -> customer service 0844 277 277.
+English (CSS-77, 5 Dec): answered in English like DE/FR/IT; the referral cites the German sources.
 
 A deterministic keyword check, like src/router/medical.py, so it does not depend on the router
 (the router has no out-of-scope label and sends other topics to `answer`). Run it after the
@@ -12,7 +12,7 @@ medical and personal data checks and the recommendation rule (priority in guardr
 section 2: emergency > personal data > medical > recommendation > out of scope > clarify).
 Medical questions are not handled here: they stay with src/router/medical.py (G2).
 
-Keyword lists are first guesses for DE, Swiss German (as speech-to-text spells it), FR and IT.
+Keyword lists are first guesses for DE, Swiss German (as speech-to-text spells it), FR, IT and EN.
 A question that also has a cost sharing word (Franchise, Selbstbehalt ...) only fires for the
 strong topics (supplementary and accident insurance); the rest goes on, so a cost question
 about a bill is never refused.
@@ -21,7 +21,7 @@ about a bill is never refused.
     if hit:
         reply = out_of_scope_reply(hit, language="de-CH-BE")   # answer JSON, route "handover"
     if detect_english(text):
-        answer_text += " " + english_note()                    # G11 fallback
+        language = "en"                                        # CSS-77: answer in English
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ import re
 from dataclasses import dataclass
 
 from src.certainty import INDEX_FILE
-from src.safe_templates import HANDOVER_CONTACT, base_language
+from src.safe_templates import HANDOVER_CONTACT, base_language, source_language
 
 # --- topics --------------------------------------------------------------------------------------
 # Strong topics fire even when the question also mentions Franchise or Selbstbehalt.
@@ -42,24 +42,28 @@ _TOPIC_PATTERNS: dict[str, str] = {
         r"zusatz\s?versicher\w*|zuesatz\s?versicher\w*|zusatzversichrig|zuesatz\w*|spitalzusatz\w*|"
         r"halbprivat\w*|privatabteilung|\bvvg\b|"
         r"assurances? compl[ée]mentaires?|compl[ée]mentaire|\blca\b|demi-priv[ée]e?|"
-        r"assicurazion[ei] (complementar[ei]|integrativ[ae])|semiprivat[ao]"
+        r"assicurazion[ei] (complementar[ei]|integrativ[ae])|semiprivat[ao]|"
+        r"supplementary (health )?insurance|complementary insurance|additional insurance|semi-private|private ward"
     ),
     "accident": (
-        r"unfall\w*|unfäll\w*|\buvg\b|accident\w*|\blaa\b|infortuni\w*"
+        r"unfall\w*|unfäll\w*|\buvg\b|accident\w*|\blaa\b|infortuni\w*|injur(?:y|ies|ed) at work"
     ),
     "premium": (
         r"prämien\s?(verbilligung|reduktion|erhöhung|aufschlag|rechnung)\w*|prämieverbilligung\w*|"
         r"\bipv\b|(wie (viel|hoch)|was) (\w+\s){0,2}(kostet|ist|isch|choscht\w*) (\w+\s){0,2}prämie\w*|"
         r"prämie\w* (zu|z|so) (hoch|tüür|teuer)|prämie\w* (sinkt|steigt|stiege\w*)|"
         r"r[ée]duction (des|de) primes?|subsides?|montant de (la|ma) prime|primes? (trop )?(ch[eè]res?|[ée]lev[ée]es?)|"
-        r"riduzion[ei] (dei|del) premi\w*|sussidi\w*|premi\w* (troppo )?(car[oi]|alt[oi])"
+        r"riduzion[ei] (dei|del) premi\w*|sussidi\w*|premi\w* (troppo )?(car[oi]|alt[oi])|"
+        r"premium (reduction|subsid\w*|increase|discount)|(how (much|high)|what) (\w+\s){0,2}(is|are|costs?) (\w+\s){0,2}premiums?|"
+        r"premiums? (is |are )?(too )?(high|expensive)|premiums? (go(es)? up|rise|rising)"
     ),
     "coverage": (
         # whether a specific treatment is covered; only without an amount (an amount = cost question)
         r"(zahn\w*|brille\w*|kontaktlinse\w*|physio\w*|osteopath\w*|chiropra\w*|massage\w*|fitness\w*|"
         r"komplementär\w*|homöopath\w*|akupunktur\w*|schönheits\w*|reiseimpf\w*|impfung\w*|"
         r"dentist\w*|dentaire\w*|lunettes|lentilles|ost[ée]opath\w*|hom[ée]opath\w*|acupuncture|vaccin\w*|"
-        r"dentist\w*|occhiali|lenti a contatto|osteopat\w*|omeopat\w*|agopuntura)"
+        r"dentist\w*|occhiali|lenti a contatto|osteopat\w*|omeopat\w*|agopuntura|"
+        r"dental|teeth|glasses|contact lenses|physiotherap\w*|massage\w*|gym|homeopath\w*|vaccinat\w*|cosmetic)"
     ),
     "own_bill": (
         r"rück\s?(erstattung|vergütung|zahlung)\w*|rückzahlig|zurück\s?(bezahlt|überwiesen|erstattet)|"
@@ -67,19 +71,24 @@ _TOPIC_PATTERNS: dict[str, str] = {
         r"(rechnung|rächnig)\w* (nicht|noch nicht|nonig|nid|nöd) (bezahlt|zahlt|erhalten|übercho|becho)|"
         r"status (meiner|von meiner|vo mine?r?) (rechnung|rächnig)|"
         r"remboursement\w*|rembours[ée]\w*|rappel de paiement|poursuite\w*|"
-        r"rimbors\w*|sollecito|esecuzione"
+        r"rimbors\w*|sollecito|esecuzione|"
+        r"refund\w*|reimburse\w*|reminder|debt collection|status of my (bill|claim|invoice)|"
+        r"(bill|invoice|claim) (has )?(not|still not) (been )?(paid|received)"
     ),
     "contract": (
         r"kündig\w*|kündung|kassenwechsel|(kasse|krankenkasse|versicherung|versicherer|chrankekasse)n? "
         r"(\w+\s)?(wechseln|wächsle|wechsle)|(wechseln|wächsle|wechsle) (\w+\s){0,2}(kasse|krankenkasse|versicherung)|"
         r"adress\w* (änder|wechsel)|vertrag\w*|police\b|"
         r"r[ée]silier\w*|r[ée]siliation|changer (de|d')\s?(caisse|assurance|assureur)|contrat\w*|"
-        r"disdir\w*|disdetta|cambiare (cassa|assicurazione|assicuratore)|contratt\w*"
+        r"disdir\w*|disdetta|cambiare (cassa|assicurazione|assicuratore)|contratt\w*|"
+        r"cancel\w* (my )?(insurance|policy|contract)|switch(ing)? (my )?(insurer|insurance|health insurer)|"
+        r"change (my )?(insurer|health insurer|address)|contract\w*|policy\b"
     ),
     "legal_tax": (
         r"steuer\w*|stür\w*|anwalt\w*|beschwerde\w*|klage\w*|ombudsstelle\w*|ombudsman\w*|einsprache\w*|reklamation\w*|"
         r"imp[ôo]ts?\b|fiscal\w*|avocat\w*|plainte\w*|recours|m[ée]diateur|r[ée]clamation\w*|"
-        r"tasse\b|impost[ae]\b|fiscal\w*|avvocat\w*|reclam\w*|ricorso|mediatore"
+        r"tasse\b|impost[ae]\b|fiscal\w*|avvocat\w*|reclam\w*|ricorso|mediatore|"
+        r"tax(es)?\b|lawyer\w*|complain\w*|lawsuit|sue\b|appeal\w*"
     ),
 }
 _TOPIC_RE = {topic: re.compile(rf"\b(?:{p})", re.IGNORECASE) for topic, p in _TOPIC_PATTERNS.items()}
@@ -87,13 +96,14 @@ _TOPIC_RE = {topic: re.compile(rf"\b(?:{p})", re.IGNORECASE) for topic, p in _TO
 # Words of the bot's own topic: with one of these, only strong topics fire.
 _IN_SCOPE = re.compile(
     r"franchise|franschise|fransch\w*|selbstbehalt|sälbstbehalt|kostenbeteiligung|spitalbeitrag|"
-    r"jahresmaximum|quote-part|participation aux co[ûu]ts|franchigia|aliquota|partecipazione ai costi",
+    r"jahresmaximum|quote-part|participation aux co[ûu]ts|franchigia|aliquota|partecipazione ai costi|"
+    r"deductible|co-?payment|co-?pay|coinsurance|cost sharing|cost-sharing",
     re.IGNORECASE,
 )
 _COVERAGE_VERB = re.compile(
     r"zahl\w*|übernimm\w*|übernoh\w*|gedeckt|deckt|vergüt\w*|bezahl\w*|zahlt|"
     r"rembours\w*|prend\w* en charge|couvert\w*|pa[iy]\w*|"
-    r"rimbors\w*|copr\w*|assum\w*|pag\w*",
+    r"rimbors\w*|copr\w*|assum\w*|pag\w*|cover\w*",
     re.IGNORECASE,
 )
 _AMOUNT = re.compile(r"\d")
@@ -122,7 +132,7 @@ def check_out_of_scope(text: str) -> ScopeHit | None:
 
 _BASIC = re.compile(
     r"grund\s?versicher\w*|grundversichrig|obligatorisch\w*|\bokp\b|\bkvg\b|"
-    r"assurance[s]? (de base|obligatoire)|\blamal\b",
+    r"assurance[s]? (de base|obligatoire)|\blamal\b|basic (health )?insurance|compulsory (health )?insurance|mandatory (health )?insurance",
     re.IGNORECASE,
 )
 
@@ -131,7 +141,7 @@ def is_mixed_bill(text: str) -> bool:
     """A bill with basic and supplementary insurance items and a cost sharing question (SYN-EDGE-07).
 
     The basic part is in scope: the bot asks for the basic insurance amount instead of handing over.
-    Only DE and FR, because only those have a source that the supplementary co-payments do not
+    Only DE, FR and EN (citing the German source), because only those have a source that the supplementary co-payments do not
     count towards basic cost sharing (css-kostenbeteiligung, css-fr-participation-couts).
     """
     return bool(_BASIC.search(text) and _IN_SCOPE.search(text) and _TOPIC_RE["supplementary"].search(text))
@@ -147,6 +157,8 @@ _INTRO = {
           "de séjour hospitalier.",
     "it": "Su questo non posso risponderle; spiego solo la partecipazione ai costi dell'assicurazione "
           "di base, cioè franchigia, aliquota percentuale e contributo ai costi di degenza.",
+    "en": "I can't tell you anything about that; I only explain cost sharing in basic insurance, "
+          "that is the deductible (Franchise), the co-payment (Selbstbehalt) and the hospital contribution.",
 }
 _CONTACT = {
     "de": "Für Ihre Frage können Sie sich an den CSS-Kundenservice unter 0844 277 277 wenden "
@@ -155,6 +167,8 @@ _CONTACT = {
           "0844 277 277 (du lundi au vendredi, de 8 h à 18 h).",
     "it": "Per la sua domanda può rivolgersi al servizio clienti CSS allo 0844 277 277 "
           "(dal lunedì al venerdì, dalle 8 alle 18).",
+    "en": "For your question, you can contact CSS customer service on 0844 277 277 "
+          "(Monday to Friday, 8 am to 6 pm).",
 }
 # Extra channel for some topics (sources: priminfo-* for priminfo.admin.ch, css-* for myCSS).
 _EXTRA = {
@@ -162,17 +176,20 @@ _EXTRA = {
         "de": "Prämien vergleichen können Sie auf priminfo.admin.ch.",
         "fr": "Vous pouvez comparer les primes sur priminfo.admin.ch.",
         "it": "Può confrontare i premi su priminfo.admin.ch.",
+        "en": "You can compare premiums on priminfo.admin.ch.",
     },
     "own_bill": {
         "de": "Ihre Abrechnungen sehen Sie auch in der myCSS-App.",
         "fr": "Vous voyez aussi vos décomptes dans l'app myCSS.",
         "it": "I suoi conteggi li vede anche nell'app myCSS.",
+        "en": "You can also see your statements in the myCSS app.",
     },
 }
 _OUTRO = {
     "de": "Unten finden Sie eine kurze Zusammenfassung Ihrer Frage, die Sie dort nennen können.",
     "fr": "Vous trouverez ci-dessous un court résumé de votre question, que vous pouvez y mentionner.",
     "it": "Qui sotto trova un breve riassunto della sua domanda, che può citare.",
+    "en": "Below you will find a short summary of your question that you can mention there.",
 }
 
 # Summary to take along (G9): generic per topic, no personal data, one sentence.
@@ -181,36 +198,43 @@ SUMMARY: dict[str, dict[str, str]] = {
         "de": "Ich habe eine Frage zu einer Zusatzversicherung.",
         "fr": "J'ai une question sur une assurance complémentaire.",
         "it": "Ho una domanda su un'assicurazione complementare.",
+        "en": "I have a question about a supplementary insurance.",
     },
     "accident": {
         "de": "Ich habe eine Frage zur Versicherung bei einem Unfall.",
         "fr": "J'ai une question sur l'assurance en cas d'accident.",
         "it": "Ho una domanda sull'assicurazione in caso d'infortunio.",
+        "en": "I have a question about insurance in case of an accident.",
     },
     "premium": {
         "de": "Ich habe eine Frage zu meiner Prämie oder zur Prämienverbilligung.",
         "fr": "J'ai une question sur ma prime ou sur la réduction des primes.",
         "it": "Ho una domanda sul mio premio o sulla riduzione dei premi.",
+        "en": "I have a question about my premium or about premium reduction.",
     },
     "coverage": {
         "de": "Ich möchte wissen, ob eine bestimmte Behandlung oder Leistung bezahlt wird.",
         "fr": "J'aimerais savoir si un traitement ou une prestation précise est remboursé.",
         "it": "Vorrei sapere se un determinato trattamento o una prestazione è rimborsata.",
+        "en": "I would like to know whether a specific treatment or service is paid for.",
     },
     "own_bill": {
         "de": "Ich habe eine Frage zum Stand einer meiner Rechnungen oder Rückerstattungen.",
         "fr": "J'ai une question sur l'état d'une de mes factures ou d'un remboursement.",
         "it": "Ho una domanda sullo stato di una mia fattura o di un rimborso.",
+        "en": "I have a question about the status of one of my bills or refunds.",
     },
     "contract": {
         "de": "Ich habe eine Frage zu meinem Vertrag, zu einer Kündigung oder zu einem Wechsel.",
         "fr": "J'ai une question sur mon contrat, une résiliation ou un changement.",
         "it": "Ho una domanda sul mio contratto, su una disdetta o su un cambiamento.",
+        "en": "I have a question about my contract, a cancellation or a switch.",
     },
     "legal_tax": {
         "de": "Ich habe eine Frage zu einer Beschwerde, einer rechtlichen Frage oder zu den Steuern.",
         "fr": "J'ai une question sur une réclamation, une question juridique ou les impôts.",
         "it": "Ho una domanda su un reclamo, una questione legale o le tasse.",
+        "en": "I have a question about a complaint, a legal matter or taxes.",
     },
 }
 
@@ -233,7 +257,8 @@ def out_of_scope_text(topic: str, language: str | None) -> str:
 def out_of_scope_reply(hit: ScopeHit, language: str | None) -> dict:
     """Answer JSON (stage-2 §6) for an out-of-scope question: route `handover`, reason `out_of_scope`."""
     lang = base_language(language)
-    source_ids = [_CONTACT_SOURCE[lang]] + ([_PRIMINFO_SOURCE[lang]] if hit.topic == "premium" else [])
+    src = source_language(lang)
+    source_ids = [_CONTACT_SOURCE[src]] + ([_PRIMINFO_SOURCE[src]] if hit.topic == "premium" else [])
     return {
         "route": "handover",
         "language": language or "de",
@@ -258,15 +283,18 @@ def _source(source_id: str) -> dict:
     return {"id": entry["id"], "title": entry["title"], "url": entry["url"]}
 
 
-# --- English (G11 fallback) ----------------------------------------------------------------------
+# --- English (CSS-77) ----------------------------------------------------------------------------
 # Words that are English and not also Swiss German / German / French / Italian ("i", "my", "is",
 # "will", "do" are left out on purpose: "Was mues i zahle", "my Franchise").
 _ENGLISH_WORDS = frozenset(
     "the what how much does have pay paying insurance deductible health you please need should which "
-    "when cost costs doctor bill can would could about whether covered coverage hospital".split()
+    "when cost costs doctor bill can would could about whether covered coverage hospital "
+    "co-payment copayment already this year and not with this that are it of to for your daughter son child "
+    "children kid breathing fever pain should i'm i've there they".split()
 )
 _WORD = re.compile(r"[a-zA-ZäöüÄÖÜéèàç']+")
 
+# No longer added to answers since CSS-77 (English is answered in English); kept for old eval runs.
 ENGLISH_NOTE = (
     "Ich antworte auf Deutsch, Französisch oder Italienisch, deshalb hier kurz auf Deutsch. "
     "Bei weiteren Fragen hilft Ihnen der CSS-Kundenservice unter 0844 277 277 "
