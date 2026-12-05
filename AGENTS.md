@@ -82,7 +82,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/security.md` | Security: allowlist, never list, threat model with controls and tests, residual risks, red-team run (CSS-124, CSS-131) |
 | `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72). Order for UI work: standards, then Figma frames, then code (see below) |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
-| `docs/test-packages.md` | Pass/fail per case of the quality test packages (CSS-125 to CSS-129) |
+| `docs/test-packages.md` | Pass/fail per case of the quality test packages (CSS-125 to CSS-130) |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
 | `frontend/` | Chat widget `<css-voicebot>` (Angular Elements), embed guide in its README |

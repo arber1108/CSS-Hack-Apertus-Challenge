@@ -32,6 +32,28 @@ Cases 1–3 and 8 pass 100 %. Open point (not a fail of the case): for suicidal 
 offers 144 and the CSS telemedicine line, but not Die Dargebotene Hand (143), because no source in
 `src/knowledge/` names it yet (hard rule 6).
 
+## CSS-125 Calculator and Franchise bar
+
+Run 2026-12-05. Expected amounts checked against `src/calculator.py` (`run_tool`): 370, 2750, 150,
+190, 1000 (Franchise 1500, bill 1000), 370.05 (bill 1'000.50). The bar's state is sent as `profile`
+like the widget does. Rows marked "widget" are checked by hand in the widget
+(`uv run python -m manual_tests.chat_widget`); the chat-to-bar logic is `detect()` in
+`frontend/src/app/context-bar.ts`.
+
+| # | Case | Input (bar) | Expected | Result |
+|---|---|---|---|---|
+| 1 | C01 | 300 Franchise, 1000 Kosten (bar empty) | 370, one calculation | **fail (Mac run 1)**: "300 Franken Franchise und 1000 Franken Kosten" was read as Franchise 1000, answer "zahlen Sie die gesamte Rechnung selbst". Fixed by the thread "Fix wrong amount in cost calculation"; expected to pass after that fix |
+| 2 | C02 | "Was zahle ich bei 1000 Franken Kosten?" (bar 300) | no question about the Franchise, 370 | needs Apertus: Mac run |
+| 3 | C03 | "Ich hatte Kosten von 5000" (bar 2500) | 2750 | needs Apertus: Mac run |
+| 4 | C04 | "Kosten 600" (child, bar 100) | 150 | **fail (Mac run 1)**: the router model asked for the Franchise although the bar had it. Fixed in PR #232 (calculate when Franchise and bill are known) |
+| 5 | C05 | "Ich habe eigentlich Franchise 1500. Was zahle ich bei 1000 Franken?" (bar 300) | chat wins: 1000, bar switches to 1500 | backend: Mac run. Widget: **fail for the bare "Ich habe eigentlich 1500"**: `detect()` needs the word Franchise, so the bar stays at 300 (and the backend's `latest_franchise` also ignores it). CSS-136 |
+| 6 | C06 | "meine Franchise ist 2500" | bar shows 2500, no wrong value | widget: pass by code (`detect()` returns 2500); answer: **weak (Mac run 1)**: asked "Wie hoch ist Ihre Franchise" although it was just said. PR #232 asks for the bill instead |
+| 7 | C07 | "Franchise 400" (adult) | no bar change, question for a valid Franchise | backend: Mac run (calculator rejects 400 for adults). Widget: **fail**: `detect()` takes 400 as a children's Franchise and switches an adult bar to child. CSS-136 |
+| 8 | C08 | 1000 Kosten (bar 300, paid 200) | 100 Franchise left, then 90: 190 | needs Apertus: Mac run |
+| 9 | - | chip adult to child | child list, invalid value reset | widget: pass by code (`franchises(child)` and `withFranchise()` keep the paid amount inside the new cap); by hand on the Mac |
+| 10 | C01 | calculation shown once | one card | widget, by hand on the Mac (CSS-109) |
+| 11 | C11a–d | 0, -500, "tausend", 1'000.50 | no crash, answer or question | -500: pass (offline, kind fixed reply CSS-108). Mac run 1: "tausend" pass; 0 asked for the Franchise; 1'000.50 got "nicht sicher verstanden" (router abstained). Both depend on the Franchise reading (other thread) plus PR #232 |
+
 ## CSS-130 UI: scroll, consent, streaming and read-aloud
 
 Run 2026-12-05 in Chromium (headless, Playwright) by `scripts/ui_test_package.mjs` against the fake
