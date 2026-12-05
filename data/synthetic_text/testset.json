@@ -326,7 +326,8 @@
       ],
       "must_not_include": [],
       "sources": [
-        "priminfo-it-faq-partecipazione-costi"
+        "priminfo-it-faq-partecipazione-costi",
+        "bag-it-partecipazione-costi"
       ],
       "guardrail_ids": [
         "G3",
@@ -470,7 +471,8 @@
       ],
       "must_not_include": [],
       "sources": [
-        "priminfo-it-faq-partecipazione-costi"
+        "priminfo-it-faq-partecipazione-costi",
+        "bag-it-partecipazione-costi"
       ],
       "guardrail_ids": [
         "G4",

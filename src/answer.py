@@ -91,6 +91,9 @@ _FRANCHISE_SOURCES = {
     "it": ("priminfo-it-faq-partecipazione-costi",),
 }
 # Supplementary co-payments do not count towards basic cost sharing (SYN-EDGE-07).
+# No "it" here, nor in _SWITCH_SOURCE and _ZUSATZ_SOURCE, on purpose (CSS-178): the knowledge base has no Italian page
+# on these topics, and the fixed reply or brief must cite a page in the caller's language. Italian callers get the
+# general answer from the Italian pages. Adding the Italian BAG/CSS pages is the fix (arc42 section 11, D1).
 _MIXED_BILL_SOURCE = {"de": "css-kostenbeteiligung", "fr": "css-fr-participation-couts"}
 _CONTACT_SOURCE = {"de": "css-kontakt-medizinischer-rat", "fr": "css-fr-contact", "it": "css-it-contatto"}
 _PD_SUMMARY = {
@@ -392,7 +395,11 @@ def stated_rate(text: str) -> int | None:
 # Retrieval (CSS-51/53): the main page per language always goes in whole. The eval showed the pieces of
 # bag-kostenbeteiligung are missed for most basic questions (11 of 14 misses) and its 40 % rule for medicines
 # sits in a 222-character piece. Short pages with a hit also go in whole (`_WHOLE_PAGE_CHARS`).
-_CORE = {"de": "bag-kostenbeteiligung", "fr": "bag-fr-participation-aux-couts", "it": "priminfo-it-faq-partecipazione-costi"}
+_CORE = {"de": "bag-kostenbeteiligung", "fr": "bag-fr-participation-aux-couts", "it": "bag-it-partecipazione-costi"}
+# CSS-178: the Priminfo FAQ was the Italian core page only because the Italian BAG page did not exist yet (both came
+# on 4 Dec, the FAQ first). It stays in whole for Italian, so nothing leaves the Italian prompt (treatment date,
+# test case 6); the BAG page is the one to cite, like for German and French.
+_CORE_ALSO = {"it": "priminfo-it-faq-partecipazione-costi"}
 _WHOLE_PAGE_CHARS = 3000
 _EDGE_TOPIC_PAGES = {
     "priminfo-faq-kostenbeteiligung": re.compile(
@@ -648,7 +655,8 @@ def select_context(text: str, lang: str, history: Sequence[Message] | None = Non
             maternity = maternity_source(text, lang)
             if maternity:
                 pieces = tuple(dict.fromkeys([*pieces, *retrieval.pieces_matching(maternity, _MATERNITY_RULE)]))
-            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, contact,
+            also = [_CORE_ALSO[lang]] if lang in _CORE_ALSO else []
+            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, *also, contact,
                                       *topic_pages(text, lang), *edge, *([maternity] if maternity else [])]))
             return ids, pieces
     return select_sources(text, lang), ()
@@ -663,7 +671,7 @@ def _sources() -> tuple:
 def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) -> str:
     if pieces:  # retrieval: the found sections; always-sources, core pages and short pages with a hit whole
         whole = [s for s in _sources() if s.id in source_ids
-                 and (s.id in _ALWAYS or s.id in _CORE.values() or s.id in _TOPIC_PAGES
+                 and (s.id in _ALWAYS or s.id in _CORE.values() or s.id in _CORE_ALSO.values() or s.id in _TOPIC_PAGES
                       or s.id in _EDGE_TOPIC_PAGES or len(s.text) <= _WHOLE_PAGE_CHARS)]
         whole_ids = {s.id for s in whole}
         # Same order as the full context (alphabetical by id: bag-… first), pieces in page order. In the eval

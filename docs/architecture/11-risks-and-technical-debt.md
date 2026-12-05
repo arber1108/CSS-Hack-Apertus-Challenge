@@ -39,7 +39,7 @@
 
 | # | Debt | Why it was accepted | What it would take to fix |
 | --- | --- | --- | --- |
-| D1 | Italian coverage is partial: Priminfo FAQ, franchise factors and CSS contact exist in IT, but the BAG and CSS cost-sharing pages do not | Italian is optional for the minimum; the three sources cover cases 6, 7 and 10 | Add `bag-it-...` and `css-it-...` cost-sharing pages |
+| D1 | Italian coverage is partial. The BAG cost-sharing page (`bag-it-partecipazione-costi`, the Italian core page since CSS-178), medicines, Priminfo FAQ, franchise factors and CSS contact exist in IT; there is no Italian page on maternity (Italian cites the German `bag-mutterschaft`, CSS-176), insurer switching, supplementary insurance or CSS mixed bills, so those briefs and fixed replies have no Italian entry and Italian callers get the general answer | Italian is optional for the minimum; the Italian pages cover the basic cost-sharing rules and cases 6, 7 and 10 | Add the Italian BAG pages (maternity, Zusatzversicherung, Versichererwechsel fact sheet) and `css-it-...` cost-sharing page, then the `it` entries in `src/answer.py` |
 
 ---
 
