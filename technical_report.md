@@ -7,7 +7,7 @@ A spoken-question assistant that explains cost sharing in Swiss basic health ins
 - **Event:** On-site Basel, Hack Apertus, 4 to 5 December 2026
 - **Team:** RemontadAI: Alperen Yilmaz, Arber Ademaj, Marc Kühn, Piriyan Vijayanantha, Samuel Gutmans
 - **Demo:** <https://youtu.be/Y6Sp8vyFfJk>
-- **Repository:** <https://github.com/arber1108/CSS-Hack-Apertus-Challenge>, commit `TODO final commit SHA`
+- **Repository:** <https://github.com/arber1108/CSS-Hack-Apertus-Challenge>, commit [`e37d7b8`](https://github.com/arber1108/CSS-Hack-Apertus-Challenge/commit/e37d7b8ba417b045f1e06de779d02caf6bf09699)
 
 This report follows and summarises the arc42 documentation in [`docs/architecture/`](docs/architecture/README.md).
 Longer tables (all building blocks, all dependencies, every eval result, all limitations) are in
@@ -200,7 +200,7 @@ uv run python -m src.start                       # builds what is missing, app a
 docker compose up --build                        # same app as one container
 ```
 
-Exact commit: `TODO final commit SHA`. Report licence: CC-BY-4.0; code: Apache-2.0 (`LICENSE`).
+Exact commit: [`e37d7b8`](https://github.com/arber1108/CSS-Hack-Apertus-Challenge/commit/e37d7b8ba417b045f1e06de779d02caf6bf09699). Report licence: CC-BY-4.0; code: Apache-2.0 (`LICENSE`).
 
 ## References
 
