@@ -371,8 +371,11 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   DE/FR/IT; the text says chats are saved on this device (CSS-66);
   "Decline" keeps the chat locked and shows contacts and static facts with sources, nothing is sent)
   **[done 4 Dec]**. **Remembered consent (CSS-165, 5 Dec):** "Accept" is stored in the user's
-  browser only (`localStorage` key `css-voicebot:consent:v1`, never a cookie, never sent to the
-  server) as `{"version", "acceptedAt"}`, nothing else (no user id). It counts while `version`
+  browser only (`localStorage` key `css-voicebot:consent:v1`) as `{"version", "acceptedAt"}`, nothing
+  else (no user id). Since CSS-188 (Alperen, 5 Dec) the same two values also sit in a first-party
+  cookie `css_voicebot_consent` (path `/`, SameSite=Lax, 12 months, Secure on https), so the consent
+  holds on every port of the same host; the browser sends it to our host, the server ignores it and
+  logs nothing. Either copy counts; "Zustimmung widerrufen" deletes both. It counts while `version`
   equals `CONSENT_VERSION` (`frontend/src/app/i18n.ts`, bumped whenever the consent texts change, so
   everyone is asked again) and for at most 12 months; otherwise the banner shows as before.
   "Decline" stores nothing, so the next chat asks again. Blocked or corrupt storage counts as no
