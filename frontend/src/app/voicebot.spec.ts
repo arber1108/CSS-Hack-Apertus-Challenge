@@ -952,4 +952,70 @@ describe('Voicebot saved chats (CSS-66)', () => {
       expect(order).toEqual(['U', 'B', 'S', 'U', 'B', 'S']);
     });
   });
+
+  describe('streamed answer (CSS-96)', () => {
+    class StreamingBackend extends FakeBackend {
+      release!: () => void;
+      override async send(input: unknown, ctx: ChatContext) {
+        this.calls.push(input);
+        this.contexts.push(ctx);
+        ctx.onPartial?.('Die Franchise ist ein fester Betrag.');
+        await new Promise<void>((r) => (this.release = r));
+        return this.reply;
+      }
+    }
+
+    async function streamSetup() {
+      const backend = new StreamingBackend();
+      TestBed.configureTestingModule({
+        imports: [Voicebot],
+        providers: [{ provide: CHAT_BACKEND, useValue: backend }, { provide: CHAT_STORE, useValue: new LocalChatStore(new MemoryStorage()) }],
+      });
+      const fixture = TestBed.createComponent(Voicebot);
+      await fixture.whenStable();
+      const root = () => (fixture.nativeElement as HTMLElement).shadowRoot!;
+      root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
+      await fixture.whenStable();
+      root().querySelector<HTMLButtonElement>('.suggestion')!.click();
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+      return { fixture, backend, root };
+    }
+
+    async function settle(fixture: { whenStable(): Promise<unknown>; detectChanges(): void }, backend: StreamingBackend) {
+      backend.release();
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('shows the streamed text in the bubble, without the status line or skeleton', async () => {
+      const { fixture, backend, root } = await streamSetup();
+      const bubble = root().querySelector('.bubble.streaming')!;
+      expect(bubble.textContent).toContain('Die Franchise ist ein fester Betrag.');
+      expect(bubble.getAttribute('aria-busy')).toBe('true');
+      expect(root().querySelector('.skeleton')).toBeNull();
+      expect(root().querySelector('.answer-actions')).toBeNull();
+      backend.release();
+      await fixture.whenStable();
+    });
+
+    it('replaces the streamed text with the final answer, also a different one', async () => {
+      const { fixture, backend, root } = await streamSetup();
+      backend.reply = { text: 'Dazu kann ich keine verlässliche Antwort geben.', route: 'handover' };
+      await settle(fixture, backend);
+      expect(root().querySelector('.bubble.streaming')).toBeNull();
+      const bubbles = [...root().querySelectorAll('.row.bot .bubble')].map((b) => b.textContent?.trim());
+      expect(bubbles.at(-1)).toBe('Dazu kann ich keine verlässliche Antwort geben.');
+      expect(root().textContent).not.toContain('Die Franchise ist ein fester Betrag.');
+    });
+
+    it('shows the offline text when the stream fails', async () => {
+      const { fixture, backend, root } = await streamSetup();
+      backend.reply = { text: 'Server down', error: true };
+      await settle(fixture, backend);
+      expect(root().querySelector('.bubble.error')?.textContent).toContain('Server down');
+      expect(root().textContent).not.toContain('Die Franchise ist ein fester Betrag.');
+    });
+  });
 });

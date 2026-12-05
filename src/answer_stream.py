@@ -1,4 +1,4 @@
-"""Streaming of the 70B answer, sentence by sentence, behind the post-checks (CSS-62, arc42 AD19).
+"""Streaming of the 70B answer, sentence by sentence, behind the post-checks (CSS-62, arc42 AD20).
 
 The 70B writes the answer JSON token by token. `AnswerTextReader` pulls the growing `answer_text` out
 of the unfinished JSON, `SentenceGate` lets a sentence through only when it is complete and the

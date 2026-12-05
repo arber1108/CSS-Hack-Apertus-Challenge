@@ -35,6 +35,8 @@ export interface ChatMessage {
   via?: 'voice' | 'file' | 'bill' | 'text';
   attachment?: { name: string; kind: 'audio' | 'pdf'; size: number };
   pending?: boolean;
+  /** CSS-96: the answer so far while it is streamed; the checked answer replaces it at the end. */
+  partial?: string;
   reply?: BotReply;
   /** Thumbs up/down under an answer (CSS-69). Kept in this window only, never sent or stored. */
   feedback?: 'up' | 'down';
@@ -45,6 +47,9 @@ export interface ChatMessage {
 }
 
 type Mode = 'idle' | 'listening' | 'busy';
+
+/** `?no-stream` turns streaming off (CSS-96): the widget then waits for the whole answer as before. */
+const NO_STREAM = typeof location !== 'undefined' && new URLSearchParams(location.search).has('no-stream');
 
 /**
  * The chat widget. Exported as the custom element `<css-voicebot>` (see main.ts).
@@ -628,13 +633,14 @@ export class Voicebot implements OnDestroy {
         history,
         profile: toRequest(this.profile()),
         style: 'simple',
+        onPartial: this.partialFor(pending.id),
       });
     } catch {
       reply = { text: this.t().offline, error: true };
     }
     this.messages.update((all) =>
       all.map((x) => {
-        if (x.id === pending.id) return { ...x, text: reply.text, pending: false, reply };
+        if (x.id === pending.id) return { ...x, text: reply.text, pending: false, partial: undefined, reply };
         if (x.id === m.id) return { ...x, simplify: reply.error ? undefined : ('done' as const) };
         return x;
       }),
@@ -663,6 +669,7 @@ export class Voicebot implements OnDestroy {
         apiBase: this.apiBase(),
         history,
         profile: toRequest(this.profile()),
+        onPartial: this.partialFor(bot.id),
       });
     } catch {
       reply = { text: this.t().offline, error: true };
@@ -671,7 +678,7 @@ export class Voicebot implements OnDestroy {
     }
     this.messages.update((list) =>
       list.map((m) => {
-        if (m.id === bot.id) return { ...m, text: reply.text, pending: false, reply };
+        if (m.id === bot.id) return { ...m, text: reply.text, pending: false, partial: undefined, reply };
         // Voice turns show what we understood in the user's own bubble, as in the mockup.
         if (m.id === user.id && (via === 'voice' || via === 'file') && reply.transcript) {
           return { ...m, text: reply.transcript };
@@ -687,6 +694,15 @@ export class Voicebot implements OnDestroy {
     // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.
     const answered = this.messages().find((m) => m.id === bot.id);
     if (answered && reply.speech && !reply.error) this.toggleListen(answered);
+  }
+
+  /**
+   * CSS-96: shows the streamed text in the pending bubble `id`. Off with `?no-stream` (plain /api/answer).
+   * The final reply always replaces this text, so nothing that failed a check stays on screen.
+   */
+  private partialFor(id: number): ((text: string) => void) | undefined {
+    if (NO_STREAM) return undefined;
+    return (partial) => this.messages.update((list) => list.map((m) => (m.id === id && m.pending ? { ...m, partial } : m)));
   }
 
   private push(m: Omit<ChatMessage, 'id'>): ChatMessage {

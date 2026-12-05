@@ -28,6 +28,8 @@
 .user .bubble { background: var(--vb-primary); color: var(--vb-on-primary); border-bottom-right-radius: 4px; }
 .bubble.error { border-color: var(--vb-error); background: var(--vb-error-tint); color: var(--vb-error); }
 .bubble.pending { color: var(--vb-text-muted); display: flex; align-items: center; gap: 8px; }
+/* CSS-96: streamed answer: checked sentences so far, then the dots after the last one (Figma 6a). */
+.bubble.streaming .dots { display: inline-flex; margin-left: 8px; vertical-align: middle; }
 .via { display: flex; align-items: center; gap: 4px; font-size: 12px; opacity: .85; margin-bottom: 2px; }
 .via svg { width: 14px; height: 14px; }
 .dots { display: inline-flex; gap: 3px; flex: none; }

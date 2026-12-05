@@ -1,4 +1,5 @@
-import { AnswerChatBackend, splitFactors, toAnswerReply } from './answer-backend';
+import { AnswerChatBackend, readAnswerStream, splitFactors, toAnswerReply } from './answer-backend';
+import { texts } from './i18n';
 
 describe('toAnswerReply', () => {
   it('passes the answer text and the source list to the widget', () => {
@@ -169,5 +170,86 @@ describe('AnswerChatBackend: style (CSS-81)', () => {
     expect('style' in bodies[0]).toBe(false);
     expect(bodies[1]['style']).toBe('simple');
     expect(bodies[1]['text']).toBe('Was ist die Franchise?');
+  });
+});
+
+/** A streamed response whose body arrives in the given pieces (cuts fall anywhere, also inside an event). */
+function sse(pieces: string[]): Response {
+  const enc = new TextEncoder();
+  return new Response(new ReadableStream({
+    start(c) {
+      for (const p of pieces) c.enqueue(enc.encode(p));
+      c.close();
+    },
+  }), { headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+const ev = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+describe('streamed answers (CSS-96)', () => {
+  it('passes each text event on and returns the final answer', async () => {
+    const raw = ev('text', { text: 'Erster Satz.' }) + ev('text', { text: 'Erster Satz. Zweiter Satz.' })
+      + ev('final', { answer: { route: 'explain', answer_text: 'Erster Satz. Zweiter Satz. Dritter.', sources: [] } });
+    const seen: string[] = [];
+    const final = await readAnswerStream(sse([raw.slice(0, 13), raw.slice(13, 50), raw.slice(50)]), (t) => seen.push(t));
+    expect(seen).toEqual(['Erster Satz.', 'Erster Satz. Zweiter Satz.']);
+    expect(final?.answer_text).toBe('Erster Satz. Zweiter Satz. Dritter.');
+  });
+
+  it('posts to /api/answer/stream when onPartial is set; the final answer replaces the streamed text', async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      return sse([ev('text', { text: 'Ich empfehle …' }), ev('final', { answer: { route: 'handover', answer_text: 'Fixer Text.', sources: [] } })]);
+    }) as unknown as typeof fetch;
+    const partial: string[] = [];
+    const reply = await new AnswerChatBackend(fetchFn).send(
+      { kind: 'text', text: 'Was ist die Franchise?' }, { lang: 'de', apiBase: '', onPartial: (t) => partial.push(t) },
+    );
+    expect(urls).toEqual(['/api/answer/stream']);
+    expect(partial).toEqual(['Ich empfehle …']);
+    expect(reply.text).toBe('Fixer Text.');
+    expect(reply.route).toBe('handover');
+  });
+
+  it('shows the offline text after an error event or a stream without final', async () => {
+    for (const body of [ev('error', { code: 'llm_unavailable' }), ev('text', { text: 'Halb.' })]) {
+      const fetchFn = (async () => sse([body])) as unknown as typeof fetch;
+      const reply = await new AnswerChatBackend(fetchFn).send({ kind: 'text', text: 'x' }, { lang: 'de', apiBase: '', onPartial: () => {} });
+      expect(reply.error).toBe(true);
+      expect(reply.text).toBe(texts('de').offline);
+    }
+  });
+
+  it('sends voice to speech to text first, then streams the answer to the transcript', async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      if (url.endsWith('/api/stt')) {
+        return new Response(JSON.stringify({
+          transcript_raw: 'Mini Franchise isch 300', transcript_de: 'Meine Franchise ist 300', language: 'de',
+          model: 'whisper', latency_ms: 1200, amounts_chf: [300], personal_data_detected: false, needs_repeat: false,
+        }));
+      }
+      return sse([ev('text', { text: 'Sie zahlen …' }), ev('final', { answer: { route: 'explain', answer_text: 'Sie zahlen alles.', sources: [] } })]);
+    }) as unknown as typeof fetch;
+    const reply = await new AnswerChatBackend(fetchFn).send(
+      { kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, { lang: 'de', apiBase: '', onPartial: () => {} },
+    );
+    expect(urls).toEqual(['/api/stt', '/api/answer/stream']);
+    expect(reply.transcript).toBe('Mini Franchise isch 300');
+    expect(reply.text).toBe('Sie zahlen alles.');
+  });
+
+  it('falls back to /api/answer when the backend has no stream endpoint', async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      if (url.endsWith('/stream')) return new Response('{}', { status: 404 });
+      return new Response(JSON.stringify({ route: 'explain', answer_text: 'ok', sources: [] }));
+    }) as unknown as typeof fetch;
+    const reply = await new AnswerChatBackend(fetchFn).send({ kind: 'text', text: 'x' }, { lang: 'de', apiBase: '', onPartial: () => {} });
+    expect(urls).toEqual(['/api/answer/stream', '/api/answer']);
+    expect(reply.text).toBe('ok');
   });
 });
