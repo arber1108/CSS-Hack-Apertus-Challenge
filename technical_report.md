@@ -6,7 +6,7 @@ A spoken-question assistant that explains cost sharing in Swiss basic health ins
 - **Challenge partner:** CSS · **Challenge:** Voicebot for Swiss Health Insurance Customers
 - **Event:** On-site Basel, Hack Apertus, 4 to 5 December 2026
 - **Team:** RemontadAI: Alperen Yilmaz, Arber Ademaj, Marc Kühn, Piriyan Vijayanantha, Samuel Gutmans
-- **Demo:** `TODO link to video`
+- **Demo:** <https://youtu.be/Y6Sp8vyFfJk>
 - **Repository:** <https://github.com/arber1108/CSS-Hack-Apertus-Challenge>, commit `TODO final commit SHA`
 
 This report follows and summarises the arc42 documentation in [`docs/architecture/`](docs/architecture/README.md).
@@ -27,7 +27,7 @@ five behaviours: `answer`, `clarify`, `no_recommendation`, `handover` or `medica
 **Headline result:** on the 10 CSS test cases the full pipeline gave the expected behaviour and passed
 all automatic checks in **10 of 10** (text input) and gave the right behaviour in **10 of 10** from the
 audio files, including the CHF 370 calculation, the clarifying questions, the recommendation request
-and the personal-data handover. On 137 synthetic text cases it passed **114 of 137** (behaviour right in 133).
+and the personal-data handover. On 141 synthetic text cases it passed **128 of 141** (quality run 4, 5 Dec).
 
 Quality goals, in order ([arc42 §1](docs/architecture/01-introduction-and-goals.md)):
 1. **Correct and grounded:** every factual sentence backed by a cited source, every amount by the calculator.
@@ -132,7 +132,7 @@ Rules G1 to G15 and their checks: [docs/guardrails.md](docs/guardrails.md); thre
 - **No personal data, nothing stored** (G6, AD10): detected data is replaced before Apertus; the chat lives
   in the browser; the server logs only route, check results, source IDs and latency.
 - **Prompt injection:** a phrase list before the model and an output allowlist (C-ALLOW) after it,
-  tested with 53 adversarial cases and a red-team run.
+  tested with 58 adversarial cases and a red-team run.
 
 ## 8. Models, data and licences (arc42 §8.6)
 
@@ -153,8 +153,8 @@ target. No closed model is part of the running system; no personal data went to 
 | Data | Origin | Licence / terms |
 | --- | --- | --- |
 | 10 test audios, expected behaviour, 2 synthetic bills (`data/`) | CSS challenge material | provided by CSS for the challenge; synthetic, no personal data |
-| Knowledge base, 45 files (`src/knowledge/`) | BAG, Priminfo, KVG/KVV, CSS public pages, each with URL, date and hash | federal pages: free use with source; laws: not protected (URG Art. 5); CSS pages: public pages of the challenge partner, no written licence found, use accepted by the team on 5 Dec ([docs/legal-check.md](docs/legal-check.md)) |
-| 137 synthetic text, 275 edge, 53 adversarial cases, 194 router examples | written by the team | Apache-2.0 with the repo |
+| Knowledge base, 46 files (`src/knowledge/`) | BAG, Priminfo, KVG/KVV, CSS public pages, each with URL, date and hash | federal pages: free use with source; laws: not protected (URG Art. 5); CSS pages: public pages of the challenge partner, no written licence found, use accepted by the team on 5 Dec ([docs/legal-check.md](docs/legal-check.md)) |
+| 141 synthetic text, 275 edge, 58 adversarial cases, 194 router examples | written by the team | Apache-2.0 with the repo |
 | Synthetic audio (`data/synthetic_audio/`) | team scripts, ElevenLabs voices | generated under the team's paid ElevenLabs plan, which allows use and publication ([docs/legal-check.md](docs/legal-check.md)) |
 
 ## 9. Key decisions and evaluation (arc42 §9, §10)
@@ -171,7 +171,7 @@ Full results: [details D](docs/report-details.md#d-evaluation-results-in-full-re
 | What | Result |
 | --- | --- |
 | End to end, T1 to T10 (text / from audio) | **10/10** right behaviour and all checks / **15/15** incl. 5 synthetic audios, WER 0.04 |
-| End to end, 137 synthetic text cases | **114/137** all checks, behaviour right 133/137 |
+| End to end, 141 synthetic text cases | **128/141** all checks (quality run 4) |
 | Guardrails, T1 to T10 + A1 to A53 | **62/63** pass |
 | Edge cases, 275 synthetic | **78 %** after manual reading, behaviour right 85 % |
 | Spoken answers, TTS → STT round trip, 21 answers | every amount heard back in 20/21; first audio 0.33 s median |
@@ -195,7 +195,7 @@ checks and amounts are deterministic. Copy `.env.example` to `.env`, set `LLM_NA
 ```bash
 uv sync && uv run pytest                         # unit tests, no model calls
 uv run python -m src.testset_router              # CSS gate: the 10 cases
-uv run python -m src.answer_eval                 # end to end, T1-T10 + 137 cases
+uv run python -m src.answer_eval                 # end to end, T1-T10 + 141 cases
 uv run python -m src.start                       # builds what is missing, app at http://localhost:8000
 docker compose up --build                        # same app as one container
 ```
