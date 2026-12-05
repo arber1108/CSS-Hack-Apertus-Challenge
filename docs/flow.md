@@ -65,11 +65,16 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
    customer service; rule attacks (`src/injection.py`) and noise ("test, test") get a fixed reply;
    other topics (`src/out_of_scope.py`) are referred to customer service. Everything else passes. The
    caller's mood (`src/emotion.py`, G15) is read here and only changes the tone.
-3. **Router (Apertus 8B, one call).** Sorts the turn into `answer`, `clarify`, `decline` or
-   `emergency` (safety net behind the rule in step 2). The call uses constrained output with the
-   four labels as the only allowed values, temperature 0 and a few examples in the prompt (see
+3. **Router (Apertus 8B, one call).** Sorts the turn into `answer`, `clarify`, `decline`,
+   `emergency` (safety net behind the rule in step 2) or `smalltalk` (CSS-156). The call uses constrained output with the
+   five labels as the only allowed values, temperature 0 and a few examples in the prompt (see
    "Router call" below). If the confidence is low or two labels are close, the turn is treated as
    `clarify`, so the bot asks instead of guessing.
+   `smalltalk` ends the turn here: Apertus 8B writes one short sentence in the caller's language, the
+   code checks it (no digit, number word, amount, topic, medical or technical word, at most two
+   sentences and 200 characters, right language) and appends a fixed hint; anything else, an empty
+   reply or a timeout (`SMALLTALK_TIMEOUT_S`, default 5 s) gives the fixed `smalltalk` text
+   (`src/smalltalk.py`, CSS-157). No search, calculator, 70B, fact check, sources or chart.
 4. **Retrieval.** For `answer` and `decline`, find passages in `src/knowledge/`. If no source is
    found, the bot says it has no reliable answer and asks a clarifying question or points to
    official information. It never answers without a source.

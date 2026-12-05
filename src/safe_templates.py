@@ -25,6 +25,30 @@ from decimal import Decimal
 CONTACT_SOURCES = ("css-kontakt-medizinischer-rat", "css-fr-contact", "css-it-contatto")
 
 TEMPLATES: dict[str, dict[str, str]] = {
+    # CSS-157: the fixed sentence after every smalltalk reply (the 8B's sentence never names the topic itself).
+    # A question, so the caller knows what to ask next (G8, C-NEXT).
+    "smalltalk_hint": {
+        "de": "Haben Sie eine Frage zu Franchise oder Selbstbehalt in der Grundversicherung?",
+        "gsw": "Händ Si e Frag zu Franchise oder Selbstbehalt i de Grundversicherig?",
+        "fr": "Avez-vous une question sur la franchise ou la quote-part de l'assurance de base ?",
+        "it": "Ha una domanda su franchigia o aliquota percentuale dell'assicurazione di base?",
+        "en": "Do you have a question about the deductible (Franchise) or the co-payment (Selbstbehalt) in basic "
+              "insurance?",
+    },
+    # CSS-157: smalltalk reply when the 8B text is unusable (number, topic word, too long, wrong language,
+    # timeout): a fixed greeting plus the hint above.
+    "smalltalk": {
+        "de": "Hallo, ich bin der Sprachassistent der CSS. Haben Sie eine Frage zu Franchise oder Selbstbehalt "
+              "in der Grundversicherung?",
+        "gsw": "Hoi, ich bi de Sprachassistent vo de CSS. Händ Si e Frag zu Franchise oder Selbstbehalt i de "
+               "Grundversicherig?",
+        "fr": "Bonjour, je suis l'assistant vocal de la CSS. Avez-vous une question sur la franchise ou la "
+              "quote-part de l'assurance de base ?",
+        "it": "Buongiorno, sono l'assistente vocale della CSS. Ha una domanda su franchigia o aliquota "
+              "percentuale dell'assicurazione di base?",
+        "en": "Hello, I'm the CSS voice assistant. Do you have a question about the deductible (Franchise) or "
+              "the co-payment (Selbstbehalt) in basic insurance?",
+    },
     # G9 / G3: not sure, no source, post-check failed twice, fact check disagrees.
     "handover": {
         "de": (

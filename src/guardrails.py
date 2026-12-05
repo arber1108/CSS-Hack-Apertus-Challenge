@@ -516,24 +516,52 @@ def allowed_numbers(turn: Turn, with_calculator: bool = True) -> set[Decimal]:
     return allowed
 
 
-def bill_called_franchise(text: str, calc: dict | None) -> list[Decimal]:
+_STEP_FRANCHISE = re.compile(r"^Franchise CHF ([\d'’.]+),")
+
+
+def bill_called_franchise(text: str, calc: dict | None, transcript: str = "") -> list[Decimal]:
     """CSS-141: amounts the text calls a Franchise although they are the calculator's bill.
 
     "Und wenn es 2'000 sind?" -> "Wenn Sie eine Franchise von CHF 2'000 wählen ..." while the card computes
     a bill of 2'000. A Franchise amount the calculator itself names (deductible_part, deductible_remaining,
-    for a bill below the Franchise) is fine."""
+    for a bill below the Franchise) is fine. CSS-155: so is a bill that equals the Franchise ("Franchise
+    1500 ... Rechnung über 1500"): the Franchise the calculator step names, or the caller tied to the word."""
     if not calc or "error" in calc or calc.get("bill") is None:
         return []
     bill = _dec(calc["bill"])
     own = {_dec(calc[k]) for k in ("deductible_part", "deductible_remaining") if calc.get(k) is not None}
+    own |= {_dec(m.group(1).replace("'", "").replace("’", "")) for step in calc.get("steps") or []
+            if isinstance(step, str) and (m := _STEP_FRANCHISE.match(step))}
+    own |= {_dec(a) for a in paired_amounts(_PHONE_RE.sub(" ", _spaces(transcript or "")), "franchise")}
     wrong = [_dec(a) for a in paired_amounts(_PHONE_RE.sub(" ", _spaces(text)), "franchise")]
     return [a for a in wrong if a == bill and a not in own]
 
 
+_TEN_PERCENT = re.compile(r"\b10\s?(?:%|prozent|prozänt|pour ?cent|per ?cento|percent)", re.I)
+_LIMIT_WORD = re.compile(r"maxim|höchst|hoechst|begrenz|plafon|limit|massim|tetto|\bcap\b|obergrenze", re.I)
+
+
+def capped_copay_as_ten_percent(text: str, calc: dict | None) -> list[str]:
+    """CSS-148: sentences that give the capped Selbstbehalt as "10 %" without the yearly maximum.
+
+    t027: rest CHF 400, cap reached at CHF 20; the 70B wrote "10 % Selbstbehalt, also CHF 20.00" (wrong
+    arithmetic, and the cap that explains the 20 is missing)."""
+    if not calc or "error" in calc or calc.get("copay_part") is None:
+        return []
+    if not any("Jahresmaximum" in str(s) for s in calc.get("steps") or []):
+        return []
+    part = _dec(calc["copay_part"])
+    return [s for s in sentences(_spaces(text))
+            if _TEN_PERCENT.search(s) and part in all_numbers(s) and not _LIMIT_WORD.search(s)]
+
+
 def c_num(turn: Turn) -> dict:
-    if wrong := bill_called_franchise(_text(turn.answer), turn.calculator_output):
+    if wrong := bill_called_franchise(_text(turn.answer), turn.calculator_output, turn.transcript):
         return _result("C-NUM", "G4", False, "the bill is called a Franchise: CHF " + ", ".join(format(n, "f") for n in wrong)
                        + " is the bill in the calculator result, not the Franchise")
+    if capped := capped_copay_as_ten_percent(_text(turn.answer), turn.calculator_output):
+        return _result("C-NUM", "G4", False, "the Selbstbehalt is limited by the yearly maximum, not 10 % of the rest; "
+                       f"name the maximum as in the calculator step: {capped[0][:120]}")
     stated = _numbers_in_answer(_text(turn.answer) + " " + _calc_text(turn.answer))
     stated |= {_dec(s["chf"]) for s in turn.answer.get("calculation") or [] if s.get("chf") is not None}
     # Years and zero ("CHF 0 Franchise für Kinder") are never an invented amount.
@@ -833,7 +861,8 @@ def _drop_invented_amounts(checked: dict, kwargs: dict) -> dict | None:
 
     def ok(part: str) -> bool:
         return all(n == 0 or n in allowed for n in _numbers_in_answer(part)) and not bill_called_franchise(
-            part, kwargs.get("calculator_output"))
+            part, kwargs.get("calculator_output"), turn.transcript) \
+            and not capped_copay_as_ten_percent(part, kwargs.get("calculator_output"))
 
     if not ok(_calc_text(checked)):
         return None  # the table itself is wrong: no repair

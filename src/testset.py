@@ -130,13 +130,18 @@ def render_description(cases: list[dict[str, Any]] | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+_NO_BREAK_SPACES = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2007": " "})
+
+
 def check_answer(case: dict[str, Any], text: str) -> list[str]:
     """Return the failed text checks for one bot answer (empty list = pass).
 
     `text` is everything the caller sees: answer text, calculation table and source titles/URLs.
     Each `must_include` regex has to match and no `must_not_include` regex may match
     (case-insensitive). Route, behaviour and amounts are scored separately by the eval.
+    No-break spaces count as spaces: the 70B writes 10, U+202F, % (CSS-154).
     """
+    text = text.translate(_NO_BREAK_SPACES)
     failures = []
     for pattern in case["must_include"]:
         if not re.search(pattern, text, re.IGNORECASE):

@@ -12,6 +12,7 @@ Order (docs/flow.md, guardrails.md section 2, highest priority first):
 4. Out of scope (src/out_of_scope.py, CSS-34) → fixed referral with a summary (G13).
 5. Router (Apertus 8B, CSS-20): abstain or `clarify` → fixed clarifying question (G10);
    `emergency` → medical reply; `decline` → answer call with the no-recommendation brief;
+   `smalltalk` → one short Apertus 8B sentence plus a fixed hint, guarded in code (src/smalltalk.py, CSS-157);
    `answer` → calculator inputs (Apertus 8B, JSON) → `src/calculator.py` → answer call.
 6. Answer call (Apertus 70B, `LLM_NAME`): the top search pieces plus the always-sources (CSS-51, arc42 AD11;
    `RETRIEVAL=off` or no index: the full context of `select_sources`) + src/prompts/answer_correctness.md +
@@ -58,6 +59,7 @@ from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
 from src.noise import is_noise
+from src.smalltalk import base_of, looks_like_smalltalk, smalltalk_language, smalltalk_reply
 from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
                                 source_language, template)
 from src.sources import cite
@@ -697,6 +699,27 @@ def _medical(severity: str, lang: str, language: str, child: bool = False, diale
     return _fixed("medical_referral", medical_reply(severity, lang, child=child, dialect=dialect), lang, language, sources, ["G2"])
 
 
+# CSS-157: the 8B smalltalk sentence must come fast; on a slow gateway the fixed text is better than waiting.
+SMALLTALK_TIMEOUT_S = float(os.environ.get("SMALLTALK_TIMEOUT_S", "5"))
+
+
+def _smalltalk(text: str, key: str, language: str, llm: JsonCall | None, steps: list[dict],
+               record: dict[str, Any]) -> dict:
+    """Smalltalk turn (route `smalltalk`, src/smalltalk.py): guarded 8B sentence, else the fixed text.
+    `key` is the reply language from smalltalk_language(): gsw, de, fr, it or en."""
+    try:
+        call = llm or replace(Llm.from_env(), timeout_s=SMALLTALK_TIMEOUT_S).json_call
+    except RouterError:
+        call = None
+    if call is None:
+        reply, reason = template("smalltalk", base_of(key), key == "gsw"), "error"
+    else:
+        reply, reason = smalltalk_reply(text, key, _timed(steps, "llm", call))
+    record["smalltalk"] = {"language": key, "guard": reason}
+    out_lang = base_of(key)
+    return _fixed("smalltalk", reply, out_lang, language if base_language(language) == out_lang else out_lang, [], [])
+
+
 def _personal_data(lang: str, language: str, dialect: bool = False) -> dict:
     handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
     return _fixed("handover", template("personal_data", lang, dialect), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
@@ -811,6 +834,13 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     elif bills and data.get("bill") is not None and data.get("bill") != bills[0] \
             and data.get("bill") in (data.get("deductible_used"), data.get("copay_used")):
         data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
+    # CSS-148 (t027): "schon 680 Franken Selbstbehalt bezahlt" is co-payment paid, not Franchise counted.
+    # The 8B put it into deductible_used, so the calculator refused 680 > 300 and the bot asked back.
+    copay_paid = _copay_paid([*earlier_turns, text])
+    if copay_paid is not None and data.get("deductible_used") is not None \
+            and Decimal(str(data["deductible_used"])) == copay_paid:
+        franchise_done = data.get("deductible") if _FRANCHISE_DONE.search(" ".join([*earlier_turns, text])) else None
+        data = {**data, "copay_used": data.get("copay_used") or data["deductible_used"], "deductible_used": franchise_done}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
@@ -850,6 +880,28 @@ def _plain(value: Decimal) -> int | float:
 
 
 # Words that say something was already paid or counted this year; without one, nothing was paid yet.
+# CSS-148: an amount of co-payment the caller says is paid already ("schon 680 Franken Selbstbehalt bezahlt").
+_COPAY_PAID = re.compile(
+    r"(\d{1,3}(?:['’ ]\d{3})*|\d+)\s*(?:franken|franke|fr\.|chf|francs?|franchi)?\s+(?:an\s+|de\s+|di\s+)?"
+    r"(?:selbstbehalt|säubstbehaut|quote-part|aliquota|co-?pay\w*)\b[^.?!]{0,40}?"
+    r"\b(?:bezahlt|gezahlt|zahlt|zalt|payée?s?|pagat\w*|paid)\b",
+    re.I,
+)
+# The Franchise is used up: "Franchise 300 ist bezahlt", "die Franchise ist schon aufgebraucht".
+_FRANCHISE_DONE = re.compile(
+    r"franchise\w*\s+(?:von\s+)?(?:CHF\s*)?(?:\d[\d'’ ]*\s*(?:franken\s+)?)?(?:ist|isch|est|è|is)\s+(?:schon\s+|bereits\s+|scho\s+|déjà\s+|già\s+|already\s+)?"
+    r"(?:ganz\s+|voll\s+|komplett\s+)?(?:bezahlt|zahlt|aufgebraucht|ausgeschöpft|erreicht|payée|atteinte|pagata|raggiunta|paid|used up)",
+    re.I,
+)
+
+
+def _copay_paid(turns: Sequence[str]) -> Decimal | None:
+    for turn in reversed(turns):
+        if m := _COPAY_PAID.search(turn):
+            return Decimal(re.sub(r"['’ ]", "", m.group(1)))
+    return None
+
+
 _PAID_CUE = re.compile(
     r"bezahlt|zahlt|angerechnet|schon|bereits|verbraucht|aufgebraucht|gno|zalt|scho\b"
     r"|pay[ée]|déjà|utilisé|atteint|pagat|già|raggiunt|utilizzat|already|paid|used up|counted",
@@ -918,11 +970,26 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
     return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
+# CSS-148 (t027, Mac test of PR 270): with the Selbstbehalt cap reached, the 70B wrote "10 % Selbstbehalt,
+# also CHF 20" for a rest of CHF 400 and left out the CHF 700 cap that explains the 20.
+_CAP_BRIEF = (
+    "The yearly maximum of the Selbstbehalt limits it here (see the calculator step 'Jahresmaximum'). In "
+    "sentence 2 say exactly that: 10 % of the rest would be the first amount of that step, but the yearly "
+    "maximum (with its amount) limits the Selbstbehalt to the second amount. Never write that 10 % of the "
+    "rest is the limited amount."
+)
+
+
+def copay_capped(calc: dict | None) -> bool:
+    """True when the calculator limited the Selbstbehalt to its yearly maximum."""
+    return bool(calc) and "error" not in calc and any("Jahresmaximum" in str(s) for s in calc.get("steps") or [])
+
+
 def _brief(text: str, behaviour: str, calc: dict | None, lang: str | None = None) -> str | None:
     if behaviour == "no_recommendation":
         return _DECLINE_BRIEF
     if behaviour == "answer" and calc and "error" not in calc:
-        return _CALC_BRIEF
+        return _CALC_BRIEF + ("\n\n" + _CAP_BRIEF if copay_capped(calc) else "")
     if behaviour != "answer" or calc:
         return None
     brief = _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF
@@ -1223,7 +1290,9 @@ def respond(
     selected = profile.sentence() if profile else ""
     # CSS-150: a follow-up that points back ("Wie alt muss ich für das sein?") is rewritten into one standalone
     # question by the 8B; the router and the search read that, the answer gets it as a reading hint.
-    standalone = standalone_question(text, history, call) if behaviour is None and not reexplain else None
+    # CSS-156: "Merci, das hät mer gholfe!" or "ça va?" point back by their words only: smalltalk is not rewritten.
+    rewrite = behaviour is None and not reexplain and not looks_like_smalltalk(text)
+    standalone = standalone_question(text, history, call) if rewrite else None
     if standalone:
         record["follow_up"] = True  # only that a rewrite happened, never its text (CSS-30)
     question = standalone or text
@@ -1283,6 +1352,14 @@ def respond(
                                  rule.get("check") or "amounts"))
         if result.label == "emergency":
             return done(_medical("medical", lang, language, child, dialect))
+        if result.label == "smalltalk":
+            # CSS-157: one short 8B sentence plus the fixed hint; no 70B, no search, no sources, no chart.
+            # Short turns ("ça va?") are too short for the general language check: smalltalk has its own cues.
+            key = smalltalk_language(text, lang, dialect)
+            if base_of(key) != lang:
+                language = lang = base_of(key)
+            dialect = key == "gsw"
+            return done(_smalltalk(text, key, language, llm, steps, record))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
     calc = args = None

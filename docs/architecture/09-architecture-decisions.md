@@ -29,6 +29,7 @@
 | AD21 | Experiment (CSS-133, Piri): an opt-in Swiss German answer mode, `ANSWER_DIALECT=gsw` or the request field `dialect: "gsw"`; it sets the same dialect flag as a caller who writes Swiss German (CSS-92/94), so every check runs unchanged; off by default, French/Italian/English untouched, voice stays Standard German (AD12) | experimental | 2026-12-05 | Off = identical prompt and answer (test); widget switch "Mundart (experimentell)" on the info page, only with `?dialect=1`, off by default and not stored (Figma 9b/9c) |
 | AD22 | CSS-57 demonstrates the two synthetic sample PDFs; synthetic header and layout check in the API, in-memory text extraction, calculator reconciliation, numeric-only Apertus context | accepted for demo | 2026-12-04 | Demonstrates upload without changing the prohibition on real personal bills; scans and other layouts require a later privacy and product decision |
 | AD23 | Follow-ups that point back (CSS-150, Alperen, 5 Dec): when a turn has a reference word ("das", "dafür", "ça", "questo", "that", or starts with "Und ...") and an earlier caller turn exists, Apertus 8B rewrites it into one standalone question (`src/follow_up.py`). The router and the search read the rewrite; the answer call gets it as a hint next to the caller's own words and the history; every check still runs on the caller's words. A rewrite with a number from no caller turn, personal data or an injection is dropped. Not logged, not returned (AD10) | accepted | 2026-12-05 | One extra 8B call (about 0.5 to 1 s) on such turns only; fixes "Wie alt muss ich für das sein?" ending in the "nicht sicher verstanden" fallback (router abstain); the rewrite can still be wrong, then the answer has the original words and the history to fall back on |
+| AD24 | CSS-156/157 (Arber): fifth router label `smalltalk`; one short Apertus 8B sentence plus a fixed hint, guarded in code (no number, amount, topic, medical or technical word, short, right language, else fixed text); no search, 70B, sources or chart; noise stays without a model | accepted | 2026-12-05 | One 8B call instead of a 5–7 s 70B answer for greetings; not yet measured on the gateway |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -504,6 +505,22 @@ Apertus remains the router and answer model, but it sees only labelled amounts,
 the question, calculator output and sources. The detailed sample source is replaced
 by a numeric-only source on this path. The code and HTTP contract are in
 [file-upload.md](../file-upload.md). Real bill support requires a separate decision.
+
+## AD24 — Smalltalk as a fifth router label, answered by a guarded 8B sentence (CSS-156/157)
+
+- **Context:** smalltalk («was geht», «Hoi zäme», «Merci vielmal!», «ça va?») was routed `answer`; the 70B then
+  wrote 5 to 7 s about Franchise and Selbstbehalt (all 10 sentences S1–S10 in the experiment without router,
+  one even handed over). Fixed texts per greeting sound stiff; free 70B text is slow and may state facts.
+- **Decision (Arber, 5 Dec):** the 8B router gets a fifth label `smalltalk`. Such a turn skips search,
+  calculator, 70B and fact check: Apertus 8B writes one short sentence in the caller's language, the code
+  appends a fixed hint question, and a guard in code (not the model) falls back to a fixed text when the
+  sentence holds a number, amount, topic, medical, recommendation or technical word, is too long, in another
+  language, or the call fails or takes longer than `SMALLTALK_TIMEOUT_S` (5 s). Noise (`src/noise.py`) stays
+  without a model; a greeting in front of a real question stays `answer`/`clarify` (prompt plus a topic-word rule in code).
+- **Consequences:** about one 8B call instead of a 70B answer for smalltalk; no sources or chart on this route.
+  The model sentence is free text, so it can only be friendly words: everything factual is either blocked by
+  the guard or comes from the fixed hint. Code: `src/smalltalk.py`, `src/router/core.py`; tests
+  `tests/test_smalltalk.py`; eval `src/smalltalk_eval.py` ([router-evaluation.md](../router-evaluation.md#smalltalk-label-css-156-5-dec)).
 
 ---
 

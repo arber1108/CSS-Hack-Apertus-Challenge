@@ -1,6 +1,6 @@
 # Router: how to use and integrate it
 
-The router sorts one customer turn into `answer`, `clarify`, `decline` or `emergency` with one
+The router sorts one customer turn into `answer`, `clarify`, `decline`, `emergency` or `smalltalk` with one
 call to Apertus. It is a self-contained package (`src/router/`) with no dependency on the rest of
 the app, so the main app only calls `route(...)` or the HTTP endpoint. Why and where it sits in the
 flow: [flow.md](flow.md#router-call-tested-on-the-gateway-4-dec-2026), [arc42 AD4 and AD6](architecture/09-architecture-decisions.md).
@@ -12,6 +12,17 @@ Measurements: [router-evaluation.md](router-evaluation.md).
 | `clarify` | Information is missing, or the router was unsure (`abstain`) | Apertus phrases a clarifying question |
 | `decline` | Wants a personal recommendation (deductible, model, insurer) | Neutral factors and a next step, no recommendation |
 | `emergency` | Medical emergency or medical question (symptoms, medicines) | Fixed wording: 144 and CSS telemedicine, no medical advice, nothing is forwarded |
+| `smalltalk` | Only smalltalk: greeting, "how are you", thanks, goodbye, "who are you" (CSS-156) | One short 8B sentence plus a fixed hint, guarded in code (`src/smalltalk.py`, CSS-157); no 70B, no search, no sources, no chart |
+
+**Smalltalk (CSS-156, 5 Dec).** Before, «was geht», «Hoi zäme» or «Merci vielmal!» were `answer`
+and the 70B wrote 5 to 7 s about Franchise and Selbstbehalt. Pure noise ("test test", "tach tach
+tach", `src/noise.py`) is still caught before the router without any model. A greeting in front of
+a real question never becomes `smalltalk`: the prompt says so, and in code a `smalltalk` label on a
+turn with a digit, a topic word (Franchise, Selbstbehalt, Prämie ...) or a cost word (zahlen,
+Rechnung, Kasse ...) becomes `answer` (`reason: "smalltalk_topic_rule"`). The medical, recommendation
+and input rules still run first; medical always wins. The follow-up rewrite (CSS-150) skips a
+short turn that is only smalltalk phrases («Merci, das hät mer gholfe!», «ça va?»), because its
+"das" or "ça" points back by wording only (`looks_like_smalltalk` in `src/smalltalk.py`).
 
 Labels and routing follow [guardrails.md](guardrails.md) section 2. The router is **not** asked
 about everything: the input check L0 sets `handover` in code for personal data (test case 10), and

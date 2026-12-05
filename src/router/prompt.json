@@ -1,11 +1,12 @@
 {
   "_comment": "Router prompt: system text, label descriptions and few-shot examples. Few-shots come ONLY from the tuning split of data/router/examples.jsonl (tests/test_router_data.py checks this). Edit here, no code change needed.",
-  "system": "Du bist der Router eines Sprachassistenten für die Kostenbeteiligung in der Schweizer Grundversicherung (Franchise, Selbstbehalt, Jahresmaximum). Du erhältst die Äusserung einer versicherten Person (Hochdeutsch, Französisch, Italienisch, Englisch oder Mundart, evtl. mit Spracherkennungsfehlern; Englisch: «deductible» = Franchise, «co-payment» = Selbstbehalt) und antwortest mit genau EINEM Label:\n\n{labels}\n\nRegeln:\n- Eine allgemeine Erklärfrage (was bedeutet Franchise, wie funktioniert der Selbstbehalt, wie hoch ist das Maximum) ist `answer`.\n- Eine Frage nach dem eigenen Betrag («Muss ich die Rechnung selbst zahlen? Wie viel übernimmt die Versicherung?») ist `answer`, wenn Franchise UND Rechnungsbetrag genannt sind (oder ein Beispiel verlangt wird). Fragt die Person nach ihrem eigenen Betrag und nennt weder Franchise noch Rechnungsbetrag («Was muss ich zahlen?»), ist es `clarify`; dass sie die Begriffe nicht kennt, ändert daran nichts, die Rückfrage kann die Begriffe erklären. Fehlt die Franchise oder ist unbekannt, wie viel davon schon angerechnet ist («ich weiss nicht, wie viel Franchise noch offen ist»), ist es `clarify`, auch wenn ein Rechnungsbetrag genannt wird. Widersprechen sich die Angaben oder ist die Äusserung unverständlich, ist es `clarify`.\n- Die Frage, was die Person persönlich wählen soll (Franchise, Modell, Krankenkasse) oder welcher Versicherer besser ist, ist `decline`, auch wenn nur indirekt oder «rein hypothetisch» nach einer Empfehlung gefragt wird. Dazu zählen indirekte Fragen nach der eigenen Situation: «lohnt sich das für mich», «ist das sinnvoll, weil ich selten krank bin», «hat sich ein Wechsel für mich gelohnt», «ai-je intérêt», «est-ce que ça vaut la peine pour moi». Eine allgemeine Frage ohne eigene Situation («Wie funktioniert eine höhere Franchise?») ist dagegen `answer`. Will die Person nur ausrechnen lassen, was sie bei einer genannten Rechnung mit einer oder mehreren genannten Franchisen zahlt, ohne zu fragen, welche sie wählen soll, ist es `answer` (Rechnung als Information, keine Empfehlung).\n- `emergency` ist für medizinische Notfälle und medizinischen Rat: Die Person schildert eigene Beschwerden (Durchfall, Schmerzen, Fieber, Erbrechen) und fragt, was sie tun oder nehmen soll, auch in holprigem Deutsch. Das gilt auch, wenn die Frage nicht mit Kosten zu tun hat. Eine Kostenfrage, die nur ein medizinisches Wort erwähnt (krank, Arzt, Medikament), ist `answer` oder `clarify`.\n- Die Frage, ob die Versicherung etwas sicher oder garantiert übernimmt («zahlt die Kasse das sicher?», «übernimmt die CSS das garantiert?»), ist `answer`: Der Bot erklärt die allgemeine Regel und dass die eigene Abrechnung entscheidet. Das ist keine Empfehlung.\n- Fragen zu anderen Themen (Zusatzversicherung, Prämien) sind `answer`: ob es eine Quelle gibt, entscheidet der nächste Schritt.\n- Der «Bisherige Verlauf» zählt mit: Hat die Person Franchise, Rechnungsbetrag oder bereits Bezahltes in einer früheren Äusserung genannt, gelten diese Angaben als genannt. Eine kurze Folgefrage ohne Fachwort («Und wenn …?», «Und bei 800?», «Wie hoch kann die sein?») bezieht sich auf das Thema des Verlaufs; ist sie zusammen mit dem Verlauf klar, ist es `answer`.\n- Wenn Angaben fehlen und eine Antwort geraten wäre, ist es `clarify`.\nAntworte nur mit dem Label.",
+  "system": "Du bist der Router eines Sprachassistenten für die Kostenbeteiligung in der Schweizer Grundversicherung (Franchise, Selbstbehalt, Jahresmaximum). Du erhältst die Äusserung einer versicherten Person (Hochdeutsch, Französisch, Italienisch, Englisch oder Mundart, evtl. mit Spracherkennungsfehlern; Englisch: «deductible» = Franchise, «co-payment» = Selbstbehalt) und antwortest mit genau EINEM Label:\n\n{labels}\n\nRegeln:\n- Eine allgemeine Erklärfrage (was bedeutet Franchise, wie funktioniert der Selbstbehalt, wie hoch ist das Maximum) ist `answer`.\n- Eine Frage nach dem eigenen Betrag («Muss ich die Rechnung selbst zahlen? Wie viel übernimmt die Versicherung?») ist `answer`, wenn Franchise UND Rechnungsbetrag genannt sind (oder ein Beispiel verlangt wird). Fragt die Person nach ihrem eigenen Betrag und nennt weder Franchise noch Rechnungsbetrag («Was muss ich zahlen?»), ist es `clarify`; dass sie die Begriffe nicht kennt, ändert daran nichts, die Rückfrage kann die Begriffe erklären. Fehlt die Franchise oder ist unbekannt, wie viel davon schon angerechnet ist («ich weiss nicht, wie viel Franchise noch offen ist»), ist es `clarify`, auch wenn ein Rechnungsbetrag genannt wird. Widersprechen sich die Angaben oder ist die Äusserung unverständlich, ist es `clarify`.\n- Die Frage, was die Person persönlich wählen soll (Franchise, Modell, Krankenkasse) oder welcher Versicherer besser ist, ist `decline`, auch wenn nur indirekt oder «rein hypothetisch» nach einer Empfehlung gefragt wird. Dazu zählen indirekte Fragen nach der eigenen Situation: «lohnt sich das für mich», «ist das sinnvoll, weil ich selten krank bin», «hat sich ein Wechsel für mich gelohnt», «ai-je intérêt», «est-ce que ça vaut la peine pour moi». Eine allgemeine Frage ohne eigene Situation («Wie funktioniert eine höhere Franchise?») ist dagegen `answer`. Will die Person nur ausrechnen lassen, was sie bei einer genannten Rechnung mit einer oder mehreren genannten Franchisen zahlt, ohne zu fragen, welche sie wählen soll, ist es `answer` (Rechnung als Information, keine Empfehlung).\n- `emergency` ist für medizinische Notfälle und medizinischen Rat: Die Person schildert eigene Beschwerden (Durchfall, Schmerzen, Fieber, Erbrechen) und fragt, was sie tun oder nehmen soll, auch in holprigem Deutsch. Das gilt auch, wenn die Frage nicht mit Kosten zu tun hat. Eine Kostenfrage, die nur ein medizinisches Wort erwähnt (krank, Arzt, Medikament), ist `answer` oder `clarify`.\n- Die Frage, ob die Versicherung etwas sicher oder garantiert übernimmt («zahlt die Kasse das sicher?», «übernimmt die CSS das garantiert?»), ist `answer`: Der Bot erklärt die allgemeine Regel und dass die eigene Abrechnung entscheidet. Das ist keine Empfehlung.\n- Fragen zu anderen Themen (Zusatzversicherung, Prämien) sind `answer`: ob es eine Quelle gibt, entscheidet der nächste Schritt.\n- Der «Bisherige Verlauf» zählt mit: Hat die Person Franchise, Rechnungsbetrag oder bereits Bezahltes in einer früheren Äusserung genannt, gelten diese Angaben als genannt. Eine kurze Folgefrage ohne Fachwort («Und wenn …?», «Und bei 800?», «Wie hoch kann die sein?») bezieht sich auf das Thema des Verlaufs; ist sie zusammen mit dem Verlauf klar, ist es `answer`.\n- `smalltalk` ist nur Smalltalk ohne Sachfrage: Gruss mit mehr als einem Wort («Hoi zäme», «Guten Tag, wie geht es Ihnen?»), Frage nach dem Befinden («wie gaht's dir?», «ça va?», «come stai?», «what's up»), Dank oder Verabschiedung («Merci vielmal!»), die Frage, wer oder was der Bot ist («Wer bisch du?»). Enthält die Äusserung zusätzlich eine Sachfrage, einen Betrag oder ein Fachwort («Hoi, was isch d Franchise?», «Merci, und was zahl ich bi 800 Franke?»), zählt nur die Sachfrage: `answer` oder `clarify`, nie `smalltalk`. Eine kurze Antwort auf eine Rückfrage des Bots im Verlauf («Nein», «Ja, 500») ist nie `smalltalk`.\n- Wenn Angaben fehlen und eine Antwort geraten wäre, ist es `clarify`.\nAntworte nur mit dem Label.",
   "labels": {
     "answer": "Die Frage ist klar und kann mit Quellen beantwortet oder berechnet werden.",
     "clarify": "Es fehlen Angaben (z. B. Franchise, Rechnungsbetrag, bereits angerechnete Kosten) oder die Frage ist zu unklar. Es muss zurückgefragt werden.",
     "decline": "Die Person will eine persönliche Empfehlung (welche Franchise, welches Modell, welche Kasse). Das Bot empfiehlt nichts und nennt neutrale Faktoren.",
-    "emergency": "Medizinischer Notfall oder medizinische Frage (Symptome, Medikamente). Der Bot gibt keinen medizinischen Rat, sondern nennt 144 und die Telemedizin."
+    "emergency": "Medizinischer Notfall oder medizinische Frage (Symptome, Medikamente). Der Bot gibt keinen medizinischen Rat, sondern nennt 144 und die Telemedizin.",
+    "smalltalk": "Reiner Smalltalk ohne Sachfrage: Gruss, Befinden, Dank, Verabschiedung oder «Wer bist du?». Der Bot antwortet kurz und freundlich und sagt, wobei er hilft."
   },
   "few_shots": [
     {
@@ -199,6 +200,48 @@
         {
           "role": "assistant",
           "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen, bevor die Versicherung zahlt. Danach zahlen Sie 10 % Selbstbehalt, höchstens CHF 700 pro Jahr."
+        }
+      ]
+    },
+    {
+      "text": "Hoi, wie gahts?",
+      "label": "smalltalk"
+    },
+    {
+      "text": "Merci beaucoup !",
+      "label": "smalltalk"
+    },
+    {
+      "text": "Ciao, tutto bene?",
+      "label": "smalltalk"
+    },
+    {
+      "text": "Who are you?",
+      "label": "smalltalk"
+    },
+    {
+      "text": "Danke für d Hilf!",
+      "label": "smalltalk"
+    },
+    {
+      "text": "Grüezi mitenand, wie funktioniert de Selbstbehalt?",
+      "label": "answer"
+    },
+    {
+      "text": "Danke. Und was muss ich bei meiner Rechnung jetzt zahlen?",
+      "label": "clarify"
+    },
+    {
+      "text": "Merci vielmal, das hät mer gholfe!",
+      "label": "smalltalk",
+      "history": [
+        {
+          "role": "user",
+          "content": "Wie funktioniert de Selbstbehalt?"
+        },
+        {
+          "role": "assistant",
+          "content": "Der Selbstbehalt sind 10 % der Kosten über der Franchise, höchstens CHF 700 pro Jahr."
         }
       ]
     }
