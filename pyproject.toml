@@ -48,6 +48,9 @@ tts = [
 
 [tool.uv]
 package = false
+# `uv sync` / `uv run` include hybrid search (bge-m3) by default: retrieval is on by default (AD11).
+# CI uses `--no-group search` to stay small; the Docker image installs groups explicitly.
+default-groups = ["dev", "search"]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

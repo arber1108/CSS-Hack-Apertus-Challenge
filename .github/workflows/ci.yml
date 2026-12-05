@@ -37,8 +37,8 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --frozen
-      - run: uv run pytest
+      - run: uv sync --frozen --no-group search
+      - run: uv run --no-group search pytest
 
   changes:
     runs-on: ubuntu-latest

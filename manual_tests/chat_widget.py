@@ -1,6 +1,6 @@
 """Manual test page for the chat widget <css-voicebot> (frontend/, Angular Element).
 
-Run: uv run python -m manual_tests.chat_widget
+Run: uv run python -m src.start  (official start; this module is an alias and keeps build/needs_build for the other test pages)
 Builds the widget if needed (npm), starts the real backend with the STT model and opens
 http://127.0.0.1:<PORT>/widget/. The widget is itself the test page, so this does not use
 `serve(...)` from _serve.py.
@@ -35,46 +35,9 @@ For live reload while editing the UI instead: keep the backend running and use
 `cd frontend && npm start` (http://localhost:4200, proxies /api to port 8000).
 """
 
-import os
-import shutil
-import subprocess
-import sys
-import webbrowser
-from pathlib import Path
+from src.start import build, main, needs_build
 
-ROOT = Path(__file__).resolve().parents[1]
-FRONTEND = ROOT / "frontend"
-DIST = FRONTEND / "dist" / "voicebot-widget" / "main.js"
-
-
-def needs_build() -> bool:
-    """True if there is no build yet or a widget source changed since the last build (e.g. after git pull)."""
-    if os.environ.get("REBUILD") or not DIST.exists():
-        return True
-    built = DIST.stat().st_mtime
-    sources = [*(FRONTEND / "src").rglob("*"), FRONTEND / "package.json", FRONTEND / "angular.json"]
-    return any(f.is_file() and f.stat().st_mtime > built for f in sources)
-
-
-def build() -> None:
-    npm = shutil.which("npm")
-    if not npm:
-        sys.exit("npm not found: install Node.js 22.22+ or 24+ to build the widget.")
-    if not (FRONTEND / "node_modules").is_dir():
-        subprocess.run([npm, "ci"], cwd=FRONTEND, check=True)
-    subprocess.run([npm, "run", "build"], cwd=FRONTEND, check=True)
-
+__all__ = ["build", "needs_build"]
 
 if __name__ == "__main__":
-    if needs_build():
-        build()
-    port = os.environ.get("PORT", "8000")
-    url = f"http://127.0.0.1:{port}/widget/"
-    print(f"Chat widget: {url}  (model loads first, Ctrl+C to stop)")
-    if not os.environ.get("NO_BROWSER"):
-        webbrowser.open(url)
-    cmd = [sys.executable, "-m", "uvicorn", "src.api.main:app", "--host", "127.0.0.1", "--port", port]
-    try:
-        subprocess.run(cmd, cwd=ROOT, check=False)
-    except KeyboardInterrupt:
-        pass
+    main()
