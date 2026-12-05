@@ -483,6 +483,42 @@ def test_explicitly_counted_franchise_reaches_calculator():
     assert run_tool(args)["insured_pays"] == "405.00"
 
 
+@pytest.mark.parametrize("case_id,word", [("t126", "Unfallversicherung"), ("t129", "Selbstbehalt"),
+                                         ("t133", "Ihr Anteil"), ("t134", "Behandlungsjahr")])
+def test_css151_uncertain_context_asks_targeted_question(case_id, word):
+    from src.testset import load_cases
+
+    case = next(c for c in load_cases() if c["id"] == case_id)
+    def no_model(*args, **kwargs):
+        raise AssertionError("uncertain input must not reach the model")
+    answer = respond(case["input"], "de", llm=no_model, router=no_model)["answer"]
+    assert answer["route"] == "clarify" and word in answer["answer_text"]
+    assert not answer["calculation"]
+
+
+def test_short_reply_fills_only_asked_bill_slot():
+    history = [{"role": "user", "content": "Franchise CHF 1'000, davon CHF 600 angerechnet."},
+               {"role": "assistant", "content": "Wie hoch ist die neue Rechnung, und wie viel Selbstbehalt haben Sie bezahlt?"}]
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 0,
+                                           "deductible": 1000, "deductible_used": 600, "copay_used": 0}
+    args = calculator_inputs("Ach so, 400. Und sonst hab ich noch keinen Selbstbehalt bezahlt.", fake, history)
+    assert args["bill"] == 400 and args["deductible"] == 1000
+    assert args["deductible_used"] == 600
+
+
+def test_css151_topic_briefs_are_scoped():
+    from src.answer import _topic_briefs, _EDGE_TOPIC_PAGES
+
+    year = "Die Behandlung begann im Dezember und ging im Januar weiter."
+    change = "Ich habe mitten im Jahr die Krankenkasse gewechselt."
+    medicine = "Ich habe CHF 900 Selbstbehalt für Medikamente bezahlt."
+    assert _EDGE_TOPIC_PAGES["priminfo-faq-kostenbeteiligung"].search(year)
+    assert "treatment date" in " ".join(_topic_briefs(year, "de"))
+    assert "30 November" not in " ".join(_topic_briefs(change, "de"))
+    assert "25 percent" in " ".join(_topic_briefs(medicine, "de"))
+    assert "25 percent" not in " ".join(_topic_briefs("Was ist meine Franchise?", "de"))
+
+
 def test_calculator_inputs_use_the_latest_franchise_from_history():
     history = [{"role": "user", "content": t} for t in _LIVE]
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
