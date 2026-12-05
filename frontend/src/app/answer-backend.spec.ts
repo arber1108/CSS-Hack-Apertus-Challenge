@@ -173,6 +173,21 @@ describe('AnswerChatBackend: style (CSS-81)', () => {
   });
 });
 
+describe('AnswerChatBackend: dialect (CSS-133)', () => {
+  it('sends dialect "gsw" only when the switch is on, and nothing otherwise', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchFn = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ route: 'explain', answer_text: 'ok' }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const backend = new AnswerChatBackend(fetchFn);
+    await backend.send({ kind: 'text', text: 'Was ist die Franchise?' }, { lang: 'de', apiBase: '' });
+    await backend.send({ kind: 'text', text: 'Was ist die Franchise?' }, { lang: 'de', apiBase: '', dialect: 'gsw' });
+    expect('dialect' in bodies[0]).toBe(false);
+    expect(bodies[1]['dialect']).toBe('gsw');
+  });
+});
+
 /** A streamed response whose body arrives in the given pieces (cuts fall anywhere, also inside an event). */
 function sse(pieces: string[]): Response {
   const enc = new TextEncoder();

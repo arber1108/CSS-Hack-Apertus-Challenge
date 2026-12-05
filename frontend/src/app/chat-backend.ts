@@ -143,6 +143,8 @@ export interface ChatContext {
   profile?: { deductible: number | null; paid: number; is_child: boolean };
   /** "Einfacher erklären" (CSS-81): the same question again, answered in plain words. Fixed value only. */
   style?: 'simple';
+  /** CSS-133 (experiment, `?dialect=1`): German answers in Swiss German. Only sent when switched on. */
+  dialect?: 'gsw';
   /**
    * Set: the answer is streamed (`POST /api/answer/stream`, CSS-96, arc42 AD20) and this gets the text
    * so far each time it grows by a sentence that passed the server's sentence checks. The returned

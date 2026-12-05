@@ -128,6 +128,15 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .card-label { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--vb-text-muted); }
 .card-label.primary { color: var(--vb-primary); }
 .note { margin: 0; font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
+/* CSS-133: switch row (standards board). The whole row is the switch; no animation. */
+.switch-row { display: flex; align-items: center; gap: var(--vb-space-12); width: 100%; min-height: var(--vb-size-tap); padding: 0; border: 0; background: none; font: inherit; color: var(--vb-text); text-align: left; }
+.switch-row:focus-visible { outline: 2px solid var(--vb-focus); outline-offset: 2px; }
+.switch-texts { flex: 1; display: grid; gap: 2px; }
+.switch-title { font-weight: 600; }
+.switch { flex: none; box-sizing: border-box; display: flex; width: 52px; height: 32px; padding: 2.5px; border-radius: 99px; background: var(--vb-surface-alt); border: 1.5px solid var(--vb-border-strong); }
+.knob { width: 24px; border-radius: 50%; background: var(--vb-border-strong); }
+.switch.on { background: var(--vb-primary); border-color: var(--vb-primary); justify-content: end; }
+.on .knob { background: var(--vb-on-primary); }
 .calc { padding: var(--vb-space-12) var(--vb-space-8); }
 .calc .card-label { padding: 0 var(--vb-space-8) var(--vb-space-4); }
 .calc-row { display: flex; gap: var(--vb-space-12); padding: 6px var(--vb-space-8); }

@@ -595,6 +595,44 @@ describe('Voicebot consent banner (CSS-38)', () => {
   });
 });
 
+describe('Voicebot Mundart switch (CSS-133, Figma 9b/9c)', () => {
+  const url = location.pathname + location.search + location.hash;
+  afterEach(() => history.replaceState(null, '', url));
+
+  async function openAbout(search: string) {
+    history.replaceState(null, '', location.pathname + search);
+    const ctx = await setup();
+    ctx.root().querySelector<HTMLButtonElement>('.header .about-link')!.click();
+    await ctx.fixture.whenStable();
+    return ctx;
+  }
+
+  it('is hidden without ?dialect=1, and no dialect is sent', async () => {
+    const { fixture, backend, root } = await openAbout('');
+    expect(root().querySelector('.switch-row')).toBeNull();
+    root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
+    await fixture.whenStable();
+    await askSuggestion(fixture, root);
+    expect(backend.contexts.at(-1)!.dialect).toBeUndefined();
+  });
+
+  it('is off by default with ?dialect=1 and sends dialect "gsw" only once switched on', async () => {
+    const { fixture, backend, root } = await openAbout('?dialect=1');
+    const sw = root().querySelector<HTMLButtonElement>('.switch-row')!;
+    expect(sw.getAttribute('role')).toBe('switch');
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect(sw.textContent).toContain('Mundart (experimentell)');
+    sw.click();
+    await fixture.whenStable();
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    expect(sw.textContent).toContain('Vorlesen bleibt Hochdeutsch');
+    root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
+    await fixture.whenStable();
+    await askSuggestion(fixture, root);
+    expect(backend.contexts.at(-1)!.dialect).toBe('gsw');
+  });
+});
+
 describe('Voicebot transparency screen (CSS-59, Figma screen 9)', () => {
   it('opens from the header info button and goes back to the conversation', async () => {
     const { fixture, root } = await setup();
