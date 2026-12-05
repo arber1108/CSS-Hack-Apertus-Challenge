@@ -216,8 +216,11 @@
                 {{ t().simplified }}
               </span>
             }
-            <div class="bubble" [class.error]="m.reply?.error" [class.pending]="m.pending">
-              @if (m.pending) {
+            <div class="bubble" [class.error]="m.reply?.error" [class.pending]="m.pending && !m.partial"
+                 [class.streaming]="m.pending && !!m.partial" [attr.aria-busy]="m.pending ? 'true' : null">
+              @if (m.pending && m.partial) {
+                <span class="text">{{ m.partial }}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              } @else if (m.pending) {
                 <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 @let step = pendingText(m);
                 <span class="text step" [attr.data-step]="step">{{ step }}</span>
@@ -260,7 +263,7 @@
                 }
               </div>
             }
-            @if (m.pending) {
+            @if (m.pending && !m.partial) {
               <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
             }
             @if (m.reply?.amountsChf?.length) {
