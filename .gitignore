@@ -35,3 +35,6 @@ data/synthetic_text/results/
 
 # Search index built by `python -m src.retrieval build` (CSS-50)
 .search_index/
+
+# CSS-123 quality run output (scripts/quality_run.sh)
+quality-run-*/
