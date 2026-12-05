@@ -30,6 +30,8 @@ Turn a spoken question (Swiss German first, French and standard German as well) 
   "personal_data_detected": false,
   "confidence": 0.82,
   "needs_repeat": false,
+  "needs_confirmation": true,
+  "confirm_reason": "amounts",
   "model": "e.g. whisper-large-v3 | apertus-v1.5-8b-audio",
   "duration_s": 14.2,
   "latency_ms": 1800
@@ -39,6 +41,14 @@ Turn a spoken question (Swiss German first, French and standard German as well) 
 - `transcript_raw`: what the model heard, in the caller's language or dialect.
 - `transcript_de`: standard German (or French kept as French) version for Stage 2. May be produced by Apertus in Stage 2 instead; whoever produces it fills this field.
 - `amounts_chf`: every money amount, as numbers, in the order spoken. Stage 2 must still confirm them before calculating.
+
+Confirmation fields (CSS-161): the middle state between "not understood" and "sure". The widget shows
+the transcript and asks "Stimmt das?" before it sends the question to `/api/answer`.
+
+| Field | Meaning |
+| --- | --- |
+| `needs_confirmation` | `true` when `needs_repeat` is `false` and (`confidence` is below `STT_CONFIRM_CONFIDENCE`, default 0.75, or `amounts_chf` is not empty). `needs_repeat` wins: a transcript that was not understood is never offered for confirmation. |
+| `confirm_reason` | Why: `"low_confidence"` (checked first, the whole sentence may be wrong), `"amounts"` (a spoken amount, a misheard number ends in a wrong calculation) or `null` when no confirmation is needed. |
 
 ## 4. Model options
 
@@ -90,7 +100,7 @@ Decision: [arc42 AD3](architecture/09-architecture-decisions.md#ad3--speech-to-t
 | Model: `gcoli/whisper-large-v3-swiss-german-mit` (MLX on Apple Silicon, faster-whisper elsewhere), language restricted to de/fr/it | `src/stt/backends.py` |
 | Amounts from digits and number words (DE, gsw, FR, IT) | `src/stt/amounts.py` |
 | Personal-data flag | `src/stt/personal_data.py` |
-| Contract JSON, confidence, `needs_repeat` | `src/stt/service.py` |
+| Contract JSON, confidence, `needs_repeat`, `needs_confirmation` (CSS-161) | `src/stt/service.py` |
 | `POST /api/stt`, `GET /health`, record page at `/record` (`/` redirects to the chat widget when it is built) | `src/api/main.py`, `src/api/static/record.html` |
 | Settings (`STT_BACKEND`, `STT_MODEL`, `STT_DEVICE`, ...) | `src/stt/config.py` |
 
@@ -115,6 +125,7 @@ container on an NVIDIA GPU; see arc42 AD3.
 | Situation | What the user sees |
 | --- | --- |
 | No speech / too short | "Ich habe Sie leider nicht verstanden. Können Sie die Frage bitte wiederholen?" |
-| Low confidence | Stage 2 asks back, quoting what it understood: "Habe ich richtig verstanden, dass ...?" |
+| Low confidence (below `STT_MIN_CONFIDENCE`) | `needs_repeat`: the widget asks the caller to repeat |
+| Unsure (below `STT_CONFIRM_CONFIDENCE`) or a spoken amount | `needs_confirmation`: the widget shows the transcript and the amounts and asks "Stimmt das?" with Ja / Korrigieren before answering (CSS-161, CSS-162) |
 | Model or service down | Clear error and the option to type the question instead |
 | Language not supported | Answer in German that only German and French are supported, and offer the advisor contact |

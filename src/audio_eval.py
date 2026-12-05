@@ -132,6 +132,7 @@ def transcribe_all(cases: Sequence[dict], log: Callable[[str], None] = print) ->
             result = service.transcribe(Path(case["audio"]).read_bytes())
             out[case["id"]] = {"transcript": result.transcript_de, "language": result.language,
                                "confidence": result.confidence, "needs_repeat": result.needs_repeat,
+                               "needs_confirmation": result.needs_confirmation,
                                "latency_ms": result.latency_ms, "duration_s": result.duration_s}
         except Exception as error:  # noqa: BLE001 - one bad file must not stop the run
             out[case["id"]] = {"transcript": "", "language": None, "error": str(error)}

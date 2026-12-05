@@ -10,6 +10,7 @@
 | STT_CPU_THREADS | 0 | faster-whisper on CPU only: 0 = all cores but two (CTranslate2's own default is 4) |
 | STT_LANGUAGE | (auto-detect) | force a language code, e.g. de |
 | STT_MIN_CONFIDENCE | 0.5 | below this, needs_repeat is set |
+| STT_CONFIRM_CONFIDENCE | 0.75 | below this (but not below STT_MIN_CONFIDENCE), needs_confirmation is set: the widget asks the caller to check the transcript first (CSS-161) |
 | STT_MIN_SPEECH_S | 0.5 | less voiced audio than this is rejected |
 | STT_MAX_AUDIO_S | 60 | longer audio is cut |
 | STT_MAX_UPLOAD_MB | 10 | larger uploads are rejected |
@@ -57,6 +58,7 @@ class Settings:
     max_audio_s: float
     max_upload_mb: float
     cpu_threads: int = 0  # 0 = default_cpu_threads()
+    confirm_confidence: float = 0.75  # CSS-161: below this, the caller confirms the transcript
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -79,4 +81,5 @@ class Settings:
             max_audio_s=float(env("STT_MAX_AUDIO_S", "60")),
             max_upload_mb=float(env("STT_MAX_UPLOAD_MB", "10")),
             cpu_threads=int(env("STT_CPU_THREADS", "0")),
+            confirm_confidence=float(env("STT_CONFIRM_CONFIDENCE", "0.75")),
         )
