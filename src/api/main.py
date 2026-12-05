@@ -252,6 +252,8 @@ class AnswerRequest(BaseModel):
     profile: ProfileIn | None = None
     # "Einfacher erklären" (CSS-81): a fixed value only, never free text into the prompt.
     style: Literal["simple"] | None = None
+    # CSS-133 experiment: "gsw" answers a German turn in Swiss German. A fixed value only; off when missing.
+    dialect: Literal["gsw"] | None = None
 
 
 # Step names of record["timings"] (src/answer.py _timed) that may reach the log and the
@@ -309,7 +311,8 @@ def answer(body: AnswerRequest, response: Response) -> dict:
     except ValueError:
         raise HTTPException(422, detail={"code": "invalid_profile"}) from None
     try:
-        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile, style=body.style)
+        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile, style=body.style,
+                                         **({"dialect_mode": body.dialect} if body.dialect else {}))
     except RouterError as error:
         # Only the error type: a model error message can echo the caller's words (CSS-30).
         log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
@@ -357,7 +360,8 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
             llm = answer_pipeline.Llm.from_env()
             record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile,
                                              style=body.style, llm=llm.json_call, on_text=on_text,
-                                             stream=llm.stream_call, on_reset=lambda: events.put(("reset", {})))
+                                             stream=llm.stream_call, on_reset=lambda: events.put(("reset", {})),
+                                             **({"dialect_mode": body.dialect} if body.dialect else {}))
             record["style"] = body.style
             latency_ms = round((time.perf_counter() - start) * 1000)
             info = {**turn_log(record, latency_ms), "first_text_ms": round(first[0] * 1000) if first else None}
