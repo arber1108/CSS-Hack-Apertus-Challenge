@@ -37,7 +37,7 @@ _NUMBER_WORDS = {
     "ten": 10, "twelve": 12, "fourteen": 14,
 }
 _NUM = r"\b(\d{1,3}|" + "|".join(sorted(map(re.escape, _NUMBER_WORDS), key=len, reverse=True)) + r")"
-_NIGHTS = re.compile(_NUM + r"\s+(?:nächte|nacht|nächt|nuits?|notti|notte|nights?)\b", re.IGNORECASE)
+_NIGHTS = re.compile(_NUM + r"\s+(?:nächten|nächte|nacht|nächt|nuits?|notti|notte|nights?)\b", re.IGNORECASE)
 _DAYS = re.compile(_NUM + r"\s+(?:tage[ns]?|tag|täg|tög|jours?|journées?|giorni|giorno|days?)\b", re.IGNORECASE)
 # "3 Tage" is a stay only together with a hospital word somewhere in the same turn.
 

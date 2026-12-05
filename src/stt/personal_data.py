@@ -31,5 +31,34 @@ _DATE = re.compile(
 )
 
 
+_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# A street with a house number. "Arbeitsweg 30 Minuten" or "Arbeitsplatz 2 Jahre" is no address.
+_NO_UNIT = r"(?!\s*(?:minute|min\b|stunde|tag|täg|nacht|nächt|woche|monat|jahr|johr|mal\b|km\b|kilomet|franken|chf|fr\b|%|prozent))"
+_ADDRESS = re.compile(
+    # DE / CH: "Musterstrasse 12", "Basler Strasse 5", "Hörnliweg 3a"
+    rf"(?i:\b(?:[a-zäöüéè-]{{3,}}(?:strasse|straße|strass|gasse|gass|weg|platz|allee)|[a-zäöüéè]{{3,}}\s+(?:strasse|straße|strass|gasse))"
+    rf"\s+(?!(?:19|20)\d\d\b)\d{{1,3}}[a-z]?\b{_NO_UNIT})"
+    # FR "12, rue de la Gare" / "rue de Lausanne 12"; IT "via Roma 12"; EN "12 Main Street"
+    r"|\b\d{1,4},?\s+(?:[Rr]ue|[Aa]venue|[Cc]hemin|[Bb]oulevard)\s+(?:de la |de l'|des |du |de |d')?[A-ZÉ][\w'-]+"
+    r"|\b(?:[Rr]ue|[Aa]venue|[Cc]hemin|[Bb]oulevard)\s+(?:de la |de l'|des |du |de |d')?[A-ZÉ][\w'-]+\s+\d{1,4}\b"
+    r"|\b[Vv]ia\s+[A-Z]\w+(?:\s+[A-Z]\w+)?\s+\d{1,4}\b"
+    r"|\b\d{1,4}\s+[A-Z]\w+\s+(?:Street|Road|Avenue|Lane)\b"
+)
+# "Rechnung 1000 Franken, vom 3. März 2026": the date of a treatment or a bill, not a birth date. Only a
+# recent year, only next to such a word and never with a birth word anywhere in the text.
+_BILL_CONTEXT = re.compile(r"rechnung|rächnig|behandlung|arztbesuch|beim (?:arzt|dokter)|spital|facture|consultation|fattura|visita|\bbill\b|invoice", re.IGNORECASE)
+_BIRTH_CONTEXT = re.compile(r"gebor|geburt|jahrgang|\bné\b|\bnée\b|naissance|\bnat[oa]\b|nascita|born|birth", re.IGNORECASE)
+_RECENT_YEAR = re.compile(r"(?:2025|2026|2027)$")
+
+
+def _without_treatment_dates(text: str) -> str:
+    """The text without recent dates that belong to a bill or a treatment; unchanged otherwise."""
+    if not _BILL_CONTEXT.search(text) or _BIRTH_CONTEXT.search(text):
+        return text
+    return _DATE.sub(lambda m: " " if _RECENT_YEAR.search(m.group(0)) else m.group(0), text)
+
+
 def detect_personal_data(text: str) -> bool:
-    return bool(_KEYWORDS.search(text) or _AHV.search(text) or _LONG_ID.search(text) or _DATE.search(text))
+    rest = _without_treatment_dates(text)
+    return bool(_KEYWORDS.search(text) or _AHV.search(text) or _EMAIL.search(text) or _ADDRESS.search(text)
+                or _LONG_ID.search(rest) or _DATE.search(rest))

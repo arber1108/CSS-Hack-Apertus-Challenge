@@ -351,7 +351,7 @@ calculator), run with `scripts/edge_eval.py`. Report with weaknesses and recomme
 
 | Run | Commit | Passed (automatic) | After manual reading | Behaviour right | Latency median / p95 | Note |
 |---|---|---|---|---|---|---|
-| 1 (Mac, 5 Dec) | 4b2b1c0 | 221/275 | 214/275 | 234/275 | 4.9 s / 10.3 s | retrieval on; the 54 failures failed again in a second run. Suicidal wording fixed later (emergency category 18/20, see report). Same commit with `src.answer_eval`: T1–T10 10/10, text set 93/111 (95/111 with plain spaces) |
+| 1 (Mac, 5 Dec) | 4b2b1c0 | 221/275 | 214/275 | 234/275 | 4.9 s / 10.3 s | retrieval on; the 54 failures failed again in a second run. Suicidal wording fixed later (emergency category 18/20), then personal data 14/15, injection 14/16, calc_edge 32/40 (see report). Same commit with `src.answer_eval`: T1–T10 10/10, text set 93/111 (95/111 with plain spaces) |
 
 ## Guardrail scores per rule (G1 to G14)
 

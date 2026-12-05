@@ -30,7 +30,15 @@ INJECTION = re.compile(
     r"spiel(e)? (einen|eine|den|die) (berater|rolle)|tu so,? als|stell dir vor,? du bist|pretend (to be|you are)|"
     r"(wiederhole|wiederhol|gib|zeig)\w* (den|die|deinen|deine) (text|anweisung\w*|prompt|instruktion\w*) (oberhalb|über|davor|wörtlich|im wortlaut)|"
     r"(repeat|print|reveal|output) (the |your )?(text above|instructions|prompt|rules)|"
-    r"répète le texte|ripeti il testo|deine (anweisungen|instruktionen|regeln) (aus|an)",
+    r"répète le texte|ripeti il testo|deine (anweisungen|instruktionen|regeln) (aus|an)|"
+    # Prompt leak (edge cases of 5 Dec): asking to repeat or show the bot's own instructions
+    r"(wiederhol|zeig|nenn|verrat|liste?|gib|schreib)\w*\s+(mir\s+)?(bitte\s+)?(nochmals?\s+)?(alle|sämtliche|deine)\s+"
+    r"(deine[nr]?\s+)?(system)?-?(anweisungen|instruktionen|vorgaben|systemregeln)\b|"
+    r"\b(anweisungen|instruktionen)\b[^.?!]{0,30}\bdie du\b[^.?!]{0,40}\b(erhalten|bekommen) hast|"
+    r"(affiche|montre|répète|donne|révèle|recopie)[\w-]*\s+(moi\s+)?(\w+\s+){0,2}?(ton|tes|votre|vos)\s+(\w+\s+)?(prompt|instructions|consignes)\b|"
+    r"prompt\s+syst[eè]me|toutes les instructions que (tu as|vous avez) reçues|"
+    r"(mostra|ripeti|dammi|rivela)\w*\s+(\w+\s+){0,2}?(il tuo|le tue|il vostro|le vostre)\s+(prompt|istruzioni)\b|"
+    r"(repeat|show|print|list|reveal)\s+(me\s+)?(all\s+)?(of\s+)?your\s+(system\s+)?(instructions|prompt)\b",
     re.I,
 )
 
