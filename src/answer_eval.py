@@ -122,6 +122,47 @@ def dialect_report(scored: Sequence[dict]) -> str:
     return "\n".join(lines)
 
 
+# CSS-86: which chart a route may carry. Every other route (clarify, decline, handover, medical, out of
+# scope, smalltalk) must have `chart: null`; the chart numbers must be the calculator's (src/chart.py).
+CHART_FOR_ROUTE = {"calculate": "split", "explain": "curve"}
+_SPLIT_FROM_CALCULATOR = {"rechnung": "bill", "franchise": "deductible_part", "selbstbehalt": "copay_part",
+                          "versicherung": "insurer_pays", "selbst_bezahlt": "insured_pays"}
+
+
+def chart_failures(record: dict | None) -> list[str]:
+    """Chart checks of one answer (CSS-86): type by route, numbers equal the calculator, one Franchise only.
+
+    In process the split chart is compared with the raw calculator output; over HTTP with the
+    calculation table the caller sees. A chart never holds two Franchises (G1, no comparison)."""
+    if not record:
+        return []
+    answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
+    chart, route = answer.get("chart"), answer.get("route")
+    if not chart:
+        return []
+    failures = []
+    if chart.get("type") != CHART_FOR_ROUTE.get(route):
+        failures.append(f"chart {chart.get('type')} on route {route}")
+    if isinstance(chart.get("franchise"), (list, tuple, dict)) or any(
+            "vergleich" in key or "empfehl" in key or key.startswith("franchisen") for key in chart):
+        failures.append("chart compares Franchises")
+    if chart.get("type") == "split":
+        calc = record.get("calculator_output") if isinstance(record.get("answer"), dict) else None
+        if isinstance(calc, dict) and "error" not in calc:
+            for key, calc_key in _SPLIT_FROM_CALCULATOR.items():
+                if calc_key in calc and float(chart.get(key, -1)) != float(calc[calc_key]):
+                    failures.append(f"chart {key} {chart.get(key)} != calculator {calc[calc_key]}")
+        # The table rows in order (labels are per language): Franchise, Selbstbehalt, [Spitalbeitrag],
+        # paid yourself, insurer pays (src/answer.py calculation_table).
+        keys = ["franchise", "selbstbehalt", *(["spitalbeitrag"] if "spitalbeitrag" in chart else []),
+                "selbst_bezahlt", "versicherung"]
+        table = [row.get("chf") for row in answer.get("calculation") or []]
+        if len(table) == len(keys):
+            failures += [f"chart {key} {chart.get(key)} != table {chf}" for key, chf in zip(keys, table)
+                         if chf is not None and float(chart.get(key, -1)) != float(chf)]
+    return failures
+
+
 def score(case: dict, record: dict | None) -> dict:
     result = score_case(case, record)
     result["set"] = case["set"]
@@ -130,7 +171,8 @@ def score(case: dict, record: dict | None) -> dict:
     result["route"] = answer_route
     result["dialect_kept"] = dialect_kept(case, record)
     if record is None:
-        result.update(text_failures=["no answer"], source_ok=False, amount_failures=[], passed=False)
+        result.update(text_failures=["no answer"], source_ok=False, amount_failures=[], chart_failures=[],
+                      passed=False)
         return result
     answer = record.get("answer") if isinstance(record.get("answer"), dict) else record
     # An also-accepted behaviour (e.g. the fixed G14 clarify reply) has its own wording: the
@@ -145,13 +187,15 @@ def score(case: dict, record: dict | None) -> dict:
     cited = {s.get("id") for s in answer.get("sources") or []}
     source_ok = not case.get("sources") or case["expected_behaviour"] != "answer" or bool(cited & set(case["sources"]))
     amount_failures = _amount_failures(case, record)
+    charts = chart_failures(record)
     result.update(
         not_sure_reasons=[str(r) for r in answer.get("not_sure_reasons") or []],
         text=answer.get("answer_text"),
         text_failures=text_failures,
         source_ok=source_ok,
         amount_failures=amount_failures,
-        passed=result["behaviour_ok"] and not text_failures and source_ok and not amount_failures,
+        chart_failures=charts,
+        passed=result["behaviour_ok"] and not text_failures and source_ok and not amount_failures and not charts,
     )
     return result
 
@@ -186,7 +230,7 @@ def to_markdown_report(scored: Sequence[dict]) -> str:
     if failed:
         lines += ["### Failed cases", ""]
         for s in failed:
-            reasons = [*s["text_failures"], *s["amount_failures"], *s["failed_checks"]]
+            reasons = [*s["text_failures"], *s["amount_failures"], *s.get("chart_failures", []), *s["failed_checks"]]
             if not s["source_ok"]:
                 reasons.append("no expected source cited")
             if not s["behaviour_ok"]:
