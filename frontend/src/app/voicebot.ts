@@ -20,6 +20,7 @@ import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } fro
 import { CHAT_STORE, ChatStore, NO_CHAT_STORE, chatTitle, newChatId, toSaved } from './chat-store';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { EMPTY_PROFILE, Profile, cap, detect, franchises, maxPaid, PAID_STEP, split, toRequest, withFranchise } from './context-bar';
+import { CostCurve } from './chart-curve';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
@@ -46,7 +47,7 @@ type Mode = 'idle' | 'listening' | 'busy';
  */
 @Component({
   selector: 'css-voicebot-chat',
-  imports: [SplitBar],
+  imports: [SplitBar, CostCurve],
   templateUrl: './voicebot.html',
   styleUrls: ['./tokens.css', './voicebot.css'],
   encapsulation: ViewEncapsulation.ShadowDom,

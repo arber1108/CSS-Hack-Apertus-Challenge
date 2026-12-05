@@ -24,3 +24,17 @@ bag-kostendaempfung-paket-2     de  https://www.bag.admin.ch/de/kvg-anderung-mas
 bag-it-partecipazione-costi     it  https://www.bag.admin.ch/it/assicurazione-malattie-partecipazione-ai-costi-per-assicurati-domiciliati-in-svizzera  Franchigia, aliquota percentuale, importo massimo, contributo ospedaliero (IT, Fragen 1-5)
 bag-fr-quote-part-medicaments   fr  https://www.bag.admin.ch/fr/quote-part-differenciee-pour-les-medicaments  Quote-part 10 % / 40 % pour les médicaments (FR, Frage 5)
 bag-it-aliquota-medicamenti     it  https://www.bag.admin.ch/it/aliquota-percentuale-differenziata-sui-medicamenti  Aliquota percentuale 10 % / 40 % sui medicamenti (IT, Frage 5)
+
+# CSS-76 (5 Dec 2026): the Swiss health insurance system beyond cost sharing, decided by Piri (option C):
+# supplementary vs. basic insurance, premium reduction, insurance models, switching, benefits. BAG only.
+# Reasons per page and rejected sources: docs/knowledge-sources.md, section CSS-76.
+bag-zusatzversicherungen        de  https://www.bag.admin.ch/de/krankenversicherung-zusatzversicherungen  Zusatzversicherung: VVG, freiwillig, keine Aufnahmepflicht (Grund- vs. Zusatzversicherung)
+bag-fr-assurances-complementaires  fr  https://www.bag.admin.ch/fr/assurance-maladie-assurances-complementaires  Assurances complémentaires: LCA, facultatives (base vs. complémentaire)
+bag-praemienverbilligung        de  https://www.bag.admin.ch/de/krankenversicherung-praemienverbilligung  Prämienverbilligung (IPV): Kanton entscheidet, Antrag oder automatisch, Kinder/junge Erwachsene
+bag-fr-reduction-des-primes     fr  https://www.bag.admin.ch/fr/assurance-maladie-reduction-des-primes  Réduction des primes: canton, demande, enfants et jeunes adultes
+bag-versicherungsmodelle        de  https://www.bag.admin.ch/de/krankenversicherung-versicherungsmodelle-mit-eingeschraenkter-wahl-der-leistungserbringer  Modelle Hausarzt/HMO/Telmed; ab Prämien 2027 PRAXIS, TEL_DIG, PHARM, FLEX
+bag-fr-modeles-assurance        fr  https://www.bag.admin.ch/fr/assurance-maladie-assurances-impliquant-un-choix-limite-des-fournisseurs-de-prestations  Modèles médecin de famille/HMO/Telmed; dès 2027 PRAXIS, TEL_DIG, PHARM, FLEX
+bag-versichererwechsel-2027     de  https://www.bag.admin.ch/dam/de/sd-web/92VbSMPCd--v/PG27-FB-Versichererwechsel_DE.pdf  Faktenblatt Versichererwechsel 2027 (29.9.2026): Kündigung bis 30.11., Franchise, Modellwechsel, Zusatz separat
+bag-fr-changement-assureur-2027 fr  https://www.bag.admin.ch/dam/fr/sd-web/92VbSMPCd--v/PG27-FB-Versichererwechsel_FR.pdf  Fiche changement d'assureur 2027: résiliation au 30.11., franchise, modèle, complémentaire séparée
+bag-leistungen-tarife           de  https://www.bag.admin.ch/de/krankenversicherung-leistungen-und-tarife  Leistungen der Grundversicherung (Leistungskatalog): Arzt, Spital, Medikamente, Prävention
+bag-fr-prestations-tarifs       fr  https://www.bag.admin.ch/fr/assurance-maladie-prestations-et-tarifs  Prestations de l'assurance de base: médecin, hôpital, médicaments, prévention

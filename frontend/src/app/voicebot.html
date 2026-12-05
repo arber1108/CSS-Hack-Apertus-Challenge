@@ -278,8 +278,13 @@
               </div>
               <p class="note">{{ t().calcNote }} {{ m.reply!.uncertainty ?? '' }}</p>
             }
-            @if (m.reply?.chart?.type === 'split') {
-              <css-vb-split-bar [chart]="$any(m.reply!.chart)" [lang]="activeLang()" />
+            @if (m.reply?.chart; as ch) {
+              @if (ch.type === 'split') {
+                <css-vb-split-bar [chart]="ch" [lang]="activeLang()" />
+              }
+              @if (ch.type === 'curve') {
+                <css-vb-cost-curve [chart]="ch" [lang]="m.reply!.lang || activeLang()" />
+              }
             }
             @if (m.reply && uncertain(m.reply)) {
               <div class="card uncertain" role="note">

@@ -417,6 +417,11 @@
 - **Consequences:** no new model and no extra latency. The curve shows one Franchise only, the caller's
   own or the ordinary one marked as example (`beispiel: true`), so it never invites a comparison (G1).
   The widget (CSS-83/84) needs a chart component; more scenarios are backlog (CSS-87).
+- **Curve (CSS-84):** `frontend/src/app/chart-curve.ts`, inline SVG with the `--vb-*` tokens, no chart
+  library (no CDN, small bundle). Points from `paid(k)` in the widget, checked against the calculator cases in
+  `chart-curve.spec.ts`.
+  Interactive (CSS-85): a cost slider and tap / drag on the chart; only the costs move, the Franchise stays
+  fixed, so the chart never offers a Franchise choice (G1).
 
 ---
 

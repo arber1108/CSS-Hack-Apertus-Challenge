@@ -127,7 +127,10 @@ curve "costs in the year → paid yourself"). Parameters only; the widget comput
 `paid(k) = min(k, franchise) + min(satz × max(k − franchise, 0), max_selbstbehalt)`.
 The Franchise is the caller's own (said in this turn or picked in the context bar); otherwise the
 ordinary Franchise (300 adults, 0 children) with `beispiel: true`, which the widget labels as an example.
-One Franchise only: never two curves side by side (G1, no comparison or recommendation).
+One Franchise only: never two curves side by side (G1, no comparison or recommendation). Drawn by `frontend/src/app/chart-curve.ts`
+(CSS-84, Figma 5h–5j): line, three numbered phases and the cap; manual test `uv run python -m manual_tests.explainer_curve`.
+A slider (or a tap on the chart) picks the yearly costs and shows what the caller pays at that point (CSS-85),
+computed in the browser with the same formula; only the costs move, the Franchise stays fixed.
 
 ```json
 {

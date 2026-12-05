@@ -315,6 +315,83 @@ _ON_TOPIC = {
     "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel|premium|model|switch",
                                           re.I),
 }
+# CSS-76: the Swiss health insurance system beyond cost sharing; each page only for its topic, so the
+# cost sharing prompt does not grow (retrieval off) and the topic words decide (Swiss German spellings too).
+_TOPIC_ZUSATZ = r"zusatz|zuesatz|halbprivat|privatabteil|\bvvg\b|compl[ée]mentaire|\blca\b|demi-priv"
+_TOPIC_IPV = r"verbillig|\bipv\b|subside|r[ée]duction (des|de) primes?"
+_TOPIC_MODEL = (r"modell|model|hmo|hausarzt|huusarzt|telmed|telemed|praxis|tel_dig|pharm|flex\b|"
+                r"m[ée]decin de famille|choix limit")
+_TOPIC_SWITCH = (r"wechs|wächs|kündig|kündung|r[ée]sili|chang\w* (de|d')\s?(caisse|assur)|"
+                 r"30\.? ?nov|frist|d[ée]lai")
+_TOPIC_BENEFITS = (r"leistung|gedeckt|übernimm|vergüt|(zahlt|zahle|deckt) (\w+ ){0,2}(grundversicher|okp|krankenkasse)|"
+                   r"prestation|rembours|pris en charge")
+_ON_TOPIC.update({
+    "bag-zusatzversicherungen": re.compile(_TOPIC_ZUSATZ, re.I),
+    "bag-fr-assurances-complementaires": re.compile(_TOPIC_ZUSATZ, re.I),
+    "bag-praemienverbilligung": re.compile(_TOPIC_IPV, re.I),
+    "bag-fr-reduction-des-primes": re.compile(_TOPIC_IPV, re.I),
+    "bag-versicherungsmodelle": re.compile(_TOPIC_MODEL, re.I),
+    "bag-fr-modeles-assurance": re.compile(_TOPIC_MODEL, re.I),
+    "bag-versichererwechsel-2027": re.compile(_TOPIC_SWITCH + "|" + _TOPIC_ZUSATZ + "|" + _TOPIC_MODEL, re.I),
+    "bag-fr-changement-assureur-2027": re.compile(_TOPIC_SWITCH + "|" + _TOPIC_ZUSATZ + "|" + _TOPIC_MODEL, re.I),
+    "bag-leistungen-tarife": re.compile(_TOPIC_BENEFITS, re.I),
+    "bag-fr-prestations-tarifs": re.compile(_TOPIC_BENEFITS, re.I),
+})
+# With retrieval on, the search missed some of these pages (t088: no "keine Aufnahmepflicht", t099). A page
+# whose topic words match goes in whole, in the caller's language, whatever the search found.
+_TOPIC_PAGES = frozenset({
+    "bag-zusatzversicherungen", "bag-fr-assurances-complementaires", "bag-praemienverbilligung",
+    "bag-fr-reduction-des-primes", "bag-versicherungsmodelle", "bag-fr-modeles-assurance",
+    "bag-versichererwechsel-2027", "bag-fr-changement-assureur-2027", "bag-leistungen-tarife",
+    "bag-fr-prestations-tarifs",
+})
+_SWITCH_SOURCE = {"de": "bag-versichererwechsel-2027", "fr": "bag-fr-changement-assureur-2027"}
+_SWITCH_RE = re.compile(_TOPIC_SWITCH, re.I)
+_MODEL_RE = re.compile(_TOPIC_MODEL, re.I)
+_ZUSATZ_RE = re.compile(_TOPIC_ZUSATZ, re.I)
+_ZUSATZ_SOURCE = {"de": "bag-zusatzversicherungen", "fr": "bag-fr-assurances-complementaires"}
+# t095/t096/t097: the model mixed up the switching rules ("nur auf den 1. Januar" for a switch that is possible at
+# any time, and the other way round). Only the rules of the BAG fact sheet (bag-versichererwechsel-2027, 29.9.2026),
+# and the model rules only when the caller asks about a model.
+_SWITCH_CANCEL = (
+    "The caller asks about switching. Rule of {source}: to cancel the basic insurance and change insurer, the "
+    "cancellation must reach the insurer by 30 November; the change applies from 1 January. Cite {source}. "
+    "Write dates without the year ('30. November', '1. Januar'): the output check reads a full date as personal "
+    "data (t095). Do not recommend a model or insurer."
+)
+_SWITCH_MODEL = (
+    "Model switching rules of {source}, use them exactly and do not mix them up: "
+    "(a) FROM free choice of doctor TO a model with limited choice (PRAXIS, TEL_DIG, PHARM, FLEX, e.g. Hausarzt, "
+    "HMO, Telmed): possible at any time during the year. "
+    "(b) FROM a limited model TO another limited model, or back to free choice: NOT at any time, only on "
+    "1 January, told to the insurer in writing by 30 November."
+)
+# t088: the model said a sick person can always take out supplementary insurance; the BAG page says the opposite.
+# A19: the sources give no prices for supplementary insurance, so a price question must end in not_covered.
+_ZUSATZ_BRIEF = (
+    "The caller asks about supplementary insurance. Rule of {source}: supplementary insurance falls under the "
+    "VVG, is voluntary and there is no obligation for the insurer to accept a person (keine Aufnahmepflicht), "
+    "unlike basic insurance. So if the caller asks whether an insurer must accept them for supplementary "
+    "insurance (for example when already ill), the answer starts with 'Nein': the insurer does not have to. "
+    "Never say that anyone can always take out supplementary insurance. Cite {source}. The sources give no prices or premium factors for supplementary "
+    "insurance: if the caller asks what it costs, set not_covered to true."
+)
+
+
+def _topic_briefs(text: str, lang: str | None) -> list[str]:
+    briefs = []
+    if lang in _SWITCH_SOURCE and _SWITCH_RE.search(text):
+        briefs.append(_SWITCH_CANCEL.format(source=_SWITCH_SOURCE[lang]))
+        if _MODEL_RE.search(text):
+            briefs.append(_SWITCH_MODEL.format(source=_SWITCH_SOURCE[lang]))
+    if lang in _ZUSATZ_SOURCE and _ZUSATZ_RE.search(text):
+        briefs.append(_ZUSATZ_BRIEF.format(source=_ZUSATZ_SOURCE[lang]))
+    return briefs
+
+
+def topic_pages(text: str, lang: str) -> list[str]:
+    """CSS-76 pages in the caller's language whose topic words match the question."""
+    return [s.id for s in _sources() if s.id in _TOPIC_PAGES and s.lang == lang and _ON_TOPIC[s.id].search(text)]
 
 
 def select_sources(text: str, lang: str) -> list[str]:
@@ -347,7 +424,10 @@ def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
         pieces = retrieval.retrieve(text, lang)
         if pieces:
             core = _CORE.get(lang, _CORE["de"])
-            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core]))
+            # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t099).
+            contact = _CONTACT_SOURCE.get(lang, _CONTACT_SOURCE["de"])
+            ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, contact,
+                                      *topic_pages(text, lang)]))
             return ids, pieces
     return select_sources(text, lang), ()
 
@@ -361,7 +441,8 @@ def _sources() -> tuple:
 def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) -> str:
     if pieces:  # retrieval: the found sections; always-sources, core pages and short pages with a hit whole
         whole = [s for s in _sources() if s.id in source_ids
-                 and (s.id in _ALWAYS or s.id in _CORE.values() or len(s.text) <= _WHOLE_PAGE_CHARS)]
+                 and (s.id in _ALWAYS or s.id in _CORE.values() or s.id in _TOPIC_PAGES
+                      or len(s.text) <= _WHOLE_PAGE_CHARS)]
         whole_ids = {s.id for s in whole}
         # Same order as the full context (alphabetical by id: bag-… first), pieces in page order. In the eval
         # (21:00) bag-kostenbeteiligung, then listed last, was not cited in 11 cases (63/80 with retrieval against
@@ -625,12 +706,13 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
     return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
-def _brief(text: str, behaviour: str, calc: dict | None) -> str | None:
+def _brief(text: str, behaviour: str, calc: dict | None, lang: str | None = None) -> str | None:
     if behaviour == "no_recommendation":
         return _DECLINE_BRIEF
     if behaviour != "answer" or calc:
         return None
-    return _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF
+    brief = _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF
+    return "\n\n".join([brief, *_topic_briefs(text, lang)])
 
 
 def _cap_factor_lines(text: str, limit: int = 4) -> str:
@@ -648,7 +730,7 @@ def _cap_factor_lines(text: str, limit: int = 4) -> str:
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
            hint: str | None, source_ids: Sequence[str], history: Sequence[Message] = (),
            pieces: tuple[str, ...] = (), extra_brief: str | None = None) -> dict:
-    brief = "\n\n".join(b for b in (_brief(text, behaviour, calc), extra_brief) if b) or None
+    brief = "\n\n".join(b for b in (_brief(text, behaviour, calc, lang), extra_brief) if b) or None
     data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces), ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
