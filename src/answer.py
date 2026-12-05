@@ -162,7 +162,7 @@ _PLAIN_BRIEF = (
 _CALC_BRIEF = (
     "Calculator result given: answer_text has at most 4 short sentences, nothing more. 1) The Franchise "
     "is paid first (amount). 2) Of the rest, 10 % Selbstbehalt (amount). 3) The caller's share in total "
-    "and what the insurance pays. 4) Optional: the table below shows the steps. Do not write each step "
+    "and what the insurance pays. Do not mention the table (the app shows it), do not write each step "
     "as its own sentence, do not name sources or documents in answer_text (they go in `sources`), and "
     "say nothing about the rest of the year or the yearly maximum unless the caller asked about it. Never "
     "write that the Franchise or the Selbstbehalt (or its maximum) is used up, reached or already paid "
