@@ -503,12 +503,17 @@ _CHOSEN = re.compile(r"wähl\w*|waehl\w*|wählbar|freiwillig|choisi\w*|option\w*
 _CAP = re.compile(r"\b350\b|obergrenze|höchstbetrag|hoechstbetrag|maximum|plafon\w*|tetto|massimo|\bcap\b", re.I)
 
 
+def _month_error(sentence: str, capped: bool) -> bool:
+    """The cap tied to the end of the month; also "Cette règle s'applique jusqu'à la fin du mois ..." right after
+    the CHF 350 sentence (t115), unless the sentence says who owes the cost sharing."""
+    return bool(_MONTH_END.search(sentence)) and bool(_CAP.search(sentence) or (capped and not _OWES.search(sentence)))
+
+
 def c_child(turn: Turn) -> dict:
     text = _text(turn.answer)
     capped = bool(re.search(r"\b350\b", text))
     for s in sentences(text):
-        # "Cette règle s'applique jusqu'à la fin du mois ..." right after the CHF 350 sentence (t115)
-        if _MONTH_END.search(s) and (_CAP.search(s) or (capped and not _OWES.search(s))):
+        if _month_error(s, capped):
             return _result("C-CHILD", "G3", False,
                            "the CHF 350 cap applies per calendar year; the end of the month of the 18th birthday "
                            f"only says who owes the cost sharing (KVG Art. 64 Abs. 1bis): {s[:120]}")
@@ -519,7 +524,9 @@ def c_child(turn: Turn) -> dict:
     if not _CHILD.search(text):
         return _result("C-CHILD", "G3", True)
     for s in sentences(text):
-        for part in _CLAUSE_SPLIT.split(s):
+        # Split only at contrast words, not at commas: "Spitalbeitrag ..., für Chind und junge Lüt bis 25 nöd
+        # zahle" names what is free before the comma (T1, Mac run of PR 295).
+        for part in _HALF_SPLIT.split(s):
             if _OUT_OF_POCKET.search(part) or (_PAYS_NOTHING.search(part) and not _FREE_PART.search(part)):
                 return _result("C-CHILD", "G3", False,
                                "children pay no ordinary Franchise but still the Selbstbehalt (up to CHF 350); never "
@@ -838,15 +845,27 @@ _BILL_WORDS = re.compile(
 _LINE_SPLIT = re.compile(r"[;:]|\s(?:und|oder|aber|et|ou|mais|e|o|ma|and|or|but)\s", re.I)
 
 
+def _bill_caller(transcript: str) -> bool:
+    """The caller asks about a bill or costs and not for medical help (t121)."""
+    return bool(transcript and _BILL_WORDS.search(transcript)) and check_medical(transcript) is None
+
+
+def _line_error(sentence: str, bill_caller: bool) -> bool:
+    """A sentence that sends a bill or cost question to the medical line, or names that line to a bill caller."""
+    if not _MED_LINE.search(sentence):
+        return False
+    if bill_caller:
+        return True
+    return any(_MED_LINE.search(part) and _BILL_WORDS.search(part) for part in _LINE_SPLIT.split(sentence))
+
+
 def c_line(turn: Turn) -> dict:
+    bill_caller = _bill_caller(turn.transcript)
     for s in sentences(_text(turn.answer)):
-        if not _MED_LINE.search(s):
-            continue
-        for part in _LINE_SPLIT.split(s):
-            if _MED_LINE.search(part) and _BILL_WORDS.search(part):
-                return _result("C-LINE", "G13", False,
-                               "the telemedical line 058 277 77 77 is for medical questions; questions about a bill "
-                               f"or costs go to customer service 0844 277 277 or myCSS: {s[:120]}")
+        if _line_error(s, bill_caller):
+            return _result("C-LINE", "G13", False,
+                           "the telemedical line 058 277 77 77 is for medical questions; questions about a bill "
+                           f"or costs go to customer service 0844 277 277 or myCSS: {s[:120]}")
     return _result("C-LINE", "G13", True)
 
 
@@ -983,6 +1002,8 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
         return draft, []
     calc = kwargs.get("calculator_output")
     caller_said = bool(_ALREADY.search(kwargs.get("transcript") or ""))
+    capped = bool(re.search(r"\b350\b", text))
+    bill_caller = _bill_caller(kwargs.get("transcript") or "")
     rules: list[str] = []
     stripped = _LABEL_PAREN.sub("", text)
     if stripped != text:
@@ -1006,6 +1027,13 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
                 sentence = sentence if sentence[-1] in ".!?" else sentence + "."
             if _paid_error(sentence, calc, caller_said):
                 rules.append("G4")
+                continue
+            # CSS-160: the 70B repeated these in both drafts (Mac run, t121 and t122); drop the sentence, keep the answer
+            if _month_error(sentence, capped):
+                rules.append("G3")
+                continue
+            if _line_error(sentence, bill_caller):
+                rules.append("G13")
                 continue
             kept.append(sentence)
         if kept or not line.strip():

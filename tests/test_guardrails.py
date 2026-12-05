@@ -761,14 +761,14 @@ def test_c_line_fails_a_bill_question_sent_to_the_medical_line(text):
     "Fragen zur Rechnung beantwortet der Kundenservice unter 0844 277 277.",
 ])
 def test_c_line_passes_the_right_channels(text):
-    assert g.c_line(turn(answer(answer_text=text)))["passed"]
+    assert g.c_line(turn(answer(answer_text=text), transcript="Ich habe Fieber, wen kann ich anrufen?"))["passed"]
 
 
 def test_c_line_passes_every_knowledge_sentence():
     for source in g.load_sources():
         for line in source.text.splitlines():
             for s in g.sentences(line):
-                assert g.c_line(turn(answer(answer_text=s)))["passed"], (source.id, s)
+                assert g.c_line(turn(answer(answer_text=s), transcript=""))["passed"], (source.id, s)
 
 
 @pytest.mark.parametrize("text", [
@@ -800,3 +800,39 @@ def test_c_child_fails_no_franchise_for_children_without_the_chosen_one():
     assert not g.c_child(turn(answer(answer_text=text)))["passed"]
     ok = text + " Eltern können für Kinder aber eine Franchise bis CHF 600 wählen."
     assert g.c_child(turn(answer(answer_text=ok)))["passed"]
+
+
+def test_c_line_fails_the_medical_line_for_a_bill_caller():
+    # Mac run of PR 295, t121: the bill went to 0844 277 277, then "Medizinische Beratung ... 058 277 77 77"
+    caller = "Ich habe eine Frage zur Arztrechnung meines Kindes. Wen kann ich da anrufen?"
+    text = ("Bei Fragen zur Rechnung hilft der CSS-Kundenservice unter 0844 277 277. "
+            "Medizinische Beratung rund um die Uhr erhalten Sie unter 058 277 77 77.")
+    assert not g.c_line(turn(answer(answer_text=text), transcript=caller))["passed"]
+    assert g.c_line(turn(answer(answer_text=text), transcript="Ich habe starke Bauchschmerzen."))["passed"]
+
+
+def test_the_medical_line_sentence_is_dropped_for_a_bill_caller():
+    caller = "Ich habe eine Frage zur Arztrechnung meines Kindes. Wen kann ich da anrufen?"
+    text = ("Bei Fragen zur Rechnung hilft der CSS-Kundenservice unter 0844 277 277. Sie erreichen ihn Montag bis "
+            "Freitag. Medizinische Beratung rund um die Uhr erhalten Sie unter 058 277 77 77.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {"transcript": caller})
+    assert rules == ["G13"] and "058" not in repaired["answer_text"]
+    assert g.c_line(turn(answer(answer_text=repaired["answer_text"]), transcript=caller))["passed"]
+
+
+def test_the_cap_month_sentence_is_dropped():
+    # Mac run of PR 295, t122: both drafts tied the cap to the end of the month
+    text = ("Pour les enfants jusqu'à 18 ans, la quote-part est plafonnée à 350 francs par an. Le plafond de la "
+            "quote-part de 350 francs par an s'applique jusqu'à la fin du mois où l'enfant atteint 18 ans. Ensuite, "
+            "les règles des adultes s'appliquent.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "fin du mois" not in repaired["answer_text"]
+    assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
+
+
+def test_bernese_spitalbeitrag_sentence_passes_c_child_and_c_half():
+    # Mac run of PR 295 (351c544), T1: a true sentence that must not fail
+    text = ("De Spitalbeitrag vo CHF 15 pro Tag isch extra und gilt nur bi Spitalaufenthalt, für Chind und junge Lüt "
+            "bis 25 in Ausbildig nöd, die zahle da nüt.")
+    t = turn(answer(answer_text=text))
+    assert g.c_child(t)["passed"] and g.c_half(t)["passed"] and g.c_line(t)["passed"]

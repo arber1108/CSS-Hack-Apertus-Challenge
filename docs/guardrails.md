@@ -262,6 +262,11 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   It also fails "Die Franchise entfällt für Kinder" when the answer does not name the Franchise they can
   choose (CHF 0 to 600). C-HALF now also fails a sentence that gives young adults in education CHF 350 after
   a "mais"/"aber" (t115).
+  Mac run of PR 295: the 70B repeated the month sentence (t122) and named 058 277 77 77 in a closing sentence
+  to a bill question (t121) in both drafts. Both are now dropped before the checks (like the 19th birthday
+  sentence), so the rest of the answer stands. C-LINE also fails any 058 sentence when the caller asked about
+  a bill or costs and the medical check found nothing. C-CHILD splits only at contrast words (aber, mais, but),
+  not at commas, so "Spitalbeitrag ..., für Chind ... nöd" passes (T1).
 - **C-LINE (L4, G13, CSS-160):** t118 sent a question about a bill to the telemedical line 058 277 77 77. The
   check fails a sentence part that names that line together with a bill or cost word (Rechnung, Kosten,
   Franchise, facture, fattura, bill ...); those go to customer service 0844 277 277 or myCSS. Also sentence by
