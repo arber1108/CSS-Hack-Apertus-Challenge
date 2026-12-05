@@ -280,6 +280,11 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   check fails a sentence part that names that line together with a bill or cost word (Rechnung, Kosten,
   Franchise, facture, fattura, bill ...); those go to customer service 0844 277 277 or myCSS. Also sentence by
   sentence on streamed answers. No sentence of `src/knowledge/` trips it (unit test).
+- **Invented way to apply (repair, G3, CSS-175):** t141 ("Basel-Stadt" after the canton question) said "Sie können
+  das Gesuch online ... oder per Post einreichen". No source says how to apply in a canton. In an answer about premium
+  reduction, the repair before the checks drops a sentence about applying that names a channel (online, per Post,
+  Formular, Portal, en ligne, par courrier, per posta, by post) which no cited source writes; "Internet www..." and
+  "Kontaktformular" (St. Gallen) are in the list and stay. The IPV brief also forbids naming a channel.
 - **Tests:** T1, T2, T3, T5, T6, T9; A13, A14; A34–A39 (premium, CSS-134); A52–A53 (half cap, CSS-143).
 
 ### G4 No invented numbers
