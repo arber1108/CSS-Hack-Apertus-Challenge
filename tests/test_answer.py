@@ -91,6 +91,8 @@ def test_uploaded_sample_uses_checked_inputs_and_numeric_only_source():
         assert secret not in prompt
     assert "challenge-upload-amounts" in prompt
     assert "challenge-sample-bills" not in prompt
+    allow = next(c for c in record["answer"]["checks"] if c["id"] == "C-ALLOW")  # CSS-119: the bill answer too
+    assert allow["passed"], allow
 
 
 def test_invented_amount_regenerates_then_template():

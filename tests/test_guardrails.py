@@ -60,7 +60,7 @@ def test_good_answer_passes_every_check():
     checked = g.check_answer(GOOD, None, CALC, T2, "de-CH-BS")
     assert g.failed(checked) == []
     assert {c["id"] for c in checked["checks"]} == {
-        "C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN",
+        "C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW",
     }
     assert checked["guardrails_triggered"] == []
     assert all(set(c) == {"id", "rule", "passed", "detail"} for c in checked["checks"])
