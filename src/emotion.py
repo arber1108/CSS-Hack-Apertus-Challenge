@@ -83,6 +83,7 @@ class Mood:
     state: str = NEUTRAL
     offer_contact: bool = False  # second frustrated turn in a row, or distressed
     bare: bool = False  # the turn is only a reaction ("Das verstehe ich nicht.") without a new question
+    repeated: bool = False  # confused only because the same question came again, not by its words
 
 
 def _tokens(text: str) -> set[str]:
@@ -135,7 +136,8 @@ def detect(text: str, history: Sequence[dict] | None = None) -> Mood:
     words = (text or "").split()
     bare = state != NEUTRAL and len(words) <= _BARE_WORDS and not re.search(r"\d", text or "") \
         and not similar(text, earlier[-1] if earlier else "")
-    return Mood(state=state, offer_contact=offer, bare=bare)
+    repeated = state == CONFUSED and _wording(text) == NEUTRAL
+    return Mood(state=state, offer_contact=offer, bare=bare, repeated=repeated)
 
 
 __all__ = ["CONFUSED", "DISTRESSED", "FRUSTRATED", "Mood", "NEUTRAL", "STATES", "caller_turns", "detect", "similar"]
