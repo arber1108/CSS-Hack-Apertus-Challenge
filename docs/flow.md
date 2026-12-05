@@ -101,8 +101,9 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
    the answer gets it as a hint next to the caller's own words (`src/follow_up.py`, CSS-150, arc42 AD23).
 
    **Chart (CSS-82, CSS-86, arc42 AD18).** After the output check the code adds `chart` to the reply
-   (`src/chart.py`): a `split` bar for a calculated bill, an explainer `curve` for "how do Franchise and
-   Selbstbehalt work", `null` for every other route. The backend calculator supplies the numbers, the
+   (`src/chart.py`): a `split` bar for a calculated bill (with a year bar when earlier bills were named,
+   CSS-87), an explainer `curve` for "how do Franchise and Selbstbehalt work", and on `explain` also a
+   maternity timeline, age-group curves or a year bar «how much at most» (CSS-87); `null` for every other route. The backend calculator supplies the numbers, the
    code picks the chart type from the route of the checked answer, and the widget only draws. Apertus
    writes no chart code and no chart numbers, so it cannot invent a value: a `chart` in its JSON is
    overwritten. Schema: `docs/stage-2-answer-and-speech.md` §6.1; tests `tests/test_chart.py`.

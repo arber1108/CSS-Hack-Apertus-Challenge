@@ -82,6 +82,19 @@ export interface SplitChart {
   spital_tagesbeitrag?: number;
   /** Why no contribution is due, or null. */
   spital_befreit?: 'kind' | 'ausbildung' | 'mutterschaft' | null;
+  /**
+   * Year bar inside the split card (CSS-87 «several bills in a year»): only when the caller said what earlier
+   * bills already cost them this year. Paid before this bill, the annual maximum (Franchise + cap) and what can
+   * still come up to it after this bill.
+   */
+  franchise_bisher?: number;
+  selbstbehalt_bisher?: number;
+  /** franchise_bisher + selbstbehalt_bisher. */
+  jahr_bisher?: number;
+  /** What this bill adds towards the maximum: franchise + selbstbehalt (no Spitalbeitrag). */
+  jahr_rechnung?: number;
+  max_selbst_bezahlt?: number;
+  jahr_offen?: number;
 }
 
 export interface CurveChart {
@@ -95,7 +108,57 @@ export interface CurveChart {
   kind: boolean;
 }
 
-export type ChartData = SplitChart | CurveChart;
+/**
+ * «How much can I pay at most?» (CSS-87): a bar up to the annual maximum (Franchise + Selbstbehalt cap) with a
+ * marker where the caller stands. The `*_bisher` values are null when the caller did not say what they paid.
+ */
+export interface YearChart {
+  type: 'jahr';
+  franchise: number;
+  max_selbstbehalt: number;
+  max_selbst_bezahlt: number;
+  franchise_bisher: number | null;
+  selbstbehalt_bisher: number | null;
+  bisher_bezahlt: number | null;
+  noch_offen: number | null;
+  beispiel: boolean;
+  kind: boolean;
+}
+
+/**
+ * Children vs. adults (CSS-87): two explainer curves for the age groups, each with its ordinary Franchise
+ * (fixed by law, never one to choose between, G1). Same formula as the curve card.
+ */
+export interface AgeChart {
+  type: 'alter';
+  satz: number;
+  erwachsene_franchise: number;
+  erwachsene_max_selbstbehalt: number;
+  erwachsene_kosten_bis_max: number;
+  erwachsene_max: number;
+  kinder_franchise: number;
+  kinder_max_selbstbehalt: number;
+  kinder_kosten_bis_max: number;
+  kinder_max: number;
+  beispiel: boolean;
+}
+
+/**
+ * Pregnancy and maternity (CSS-87): when cost sharing stops for general treatments. Treatments until
+ * 31.12.2026 from week `befreit_ab_woche_bisher` (13), from `neue_regel_ab_jahr` (2027) from the first day,
+ * both until `wochen_nach_geburt` (8) weeks after birth; maternity services are always free.
+ */
+export interface MaternityChart {
+  type: 'mutterschaft';
+  befreit_ab_woche_bisher: number;
+  befreit_ab_woche_neu: number;
+  neue_regel_ab_jahr: number;
+  wochen_nach_geburt: number;
+  /** A typical birth week, only to draw the timeline; labelled «Geburt», never a week number. */
+  geburt_woche: number;
+}
+
+export type ChartData = SplitChart | CurveChart | YearChart | AgeChart | MaternityChart;
 
 /** What the bot shows for one turn. */
 export interface BotReply {
@@ -117,7 +180,7 @@ export interface BotReply {
   route?: string;
   /** Calculator table (Figma screen 5). */
   calculation?: CalcStep[];
-  /** Chart under the answer (CSS-83 split bar, CSS-84 curve); null = no chart. */
+  /** Chart under the answer (CSS-83 split bar, CSS-84 curve, CSS-87 year bar, age curves, maternity); null = no chart. */
   chart?: ChartData | null;
   /** Note under the table, e.g. "Vereinfachtes Beispiel …". */
   uncertainty?: string | null;

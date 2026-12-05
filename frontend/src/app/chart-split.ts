@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 
+import { YearBar, yearViewOfSplit } from './chart-year';
 import { SplitChart } from './chat-backend';
 import { Lang, chf } from './i18n';
 
@@ -191,9 +192,12 @@ let uid = 0;
  * Interactive (CSS-87): a slider changes the bill amount, a second one the hospital days; the bar, the
  * legend and «Sie zahlen selbst» follow, computed in the browser with the calculator's formula. Only the
  * bill and the days move: the Franchise and what was already paid stay fixed (G1, no Franchise control).
+ * When the caller named earlier bills (CSS-87), the card also shows the year bar (`chart-year.ts`) under the
+ * legend: what earlier bills cost, this bill and what can still come up to the annual maximum.
  */
 @Component({
   selector: 'css-vb-split-bar',
+  imports: [YearBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = parts();
@@ -224,6 +228,10 @@ let uid = 0;
       </ul>
       @if (hospital()) {
         <p class="note">{{ chart().spital_befreit ? t().exempt[chart().spital_befreit!] : t().hospitalNote(chf(chart().spital_tagesbeitrag ?? 15)) }}</p>
+      }
+      <!-- CSS-87 «several bills in a year»: the year so far, only when the caller named earlier bills -->
+      @if (year(); as y) {
+        <css-vb-year-bar [chart]="y" [lang]="lang()" [embedded]="true" />
       }
       <div class="slider">
         <label class="slider-label" [attr.for]="billId">
@@ -304,6 +312,11 @@ export class SplitBar {
   protected readonly maxDays = computed(() => daysMax(this.chart()));
   protected readonly parts = computed(() => splitAt(this.chart(), this.bill(), this.days()));
   protected readonly segments = computed(() => splitSegments(this.chart(), this.lang(), this.parts()));
+  /** CSS-87: the year bar under the bill, following the bill slider; null without earlier bills. */
+  protected readonly year = computed(() => {
+    const p = this.parts();
+    return yearViewOfSplit(this.chart(), { franchise: p.franchise, selbstbehalt: p.selbstbehalt });
+  });
   protected readonly chf = chf;
   protected num(v: number): string {
     return chf(v).replace('CHF ', '');

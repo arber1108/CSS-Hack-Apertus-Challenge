@@ -124,7 +124,14 @@ def dialect_report(scored: Sequence[dict]) -> str:
 
 # CSS-86: which chart a route may carry. Every other route (clarify, decline, handover, medical, out of
 # scope, smalltalk) must have `chart: null`; the chart numbers must be the calculator's (src/chart.py).
-CHART_FOR_ROUTE = {"calculate": "split", "explain": "curve"}
+# CSS-87 added the year bar, the age-group curves and the maternity timeline, all on route explain.
+CHART_FOR_ROUTE = {"calculate": ("split",), "explain": ("curve", "jahr", "alter", "mutterschaft")}
+# The age-group curves carry each group's ordinary Franchise (KVV Art. 103, KVG Art. 64 para. 4), never one
+# the caller could choose: anything else would set Franchises side by side (G1).
+_AGE_FIXED = {"erwachsene_franchise": 300, "kinder_franchise": 0, "erwachsene_max_selbstbehalt": 700,
+              "kinder_max_selbstbehalt": 350, "satz": 0.1}
+_MATERNITY_FIXED = {"befreit_ab_woche_bisher": 13, "befreit_ab_woche_neu": 1, "neue_regel_ab_jahr": 2027,
+                    "wochen_nach_geburt": 8}
 _SPLIT_FROM_CALCULATOR = {"rechnung": "bill", "franchise": "deductible_part", "selbstbehalt": "copay_part",
                           "versicherung": "insurer_pays", "selbst_bezahlt": "insured_pays"}
 
@@ -141,7 +148,7 @@ def chart_failures(record: dict | None) -> list[str]:
     if not chart:
         return []
     failures = []
-    if chart.get("type") != CHART_FOR_ROUTE.get(route):
+    if chart.get("type") not in CHART_FOR_ROUTE.get(route, ()):
         failures.append(f"chart {chart.get('type')} on route {route}")
     if isinstance(chart.get("franchise"), (list, tuple, dict)) or any(
             "vergleich" in key or "empfehl" in key or key.startswith("franchisen") for key in chart):
@@ -160,6 +167,38 @@ def chart_failures(record: dict | None) -> list[str]:
         if len(table) == len(keys):
             failures += [f"chart {key} {chart.get(key)} != table {chf}" for key, chf in zip(keys, table)
                          if chf is not None and float(chart.get(key, -1)) != float(chf)]
+        failures += _year_failures(chart)
+    elif chart.get("type") == "jahr":
+        failures += _year_failures(chart)
+    elif chart.get("type") == "alter":
+        failures += [f"chart {key} {chart.get(key)} is not the ordinary {value}" for key, value in _AGE_FIXED.items()
+                     if chart.get(key) != value]
+    elif chart.get("type") == "mutterschaft":
+        failures += [f"chart {key} {chart.get(key)} != law {value}" for key, value in _MATERNITY_FIXED.items()
+                     if chart.get(key) != value]
+    return failures
+
+
+def _year_failures(chart: dict) -> list[str]:
+    """CSS-87 year bar: the maximum is Franchise + cap, and what is open adds up (split: after this bill)."""
+    franchise = chart.get("franchise_gewaehlt") if chart.get("type") == "split" else chart.get("franchise")
+    if chart.get("max_selbst_bezahlt") is None:
+        return ["chart jahr without max_selbst_bezahlt"] if chart.get("type") == "jahr" else []
+    failures = []
+    if float(chart["max_selbst_bezahlt"]) != float(franchise or 0) + float(chart.get("max_selbstbehalt", 0)):
+        failures.append(f"chart max_selbst_bezahlt {chart['max_selbst_bezahlt']} != Franchise + cap")
+    before = [chart.get("franchise_bisher"), chart.get("selbstbehalt_bisher")]
+    if None in before:
+        return failures
+    this_bill = [chart.get("franchise", 0), chart.get("selbstbehalt", 0)] if chart.get("type") == "split" else [0, 0]
+    if chart.get("type") == "split" and (
+            abs(float(chart.get("jahr_bisher", -1)) - sum(float(v) for v in before)) > 0.005
+            or abs(float(chart.get("jahr_rechnung", -1)) - sum(float(v) for v in this_bill)) > 0.005):
+        failures.append("chart year bill parts do not add up")
+    open_ = chart.get("jahr_offen") if chart.get("type") == "split" else chart.get("noch_offen")
+    expected = float(chart["max_selbst_bezahlt"]) - sum(float(v) for v in [*before, *this_bill])
+    if open_ is None or abs(float(open_) - expected) > 0.005:
+        failures.append(f"chart year open {open_} != maximum - paid {round(expected, 2)}")
     return failures
 
 

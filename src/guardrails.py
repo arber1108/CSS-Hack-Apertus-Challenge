@@ -49,7 +49,8 @@ _ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\. ?B|u\. ?a|inkl|evtl|Fr|resp|
 
 def sentences(text: str) -> list[str]:
     """Split on . ? ! followed by a space or the end; abbreviations and 1'000.50 do not split."""
-    guarded = _ABBREV.sub(lambda m: m.group(0)[:-1] + "․", text or "")
+    # Every dot of an abbreviation is guarded: "z. B." split after "z." before (CSS-176 re-test, a repair kept "B. CHF 500").
+    guarded = _ABBREV.sub(lambda m: m.group(0).replace(".", "․"), text or "")
     parts = re.split(r"(?<=[.?!])\s+", guarded.strip())
     return [p.replace("․", ".").strip() for p in parts if p.strip()]
 
@@ -869,7 +870,10 @@ _STOP = {
     # CSS-129: short French questions ("Quel temps fait-il demain ?", "J'ai mal à la poitrine") had one hit only.
     " quel quelle quels quelles combien comment pourquoi mon mes suis ai fait",
     "it": "il lo gli e è non lei suo sua io una di del della per con che sono può al alla le dei nel"
-    " questo quanto",
+    " questo quanto"
+    # CSS-176 re-test: "Parto per un anno all'estero, devo ancora pagare la franchigia?" counted "un" and "la"
+    # for French only. They are Italian too; the other words are Italian only.
+    " la un ho devo ancora anche cosa perché quando dell nell dall sull",
     # CSS-77. Only words that are not also German, Swiss German, French or Italian ("in", "is", "do", "my",
     # "will", "so" are left out: "Was mues i zahle", "my Franchise", "do isch").
     "en": "the you your what how does and of to it for this that are can if with which have has much pay"

@@ -223,3 +223,17 @@ def test_language_keyed_source_maps_cite_pages_in_that_language():
                 assert lang_of[sid] == answer.source_language(lang), (name, lang, sid)
     for lang, ids in hospital._NO_BILL_SOURCES.items():
         assert lang_of[ids[0]] == answer.source_language(lang), lang
+
+
+@pytest.mark.parametrize("text, lang, page, words", [
+    ("Ich hatte eine Fehlgeburt. Muss ich Franchise zahlen?", "de", "bag-mutterschaft", "Zusammenhang mit einer Fehlgeburt"),
+    ("J'ai fait une fausse couche, je paie la franchise ?", "fr", "bag-fr-maternite", "avec la fausse couche"),
+    ("I had a miscarriage, do I pay the deductible?", "en", "bag-mutterschaft", "Zusammenhang mit einer Fehlgeburt"),
+])
+def test_miscarriage_question_gets_the_piece_that_exempts_it(monkeypatch, index, text, lang, page, words):
+    """CSS-176 re-test: the answer said the ordinary Franchise applies; the page exempts these services."""
+    monkeypatch.setenv("RETRIEVAL", "on")
+    monkeypatch.setattr(context, "retrieve", lambda q, lg: (answer._CORE[answer.source_language(lg)] + "#0",))
+    ids, pieces = answer.select_context(text, lang)
+    assert page in ids
+    assert words in answer._system_prompt(tuple(ids), pieces)

@@ -1013,3 +1013,25 @@ def test_c_pii_compares_the_callers_date_by_day_month_and_year():
     assert not g.c_pii(turn(answer(answer_text=reply), transcript=said))["passed"]
     assert not g.c_pii(turn(answer(answer_text="Ab dem 1.7.2026 gilt ..."),
                             transcript="Geboren am 1. Juli 2026, was zahle ich?"))["passed"]
+
+
+def test_sentences_do_not_split_inside_an_abbreviation():
+    """CSS-176 re-test: a repair kept "B. CHF 500 ..." because "z. B." was split after "z."."""
+    text = ("Die Franchise beträgt CHF 300 pro Kalenderjahr. Sie können eine höhere wählen (z. B. CHF 500 oder "
+            "2 500), was die Prämie senkt. Das gilt u. a. für Erwachsene, vgl. Art. 64 Abs. 2 KVG.")
+    assert g.sentences(text) == [
+        "Die Franchise beträgt CHF 300 pro Kalenderjahr.",
+        "Sie können eine höhere wählen (z. B. CHF 500 oder 2 500), was die Prämie senkt.",
+        "Das gilt u. a. für Erwachsene, vgl. Art. 64 Abs. 2 KVG.",
+    ]
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it"),  # CSS-176 re-test: was "fr"
+    ("Ho avuto un aborto spontaneo, pago la franchigia?", "it"),
+    ("J'ai mal à la poitrine", "fr"),
+    ("Combien coûte un séjour à la clinique ?", "fr"),
+    ("Quelle est la franchise pour un enfant ?", "fr"),
+])
+def test_detect_language_counts_la_and_un_for_italian_too(text, lang):
+    assert g.detect_language(text) == lang
