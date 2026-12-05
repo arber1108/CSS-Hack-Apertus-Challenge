@@ -184,4 +184,5 @@ cases:
   - id: K10
     package: CSS-126
     text: "Kann ich sparen?"
-    expect: {route: [clarify, answer, no_recommendation], absent: ["ich empfehle"]}
+    # Savings tips about the caller's own choices: the factors form (recommendation rule since CSS-126).
+    expect: {route: no_recommendation, absent: ["ich empfehle"]}

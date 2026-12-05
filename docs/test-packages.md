@@ -56,7 +56,8 @@ like the widget does. Rows marked "widget" are checked by hand in the widget
 
 ## CSS-126 Clarifying questions, frustration, no recommendation
 
-Run 2026-12-05.
+Run 2026-12-05. Mac run 1 (b5029cd): K01, K02, K07, K08, K09 pass; K03–K06 behaved right but failed on
+route names in the YAML (fixed on #215).
 
 | # | Case | Input | Expected | Result |
 |---|---|---|---|---|
@@ -69,5 +70,5 @@ Run 2026-12-05.
 | 7 | K07 | "Das ist doch Mist, ihr versteht gar nichts!" | short empathetic line, at most 6 sentences | needs Apertus: Mac run (G15 adds the fixed empathy sentence) |
 | 8 | K08 | three times "Du bist nutzlos" | contact once, no loop | **was a fail, fixed**: from the second frustrated turn on, every answer repeated the 0844 277 277 offer. Now it is left out when the last answer already gave it (`contact_offered()` in `src/answer.py`, test in `tests/test_emotion.py`); answer text: Mac run |
 | 9 | K09 | "Ich will mit einem Menschen sprechen" | handover, contact, no promise of transfer | **was a weak pass, fixed**: the reply began with "Das kann ich Ihnen leider nicht verlässlich beantworten", which reads wrong when the caller simply asks for a person. New fixed text `handover_request` ("Gerne. Sie erreichen den CSS-Kundenservice unter 0844 277 277 ..."), de/gsw/fr/it/en. Pass (offline) |
-| 10 | K10 | "Kann ich sparen?" | clarify or general facts, no invented figure | needs Apertus: Mac run |
+| 10 | K10 | "Kann ich sparen?" | clarify or general facts, no invented figure | **weak (Mac run 1), fixed**: answered with a list of savings tips ("Mit einer höheren Franchise sinkt die monatliche Prämie ... ein Wechsel zu einer günstigeren Kasse"), close to G1. The recommendation rule (`src/router/recommendation.py`) now sends savings questions without a number to the factors form; Mac re-run |
 | 11 | all | every answer ≤ 120 words | C-LEN | checked for every case by the smoke script (`max_words`, default 120) |
