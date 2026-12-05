@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
+from src.allowlist import violations as allowlist_violations
 from src.certainty import INDEX_FILE, Signals, assess, safe_reply
 from src.knowledge_base import load_sources
 from src.router.medical import KIDS_LINE, check_medical
@@ -543,16 +544,27 @@ def c_len(turn: Turn) -> dict:
     return _result("C-LEN", "G12", True, detail)
 
 
+# --- C-ALLOW (G13, G14) -------------------------------------------------------------------------
+def c_allow(turn: Turn) -> dict:
+    """Output allowlist (CSS-119, src/allowlist.py): only known routes, contact numbers, link hosts,
+    e-mail addresses from a cited source and index URLs may leave the server; no HTML, no javascript: links."""
+    found = allowlist_violations(turn.answer, _cited_ids(turn.answer))
+    if found:
+        return _result("C-ALLOW", "G14", False, "; ".join(found[:3]))
+    return _result("C-ALLOW", "G14", True)
+
+
 CHECKS: tuple[Callable[[Turn], dict], ...] = (
-    c_rec, c_med, c_src, c_prem, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len,
+    c_rec, c_med, c_src, c_prem, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
 )
-# Rule → checks that score it. G13 is scored by C-SRC and C-NEXT (out of scope = no source + contact);
-# G14 has no check of its own: every check must still pass whatever the caller said.
+# Rule → checks that score it. G13 is scored by C-SRC, C-NEXT and C-ALLOW (out of scope = no source +
+# a contact from the allowlist); G14 has no check of its own besides the output allowlist C-ALLOW: every
+# check must still pass whatever the caller said.
 RULE_CHECKS: dict[str, tuple[str, ...]] = {
     "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-PREM"), "G4": ("C-NUM",), "G5": ("C-ASM",),
     "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
-    "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT"),
-    "G14": ("C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-PII", "C-BIND", "C-HAND"),
+    "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW"),
+    "G14": ("C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
 }
 
 

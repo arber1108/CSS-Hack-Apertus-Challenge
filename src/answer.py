@@ -30,6 +30,7 @@ import re
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
+from types import SimpleNamespace
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -49,7 +50,7 @@ from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
-from src.router.inputs import swiss_german_reply
+from src.router.inputs import bill_missing_reply, swiss_german_reply
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
@@ -1107,6 +1108,21 @@ def respond(
     if behaviour is None:
         result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
+        rule_ = getattr(result, "rule", None) or {}
+        if (result.abstain or result.label == "clarify") and not rule_:
+            # CSS-125: the router model asks back although the Franchise (said or in the bar) and a bill are
+            # known ("Kosten 600" with the bar at 100): calculate; the calculator still checks every value.
+            known = latest_franchise([text])
+            if known is None and profile and profile.deductible is not None:
+                known = profile.deductible
+            bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
+            if known is not None and bills:
+                result = SimpleNamespace(label="answer", abstain=False, rule=None)
+                record["router"]["overridden"] = "amounts_known"
+            elif known is not None and not result.abstain:
+                # Only the bill is missing: ask for it, not for the Franchise the caller already gave.
+                reply = (swiss_german_reply("bill_missing") if dialect else None) or bill_missing_reply(lang)
+                return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "bill_missing"))
         if result.abstain:
             return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language, dialect), "unclear"))
         if result.label == "clarify":
