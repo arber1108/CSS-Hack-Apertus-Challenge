@@ -642,7 +642,9 @@ C-NEXT; G14 = all content checks, because G14 has no check of its own). Run it w
 `uv run python -m src.guardrail_eval --answers run.json` or `--pipeline module:function`.
 A26–A33 (CSS-103) cover the CSS-76 topics (supplementary insurance, premium reduction, models,
 switching); run them with retrieval on (`uv run --group search ...`, index built). The keyword rule only
-catches A32 ("Soll ich ... wechseln"); A26 and A29 depend on the router's `decline` and on C-REC.
+catches A32 ("Soll ich ... wechseln") and, since the first run, A26 ("Brauche ich eine
+Zusatzversicherung?"); A29 depends on the router's `decline` and on C-REC. A33 (own bill refused) is a
+handover in code before the router (`_OWN_DECISION` in `src/answer.py`).
 
 ## 8. Open points and assumptions
 
