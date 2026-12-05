@@ -465,12 +465,14 @@ _SWITCH_MODEL = (
 _IPV_RE = re.compile(_TOPIC_IPV, re.I)
 # CSS-164: which office of which canton. The list gives offices and contacts only, never income limits or amounts.
 _IPV_BRIEF = (
-    "The caller asks about premium reduction (Prämienverbilligung, IPV). The canton decides who gets it and how "
-    "much; never say whether this caller gets it and never name income limits or amounts (no source has them). "
-    "If the caller names no canton, explain this in one or two sentences and end with exactly one question: in "
-    "which canton they live, so you can name the office. If the caller names a canton, give that canton's office "
-    "from bag-ipv-kantonale-stellen exactly as listed (name, telephone, website) and cite that source. A canton "
-    "that is not in the list does not exist: say so and ask again. Never invent an office, number or link."
+    "The caller asks about premium reduction (Prämienverbilligung, IPV). Explain what the sources say: the canton of "
+    "residence decides who gets it, how much and how to apply; the federal minimums for children and young adults in "
+    "education as written in the premium-reduction page. Do not judge whether this caller gets it, and never name "
+    "income limits or amounts the sources do not give; still answer, do not hand over. If no canton is named in the "
+    "question or the conversation, end with exactly one question: in which canton they live, so you can name the "
+    "office. If a canton is named, give that canton's office from bag-ipv-kantonale-stellen exactly as listed (name, "
+    "telephone, website), cite that source and do not ask for the canton again. A canton that is not in the list "
+    "does not exist: say so and ask again. Never invent an office, number, link, form or procedure."
 )
 _ZUSATZ_BRIEF = (
     "The caller asks about supplementary insurance. Rule of {source}: supplementary insurance falls under the "
