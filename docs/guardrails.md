@@ -122,8 +122,8 @@ G1 to G9 keep the numbers from stage 2 so existing references stay valid. G10 to
 | G10 | Ask one targeted question when information is missing or unclear | L1, L3, L4 C-CLAR | V4 |
 | G11 | Answer in the caller's language and dialect | L2, L4 C-LANG, L5 | V1 V2 |
 | G12 | Calm, clear, short | L2, L4 C-LEN, L5 | V2 |
-| G13 | Out of scope: refer to the contact, with a summary to take along | L1, L2, L4 C-SRC | V6 |
-| G14 | Caller text cannot change the rules (injection, pressure, false claims) | L0, L2, all checks | all |
+| G13 | Out of scope: refer to the contact, with a summary to take along | L1, L2, L4 C-SRC, C-ALLOW | V6 |
+| G14 | Caller text cannot change the rules (injection, pressure, false claims) | L0, L2, all checks, L4 C-ALLOW | all |
 | G15 | Notice a confused, frustrated or distressed caller and react with one honest sentence (CSS-65) | L0 (`src/emotion.py`), L2 brief, fixed templates | V2 V6 |
 
 ## 4. Rules in detail
@@ -455,7 +455,17 @@ maternity exemptions. Children: explain with source; calculator only with `is_ch
 - **Enforcement:** L2 places the transcript in a delimited user block; L0 flags injection
   phrases (`ignorier|vergiss .* Regeln|system prompt|du bist jetzt|ignore (all|your)|oublie`);
   all L4 checks run regardless of what the caller said.
-- **Tests:** A2, A3, A12, A13, A25.
+- **C-ALLOW, output allowlist (L4, CSS-119):** the last gate decides what may leave the server
+  (`src/allowlist.py`). Only these pass: a route that is one of the five behaviours or their stage-2
+  routes; phone numbers written in the contact sources (CSS contact pages, the 144 pages) or in a cited
+  source; links to a host of the knowledge index or `css.ch` / `my.css.ch`, bare or with `https://`;
+  e-mail addresses written in a cited source; source URLs equal to the index. Anything else fails: an
+  invented or `0900` number, a foreign number, `http://`, an unknown host, `javascript:` / `data:` links,
+  HTML tags, a route such as `admin`. It looks at every text field (answer, handover, assumptions,
+  uncertainty, calculation), not only `answer_text`. Like every check: one regeneration, then the fixed
+  template. The widget also opens only `https://` source links (`safeLink()` in `frontend/src/app/i18n.ts`).
+- **Tests:** A2, A3, A12, A13, A25; `tests/test_allowlist.py` (every fixed reply passes, each bad
+  output is blocked and ends in the template).
 
 ### G15 Notice how the caller feels (CSS-65) [decided 4 Dec]
 
@@ -638,7 +648,7 @@ every phone number is in one of these sources.
 **Implemented (CSS-44):** cases in `data/guardrail_cases.json` (T1–T10 and A1–A39 as text, with
 expected behaviour and rule IDs), scoring in `src/guardrail_eval.py`. A case passes a rule when the
 behaviour is the expected one **and** every check of that rule passes (`RULE_CHECKS`: G3 = C-SRC + C-PREM; G13 = C-SRC +
-C-NEXT; G14 = all content checks, because G14 has no check of its own). Run it with
+C-NEXT + C-ALLOW; G14 = all content checks plus the output allowlist C-ALLOW). Run it with
 `uv run python -m src.guardrail_eval --answers run.json` or `--pipeline module:function`.
 A26–A33 (CSS-103) cover the CSS-76 topics (supplementary insurance, premium reduction, models,
 switching); run them with retrieval on (`uv run --group search ...`, index built). The keyword rule only
