@@ -25,6 +25,7 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 import anyio.to_thread
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
@@ -235,6 +236,8 @@ class AnswerRequest(BaseModel):
     # Context bar of the widget (CSS-71): {"deductible", "paid", "is_child"}. Kept in the browser,
     # never stored or logged here (CSS-30).
     profile: ProfileIn | None = None
+    # "Einfacher erklären" (CSS-81): a fixed value only, never free text into the prompt.
+    style: Literal["simple"] | None = None
 
 
 def turn_log(record: dict, latency_ms: int) -> dict:
@@ -253,6 +256,7 @@ def turn_log(record: dict, latency_ms: int) -> dict:
         "checks": {c["id"]: bool(c["passed"]) for c in result.get("checks") or [] if "id" in c},
         "source_ids": [s["id"] for s in result.get("sources") or [] if isinstance(s, dict) and "id" in s],
         "latency_ms": latency_ms,
+        "style": record.get("style"),
     }
 
 
@@ -269,12 +273,13 @@ def answer(body: AnswerRequest) -> dict:
     except ValueError:
         raise HTTPException(422, detail={"code": "invalid_profile"}) from None
     try:
-        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile)
+        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile, style=body.style)
     except RouterError as error:
         # Only the error type: a model error message can echo the caller's words (CSS-30).
         log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
         raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
     latency_ms = round((time.perf_counter() - start) * 1000)
+    record["style"] = body.style
     log.info("answer %s", json.dumps(turn_log(record, latency_ms), ensure_ascii=False))
     return record["answer"]
 

@@ -155,3 +155,19 @@ describe('AnswerChatBackend', () => {
     expect(reply.needsRepeat).toBe(true);
   });
 });
+
+describe('AnswerChatBackend: style (CSS-81)', () => {
+  it('sends style "simple" only when asked, and nothing otherwise', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchFn = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ route: 'explain', answer_text: 'ok' }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const backend = new AnswerChatBackend(fetchFn);
+    await backend.send({ kind: 'text', text: 'Was ist die Franchise?' }, { lang: 'de', apiBase: '' });
+    await backend.send({ kind: 'text', text: 'Was ist die Franchise?' }, { lang: 'de', apiBase: '', style: 'simple' });
+    expect('style' in bodies[0]).toBe(false);
+    expect(bodies[1]['style']).toBe('simple');
+    expect(bodies[1]['text']).toBe('Was ist die Franchise?');
+  });
+});

@@ -21,6 +21,7 @@
 | AD14 | Context bar (CSS-71): the widget lets the caller pick adult/child, the Franchise (fixed steps) and the amount already paid this year; it is sent as `profile` with each question and kept in browser memory only. The pipeline reads it like the caller's own words (router input rules, calculator inputs, answer prompt); what the caller says in the current turn wins, and the widget fills the bar from what the caller says. The Selbstbehalt is not selectable (fixed by law) | accepted | 2026-12-04 | Saves the clarifying question for the Franchise (G10-R4) and makes multi-turn calculations stable. Not stored or logged (AD10); `turn_log` stays a whitelist |
 | AD15 | UI design standards (CSS-72): one token set (`--vb-*`) in the style of the public css.ch look; font **Nunito Sans** (OFL 1.1) inlined in the widget bundle instead of CSS's Museo Sans, whose licence does not allow bundling | accepted | 2026-12-04 | One consistent look that agents can follow from `docs/design-standards.md`; no CDN or font request at runtime; bundle +41 kB; the look is close to CSS but not identical |
 | AD16 | Saved chats (CSS-66): past chats are kept **in the user's browser only** (`localStorage`, key `css-voicebot:chats:v1`), after consent, at most 20 chats and 30 days, with delete one / delete all; questions flagged as personal data are saved as a placeholder. **Partly supersedes AD10** (chat memory no longer gone when the page closes); the server side of AD10 is unchanged | accepted | 2026-12-04 | Users can reopen and continue a chat; nothing new reaches the server (no cookie, no endpoint, logs unchanged); the chat sits in plain text on the device, so it is readable by anyone using that browser profile until deleted |
+| AD19 | "Einfacher erklären" (CSS-81): a **style flag** `style: "simple"` on `POST /api/answer`, not a changed question. The same question runs through the whole pipeline again (router, calculator, search, all checks); only the answer call gets a fixed plain-language brief. Only fixed values are accepted | accepted | 2026-12-05 | Same guardrails and sources as every answer, no free text from the client in the prompt; one more full answer call per tap (latency like a normal answer), the facts can in theory differ from the first answer, so the checks run again |
 | AD17 | English (CSS-77, Samuel, 5 Dec): a caller who writes or speaks English gets the **whole answer in English** (text, fixed replies, widget labels, voice) instead of the standard German fallback of G11. No new model: Apertus, Whisper large-v3 and Qwen3-TTS all know English. The knowledge base stays DE/FR/IT; English answers cite the German sources. **Supersedes** the English fallback of G11 (4 Dec) | accepted | 2026-12-05 | English callers are served in their language; all keyword checks (medical, recommendation, personal data, out of scope, amounts like `CHF 2,500`) needed English words; English STT accuracy of the Swiss German fine-tune is not measured yet (§11 R9) |
 | AD18 | CSS-57 demonstrates the two synthetic sample PDFs; synthetic header and layout check in the API, in-memory text extraction, calculator reconciliation, numeric-only Apertus context | accepted for demo | 2026-12-04 | Demonstrates upload without changing the prohibition on real personal bills; scans and other layouts require a later privacy and product decision |
 
@@ -422,6 +423,23 @@
   `chart-curve.spec.ts`.
   Interactive (CSS-85): a cost slider and tap / drag on the chart; only the costs move, the Franchise stays
   fixed, so the chart never offers a Franchise choice (G1).
+
+## AD19 — "Einfacher erklären" as a style flag
+
+- **Context:** CSS-81 asks for a button that re-explains an answer in simpler words with the same
+  facts. The first idea was to append "explain in simpler terms" to the user's last question.
+- **Decision (5 Dec):** a style flag instead. The widget sends the same question again with
+  `"style": "simple"`; the backend runs the normal pipeline and only adds a fixed brief to the answer
+  call (`_STYLE_BRIEF` in `src/answer.py`, close to the CSS-65 brief for a confused caller, but it keeps
+  every fact and limit). The history is the one from before the question (AD8: bot answers are not
+  sources). Reusing the first answer's sources and calculator result without a second search was
+  considered: the widget does not keep the retrieved pieces or the raw calculator output, and a
+  second endpoint would need its own checks, so it was left out for the hackathon.
+- **Why not a changed question:** the added sentence would go through the router, the search and the
+  personal-data check, could change the behaviour or the sources, and would show up in the chat and
+  the history.
+- **Consequences:** every guardrail runs on the simpler answer; only `simple` is accepted (422
+  otherwise); the turn log gets the style value only. Cost: one more router + answer call per tap.
 
 ---
 

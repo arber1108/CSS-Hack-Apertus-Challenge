@@ -341,6 +341,7 @@ describe('Voicebot', () => {
     };
     await ask(fixture, root);
     expect(root().querySelector('.sources-btn')!.textContent?.trim()).toBe('Sources (1)');
+    expect(root().querySelector('.simplify-btn')!.textContent).toContain('Explain more simply'); // CSS-81
     expect(root().textContent).toContain('Calculated by the calculator');
     expect(root().querySelector('.listen:not(.sources-btn)')?.textContent).toMatch(/Listen|Stop/);
     expect(root().querySelector('.shell')!.getAttribute('lang')).toBe('en');
@@ -790,5 +791,147 @@ describe('Voicebot saved chats (CSS-66)', () => {
     backend.reply = { text: 'Antwort' };
     await askSuggestion(fixture, root);
     expect(store.list().length).toBe(2);
+  });
+
+  describe('Einfacher erklären (CSS-81)', () => {
+    const answer: BotReply = {
+      text: 'Die Franchise ist der feste Betrag pro Jahr …',
+      route: 'explain',
+      speech: 'Die Franchise ist der feste Betrag pro Jahr …',
+      sources: [{ title: 'BAG: Kostenbeteiligung', url: 'https://www.bag.admin.ch/de/kostenbeteiligung' }],
+    };
+    const simpler: BotReply = { ...answer, text: 'Die Franchise zahlen Sie zuerst selbst.', speech: 'Die Franchise zahlen Sie zuerst selbst.' };
+    const btn = (root: () => ShadowRoot) => root().querySelector<HTMLButtonElement>('.simplify-btn');
+
+    it('shows the button next to "Anhören" and "Quellen" on a real answer', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = answer;
+      await askSuggestion(fixture, root);
+      const labels = [...root().querySelectorAll('.answer-actions button')].map((b) => b.textContent?.trim());
+      expect(labels).toEqual(['Anhören', 'Quellen (1)', 'Einfacher erklären']);
+    });
+
+    it('is not shown on fixed replies, errors or without sources', async () => {
+      for (const reply of [
+        { ...answer, route: 'clarify' },
+        { ...answer, route: 'recommendation_redirect' },
+        { ...answer, route: 'handover', handover: { summary: 's', contact: 'c' } },
+        { ...answer, route: 'medical_referral' },
+        { ...answer, error: true },
+        { ...answer, sources: [] },
+        { ...answer, notSure: ['no_source'] },
+      ] as BotReply[]) {
+        TestBed.resetTestingModule();
+        const { fixture, backend, root } = await setup();
+        backend.reply = reply;
+        await askSuggestion(fixture, root);
+        expect(btn(root), JSON.stringify(reply)).toBeNull();
+      }
+    });
+
+    it('sends the same question with style "simple" and the history from before it, shows the answer below', async () => {
+      const { fixture, backend, root, store } = await setup();
+      backend.reply = { text: 'Erste', route: 'explain', sources: answer.sources };
+      await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> }).submitText('Was ist das?');
+      await fixture.whenStable();
+      backend.reply = answer;
+      await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> }).submitText('Was ist die Franchise?');
+      await fixture.whenStable();
+
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const send = backend.send.bind(backend);
+      backend.send = async (input, ctx) => {
+        await gate;
+        return send(input, ctx);
+      };
+      backend.reply = simpler;
+      const buttons = root().querySelectorAll<HTMLButtonElement>('.simplify-btn');
+      buttons[1].click();
+      await fixture.whenStable();
+      // Loading: spinner, busy, not tappable twice; pending bubble below; no new user bubble.
+      expect(buttons[1].disabled).toBe(true);
+      expect(buttons[1].getAttribute('aria-busy')).toBe('true');
+      expect(root().querySelector('.bubble.pending')?.textContent).toContain('Ich erkläre es einfacher');
+      buttons[1].click();
+      release();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      await fixture.whenStable();
+
+      expect(backend.calls.length).toBe(3);
+      expect(backend.calls[2]).toEqual({ kind: 'text', text: 'Was ist die Franchise?' });
+      const ctx = backend.contexts[2];
+      expect(ctx.style).toBe('simple');
+      expect(ctx.history).toEqual([
+        { role: 'user', content: 'Was ist das?' },
+        { role: 'assistant', content: 'Erste' },
+      ]);
+      expect(root().querySelectorAll('.row.user').length).toBe(2);
+      const bots = [...root().querySelectorAll('.row.bot:has(.bot-col)')];
+      expect(bots.length).toBe(3);
+      expect(bots[2].querySelector('.simpler-badge')?.textContent?.trim()).toBe('Einfacher erklärt');
+      expect(bots[2].textContent).toContain('Die Franchise zahlen Sie zuerst selbst.');
+      // The simpler answer has its own Quellen, but no "Einfacher erklären" (no chain).
+      expect(bots[2].querySelector('.sources-btn')).not.toBeNull();
+      expect(bots[2].querySelector('.simplify-btn')).toBeNull();
+      // Used once: the button on the first answer stays off.
+      const used = bots[1].querySelector<HTMLButtonElement>('.simplify-btn')!;
+      expect(used.disabled).toBe(true);
+      expect(used.getAttribute('aria-busy')).toBe('false');
+      // Saved with the chat (CSS-66), and kept out of the history of the next question.
+      const savedMsgs = store.list()[0].messages;
+      expect(savedMsgs.map((m) => [m.from, !!m.simpler])).toEqual([
+        ['user', false], ['bot', false], ['user', false], ['bot', false], ['bot', true],
+      ]);
+      expect(savedMsgs[3].simplify).toBe('done');
+      backend.send = send;
+      backend.reply = { text: 'Dritte' };
+      await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> }).submitText('Und dann?');
+      await fixture.whenStable();
+      expect(backend.contexts[3].history!.map((h) => h.content)).toEqual(['Was ist das?', 'Erste', 'Was ist die Franchise?', answer.text]);
+      expect(backend.contexts[3].style).toBeUndefined();
+    });
+
+    it('lets the user try again after an error', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = answer;
+      await askSuggestion(fixture, root);
+      backend.reply = { text: 'Offline', error: true };
+      btn(root)!.click();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      await fixture.whenStable();
+      expect(root().querySelector('.simpler-badge')).toBeNull();
+      expect(btn(root)!.disabled).toBe(false);
+    });
+
+    it('works on a restored chat and keeps the used state', async () => {
+      const store = new LocalChatStore(new MemoryStorage());
+      store.save({
+        id: 'r', title: 'Was ist die Franchise?', lang: 'de', createdAt: 1, updatedAt: Date.now(),
+        messages: [
+          { id: 1, from: 'user', text: 'Was ist die Franchise?' },
+          { id: 2, from: 'bot', text: answer.text, reply: answer },
+          { id: 3, from: 'user', text: 'Und der Selbstbehalt?' },
+          { id: 4, from: 'bot', text: answer.text, reply: answer, simplify: 'done' },
+          { id: 5, from: 'bot', text: simpler.text, reply: simpler, simpler: true },
+        ],
+      });
+      const { fixture, backend, root } = await setup('de', true, { chatId: 'r' }, store);
+      const buttons = root().querySelectorAll<HTMLButtonElement>('.simplify-btn');
+      expect(buttons.length).toBe(2);
+      expect(buttons[1].disabled).toBe(true);
+      expect(root().querySelectorAll('.simpler-badge').length).toBe(1);
+      backend.reply = simpler;
+      buttons[0].click();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      await fixture.whenStable();
+      expect(backend.calls[0]).toEqual({ kind: 'text', text: 'Was ist die Franchise?' });
+      expect(backend.contexts[0].history).toEqual([]);
+      const order = [...root().querySelectorAll('.row:not(:has(.greeting))')].map((r) => (r.querySelector('.simpler-badge') ? 'S' : r.classList.contains('user') ? 'U' : 'B'));
+      expect(order).toEqual(['U', 'B', 'S', 'U', 'B', 'S']);
+    });
   });
 });

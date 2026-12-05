@@ -11,6 +11,10 @@ export interface SavedMessage {
   /** A PDF demo question may be saved, but the attachment itself is never persisted. */
   via?: 'voice' | 'file' | 'text' | 'bill';
   reply?: BotReply;
+  /** CSS-81: this bot message re-explains the answer before it in simpler words. */
+  simpler?: boolean;
+  /** CSS-81: "Einfacher erklären" was used on this answer (the button stays off). */
+  simplify?: 'done';
 }
 
 /** One saved chat: shown as one row in the chat list. */
@@ -163,7 +167,7 @@ export function chatTitle(messages: SavedMessage[], fallback: string): string {
 }
 
 /** A message as the widget holds it: may still be waiting for its answer. */
-export type LiveMessage = SavedMessage & { pending?: boolean };
+export type LiveMessage = Omit<SavedMessage, 'simplify'> & { pending?: boolean; simplify?: 'loading' | 'done' };
 
 /**
  * What is saved of a chat (G6). Only finished exchanges (question + answer) are kept: pending and
@@ -180,8 +184,17 @@ export function toSaved(messages: LiveMessage[], placeholder: string): SavedMess
     const flagged = !!bot.reply?.personalDataDetected || bot.reply?.handover?.reason === 'personal_data';
     out.push(
       { id: user.id, from: 'user', text: flagged ? placeholder : user.text, ...(user.via ? { via: user.via } : {}) },
-      { id: bot.id, from: 'bot', text: bot.text, ...(bot.reply ? { reply: bot.reply } : {}) },
+      {
+        id: bot.id, from: 'bot', text: bot.text, ...(bot.reply ? { reply: bot.reply } : {}),
+        ...(bot.simplify === 'done' ? { simplify: 'done' as const } : {}),
+      },
     );
+    // CSS-81: the simpler re-explanation sits right after its answer, without a user turn of its own.
+    for (let next = messages[i + 1]; next?.from === 'bot' && next.simpler; next = messages[i + 1]) {
+      i++;
+      if (next.pending || next.reply?.error) continue;
+      out.push({ id: next.id, from: 'bot', text: next.text, simpler: true, ...(next.reply ? { reply: next.reply } : {}) });
+    }
   }
   return out;
 }

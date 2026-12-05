@@ -460,6 +460,27 @@ fixed sentences, not written by Apertus; a contact offer from the second frustra
 - **Tests:** `tests/test_emotion.py` (20 text cases DE/Swiss German/FR/IT plus repetition,
   2× in a row, pipeline and logging); A2 is detected as frustrated and still declined.
 
+### Style flag "simple": the "Einfacher erklären" button (CSS-81) [5 Dec]
+
+The button under a real answer sends the **same question** again to `POST /api/answer` with
+`"style": "simple"` (same `lang`, `profile`, and the history from before that question, so earlier bot
+answers are not paraphrased as a source, AD8). The style is a **style flag, not a changed prompt**:
+
+- Only the fixed value `simple` is accepted (`Literal["simple"]` in the API, `STYLES` in
+  `src/answer.py`); anything else is a 422. No text from the client reaches the prompt.
+- The whole pipeline runs as for any turn: pre-checks, router, calculator, search, answer call,
+  every post-check and the certainty gate. Only the answer call gets one more fixed brief
+  (`_STYLE_BRIEF`): short sentences, everyday words, explain Franchise / Selbstbehalt / Höchstbetrag,
+  at most 6 sentences (G12), one example only with amounts from the sources or the calculator,
+  **keep every fact, amount, limit and exception, add none**, cite the same sources.
+- A failed check gives the safe template as always, never unchecked text.
+- Logged: only the style value in `turn_log()` (AD10). Nothing new is stored.
+- The widget shows the button only on `explain` and `calculate` answers with sources (not on
+  clarify, no recommendation, handover, medical, errors or "not sure"), and not on the simpler
+  answer itself.
+- Tests: `tests/test_answer.py` (brief only with the flag, checks still run, invented amount still
+  falls back, unknown style refused), `tests/test_api.py` (422 for free text).
+
 ## 5. Test cases
 
 ### 5.1 Official CSS test cases → rules
