@@ -9,7 +9,7 @@ import copy
 import pytest
 
 from src import guardrails as g
-from src.allowlist import ALLOWED_ROUTES, allowed_hosts, contact_phones, normalise_phone, violations
+from src.allowlist import ALLOWED_ROUTES, allowed_hosts, contact_phones, host_allowed, normalise_phone, violations
 from src.certainty import Reason, Signals, assess, safe_reply
 from src.out_of_scope import SUMMARY, ScopeHit, out_of_scope_reply
 from src.router.medical import medical_reply
@@ -37,9 +37,16 @@ def test_contact_numbers_come_from_the_contact_sources():
 
 
 def test_hosts_come_from_the_index():
-    for host in ("bag.admin.ch", "css.ch", "my.css.ch", "priminfo.admin.ch", "fedlex.admin.ch", "ch.ch"):
+    for host in ("bag.admin.ch", "css.ch", "my.css.ch", "priminfo.admin.ch", "priminfo.ch", "fedlex.admin.ch", "ch.ch"):
         assert host in allowed_hosts(), host
     assert "evil.example" not in allowed_hosts()
+
+
+def test_priminfo_short_host_is_allowed_but_not_look_alikes():
+    # The BAG links its calculator as www.priminfo.ch; the 70B writes it that way (Mac run, t084).
+    assert host_allowed("https://www.priminfo.ch/de/praemien") and host_allowed("priminfo.ch")
+    for host in ("priminfo.ch.evil.example", "fake-priminfo.ch", "priminfo.co"):
+        assert not host_allowed(host), host
 
 
 def test_routes_are_the_five_behaviours_and_their_stage2_routes():
