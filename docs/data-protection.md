@@ -20,21 +20,21 @@ CSS's own data protection officer must confirm it. Law texts: fedlex, as in forc
 
 | Topic | Rule | Source |
 | --- | --- | --- |
-| Who the DSG treats CSS as | A person entrusted with a federal task is a federal organ. A health insurer is one for compulsory basic insurance, so the extra rules for federal organs apply. | DSG Art. 5 lit. i, Art. 33–42 |
+| Who the DSG treats CSS as | A person entrusted with a federal task is a federal organ. The EDÖB counts health insurers as federal organs for compulsory basic insurance, so the extra rules for federal organs apply. | DSG Art. 5 lit. i, Art. 33–42; EDÖB medical guide |
 | Health data | Data on health are sensitive personal data. "What is my Franchise?" is not health data; "I had a knee MRI" is. | DSG Art. 5 lit. c Ziff. 2 |
-| Legal basis | A federal organ needs a legal basis; for sensitive data, a law in the formal sense. KVG Art. 84 lists the tasks for which insurers may process (health) data. A general chat memory is not clearly one of them, so it would rest on the person's consent, which the DSG allows as an exception. | DSG Art. 34; KVG Art. 84 |
+| Legal basis | A federal organ needs a legal basis; for sensitive data, a law in the formal sense. KVG Art. 84 is the general basis for processing (health) data for KVG tasks. A general chat memory is not clearly one of them, so it would rest on the person's consent in the individual case, which the DSG allows as an exception. | DSG Art. 34 Abs. 2 lit. a, Abs. 4 lit. b; KVG Art. 84 |
 | Principles | Lawful, proportionate, only for the stated purpose; delete or anonymise once the data are no longer needed. | DSG Art. 6 Abs. 1–4 |
 | Consent | Only valid if informed and voluntary; for sensitive data it must be explicit. | DSG Art. 6 Abs. 6–7 |
 | Privacy by default | The most privacy-friendly setting is the default: memory off until the user opts in. | DSG Art. 7 |
-| Telling the user | Inform the user when data are collected (who, what, why, where). The FDPIC (EDÖB) adds for AI: users must know they talk to a machine. | DSG Art. 19; EDÖB on AI |
+| Telling the user | Inform the user when data are collected (who, what, why, where). The FDPIC (EDÖB) adds for AI: users have a right to know that they talk to a machine and whether their input is used to improve it. | DSG Art. 19; EDÖB on AI |
 | Storage on the user's device | Writing to a user's device (cookies and similar, which includes `localStorage`) needs information on purpose and a way to refuse. | FMG Art. 45c; EDÖB cookie guide |
-| Security | Appropriate technical and organisational measures (access control, encryption, logs). Automated processing of sensitive data on a large scale must log access; the logs are kept for at least one year, separate from the system. | DSG Art. 8; DSV Art. 1–4 |
+| Security | Appropriate technical and organisational measures (access control, encryption, logs). A federal organ must log every automated processing of sensitive data (private companies only on a large scale); the logs are kept for at least one year, separate from the system. Insurers must take these measures under the KVG too. | DSG Art. 8; DSV Art. 1–4; KVG Art. 84b; EDÖB TOM guide |
 | Impact assessment | Required when the processing is high risk, in particular extensive processing of sensitive data. | DSG Art. 22 |
-| Records, regulations | A record of processing activities; federal organs also write processing regulations. | DSG Art. 12; DSV Art. 6 |
+| Records, regulations | A record of processing activities. Federal organs, and insurers explicitly, also write processing regulations, which go to the FDPIC and are public. | DSG Art. 12; DSV Art. 6; KVG Art. 84b |
 | Breaches | Report a data security breach with high risk to the FDPIC as soon as possible. | DSG Art. 24 |
-| Access and deletion | Anyone can ask what is stored about them; the answer comes within 30 days, as a rule free of charge. They can ask for deletion. | DSG Art. 25, Art. 41; DSV Art. 18–19 |
+| Access and deletion | Anyone can ask what is stored about them; the answer comes within 30 days and is free (a share of at most CHF 300 only for disproportionate effort). They can ask for deletion. | DSG Art. 25 Abs. 6, Art. 41 Abs. 2 lit. a; DSV Art. 18–19 |
 | Location | The DSG does not require storage in Switzerland: disclosure abroad is allowed to countries the Federal Council lists as adequate, otherwise with safeguards. The challenge rules (on-premise or sovereign Swiss cloud) and the social insurance duty of confidentiality make Swiss hosting the right choice anyway. | DSG Art. 16–17; ATSG Art. 33 |
-| Supervision | The FOPH (BAG) supervises basic health insurers; FINMA supervises only supplementary insurance (VVG). FINMA rules do not apply to a basic-insurance assistant. | KVAG; FINMA |
+| Supervision | The FOPH (BAG) supervises basic health insurers; FINMA supervises only supplementary insurance (supervision under the VAG, contracts under the VVG). FINMA rules do not apply to a basic-insurance assistant. | KVAG; BAG |
 
 ## What the prototype does today
 
@@ -65,18 +65,20 @@ in plain text in the browser, so myCSS should set `save-chats="off"` there (AD16
      any time; CSS legal checks whether KVG Art. 84 also covers it.
    - **Voice channel:** the bot says at the start that it is a digital assistant and asks once
      ("Soll ich das Gespräch 30 Tage speichern? Ja oder Nein"). Only the consent event (text version,
-     time) is stored, not the recording.
+     time) is stored, not the recording. Recording a call would need the consent of everyone in it
+     and a notice beforehand (StGB Art. 179bis ff., EDÖB on telephone recording).
    - **Retention:** 30 days, then automatic deletion. A handover to a person moves the case into
      CSS's normal customer file, under its existing retention rules.
    - **Where:** CSS infrastructure in Switzerland (on-premise or sovereign Swiss cloud), the same
      place as Apertus.
    - **Security:** TLS in transit, encryption at rest, access only for the user and named roles,
-     access logged (DSV Art. 4), keys managed by CSS.
+     every access logged (DSV Art. 4 Abs. 2), keys managed by CSS.
    - **Rights:** view and delete in myCSS as self-service; other requests answered within 30 days.
    - **Logs:** keep the `turn_log()` whitelist; no transcript in app, proxy or gateway logs; the
      personal data check runs before any model call and before saving.
    - **Paperwork before launch:** impact assessment (Art. 22), record of processing (Art. 12),
-     processing regulations (DSV Art. 6), breach process (Art. 24), privacy notice (Art. 19).
+     processing regulations (DSV Art. 6, KVG Art. 84b), breach process (Art. 24), privacy notice
+     (Art. 19).
 
 ## Sources
 
@@ -86,5 +88,14 @@ in plain text in the browser, so myCSS should set `save-chats="off"` there (AD16
 - ATSG, SR 830.1: <https://www.fedlex.admin.ch/eli/cc/2002/510/de>
 - FMG, SR 784.10: <https://www.fedlex.admin.ch/eli/cc/1997/2187_2187_2187/de>
 - KVAG, SR 832.12: <https://www.fedlex.admin.ch/eli/cc/2015/762/de>
+- EDÖB, current data protection law applies directly to AI (9 Nov 2023, update 8 May 2025):
+  <https://www.edoeb.admin.ch/de/09112023-geltendes-dsg-ist-auf-ki-anwendbar>
+- EDÖB, guide on data processing in the medical field (insurers as federal organs):
+  <https://www.edoeb.admin.ch/dam/de/sd-web/83-BtvM9d98r/leitfaden_fuer_diebearbeitungvonpersonendatenimmedizinischenbere_DE.pdf>
+- EDÖB, guide on technical and organisational measures (TOM, Jan 2024):
+  <https://www.edoeb.admin.ch/dam/de/sd-web/eVhrh8wY3QcR/leitfaden_tom.pdf>
+- EDÖB, telephone monitoring and recording: <https://www.edoeb.admin.ch/de/uberwachung-am-arbeitsplatz-telefonueberwachung>
+- BAG, circular 7.1 on data protection at health insurers (KVG Art. 84 to 84b):
+  <https://www.bag.admin.ch/dam/de/sd-web/XAmW9rM3Smwp/ks-07-01-datenschutz-org-prozesse.pdf>
 - EDÖB, guide on cookies and similar technologies, V1.1, 6 Oct 2025:
   <https://www.edoeb.admin.ch/dam/en/sd-web/brLL9rM3ny9d/Leitfaden%20des%20ED%C3%96B%20betreffend%20Datenbearbeitungen%20mittels%20Cookies%20und%20%C3%A4hnlichen%20Technologien%20V.%201.1%20vom%2006.10.2025_EN.pdf>
