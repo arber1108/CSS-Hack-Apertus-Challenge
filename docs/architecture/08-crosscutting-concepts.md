@@ -203,7 +203,8 @@ promise), C-NEXT (refusals give a next step), C-HAND (referral with contact and 
 "forwarded"), C-CLAR (exactly one targeted question), C-LANG (answer language = caller language),
 C-LEN (≤ 6 sentences, ≤ 120 words), C-ALLOW (output allowlist, CSS-119: only known routes, contact
 numbers from the contact sources, link hosts of the index, no HTML or `javascript:` links;
-`src/allowlist.py`). One failure → one regeneration with the failed checks named;
+`src/allowlist.py`). Before the model, L0 (`src/injection.py`, CSS-117) spots rule attacks also in
+spelling tricks, and caller text is quoted so it cannot close the prompt's `<caller>` tag. One failure → one regeneration with the failed checks named;
 a second failure → fixed template via the certainty gate. The eval (`src/guardrail_eval.py`) scores
 each case of T1–T10 and A1–A25 per rule ID and reports a pass rate for G1 to G14 next to V1–V6.
 
