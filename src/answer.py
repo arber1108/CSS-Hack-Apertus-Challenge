@@ -38,6 +38,7 @@ from typing import Any
 import httpx
 
 from src.calculator import run_tool
+from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
@@ -749,8 +750,8 @@ def respond(
     mood = detect_mood(text, recent_history(history))
 
     def done(answer: dict) -> dict:
-        record["answer"] = with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
-                                        mood, lang)
+        record["answer"] = {**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
+                                           mood, lang), "chart": None}
         return record
 
     # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
@@ -814,7 +815,7 @@ def respond(
             return done(_medical("medical", lang, language, child))
         behaviour = "no_recommendation" if result.label == "decline" else "answer"
 
-    calc = None
+    calc = args = None
     if behaviour == "answer" and not reexplain:
         args = calculator_inputs(text, call, history, profile)
         if args is not None:
@@ -838,7 +839,12 @@ def respond(
         transcript=text,
         input_language=language,
     )
-    record["answer"] = with_empathy(answer, mood, lang)
+    answer = with_empathy(answer, mood, lang)
+    # CSS-82: chart data from the calculator, chosen by the route of the checked answer (src/chart.py).
+    own_franchise = latest_franchise([text])
+    if own_franchise is None and profile:
+        own_franchise = profile.deductible
+    record["answer"] = {**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)}
     return record
 
 

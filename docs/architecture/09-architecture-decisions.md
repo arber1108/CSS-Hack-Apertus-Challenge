@@ -402,6 +402,21 @@
   number checks and the STT amount parser read this as 2500. The STT model is a Swiss German
   fine-tune: its English accuracy is not measured yet (risk R9).
 
+## AD18 — Charts: the backend sends numbers, the widget draws (CSS-82)
+
+- **Context:** a picture of the cost split explains Franchise and Selbstbehalt faster than text
+  (demo moment). Letting Apertus write chart code (Mermaid, Vega, SVG) is flexible but slow, and the
+  model could invent numbers, which breaks rule 5 (all arithmetic in Python) and the C-NUM check.
+- **Decision (Arber, 5 Dec):** the answer JSON gets a field `chart` (format in
+  [stage-2 §6.1](../stage-2-answer-and-speech.md#61-chart-data-css-82)). `src/chart.py` picks the
+  type from the route of the checked answer, not the model: `split` for `calculate` (numbers copied
+  from the calculator result), `curve` for an `explain` answer about Franchise / Selbstbehalt (law
+  parameters only, the widget computes the points). Every other route, and every answer the post-checks
+  or the fact check replaced, gets `chart: null`.
+- **Consequences:** no new model and no extra latency. The curve shows one Franchise only, the caller's
+  own or the ordinary one marked as example (`beispiel: true`), so it never invites a comparison (G1).
+  The widget (CSS-83/84) needs a chart component; more scenarios are backlog (CSS-87).
+
 ---
 
 [← 8. Cross-cutting Concepts](08-crosscutting-concepts.md) · [Overview](README.md) · [10. Quality Requirements →](10-quality-requirements.md)

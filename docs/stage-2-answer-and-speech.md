@@ -93,7 +93,58 @@ Out of scope for the calculator, and the answer must say so when relevant: child
 }
 ```
 
+Every answer also carries `chart` (CSS-82), `null` unless one of the cases in §6.1 applies.
+
 A `clarify` answer also carries `clarify_kind`, what the question asks for (CSS-58): `amounts` (Franchise and what is already counted), `invalid_franchise`, `contradiction`, `bill_missing`, `franchise_missing` (router input rules G10-R1 to R4), `unclear` (router not sure) or `off_topic` (G14). The widget shows matching quick-reply chips under the question (Figma screen 4, `frontend/src/app/quick-replies.ts`); a chip either sends a full sentence the caller sees in their bubble, or puts the start of an amount into the text field. Manual test: `uv run python -m manual_tests.quick_replies`.
+
+### 6.1 Chart data (CSS-82)
+
+The backend sends numbers, the widget draws them (arc42 AD18, `src/chart.py`). The code picks the type
+from the route of the checked answer; Apertus never writes chart numbers. Amounts are CHF as JSON
+numbers (integers where whole, else two decimals). German keys, as in the Linear issue.
+
+**`split`** (route `calculate`, CSS-83 stacked bar). All numbers are copied from the calculator result,
+the same values the text and the `calculation` table use. `franchise + selbstbehalt + versicherung = rechnung`.
+
+```json
+{
+  "type": "split",
+  "rechnung": 800,            // bill
+  "franchise": 300,           // paid from the Franchise on this bill
+  "selbstbehalt": 50,         // 10 % on the rest, after the annual cap
+  "versicherung": 450,        // insurer pays
+  "selbst_bezahlt": 350,      // franchise + selbstbehalt
+  "franchise_gewaehlt": 300,  // the caller's chosen annual Franchise
+  "franchise_offen": 0,       // Franchise still open this year after this bill
+  "selbstbehalt_offen": 650,  // Selbstbehalt still open up to the cap after this bill
+  "max_selbstbehalt": 700,    // annual cap (350 for children)
+  "kind": false
+}
+```
+
+**`curve`** (route `explain` and the question is about Franchise / Selbstbehalt, CSS-84 explainer
+curve "costs in the year → paid yourself"). Parameters only; the widget computes
+`paid(k) = min(k, franchise) + min(satz × max(k − franchise, 0), max_selbstbehalt)`.
+The Franchise is the caller's own (said in this turn or picked in the context bar); otherwise the
+ordinary Franchise (300 adults, 0 children) with `beispiel: true`, which the widget labels as an example.
+One Franchise only: never two curves side by side (G1, no comparison or recommendation).
+
+```json
+{
+  "type": "curve",
+  "franchise": 300,
+  "satz": 0.1,
+  "max_selbstbehalt": 700,
+  "kosten_bis_max": 7300,     // yearly costs where the cap is reached (x-axis end; the curve is flat after)
+  "max_selbst_bezahlt": 1000, // franchise + max_selbstbehalt (y-axis end)
+  "beispiel": true,
+  "kind": false
+}
+```
+
+No chart (`null`): clarify, decline (`recommendation_redirect`), handover, medical, out of scope, other
+explain questions, and any answer the post-checks or the fact check replaced with a template.
+The `// comments` above are documentation only; the API sends plain JSON.
 
 Answers are short: at most about 6 sentences before the calculation table. Plain words, no unexplained jargon, in the caller's language. **Swiss German input gets an answer in the same dialect** (decision 4 Dec, CSS: "talking the customer language"): Valais German in, Valais German out; not Bernese German and not standard German. Standard German only as a fallback when the dialect is not recognised. Amounts, legal terms and source titles stay exact.
 

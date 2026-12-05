@@ -108,7 +108,9 @@ def gate(record: dict, transcript: str, language: str | None, llm: JsonCall, fas
     replaced = safe_reply(assess(Signals(behaviour=behaviour, cited_source_ids=cited, fact_check_agrees=False)),
                           language or answer.get("language"))
     record["fact_check"]["draft_answer_text"] = answer.get("answer_text")
-    record["answer"] = check_answer(replaced, None, record.get("calculator_output"), transcript, language)
+    # The safe reply replaces the answer, so its chart goes too (CSS-82).
+    record["answer"] = {**check_answer(replaced, None, record.get("calculator_output"), transcript, language),
+                        "chart": None}
     return record
 
 
