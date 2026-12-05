@@ -84,22 +84,11 @@ describe('Voicebot', () => {
     expect(root().querySelector('h1')?.textContent).toContain('Assistente');
   });
 
-  it('sends an uploaded audio file, shows the transcription as the user message, then the answer', async () => {
-    const { fixture, backend, root } = await setup();
-    const input = root().querySelector<HTMLInputElement>('input[type=file]')!;
-    const file = new File(['abc'], 'frage.wav', { type: 'audio/wav' });
-    Object.defineProperty(input, 'files', { value: [file] });
-    input.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-
-    expect(backend.calls).toEqual([{ kind: 'audio', audio: file, filename: 'frage.wav' }]);
-    expect(root().querySelector('.user .bubble')?.textContent).toContain('Hallo');
-    expect(root().querySelector('.user .via')?.textContent).toContain('Audiodatei');
-    expect(root().querySelector('.user .sent-attachment .attachment-icon svg')).not.toBeNull();
-    expect(root().querySelector('.user .sent-attachment .attachment-details strong')?.textContent).toBe(file.name);
-    expect(root().querySelector('.bot-col .bubble')?.textContent).toContain('Ich habe verstanden');
-    expect(root().querySelector('.chip')?.textContent).toBe('CHF 1’200');
-    expect(root().querySelectorAll('.suggestion').length).toBe(0);
+  it('has no audio file upload, only the PDF input (CSS-113)', async () => {
+    const { root } = await setup();
+    expect(root().querySelector('input[type=file][accept="audio/*"]')).toBeNull();
+    const files = [...root().querySelectorAll<HTMLInputElement>('.input-row input[type=file]')];
+    expect(files.map((f) => f.accept)).toEqual(['application/pdf,.pdf']);
   });
 
   it('attaches a sample PDF and sends the default explanation question', async () => {
@@ -383,6 +372,30 @@ describe('Voicebot', () => {
     expect(rows[2].classList).toContain('total');
     expect(rows[2].textContent).toContain('370');
     expect(root().textContent).toContain('Gerechnet vom Rechner');
+    expect(root().querySelector('css-vb-split-bar')).toBeNull(); // no chart: the table stays (CSS-109)
+  });
+
+  it('shows a calculation only once: the stacked bar, no table, the note stays (CSS-109)', async () => {
+    const { fixture, backend, root } = await setup();
+    backend.reply = {
+      text: 'Sie zahlen CHF 350.',
+      route: 'calculate',
+      calculation: [
+        { step: 'Franchise', chf: 300 }, { step: '10 % Selbstbehalt', chf: 50 },
+        { step: 'Ihr Anteil', chf: 350 }, { step: 'Versicherung', chf: 450 },
+      ],
+      uncertainty: 'Vereinfachtes Beispiel.',
+      chart: {
+        type: 'split', rechnung: 800, franchise: 300, selbstbehalt: 50, versicherung: 450, selbst_bezahlt: 350,
+        franchise_gewaehlt: 300, franchise_offen: 0, selbstbehalt_offen: 650, max_selbstbehalt: 700, kind: false,
+      },
+    };
+    await ask(fixture, root);
+    expect(root().querySelector('.card.calc')).toBeNull();
+    expect(root().querySelectorAll('css-vb-split-bar').length).toBe(1);
+    const note = root().querySelector('css-vb-split-bar + .note');
+    expect(note?.textContent).toContain('Gerechnet vom Rechner');
+    expect(note?.textContent).toContain('Vereinfachtes Beispiel.');
   });
 
   it('shows summary and contact rows on a handover, no live transfer (Figma screen 7)', async () => {
@@ -824,6 +837,21 @@ describe('Voicebot saved chats (CSS-66)', () => {
     expect(chats.map((c) => c.id)).toEqual(['old']);
     expect(chats[0].createdAt).toBe(5);
     expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('opens an old saved chat with an audio file message without errors (CSS-113)', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save({
+      ...saved,
+      messages: [
+        { id: 1, from: 'user', text: 'Was ist die Franchise?', via: 'file' },
+        { id: 2, from: 'bot', text: 'Der Betrag, den Sie zuerst selber zahlen.', reply: { text: 'Der Betrag, den Sie zuerst selber zahlen.' } },
+      ],
+    });
+    const { root } = await setup('de', true, { chatId: 'old' }, store);
+    expect(root().querySelector('.user .bubble')?.textContent).toContain('Was ist die Franchise?');
+    expect(root().querySelector('.user .via')?.textContent).toContain('Audiodatei');
+    expect(root().querySelector('.bot-col .bubble')?.textContent).toContain('Der Betrag');
   });
 
   it('starts a new chat for an unknown chat-id, and "Neues Gespräch" saves under a new id', async () => {

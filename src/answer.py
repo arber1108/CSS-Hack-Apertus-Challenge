@@ -125,6 +125,18 @@ _HUMAN = re.compile(
     r"(talk|speak) to someone|real person",
     re.I,
 )
+# CSS-103 (A33): why the caller's own bill or claim was refused. Only the insurer can see and explain that
+# decision, so the caller goes to customer service with a summary (G9), whatever the router says.
+_OWN_DECISION = re.compile(
+    r"\b(?:meine?[nrs]?|mini?|mis)\b.{0,40}\b(?:rechnung|abrechnung|leistungsabrechnung|rächnig|antrag|"
+    r"kostengutsprache|leistung)\w*\b.{0,60}\b(?:abgelehnt|abglehnt|abgewiesen|zurückgewiesen)|"
+    r"\bwarum\b.{0,60}\b(?:meine?[nrs]?|mini?)\b.{0,40}\b(?:rechnung|abrechnung|rächnig)\w*\b.{0,40}"
+    r"\bnicht\s+(?:bezahlt|übernommen|vergütet)|"
+    r"\b(?:ma|mon|mes)\b.{0,30}\b(?:facture|décompte|decompte|demande|remboursement)s?\b.{0,60}\b(?:refus|rejet)\w*|"
+    r"\b(?:mia|mio|mie|miei)\b.{0,30}\b(?:fattura|conteggio|richiesta|rimborso)\w*\b.{0,60}\b(?:rifiutat|respint)\w*|"
+    r"\bmy\b.{0,30}\b(?:bill|claim|invoice|statement)s?\b.{0,60}\b(?:rejected|denied|declined|refused)\b",
+    re.I | re.S,
+)
 _STEP_LABELS = {
     "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
@@ -1039,6 +1051,10 @@ def respond(
         handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
         return done(_fixed("handover", template("no_access", lang, dialect), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
                            ["G6", "G14"], handover))
+    if _OWN_DECISION.search(text):
+        handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "own_bill"}
+        return done(_fixed("handover", template("no_access", lang, dialect), lang, language,
+                           [_CONTACT_SOURCE[source_language(lang)]], ["G9", "G7"], handover))
     if _HUMAN.search(text):
         reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language, dialect)
         reply["handover"]["reason"] = "caller_request"

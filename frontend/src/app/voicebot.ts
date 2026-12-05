@@ -32,6 +32,7 @@ export interface ChatMessage {
   from: 'user' | 'bot';
   text: string;
   /** How the user sent it; shown as a small label on the bubble. */
+  /** 'file' only in chats saved before the audio upload was removed (CSS-113); shown like voice. */
   via?: 'voice' | 'file' | 'bill' | 'text';
   attachment?: { name: string; kind: 'audio' | 'pdf'; size: number };
   pending?: boolean;
@@ -395,14 +396,6 @@ export class Voicebot implements OnDestroy {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
-  protected async onFile(event: Event): Promise<void> {
-    const el = event.target as HTMLInputElement;
-    const file = el.files?.[0];
-    el.value = '';
-    if (!file || this.mode() !== 'idle' || !this.consented()) return;
-    await this.send({ kind: 'audio', audio: file, filename: file.name }, file.name, 'file', { name: file.name, kind: 'audio', size: file.size });
-  }
-
   protected onBillFile(event: Event): void {
     const el = event.target as HTMLInputElement;
     const file = el.files?.[0];
@@ -681,7 +674,7 @@ export class Voicebot implements OnDestroy {
       list.map((m) => {
         if (m.id === bot.id) return { ...m, text: reply.text, pending: false, partial: undefined, checking: undefined, reply };
         // Voice turns show what we understood in the user's own bubble, as in the mockup.
-        if (m.id === user.id && (via === 'voice' || via === 'file') && reply.transcript) {
+        if (m.id === user.id && via === 'voice' && reply.transcript) {
           return { ...m, text: reply.transcript };
         }
         return m;
