@@ -46,7 +46,7 @@ from src.allowlist import violations as allowlist_violations
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.dialect import is_swiss_german
-from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, detect as detect_mood
+from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, caller_turns, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
@@ -800,6 +800,14 @@ def paired_amounts(turn: str, keyword: str) -> list[float]:
     return found
 
 
+# A follow-up about the caller's own costs without new numbers ("Wie hoch ist mein Selbstbehalt?").
+_OWN_COST_FOLLOW_UP = re.compile(
+    r"zahl|zahle|zale|kost|chöscht|s[äe]lb\w{0,4}b\w{0,2}halt|franchise|rechn|rächn|"
+    r"pai|pay|quote-part|franchigia|aliquota|pag|co-?pay|deductible",
+    re.I,
+)
+
+
 def latest_franchise(turns: Sequence[str]) -> int | None:
     """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
     in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
@@ -1255,6 +1263,15 @@ def respond(
                 # earlier turn: the bill the caller tied to a bill word there counts (CSS-140).
                 caller = [t["content"] for t in history if t["role"] == "user"]
                 bills = next((b for b in (paired_amounts(t, "bill") for t in reversed(caller)) if b), [])
+            if known is None and not bills and _OWN_COST_FOLLOW_UP.search(text) and not re.search(r"\d", text):
+                # CSS-129 L03: "Wie hoch ist mein Selbstbehalt?" after a turn that gave Franchise and bill:
+                # the amounts of the earlier caller turns count (the calculator extractor reads them too).
+                earlier = caller_turns(history)
+                known = latest_franchise(earlier)
+                bills = [a for t in earlier for a in extract_amounts(t)
+                         if known is None or Decimal(str(a)) != Decimal(known)]
+                if known is None or not bills:
+                    known, bills = None, []
             if known is not None and bills:
                 result = SimpleNamespace(label="answer", abstain=False, rule=None)
                 record["router"]["overridden"] = "amounts_known"
