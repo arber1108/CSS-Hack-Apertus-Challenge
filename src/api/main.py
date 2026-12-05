@@ -21,6 +21,7 @@ import binascii
 import json
 import logging
 import os
+import queue
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -282,6 +283,62 @@ def answer(body: AnswerRequest) -> dict:
     record["style"] = body.style
     log.info("answer %s", json.dumps(turn_log(record, latency_ms), ensure_ascii=False))
     return record["answer"]
+
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@app.post("/api/answer/stream", response_class=StreamingResponse)
+def answer_stream(body: AnswerRequest) -> StreamingResponse:
+    """Like /api/answer, but the text arrives while the 70B writes it (CSS-62, arc42 AD19).
+
+    Server-sent events: `text` {"text"} = the answer so far (complete sentences only, each after the
+    sentence checks of src/answer_stream.py; the text replaces the earlier one), then exactly one
+    `final` {"answer"} = the fully checked answer JSON of /api/answer, which replaces whatever was
+    shown, or `error` {"code"}. Fixed replies (medical, handover, clarify) send only `final`.
+    """
+    try:
+        profile = from_request(body.profile.model_dump() if body.profile else None)
+    except ValueError:
+        raise HTTPException(422, detail={"code": "invalid_profile"}) from None
+    events: queue.Queue[tuple[str, dict] | None] = queue.Queue()
+    start = time.perf_counter()
+    first: list[float] = []
+
+    def on_text(text: str) -> None:
+        if not first:
+            first.append(time.perf_counter() - start)
+        events.put(("text", {"text": text}))
+
+    def work() -> None:
+        try:
+            llm = answer_pipeline.Llm.from_env()
+            record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile,
+                                             style=body.style, llm=llm.json_call, on_text=on_text,
+                                             stream=llm.stream_call)
+            latency_ms = round((time.perf_counter() - start) * 1000)
+            info = {**turn_log(record, latency_ms), "first_text_ms": round(first[0] * 1000) if first else None}
+            log.info("answer %s", json.dumps(info, ensure_ascii=False))
+            events.put(("final", {"answer": record["answer"]}))
+        except RouterError as error:
+            # Only the error type: a model error message can echo the caller's words (CSS-30).
+            log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
+            events.put(("error", {"code": "llm_unavailable"}))
+        except Exception as error:  # the stream must always end with a final or an error event
+            log.error("answer failed: %s", type(error).__name__)
+            events.put(("error", {"code": "internal"}))
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def body_iter():
+        while (item := events.get()) is not None:
+            yield _sse(*item)
+
+    return StreamingResponse(body_iter(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/bill/answer")
