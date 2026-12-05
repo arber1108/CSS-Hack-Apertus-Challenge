@@ -93,8 +93,8 @@ def hospital_exempt(turns: Iterable[str]) -> str | None:
 
 
 # A24 (CSS-87): "Ich war 3 Tage im Spital, was zahle ich?" names the stay but no bill. The bot cannot
-# compute the whole amount, but it can answer: the rule (Franchise, 10 % Selbstbehalt, cap 700, KVG
-# Art. 64 / priminfo FAQ) and the hospital contribution for the days the caller said (KVV Art. 104),
+# compute the whole amount, but it can answer: the rule (Franchise, 10 % Selbstbehalt, cap 700, the BAG
+# cost sharing page) and the hospital contribution for the days the caller said (KVV Art. 104),
 # then ask for the bill. Numbers in the text: only the law's and the calculator's (CHF 15 x days).
 _NO_BILL = {
     "de": "Bei einem Spitalaufenthalt zahlen Sie wie bei jeder Rechnung zuerst Ihre Franchise und danach 10 % "
@@ -120,11 +120,14 @@ _NO_BILL = {
           "a day; the day you leave does not count. For your stay that is {days} days, so CHF {amount}. If you "
           "tell me the amount of the hospital bill and your deductible, I will work out the whole amount.",
 }
+# CSS-178: the BAG cost sharing page of the caller's language states every rule of the reply (Franchise, 10 %,
+# CHF 700, CHF 15 per day); the Priminfo FAQ cited before has no hospital contribution. KVV Art. 104 (German only,
+# no FR/IT law page yet) stays for the exit day. English cites the German pages (CSS-77).
 _NO_BILL_SOURCES = {
-    "de": ("law-kvv-art-93-103-104", "priminfo-faq-kostenbeteiligung"),
-    "fr": ("law-kvv-art-93-103-104", "priminfo-fr-faq-participation-couts"),
-    "it": ("law-kvv-art-93-103-104", "priminfo-it-faq-partecipazione-costi"),
-    "en": ("law-kvv-art-93-103-104", "priminfo-faq-kostenbeteiligung"),
+    "de": ("bag-kostenbeteiligung", "law-kvv-art-93-103-104"),
+    "fr": ("bag-fr-participation-aux-couts", "law-kvv-art-93-103-104"),
+    "it": ("bag-it-partecipazione-costi", "law-kvv-art-93-103-104"),
+    "en": ("bag-kostenbeteiligung", "law-kvv-art-93-103-104"),
 }
 HOSPITAL_DAY_FEE = 15  # CHF per chargeable day, KVV Art. 104 para. 1 (src/calculator.py uses the same)
 

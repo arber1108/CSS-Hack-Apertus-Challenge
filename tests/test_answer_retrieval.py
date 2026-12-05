@@ -159,3 +159,31 @@ def test_calculation_question_always_has_the_main_page_whole(monkeypatch, index,
     prompt = answer._system_prompt(tuple(ids), pieces)
     page = next(s for s in answer._sources() if s.id == core)
     assert f'id="{core}"' in prompt and page.text.strip()[:200] in prompt
+
+
+def test_italian_prompt_has_the_bag_page_and_keeps_the_priminfo_faq(monkeypatch, index):
+    """CSS-178: the Italian BAG page is the core page like DE/FR; the FAQ stays in whole (treatment date)."""
+    monkeypatch.setenv("RETRIEVAL", "on")
+    monkeypatch.setattr(context, "retrieve", lambda q, lg: ("notfall-it-144#0",))
+    ids, pieces = answer.select_context("Quanto è la franchigia?", "it")
+    assert {"bag-it-partecipazione-costi", "priminfo-it-faq-partecipazione-costi"} <= set(ids)
+    prompt = answer._system_prompt(tuple(ids), pieces)
+    for sid in ("bag-it-partecipazione-costi", "priminfo-it-faq-partecipazione-costi"):
+        assert next(s for s in answer._sources() if s.id == sid).text in prompt
+
+
+def test_language_keyed_source_maps_cite_pages_in_that_language():
+    """CSS-178: a fixed reply or brief cites a page in the caller's language (English: German, CSS-77)."""
+    from src import hospital
+
+    lang_of = {s.id: s.lang for s in answer._sources()}
+    maps = {"_CORE": answer._CORE, "_CORE_ALSO": answer._CORE_ALSO, "_MIXED_BILL_SOURCE": answer._MIXED_BILL_SOURCE,
+            "_SWITCH_SOURCE": answer._SWITCH_SOURCE, "_ZUSATZ_SOURCE": answer._ZUSATZ_SOURCE,
+            "_CONTACT_SOURCE": answer._CONTACT_SOURCE, "_MEDICAL_SOURCES": answer._MEDICAL_SOURCES,
+            "_FRANCHISE_SOURCES": answer._FRANCHISE_SOURCES}
+    for name, mapping in maps.items():
+        for lang, ids in mapping.items():
+            for sid in (ids,) if isinstance(ids, str) else ids:
+                assert lang_of[sid] == answer.source_language(lang), (name, lang, sid)
+    for lang, ids in hospital._NO_BILL_SOURCES.items():
+        assert lang_of[ids[0]] == answer.source_language(lang), lang
