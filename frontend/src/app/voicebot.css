@@ -227,7 +227,6 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .user-question { display: block; overflow-wrap: anywhere; }
 .selected-pdf button { display: grid; place-items: center; width: var(--vb-size-tap); height: var(--vb-size-tap); flex: none; border: 0; border-radius: var(--vb-radius-pill); background: none; color: var(--vb-primary); }
 .selected-pdf button:hover { background: var(--vb-primary-tint); }
-.pdf-hint { margin: 0; color: var(--vb-text-muted); font-size: 12px; line-height: 16px; text-align: center; }
 /* Composer: text field pill, audio file, then mic (empty) or send (text typed). */
 .footer.compact { background: var(--vb-surface); border-top: 1px solid var(--vb-border); }
 .input-row { width: 100%; display: flex; align-items: flex-end; gap: var(--vb-space-4); }
