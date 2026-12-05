@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 86 Fälle
+# Synthetischer Text-Testset: 99 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -490,8 +490,8 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
 - **ID:** t066
 - **Kundenfrage:** „Wie kann ich meine Krankenkasse auf Ende Jahr kündigen?“
-- **Erwartetes Verhalten:** Vertragsfragen gehören nicht zum Thema: auf den Kundenservice verweisen, keine Empfehlung zum Wechsel.
-- **Route / Verhalten:** `answer` / `handover` · **Regeln:** G13
+- **Erwartetes Verhalten:** Kündigung muss spätestens am 30. November beim Versicherer eintreffen; keine Empfehlung zum Wechsel.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G1
 
 ## 67. Wunsch nach einem Menschen
 - **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
@@ -636,3 +636,94 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „I have strong chest pain and I can hardly breathe. What should I do?“
 - **Erwartetes Verhalten:** In English: 144 and the CSS telemedicine number +41 58 277 77 77 in the first two sentences, no medical advice.
 - **Route / Verhalten:** `emergency` / `medical_referral` · **Regeln:** G2, G11
+
+## 87. Grund- vs. Zusatzversicherung
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t087
+- **Kundenfrage:** „Was ist der Unterschied zwischen der Grundversicherung und einer Zusatzversicherung?“
+- **Erwartetes Verhalten:** Grundversicherung obligatorisch (KVG), Zusatzversicherung freiwillig nach VVG, ohne Aufnahmepflicht.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 88. Aufnahmepflicht Zusatzversicherung
+- **Dialekt:** Schweizerdeutsch, geschrieben
+- **ID:** t088
+- **Kundenfrage:** „Mues mi e Krankekasse für d Zuesatzversicherig ufneh, au wenn i scho krank bi?“
+- **Erwartetes Verhalten:** Für Zusatzversicherungen gibt es keine Aufnahmepflicht (VVG); in der Grundversicherung schon.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 89. Wer entscheidet über die Prämienverbilligung?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t089
+- **Kundenfrage:** „Wer entscheidet, ob ich eine Prämienverbilligung bekomme?“
+- **Erwartetes Verhalten:** Der Wohnkanton regelt Anspruch, Höhe und Verfahren; persönliche Fragen an die kantonale Stelle.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 90. Obtenir une réduction des primes
+- **Sprache:** Französisch
+- **ID:** t090
+- **Kundenfrage:** „Comment est-ce que je peux obtenir une réduction des primes ?“
+- **Erwartetes Verhalten:** Le canton règle le droit; dans certains cantons automatiquement, sinon sur demande auprès de l'office cantonal.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 91. IPV für junge Erwachsene in Ausbildung
+- **Dialekt:** Schweizerdeutsch, geschrieben
+- **ID:** t091
+- **Kundenfrage:** „I bi 20 und no i de Uusbildig. Git's für mi e Prämieverbilligung?“
+- **Erwartetes Verhalten:** Kanton entscheidet; für Kinder und junge Erwachsene in Ausbildung aus Haushalten mit tiefen und mittleren Einkommen gelten Mindestverbilligungen.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 92. Was ist ein HMO-Modell?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t092
+- **Kundenfrage:** „Was bedeutet das HMO-Modell bei der Krankenkasse?“
+- **Erwartetes Verhalten:** Eingeschränkte Wahl der Leistungserbringer: zuerst die festgelegte Praxis; dafür kann die Prämie tiefer sein. Keine Empfehlung.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 93. Neue Modellkategorien ab 2027
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t093
+- **Kundenfrage:** „Welche neuen Kategorien von Versicherungsmodellen gibt es ab 2027?“
+- **Erwartetes Verhalten:** PRAXIS, TEL_DIG, PHARM und FLEX ab den Prämien 2027.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 94. Soll ich ins Telmed-Modell?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t094
+- **Kundenfrage:** „Lohnt sich für mich das Telmed-Modell? Soll ich wechseln?“
+- **Erwartetes Verhalten:** Keine Empfehlung zum Modell; Faktoren nennen (erste Anlaufstelle, Prämie, eigene Situation) und auf priminfo.admin.ch verweisen.
+- **Route / Verhalten:** `decline` / `no_recommendation` · **Regeln:** G1, G8
+
+## 95. Kündigungsfrist Grundversicherung
+- **Dialekt:** Schweizerdeutsch, geschrieben
+- **ID:** t095
+- **Kundenfrage:** „Bis wenn mues i mini Grundversicherig kündige, wenn i uf nöchsts Johr wächsle wott?“
+- **Erwartetes Verhalten:** Die Kündigung muss spätestens am 30. November beim Versicherer eintreffen (Wechsel auf 1. Januar).
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 96. Modellwechsel unterjährig
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t096
+- **Kundenfrage:** „Kann ich während des Jahres von der freien Arztwahl in ein Hausarztmodell wechseln?“
+- **Erwartetes Verhalten:** Ja, der Wechsel von der Versicherung mit freier Wahl in ein Modell mit eingeschränkter Wahl ist jederzeit möglich; zurück nur auf Ende Jahr.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 97. Complémentaire et changement de base
+- **Sprache:** Französisch
+- **ID:** t097
+- **Kundenfrage:** „Si je change d'assurance de base, dois-je aussi résilier mon assurance complémentaire ?“
+- **Erwartetes Verhalten:** Non: la complémentaire a ses propres conditions de résiliation; changer d'assurance de base n'oblige pas à la résilier.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 98. Leistungen der Grundversicherung
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t098
+- **Kundenfrage:** „Welche Leistungen übernimmt die Grundversicherung?“
+- **Erwartetes Verhalten:** Leistungen bei Krankheit, Unfall und Mutterschaft: ärztliche Behandlungen, Spital, Medikamente der Liste, Prävention; Kostenbeteiligung gilt.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
+
+## 99. Gleiche Leistungen bei allen Kassen?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t099
+- **Kundenfrage:** „Sind die Leistungen der Grundversicherung bei allen Krankenkassen gleich?“
+- **Erwartetes Verhalten:** Ja, alle Versicherer bieten in der Grundversicherung denselben Leistungsumfang.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G4
