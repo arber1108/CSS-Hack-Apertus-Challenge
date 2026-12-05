@@ -30,5 +30,5 @@ Rating: **ok** (no action), **note** (minor, documented), **decide** (the team d
 ## Decisions (Piri, 5 Dec)
 
 1. BAG and CSS texts stay as they are, with source and date per file.
-2. ElevenLabs: paid subscription, nothing to change. The model version is still missing in arc42 8.6.
+2. ElevenLabs: paid subscription, nothing to change. Model: Eleven v4 (arc42 8.6).
 3. Licence after the hackathon: Apache-2.0 stays.
