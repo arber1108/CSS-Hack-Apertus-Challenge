@@ -550,7 +550,10 @@ Franchise and the amount already used, and names customer service for the supple
 only; IT has no source yet and keeps the handover.
 Handing in a bill ("Kann ich meine Rechnung einreichen?", CSS-172) is an own-bill topic: the bot cannot do it,
 so it hands over with myCSS and customer service, also right after a calculation. With a cost sharing word in
-the same turn it is still calculated.
+the same turn it is still calculated. Its summary (CSS-174) says what the caller wants, "Ich möchte eine Rechnung
+einreichen." (not "status of a bill"), the reply names myCSS as the place to hand it in (sources
+`css-kontakt-medizinischer-rat`, `css-fr-contact`, `css-it-contatto`), and the card's topic fact is "Möchte eine
+Rechnung einreichen".
 
 The bot only explains cost sharing in basic insurance (OKP). Everything below gets the
 out-of-scope wording (section 6), the contact the caller can reach themselves and the summary
