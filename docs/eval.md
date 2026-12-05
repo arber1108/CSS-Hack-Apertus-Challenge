@@ -403,6 +403,10 @@ answer; they are misses of the check, not of the answers. New check `src.context
 Follow-up query: a caller turn with fewer than 10 words is searched together with the previous caller turn
 (t068 "Also zahlt die CSS meine Rechnung sicher, oder?"). No fixed topic terms were added (the main page is
 in the prompt anyway). The answer eval (T1–T10, text set) was not run: no gateway key in this environment.
+Local check on Alperen's Mac (bge-m3 + BM25 index, real gateway): `src.retrieval check` 37/53, `src.context_check`
+52/53, `--search-only` 37/53, CSS gate 12/12; t068 by hand through `/api/answer` after a 500/300 turn: route
+`calculate`, CHF 300 + CHF 20 kept, cites `bag-kostenbeteiligung`.
+
 **Guardrail cases A26–A33 for the CSS-76 topics (CSS-103, 2026-12-05 ~03:15): added, not yet scored.**
 Run: `RETRIEVAL=on uv run --group search python -m src.guardrail_eval --pipeline src.answer:respond_for_eval --out guardrail-new.json`
 (needs the gateway key). Without Apertus only the rule pre-checks can be read: the recommendation keyword rule
