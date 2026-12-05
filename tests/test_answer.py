@@ -91,6 +91,8 @@ def test_uploaded_sample_uses_checked_inputs_and_numeric_only_source():
         assert secret not in prompt
     assert "challenge-upload-amounts" in prompt
     assert "challenge-sample-bills" not in prompt
+    allow = next(c for c in record["answer"]["checks"] if c["id"] == "C-ALLOW")  # CSS-119: the bill answer too
+    assert allow["passed"], allow
 
 
 def test_invented_amount_regenerates_then_template():
@@ -853,6 +855,62 @@ def test_no_amount_skips_the_extractor_call():
     assert fake.seen["calc"] == 1
 
 
+# --- CSS-101: token cap of the 70B call and empty replies in the timings -----------------------
+def test_answer_max_tokens_from_env(monkeypatch):
+    from src import answer as pipeline
+
+    sent = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "{\"answer_text\": \"ok\"}"}}]}
+
+    monkeypatch.setattr(pipeline.httpx, "post", lambda url, json, headers, timeout: sent.append(json) or Reply())
+    for key, value in {"LLM_BASE_URL": "http://gw", "LLM_NAME": "apertus-70b", "LLM_API_KEY": "k",
+                       "ANSWER_MAX_TOKENS": "350"}.items():
+        monkeypatch.setenv(key, value)
+    llm_ = pipeline.Llm.from_env()
+    llm_.json_call([{"role": "user", "content": "x"}], {}, False)
+    llm_.json_call([{"role": "user", "content": "x"}], {}, True)
+    assert [p["max_tokens"] for p in sent] == [350, 700]  # the 8B extractor keeps 700
+
+
+def test_answer_max_tokens_also_caps_the_streamed_call(monkeypatch):
+    from contextlib import contextmanager
+
+    from src import answer as pipeline
+
+    sent = []
+
+    class Stream:
+        def raise_for_status(self):
+            pass
+
+        def iter_lines(self):
+            return iter(["data: [DONE]"])
+
+    @contextmanager
+    def fake_stream(method, url, json, headers, timeout):
+        sent.append(json)
+        yield Stream()
+
+    monkeypatch.setattr(pipeline.httpx, "stream", fake_stream)
+    list(pipeline.Llm("http://gw", "k", "m", "m", max_tokens=350).stream_call([{"role": "user", "content": "x"}], {}))
+    assert sent[0]["max_tokens"] == 350 and sent[0]["stream"] is True
+
+
+def test_empty_answer_reply_is_marked_in_the_timings():
+    from src.answer import _timed
+
+    steps = []
+    _timed(steps, "llm", lambda m, s, f: {})([{"content": "x"}], {}, False)
+    _timed(steps, "llm", lambda m, s, f: {"a": 1})([{"content": "x"}], {}, False)
+    assert steps[0]["empty"] is True and "empty" not in steps[1]
+
+
 # --- CSS-108: numbers that cannot be true -------------------------------------------------------
 def test_copay_over_cap_from_the_calculator_gets_the_kind_template():
     """The extractor finds 900 Selbstbehalt paid: the calculator rejects it and the bot names the cap."""
@@ -928,3 +986,71 @@ def test_t8_input_rule_reply_follows_the_dialect():
     assert gsw["answer_text"] != inp.reply and gsw["route"] == "clarify"
     assert [s["id"] for s in gsw["sources"]] == [s["id"] for s in de["sources"]]
     assert failed(gsw) == [], failed(gsw)
+
+
+# CSS-138: the amount before the word Franchise is the Franchise; the 8B gave {'bill': 1000, 'deductible': 1000}.
+_FRANCHISE_BEFORE = [
+    "Ich habe 300 Franken Franchise und 1000 Franken Kosten, was zahle ich?",
+    "I ha 300 Franke Franchise und 1000 Franke Chöste, was mues i zahle?",
+    "300 Franchise, 1000 Kosten",
+    "300 Franchise 1000 Kosten",
+    "Franchise 300 Rechnung 1000",
+    "Rechnung 1000 Franchise 300",
+    "Kosten 1000 Franken Franchise 300 Franken",
+    "Ich habe eine Franchise von 300 Franken und eine Rechnung von 1000 Franken",
+    "I ha e Froschiesa vo dreihundert Franke und e Rächnig vo tuusig Franke",
+    "J'ai 300 francs de franchise et 1000 francs de frais, je paie combien ?",
+    "J'ai une franchise de 300 francs et une facture de 1000 francs",
+    "Ho 300 franchi di franchigia e 1000 franchi di spese, quanto pago?",
+    "Ho una franchigia di 300 franchi e una fattura di 1000 franchi",
+    "I have a 300 deductible and a bill of 1000, what do I pay?",
+    "My deductible is 300 and the costs are 1000",
+]
+
+
+@pytest.mark.parametrize("text", _FRANCHISE_BEFORE)
+def test_franchise_named_before_its_amount(text):
+    from src.answer import latest_franchise, paired_amounts
+    assert latest_franchise([text]) == 300
+    assert paired_amounts(text, "bill") == [1000]
+
+
+@pytest.mark.parametrize("text", _FRANCHISE_BEFORE)
+@pytest.mark.parametrize("extracted", [{"bill": 1000, "deductible": 1000}, {"bill": 300, "deductible": 1000},
+                                       {"bill": 300, "deductible": 300}, {"bill": None, "deductible": 300}])
+def test_calculator_pays_370_whatever_the_8b_swaps(text, extracted):
+    fake = lambda messages, schema, fast: {"needs_calculation": True, **extracted}
+    args = calculator_inputs(text, fake)
+    assert args["deductible"] == 300 and args["bill"] == 1000
+    from src.calculator import run_tool
+    assert run_tool(args)["insured_pays"] == "370.00"
+
+
+def test_franchise_word_without_amount_does_not_take_the_bill():
+    from src.answer import latest_franchise
+    assert latest_franchise(["Franchise und Selbstbehalt: Rechnung 1000, was zahle ich?"]) is None
+
+# CSS-125: the router model asks back although the Franchise and the bill are known.
+def test_router_clarify_with_bar_franchise_and_bill_calculates():
+    from src.profile import Profile
+
+    child_calc = {"needs_calculation": True, "bill": 600, "deductible": 100, "deductible_used": None,
+                  "copay_used": None, "is_child": True}
+    good = {**GOOD_T2, "answer_text": "Sie zahlen die Franchise von CHF 100 und 10 % von CHF 500, das sind CHF 50. "
+                                      "Zusammen CHF 150, die Versicherung CHF 450.",
+            "sources": ["bag-kostenbeteiligung"]}
+    record = respond("Kosten 600", "de", profile=Profile(deductible=100, is_child=True), llm=llm(child_calc, good),
+                     router=router("clarify"))
+    assert record["router"]["overridden"] == "amounts_known"
+    assert record["calculator_output"]["insured_pays"] == "150.00"
+
+
+def test_router_clarify_with_only_the_franchise_asks_for_the_bill():
+    answer = respond("meine Franchise ist 2500", "de", llm=llm(), router=router("clarify"))["answer"]
+    assert answer["route"] == "clarify" and "Wie hoch ist die Rechnung" in answer["answer_text"]
+    assert "Wie hoch ist Ihre Franchise" not in answer["answer_text"]
+
+
+def test_router_abstain_without_amounts_still_asks():
+    answer = respond("Was zahle ich?", "de", llm=llm(), router=router("clarify", abstain=True))["answer"]
+    assert answer["route"] == "clarify"

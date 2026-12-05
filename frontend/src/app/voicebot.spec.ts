@@ -713,7 +713,7 @@ describe('Voicebot interaction polish (CSS-69)', () => {
   });
 
   describe('context bar (CSS-71)', () => {
-    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const pill = (root: () => ShadowRoot) => root().querySelector<HTMLButtonElement>('.ctx-pill')!;
     const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
 
     it('is hidden until consent', async () => {
@@ -724,7 +724,32 @@ describe('Voicebot interaction polish (CSS-69)', () => {
     it('starts empty', async () => {
       const { root } = await setup();
       expect(pill(root).textContent).toContain('–');
-      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(1); // CSS-110: one chip
+      expect(pill(root).textContent).not.toContain('Kind');
+    });
+
+    it('has one Franchise chip; adult or child is picked inside the panel (CSS-110)', async () => {
+      const { fixture, backend, root } = await setup();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('false');
+      expect(pill(root).getAttribute('aria-controls')).toBe('ctx-panel');
+      expect(root().querySelector('.ctx')!.getAttribute('aria-label')).toBeTruthy();
+      pill(root).click();
+      await fixture.whenStable();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('true');
+      expect(root().querySelector('#ctx-panel .segmented')).not.toBeNull();
+      expect(root().querySelectorAll('#ctx-panel .ctx-tile').length).toBe(6);
+      root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
+      await fixture.whenStable();
+      [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.trim() === '100')!.click();
+      await fixture.whenStable();
+      // Escape closes the card and gives the focus back to the chip.
+      root().querySelector('#ctx-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(root().querySelector('#ctx-panel')).toBeNull();
+      expect(root().activeElement).toBe(pill(root));
+      expect([...pill(root).querySelectorAll('span, strong')].map((e) => e.textContent?.trim())).toEqual(['Franchise', '100', '· Kind']);
+      await askSuggestion(fixture, root);
+      expect(backend.contexts[0].profile).toEqual({ deductible: 100, paid: 0, is_child: true });
     });
 
     it('sends the picked Franchise and paid amount with the question', async () => {
@@ -763,9 +788,68 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> })
         .submitText('Meine Franchise ist 2500, davon schon 500 bezahlt.');
       await fixture.whenStable();
-      expect(backend.contexts[0].profile).toBeUndefined();
+      // CSS-112: read before sending, so this answer already uses the stated values.
+      expect(backend.contexts[0].profile).toEqual({ deductible: 2500, paid: 500, is_child: false });
       expect(bar(root).textContent).toContain('2’500');
       expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
+    });
+
+    type Bot = { submitText(t: string): Promise<void>; send(i: unknown, u: string, v: string): Promise<void>; profile(): { origin: string; paid: number; franchise: number | null } };
+
+    it('changes again on a second Franchise, resets paid, and the flash ends (CSS-112)', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { fixture, backend, root } = await setup();
+        backend.reply = { text: 'ok' };
+        const bot = fixture.componentInstance as unknown as Bot;
+        await bot.submitText('Franchise 2500, davon schon 500 bezahlt');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 2500, paid: 500, origin: 'chat' });
+        expect(root().querySelector('.ctx.flash')).not.toBeNull();
+        vi.advanceTimersByTime(1700);
+        await fixture.whenStable();
+        expect(root().querySelector('.ctx.flash')).toBeNull();
+        await bot.submitText('Nein, meine Franchise ist 1000');
+        await fixture.whenStable();
+        expect(bot.profile()).toMatchObject({ franchise: 1000, paid: 0, origin: 'chat' });
+        expect(bar(root).textContent).toContain('1’000');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('fills the bar from a voice transcript, number words included (CSS-112)', async () => {
+      const { fixture, backend, root } = await setup();
+      backend.reply = { text: 'ok', transcript: 'Mini Franchise isch füfhundert' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, 'Sprachnachricht', 'voice');
+      await fixture.whenStable();
+      expect(bot.profile()).toMatchObject({ franchise: 500, origin: 'chat' });
+      expect(bar(root).textContent).toContain('500');
+    });
+
+    it('takes a bare "CHF 500" after the bot asked for the Franchise (CSS-136)', async () => {
+      const { fixture, backend } = await setup();
+      const bot = fixture.componentInstance as unknown as Bot;
+      backend.reply = { text: 'Welche Franchise haben Sie?', route: 'clarify' };
+      await bot.submitText('Rechnung 800, was zahle ich?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      backend.reply = { text: 'Sie zahlen CHF 350.' };
+      await bot.submitText('CHF 500');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBe(500);
+      expect(backend.contexts[1].profile).toEqual({ deductible: 500, paid: 0, is_child: false });
+    });
+
+    it('does not set the bar from a question about choosing a Franchise (CSS-112)', async () => {
+      const { fixture, backend } = await setup();
+      backend.reply = { text: 'ok' };
+      const bot = fixture.componentInstance as unknown as Bot;
+      await bot.submitText('Soll ich die Franchise 2500 nehmen?');
+      await fixture.whenStable();
+      expect(bot.profile().franchise).toBeNull();
+      expect(backend.contexts[0].profile).toBeUndefined();
     });
   });
 });
