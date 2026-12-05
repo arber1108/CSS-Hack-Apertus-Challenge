@@ -50,7 +50,8 @@ select option { color: #000; }
 #stage { position: relative; margin: 0 16px; border-radius: 20px; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));
   border: 1px solid var(--panel-b); overflow: hidden; }
 #question-banner { position: absolute; left: 24px; right: 24px; top: 14px; display: flex; gap: 12px; align-items: center; z-index: 2; min-height: 34px; }
-#question-banner .q { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(-8px); transition: all .5s; }
+#qtags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 50%; }
+#question-banner .q { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(-8px); transition: all .5s; }
 #question-banner .q.show { opacity: 1; transform: none; }
 .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(57,180,255,.15); color: var(--accent2); border: 1px solid rgba(57,180,255,.3); white-space: nowrap; }
 .tag.ok { background: rgba(61,220,132,.13); color: var(--ok); border-color: rgba(61,220,132,.35); }
@@ -551,6 +552,8 @@ async function play(ev) {
       if (where) badge(where, fmtS(ev.s));
       if (ev.step === "70b") { edge("search", "llm").classList.remove("flow"); setNode("llm", "done", { stat: (ev.prompt_chars ? Math.round(ev.prompt_chars / 1000) + "k Zeichen Prompt" : "") }); }
       if (ev.step === "search") edge("calc", "search").classList.remove("flow");
+      // The 8B found no amounts: no calculator event follows, the calculator is not used this turn.
+      if (ev.step === "8b" && where === "calc") { setNode("calc", "skip", { stat: "nichts zu rechnen" }); $("calc").innerHTML = '<span class="kv">keine Beträge, nichts zu rechnen</span>'; }
       break;
     }
     case "router": {
@@ -652,15 +655,23 @@ function renderCalc(out) {
   if (!n) box.innerHTML = '<span class="kv">gerechnet</span>';
 }
 
+// No node may keep loading once a turn is over: a step still active then was left out.
+function settleActive(except) {
+  for (const id of Object.keys(NODE_EL)) {
+    if (id !== except && NODE_EL[id].g.classList.contains("active")) setNode(id, "skip", { stat: "nicht benutzt" });
+  }
+}
 async function finish(ev) {
   if (ev.error) {
     const where = ctx.at === "follow" ? "follow" : ctx.at || "router";
+    settleActive(where);
     setNode(where, "error", { stat: ev.error === "llm_unavailable" ? "Apertus nicht erreichbar" : "Fehler" });
     qtag("Fehler: " + ev.error, "err");
     $("answer").classList.remove("typing"); $("answer").textContent = "Fehler: " + ev.error;
     $("total").innerHTML = "–<small> Fehler</small>";
     return;
   }
+  settleActive("out");
   if (!ctx.stopped) {
     await goTo("check");
     setNode("check", "active", { stat: "prüft …" });
@@ -678,6 +689,7 @@ async function finish(ev) {
     setNode("check", failedN ? "stop" : "done", { stat: checks.length ? `${checks.length - failedN}/${checks.length} ok` : "ok" });
     await goTo("out");
   }
+  settleActive("out");
   setNode("out", "done", { stat: ev.route || "" });
   badge("out", fmtS(ev.latency_ms / 1000));
   const a = $("answer"); a.classList.remove("typing", "reset"); a.classList.add("final");
