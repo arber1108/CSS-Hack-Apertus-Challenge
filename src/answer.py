@@ -605,22 +605,21 @@ _AGE_PAGES = {
 _AGE_WHOLE = frozenset(p for pages in _AGE_PAGES.values() for p in pages)
 _AGE_BRIEF = (
     "The caller asks from what age they can take over or manage their own basic insurance instead of their parents, "
-    "or from what age the adult rules apply. The sources answer the age part: answer it, set not_covered to false, "
-    "and do not ask back. Use only these rules: "
-    "(1) At 18 a person is of age (volljährig) and can act and decide for themselves (law-zgb-art-12-14, ZGB Art. 13 "
-    "and 14). "
+    "or from what age the adult rules apply. The sources answer the age part: answer it and do not ask back. If the "
+    "caller also asks something these sources do not answer, say so for that part. Rules from the sources: "
+    "(1) At 18 a person is of age (volljährig) and can act and decide for themselves (cite law-zgb-art-12-14, ZGB "
+    "Art. 13 and 14). "
     "(2) In a sentence of its own, without the CHF 350: until the end of the month in which the child becomes of age, "
-    "the child's cost sharing is owed only by the people who owe its premiums, usually the parents (law-kvg-art-64, "
-    "KVG Art. 64 Abs. 1bis). "
-    "(3) Children up to the completed 18th year of age pay no ordinary Franchise and at most CHF 350 Selbstbehalt per "
-    "calendar year; after that the rules for adults apply: Franchise from CHF 300, at most CHF 700 Selbstbehalt per "
-    "year ({pages}). "
-    "(4) Moving the policy or the premium bill to the caller's own name is done by the insurer: name the CSS customer "
-    "service as the next step ({contact}). "
-    "Write the age as '18' or 'bis zum vollendeten 18. Altersjahr'. Never write a 19th birthday, '19. Altersjahr' or "
-    "'ab 19 Jahren', and never tie the CHF 350 to the end of a month or a birthday. Do not mention premiums or "
-    "premium discounts for young adults: the sources give none. Do not recommend a Franchise. Cite law-zgb-art-12-14 "
-    "and the page you take the amounts from."
+    "the child's cost sharing is owed only by the people who owe its premiums (cite law-kvg-art-64, KVG Art. 64 "
+    "Abs. 1bis). "
+    "(3) Children up to 18 pay no ordinary Franchise and at most CHF 350 Selbstbehalt per calendar year; after that "
+    "the rules for adults apply: Franchise from CHF 300, at most CHF 700 Selbstbehalt per year (cite {core} for these "
+    "amounts). "
+    "(4) For moving the policy or the premium bill to the caller's own name, name the CSS customer service as the next "
+    "step (cite {contact}). "
+    "Write the age as 'mit 18 Jahren' / 'bis 18 Jahre' ('à 18 ans', 'a 18 anni', 'at 18'): no ordinal with a dot, "
+    "no 'Geburtstag', 'birthday', 'anniversaire' or 'compleanno', never '19. Altersjahr' or 'ab 19 Jahren', and never "
+    "tie the CHF 350 to the end of a month or a day. Do not tell the caller what to choose ('wählen Sie ...')."
 )
 
 
@@ -635,10 +634,10 @@ def age_pages(text: str, lang: str | None) -> list[str]:
 
 def _topic_briefs(text: str, lang: str | None) -> list[str]:
     briefs = []
-    if is_age_question(text):
+    if is_age_question(text) and not (_IPV_RE.search(text) or _ZUSATZ_RE.search(text) or _PREMIUM_RE.search(text)):
+        # Premium reductions, supplementary insurance and premiums have their own briefs and pages.
         language = source_language(lang or "de")
-        pages = [_CORE.get(language, _CORE["de"])] + (["priminfo-franchise-faktoren"] if language == "de" else [])
-        briefs.append(_AGE_BRIEF.format(pages=", ".join(pages),
+        briefs.append(_AGE_BRIEF.format(core=_CORE.get(language, _CORE["de"]),
                                         contact=_CONTACT_SOURCE.get(language, _CONTACT_SOURCE["de"])))
     if _PREMIUM_RE.search(text) and _COST_SHARING_RE.search(text):
         briefs.append(_PREMIUM_BRIEF.format(source=_CORE.get(source_language(lang or "de"), _CORE["de"])))
@@ -973,7 +972,8 @@ def _has_amount_words(text: str) -> bool:
 # What the caller pays or was billed: a bill, paying, how much, what is still open or credited, a cost sharing word,
 # or a number ("Wivill choschtet mich das jetz?", "Alors, c'est combien ?", "Wie viel Franchise han ich no offe?").
 _OWN_COST_CUE = re.compile(
-    r"rechn|rächn|facture|fattura|\bbill|invoice|zahl|zale|zalt|bezahl|chöscht|chost|choscht|kostet|\bpai|\bpay|\bpag|"
+    r"rechn|rächn|facture|fattura|\bbill|invoice|zahl|zale|zalt|bezahl|chöscht|chost|choscht|kost|\bpai|\bpay|\bpag|"
+    r"anteil|selb\w*\s+(?:tragen|übernehm)|carico|\bcover|"
     r"coût|costa|\bcost|übernimmt|rembours|angerechnet|aagrächnet|\boffen?\b|reste|rimane|left\b|"
     r"wie\s?vie?ll?|wivill|combien|quanto|how\s+much|geld|argent|soldi|money|"
     r"franchise|franchigia|s[äe]lb\w{0,4}b\w{0,2}halt|quote-part|aliquota|deductible|co-?pay",
@@ -1621,7 +1621,10 @@ def respond(
         rule_ = getattr(result, "rule", None) or {}
         trace.emit("router", label=result.label, abstain=result.abstain, confidence=result.confidence,
                    rule=rule_.get("id") or rule_.get("check"))
-        if (result.abstain or result.label == "clarify") and not rule_ and is_age_question(question):
+        # An unsure router that leaned to `decline` or `emergency` keeps its fallback (no recommendation, rule 2).
+        leaned = getattr(result, "raw_label", None) or result.label
+        if (result.abstain or result.label == "clarify") and not rule_ and leaned in ("answer", "clarify") \
+                and is_age_question(question):
             # Age questions (src/age_question.py): the 8B abstained or asked back on "Ab welchem Alter kann ich die
             # Versicherung meiner Eltern übernehmen?" (5 Dec). The sources answer it: no question back.
             result = SimpleNamespace(label="answer", abstain=False, rule=None)
@@ -1661,7 +1664,8 @@ def respond(
                 reply = (swiss_german_reply("bill_missing") if dialect else None) or bill_missing_reply(lang)
                 return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "bill_missing"))
         if ((result.abstain or result.label == "clarify") and not (getattr(result, "rule", None) or {})
-                and is_open_question(question) and not asks_own_cost(question, history)):
+                and leaned in ("answer", "clarify") and is_open_question(question)
+                and not asks_own_cost(question, history)):
             # 5 Dec: the router only knows one reason to ask back, missing amounts. A real question with no amounts
             # in it ("Wie alt muss ich sein, um die Versicherung meiner Eltern zu übernehmen?") has nothing to ask
             # back: the answer step decides with the sources, and hands over when they do not cover it.

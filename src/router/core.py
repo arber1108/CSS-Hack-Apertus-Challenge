@@ -336,7 +336,7 @@ def route(
         # CSS-166 (A37): "Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?" asks
         # how the premium works, not what to choose: the answer step explains it with its sources.
         label, abstain, reason = "answer", False, "premium_question_not_recommendation"
-    if label == "clarify" and is_age_question(text):
+    if label == "clarify" and raw_label in ("answer", "clarify") and is_age_question(text):
         # 5 Dec: "Ab welchem Alter kann ich die Versicherung meiner Eltern übernehmen?" came back `clarify` (91 %) or
         # abstained. The age rules are in the sources (src/age_question.py): the answer step explains them.
         label, abstain, reason = "answer", False, "age_question_not_clarify"

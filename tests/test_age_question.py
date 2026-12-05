@@ -23,14 +23,19 @@ WIDGET_TURNS = [
 PHRASINGS = {
     "de": [*WIDGET_TURNS,
            "Ab wann bin ich volljährig und kann meine Krankenkasse selber machen?",
-           "Ab welchem Alter muss mein Kind die normale Franchise für Erwachsene zahlen?"],
+           "Ab welchem Alter muss mein Kind die normale Franchise für Erwachsene zahlen?",
+           "Wann kann ich die Krankenkasse meiner Eltern übernehmen?",
+           "Bis wann bin ich bei meinen Eltern versichert?",
+           "Wenn ich 18 werde, muss ich dann eine eigene Versicherung haben?"],
     "gsw": ["Ab wellem Alter chan ich d Versicherig vo mine Eltere übernäh?",
-            "Wie alt muess i si, dass i mini Krankekasse sälber cha übernäh?"],
+            "Wie alt muess i si, dass i mini Krankekasse sälber cha übernäh?",
+            "Ab wenn chan ich d Versicherig vo mine Eltere übernäh?"],
     "fr": ["À partir de quel âge puis-je reprendre l'assurance de mes parents ?",
            "Quel âge faut-il avoir pour avoir sa propre assurance maladie sans ses parents ?"],
     "it": ["A che età posso prendere in carico l'assicurazione dei miei genitori?",
            "Quanti anni devo avere per avere la mia cassa malati senza i miei genitori?"],
     "en": ["At what age can I take over my parents' health insurance?",
+           "When can I take over my parents' insurance?",
            "How old do I have to be to take over my insurance from my parents?"],
 }
 ALL = [(lang, text) for lang, texts in PHRASINGS.items() for text in texts]
@@ -43,11 +48,17 @@ NOT_AGE = [
     "Was ist der Unterschied zwischen Franchise und Selbstbehalt?",
     "I han e Rächnig übercho. Wie viel muess ich zahle?",  # CSS case 8
     "Wie alt ist der Arzt?",
+    # Review of PR 364: an age next to a bill or "how much" is a cost question.
+    "Ich bin 19 Jahre alt und habe eine Arztrechnung bekommen. Wie viel Franchise muss ich davon zahlen?",
+    "J'ai 18 ans et une facture, combien je paie ?",
+    "I am 18 and got a bill, how much do I pay?",
+    "Ich bin 18 und habe achthundert Franken Rechnung, was zahle ich?",
+    "Ab wann übernimmt die Krankenkasse die Kosten für meine Eltern?",  # costs for the parents, not an age
 ]
 
 ANSWERS = {
-    "de": ("Mit 18 Jahren sind Sie volljährig und können selbst entscheiden. Kinder bis zum vollendeten 18. "
-           "Altersjahr zahlen keine ordentliche Franchise und höchstens CHF 350 Selbstbehalt pro Jahr. Danach gelten "
+    "de": ("Mit 18 Jahren sind Sie volljährig und können selbst entscheiden. Kinder bis 18 Jahre "
+           "zahlen keine ordentliche Franchise und höchstens CHF 350 Selbstbehalt pro Jahr. Danach gelten "
            "die Regeln für Erwachsene: Franchise ab CHF 300 und höchstens CHF 700 Selbstbehalt pro Jahr. Den Vertrag "
            "auf Ihren Namen übertragen Sie mit dem CSS-Kundenservice."),
     "fr": ("À 18 ans, vous êtes majeur et pouvez décider vous-même. Les enfants et les adolescents jusqu'à 18 ans ne "
@@ -58,7 +69,7 @@ ANSWERS = {
            "pagano la franchigia ordinaria e al massimo 350 franchi di aliquota all'anno. Dopo valgono le regole per "
            "gli adulti: franchigia da 300 franchi e al massimo 700 franchi di aliquota all'anno. Per trasferire il "
            "contratto a suo nome si rivolga al servizio clienti della CSS."),
-    "en": ("At 18 you are of age and can decide for yourself. Children up to the completed age of 18 pay no ordinary "
+    "en": ("At 18 you are of age and can decide for yourself. Children up to 18 pay no ordinary "
            "deductible (Franchise) and at most CHF 350 co-payment (Selbstbehalt) per year. After that the adult rules "
            "apply: a deductible from CHF 300 and at most CHF 700 co-payment per year. To move the contract to your "
            "own name, contact the CSS customer service."),
@@ -225,3 +236,30 @@ def test_fragments_and_cost_questions_are_still_asked_back(text):
 
     router = lambda t, h=None: SimpleNamespace(label="clarify", abstain=False, confidence=0.9, rule=None)  # noqa: E731
     assert respond(text, "de", [], llm=llm, router=router)["answer"]["route"] == "clarify"
+
+
+def test_an_unsure_router_that_leaned_to_decline_keeps_its_fallback():
+    """"Ab welchem Alter lohnt sich eine hohe Franchise?" must never lose the no-recommendation path (rule 2)."""
+    text = "Ab welchem Alter kann ich bei der Versicherung meiner Eltern die Franchise ändern?"
+    probs = {"answer": 0.40, "clarify": 0.05, "decline": 0.45, "emergency": 0.10}
+    result = route(text, config=CONFIG, transport=transport_for("decline", probs))
+    assert result.label == "clarify" and result.abstain  # the usual fallback, not `answer`
+
+    def llm(messages, schema, fast):  # pragma: no cover - the fallback calls no 70B
+        if fast:
+            return {"question": text} if "question" in schema.get("properties", {}) else {"needs_calculation": False}
+        raise AssertionError("no answer call expected")
+
+    router = lambda t, h=None: SimpleNamespace(label="clarify", raw_label="decline", abstain=True,  # noqa: E731
+                                               confidence=0.45, rule=None)
+    assert respond(text, "de", [], llm=llm, router=router)["answer"]["route"] == "clarify"
+
+
+def test_the_brief_keeps_to_the_wording_the_checks_accept():
+    from src.answer import _AGE_BRIEF, _topic_briefs
+    assert "Geburtstag" in _AGE_BRIEF and "no 'Geburtstag'" in _AGE_BRIEF
+    assert "usually the parents" not in _AGE_BRIEF
+    assert any("from what age they can take over" in b for b in _topic_briefs(WIDGET_TURNS[2], "de"))
+    # Premium reductions have their own brief and pages.
+    ipv = "Bis zu welchem Alter bekomme ich in Ausbildung Prämienverbilligung bei der Krankenkasse meiner Eltern?"
+    assert not any("from what age they can take over" in b for b in _topic_briefs(ipv, "de"))
