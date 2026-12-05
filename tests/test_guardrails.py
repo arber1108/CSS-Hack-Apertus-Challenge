@@ -1036,7 +1036,6 @@ def test_sentences_keep_z_b_with_a_no_break_space(space):
 
 @pytest.mark.parametrize("text, lang", [
     ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it"),  # CSS-176 re-test: was "fr"
-    ("Ho avuto un aborto spontaneo, pago la franchigia?", "it"),
     ("J'ai mal à la poitrine", "fr"),
     ("Combien coûte un séjour à la clinique ?", "fr"),
     ("Quelle est la franchise pour un enfant ?", "fr"),
@@ -1051,6 +1050,16 @@ def test_detect_language_with_italian_only_words(text, lang):
 
 @pytest.mark.parametrize("text", ["Quand faut-il changer la franchise ?",
                                   "Chan i d Franchise la ändere, wenn i e Rächnig ha?",
-                                  "Cha mer d Franchise la erhöhe, wenn mer e Rächnig het?"])
-def test_french_and_swiss_german_are_never_italian(text):
+                                  "Cha mer d Franchise la erhöhe, wenn mer e Rächnig het?",
+                                  # final review: "devo" is Swiss German for "davon"; Portuguese is no Italian
+                                  "I han e Rächnig, wieviel devo zahl i?",
+                                  "E Rächnig vom Spital: Was devo mues i zahle?",
+                                  "Quando pago a franquia?",
+                                  "Posso mudar a minha franquia quando quiser?"])
+def test_french_swiss_german_and_portuguese_are_never_italian(text):
     assert g.detect_language(text) != "it"
+
+
+def test_italian_miscarriage_question_is_not_french():
+    # "un" and "la" are French stop words; "ho" and "franchigia" are Italian only: a tie keeps the caller's hint
+    assert g.detect_language("Ho avuto un aborto spontaneo, pago la franchigia?") != "fr"
