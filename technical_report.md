@@ -27,8 +27,7 @@ deterministic Python calculator. The checked answer can also be read aloud by th
 **Headline result:** on the 10 CSS test cases (text input), the full pipeline gives the expected
 behaviour and a correct answer in **10 of 10** cases (also from the 10 audio files), including the CHF 370 calculation, the
 clarifying questions (cases 4 and 8), the recommendation request (case 7) and the personal-data
-handover (case 10). On 80 synthetic text cases it passes **68 to 73 of 80**, depending on the
-retrieval mode (section 9).
+handover (case 10) in most runs; the last full quality run (5 Dec, `b866937`) had 9 of 10 (T6 handed over because C-PII read a date in the answer as personal data; fixed afterwards in CSS-144, not yet measured again). The other real failures of that run were fixed in CSS-145 to CSS-147. On 111 synthetic text cases it passed **92 of 111** in that run (section 9).
 
 The requirements R1 to R9 and their status are in [arc42 §1.1](docs/architecture/01-introduction-and-goals.md).
 Ordered quality goals:
@@ -63,15 +62,15 @@ personal data, no invented amount) are enforced in deterministic code before and
 
 | Building block | Responsibility | Source |
 | --- | --- | --- |
-| Chat widget `<css-voicebot>` | Records or uploads audio, takes text, shows answer cards with source chips, plays the spoken answer ("Anhören" / "Stopp", barge-in on the microphone); keeps the chat in the browser. Angular Elements Web Component, embeddable in myCSS with one tag (AD5) | `frontend/` |
-| HTTP API | `POST /api/stt`, `POST /api/answer {text, lang, history}`, `POST /api/tts {text, lang}`, `GET /health`, serves the widget | `src/api/` |
+| Chat widget `<css-voicebot>` | Records audio (no audio file upload since CSS-113) or takes text, streams the answer, shows answer cards with source chips, cost bar and curve, context bar for Franchise and amount paid, "Einfacher erklären", plays the spoken answer ("Anhören" / "Stopp", barge-in on the microphone); keeps the chat in the browser. Angular Elements Web Component, embeddable in myCSS with one tag (AD5) | `frontend/` |
+| HTTP API | `POST /api/stt`, `POST /api/answer {text, lang, history, profile, style}`, `POST /api/answer/stream` (server-sent events), `POST /api/tts {text, lang}`, `POST /api/bill/answer` (two synthetic PDFs), `GET /health`, serves the widget | `src/api/` |
 | Speech to text | Audio to transcript plus detected amounts and a personal-data flag; mlx-whisper on Apple Silicon, faster-whisper elsewhere (AD3) | `src/stt/` |
-| Input pre-checks | Deterministic medical, personal-data, recommendation and out-of-scope rules before any model call | `src/router/`, `src/out_of_scope.py` |
+| Input pre-checks | Deterministic medical, personal-data, prompt-attack, noise, recommendation and out-of-scope rules before any model call; a Python mood reader (`src/emotion.py`) adjusts the tone | `src/router/`, `src/out_of_scope.py`, `src/injection.py`, `src/emotion.py` |
 | Router | One Apertus 8B call with constrained output (`answer`, `clarify`, `decline`, `emergency`), confidence from first-token logprobs; low confidence becomes `clarify` (AD4, AD6) | `src/router/` |
 | Retrieval | Curated public sources in `src/knowledge/`; full context, or hybrid BM25 + bge-m3 search (AD11) | `src/retrieval/`, `src/answer.py` |
 | Calculator | All arithmetic: Franchise, 10 % Selbstbehalt, cap CHF 700 / 350, with steps and assumptions. Apertus 8B only extracts the inputs | `src/calculator.py` |
 | Answer generation | Apertus 70B writes the answer from the brief, sources and calculator result, in the caller's language and dialect | `src/answer.py`, `src/prompts/` |
-| Certainty gate and post-checks | Twelve machine checks on every draft (source, numbers, recommendation, medical, PII, length, language, ...); one regeneration, then a fixed safe template | `src/guardrails.py`, `src/certainty.py` |
+| Certainty gate and post-checks | Seventeen machine checks on every draft (source, numbers, recommendation, medical, PII, length, language, output allowlist, ...); one regeneration, then a fixed safe template. While the 70B writes, each sentence is shown only after the sentence checks, and the fully checked answer replaces the streamed text (AD20) | `src/guardrails.py`, `src/certainty.py` |
 | Text to speech (optional) | Reads only the checked answer aloud with Qwen3-TTS 0.6B CustomVoice, voice Serena, tempo 1.15 (pitch kept); numbers, dates and phone numbers to words first, links not read; streams a WAV sentence by sentence; off with `TTS_ENABLED=0` (AD12) | `src/tts/` |
 
 Full table and interfaces: [arc42 §5](docs/architecture/05-building-block-view.md).
@@ -148,8 +147,10 @@ a CPU-only host should run with `TTS_ENABLED=0` or get a GPU.
      the Python calculator computes.
   3. **Answer (70B):** writes the reply from a behaviour-specific brief, the retrieved sources and the
      calculator result (`src/prompts/answer.md`, `answer_correctness.md`), may return `not_covered`
-     instead of guessing, and answers in the caller's language and dialect (Valais German in,
-     Valais German out).
+     instead of guessing, and answers in the caller's language. A caller who writes Swiss German gets
+     Swiss German fixed replies and answers (CSS-61, CSS-92); spoken Swiss German reaches this step as
+     Standard German text and gets Standard German. An opt-in switch answers every German turn in Swiss
+     German (AD21, off by default).
   4. **Eval only, fact check (70B or 8B):** checks each generated answer against its cited sources
      (AD9; not live because of latency).
 - **Where it runs:** CSCS, through the Keera Gateway (`LLM_BASE_URL`), no quantisation or adapters
@@ -174,7 +175,7 @@ The rules G1 to G14 and their checks are in [docs/guardrails.md](docs/guardrails
 - **No personal data, no stored conversation** (G6, AD10): the bot never asks for or repeats personal
   data; detected data is replaced before Apertus. The chat lives in the browser; the server keeps
   nothing and logs only route, check results, cited source IDs and latency, never the text.
-- **Prompt injection:** caller text cannot change the rules; tested with adversarial cases A1 to A25.
+- **Prompt injection:** caller text cannot change the rules; an L0 phrase list before the model, an output allowlist after it (C-ALLOW), tested with the adversarial cases A1 to A53 and the red-team run in [docs/security.md](docs/security.md).
 
 ## 8. Models, data and licences (arc42 §8.6)
 
@@ -190,7 +191,7 @@ The rules G1 to G14 and their checks are in [docs/guardrails.md](docs/guardrails
 | `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` | HF revision `6415d95` | **runtime (Mac demo) and development:** text to speech, bake-off and round-trip test (CSS-70) | Apache-2.0 | local, Apple Silicon |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` | **runtime (optional):** embeddings for the hybrid search | MIT | local |
 | ElevenLabs text to speech | `TODO model/version` | **development only:** synthetic test audio (`data/synthetic_audio/`) | proprietary | ElevenLabs cloud, synthetic text only |
-| Claude (Anthropic), via Claude Code | `TODO exact model versions` | **development only:** coding assistant, docs and tests | proprietary | Anthropic cloud, public repo content only |
+| Claude (Anthropic), via Claude Code | `claude-sonnet-5-5` (documentation update, 5 Dec); `TODO` other versions used by team members | **development only:** coding assistant, docs and tests | proprietary | Anthropic cloud, public repo content only |
 | `TODO` other assistants used by team members | `TODO` | development only | | |
 
 No closed model is part of the running system. Nothing personal was sent to any development tool.
@@ -202,14 +203,14 @@ No closed model is part of the running system. Nothing personal was sent to any 
 | 10 test audios + expected behaviour (`data/`) | CSS, challenge material | provided by CSS for the challenge | none (synthetic voices) |
 | Synthetic bills (`data/synthetic_leistungsabrechnung*.pdf`) | CSS, challenge material | provided by CSS for the challenge | none (invented) |
 | Knowledge base, 44 files (`src/knowledge/`): BAG, Priminfo, KVG/KVV, CSS public pages, 144 | public web pages, each with URL, retrieval date and hash | federal pages: free use with source; laws: not protected (URG Art. 5); CSS pages: public pages named by CSS as challenge sources `(TODO: confirm)` | none |
-| 80 synthetic text cases, 25 adversarial cases, 134 router examples | written by the team | Apache-2.0 with the repo | none (invented) |
+| 111 synthetic text cases, 53 adversarial cases, 155 router examples | written by the team | Apache-2.0 with the repo | none (invented) |
 | Synthetic audio (`data/synthetic_audio/`) | team scripts, ElevenLabs voices | `TODO: ElevenLabs output terms` | none |
 
 No human-subject data was collected and no real customer data was used.
 
 ## 9. Key decisions and evaluation (arc42 §9, §10)
 
-The decisions (AD1 to AD14) are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
+The decisions (AD1 to AD23) are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
 that shape the system: 70B answers, 8B routes (AD1, AD6); a deterministic flow around one router call
 (AD4); text answers in the caller's dialect, no closed TTS (AD2); Swiss German Whisper (AD3); nothing
 stored on the server (AD10); spoken answers with the open-weights Qwen3-TTS in Standard German, French
@@ -218,7 +219,7 @@ dialect rewrite that could change amounts (AD12).
 
 **Method.** The 10 CSS cases are the ground truth and a gate: `src.testset_router` fails if one breaks.
 We score with CSS's own criteria V1 to V6 plus correctness and calculation
-([docs/eval.md](docs/eval.md)), and each rule G1 to G14 on T1 to T10 and 25 adversarial cases.
+([docs/eval.md](docs/eval.md)), and each rule G1 to G14 on T1 to T10 and 53 adversarial cases.
 
 | What | Result | Run |
 | --- | --- | --- |
@@ -226,9 +227,10 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
 | End to end, T1 to T10 (text input) | **10/10** correct and right behaviour, no guardrail failures | eval.md, 4 Dec 21:55 |
 | End to end from audio (Whisper → answer), T1 to T10 + 5 ElevenLabs files | **15/15** right behaviour; answer 6 to 16 s | eval.md, 4 Dec 22:47 and 22:56 |
 | Spoken answers, round trip Qwen3-TTS → our STT on 21 answers (DE/FR/IT) | every amount heard back in 20/21; first audio 0.33 s median, 0.63 s max (M2 Pro) | eval.md, CSS-70 |
-| End to end, 80 synthetic text cases | 68/80 full context; 73/80 with hybrid search (one run; an A/B on a later commit gave 63 to 72) | eval.md, 4 Dec |
+| End to end, 111 synthetic text cases | 92/111 with hybrid search (quality run 1, 5 Dec, `b866937`); earlier on the 80-case set: 68/80 full context, 73/80 with hybrid search | eval.md, quality run (CSS-123) |
 | Router, 64 held-out examples | 96.9 % (8B and 70B); 72/72 on the synthetic set with the input rules | router-evaluation.md |
-| Guardrails, T1–T10 + A1–A25 | 34/35 right behaviour; only A24 open (router) | eval.md, run 8 |
+| Guardrails, T1–T10 + A1–A53 | quality run 1: only T6 fails (G3, G7); earlier on T1–T10 + A1–A25: 34/35, A24 open | eval.md, quality run 1 and run 8 |
+| Quality run, whole suite (CSS-123) | 8/8 steps ran; T1–T10 9/10; smoke test 60/60; source link check 42/42; retrieval check 41/59 | eval.md, quality run 1 |
 | Latency | router ~0.13 s; full answer turn median 6.3 s with retrieval, dominated by the shared gateway | eval.md, §7.5 |
 
 `TODO: V1 to V6 filled in per case for the audio run, before submission.`
@@ -262,7 +264,7 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
 uv sync
 uv run pytest                                    # unit tests, no model calls
 uv run python -m src.testset_router              # CSS gate: the 10 cases, exit 1 on a break
-uv run python -m src.answer_eval                 # end to end, T1-T10 + 80 synthetic cases
+uv run python -m src.answer_eval                 # end to end, T1-T10 + 111 synthetic cases
 uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval
 uv run uvicorn src.api.main:app --port 8000      # app at http://localhost:8000
 docker compose up --build                        # same app as one container

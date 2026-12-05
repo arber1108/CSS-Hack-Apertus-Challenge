@@ -60,11 +60,14 @@ In order of value for the jury:
 
 | # | Extra | Why | Note |
 |---|---|---|---|
-| E1 | **Answer in the caller's dialect** | "Max Pro" for CSS (C4) | Text answer in the dialect. Measure quality per dialect in the eval; fallback to standard German when the dialect is not recognised. |
+| E1 | **Answer in the caller's dialect** | "Max Pro" for CSS (C4) | Built in part: a caller who writes Swiss German gets Swiss German fixed replies (CSS-92) and answers (CSS-61); spoken Swiss German reaches the bot as Standard German text (Whisper), so it gets Standard German. An experimental switch answers every German turn in Swiss German (CSS-133, AD21, off by default). Quality is measured in the dialect experiment of `eval.md`; fallback is standard German. |
 | E2 | **French** end to end | Cases 3 and 4 are French, so this is close to a must | Answer language follows the question. |
-| E3 | **Conversation memory** for follow-up questions | Clarify → answer flow (cases 4, 8) feels natural | Session only, nothing stored after the call. |
+| E3 | **Conversation memory** for follow-up questions | Clarify → answer flow (cases 4, 8) feels natural | Built (CSS-27): the browser sends the last 5 exchanges, the server stores nothing (AD8, AD10). Past chats stay in the browser only (AD16). |
 | E4 | **Speech output** with an open-weights TTS model | Voice in, voice out | Built (CSS-70): Qwen3-TTS 0.6B, self-hosted, Standard German / French / Italian, no dialect voice (Samuel, 4 Dec). No ElevenLabs at runtime (C5). |
-| E5 | **Mockup of the myCSS integration** | Shows where the bot would live for CSS | Mockup only, no real login. |
+| E5 | **Mockup of the myCSS integration** | Shows where the bot would live for CSS | Mockup only, no real login. The demo host page `/widget/` mocks a myCSS "Support" page that opens the assistant (CSS-59, CSS-66). |
+| E6 | **English callers** | CSS: multilingual bot | Built (CSS-77, AD17): English in, English out, citing the German sources. |
+| E7 | **Context bar, charts, "Einfacher erklären", streaming** | Make the answer easier to read and faster to start | Built: context bar Franchise / paid so far (CSS-71, AD14), cost bar and curve (CSS-82 to CSS-87, AD18), re-explain button (CSS-81, AD19), sentence-by-sentence streaming (CSS-62, AD20). |
+| E8 | **Synthetic sample bill PDF** | Shows the calculator on a bill | Demo only, the two synthetic PDFs (CSS-57, AD22); real bills stay out. |
 
 ## 4. Out of scope
 

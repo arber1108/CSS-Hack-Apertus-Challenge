@@ -14,7 +14,6 @@
 | **BAG** | Bundesamt für Gesundheit, the Swiss Federal Office of Public Health. |
 | **Apertus** | The open-weights Swiss LLM family required for this challenge (v1.5, 8B / 70B). |
 | **Handover** | Routing the conversation to a human advisor when no reliable answer is available. |
-| **TODO** | |
 
 ---
 

@@ -14,7 +14,11 @@
 > - **c) Sovereign Swiss cloud** — operated in Switzerland, under Swiss
 >   jurisdiction, with Swiss data residency.
 
-**TODO** — chosen target: `a | b | c`, because `...`
+**Chosen target: a) on-premise and b) air-gapped, and therefore also c) sovereign Swiss cloud.** The only external
+call at runtime is the OpenAI-compatible endpoint `LLM_BASE_URL`; everything else (STT, TTS, search index,
+calculator, knowledge base, widget) runs in one container with the weights baked in and `HF_HUB_OFFLINE=1`. For on-premise
+or air-gapped operation Apertus is served with vLLM inside the organisation and only `LLM_BASE_URL` changes (§7.2). During
+the hackathon the model runs at CSCS behind the Keera Gateway, which is Swiss infrastructure.
 
 ## 7.2 Infrastructure
 
@@ -22,12 +26,11 @@ Diagram: [overview §5 Deployment](overview.md#5-deployment).
 
 | Node | Runs | Requirements | Notes |
 | --- | --- | --- | --- |
-| Application host (developer laptop, or one container) | Backend, ASR, calculator, knowledge base | **TODO** | Gets its configuration from `.env`; see [§8.7](08-crosscutting-concepts.md#87-configuration) |
+| Application host (developer laptop, or one container) | Backend, ASR, TTS, search, calculator, knowledge base, widget | About 2 GB RAM for STT, 2.5 GB for TTS, bge-m3 (about 2.3 GB on disk); the Mac demo uses the Metal GPU, the container runs on CPU | Gets its configuration from `.env`; see [§8.7](08-crosscutting-concepts.md#87-configuration) |
 | Keera Gateway (`gateway.keera.ch`) | OpenAI-compatible API in front of the model | Outbound HTTPS from the application host | Shared by about 150 hackathon participants |
 | CSCS | Apertus v1.5, 8B and 70B | None on our side | Operated by CSCS; we have no access beyond the API |
 | Backend container (`Dockerfile`, `compose.yaml`, image `ghcr.io/arber1108/css-hack-apertus-challenge`) | FastAPI (`src/api`), STT (`src/stt`, faster-whisper), TTS (`src/tts`, Qwen3-TTS on PyTorch CPU wheels), one uvicorn worker | CPU: ~2 GB RAM for STT plus ~3 GB for TTS (float32); image before TTS 3.2 GB to download, 4.2 GB on disk (3.1 GB of it weights), TTS adds ~2.5 GB weights and PyTorch (**TODO** measure after the first CI build); optional NVIDIA GPU. TTS on CPU is much slower than real time: working, but for the demo use the Mac | Weights baked into the image from a pinned revision, `HF_HUB_OFFLINE=1`, runs as non-root UID 10001; see [§7.4](#74-build-and-delivery-ci)|
 | Dev Mac (Apple Silicon) | Same app, STT via mlx-whisper (8-bit), TTS via mlx-audio (bf16) | ~2 GB RAM for STT, ~2.5 GB for TTS, Metal GPU | `uv run uvicorn src.api.main:app` |
-| **TODO** | | GPU / RAM / disk | |
 
 **Where Apertus runs now.** During the hackathon the model runs at CSCS and we
 reach it through the Keera Gateway. It is the only call that leaves the
@@ -39,7 +42,7 @@ OpenAI-compatible endpoint, given by `LLM_BASE_URL`, `LLM_API_KEY` and
 code. Apertus v1.5 can be served with vLLM through the swiss-ai image
 `ghcr.io/swiss-ai/vllm_apertus_1.5_release`, which exposes the same API (see
 [resources.md](../resources.md#apertus-models)). We have not run this ourselves
-yet, and the GPU requirements for 70B are still **TODO**.
+yet, and the GPU requirements for 70B are not measured.
 
 ## 7.3 Dependencies: build time vs. runtime
 
@@ -49,14 +52,14 @@ yet, and the GPU requirements for 70B are still **TODO**.
 
 | Dependency | Build time | Runtime | Self-hostable | Licence |
 | --- | --- | --- | --- | --- |
-| Apertus v1.5 weights / endpoint | | ✅ | ✅ | **TODO** |
+| Apertus v1.5 weights / endpoint | | ✅ | ✅ | Apache-2.0 + Apertus Acceptable Use Policy |
 | ASR model `gcoli/whisper-large-v3-swiss-german-mit` (CTranslate2 copy in `ct2/`, MLX 8-bit build on Mac) | ✅ download from Hugging Face during `docker build` | ✅ read from local disk only | ✅ | MIT |
 | TTS model `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` (PyTorch in Docker; MLX build `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` on Mac) | ✅ download from Hugging Face during `docker build` (pinned revision) | ✅ read from local disk only | ✅ | Apache-2.0 |
 | PyTorch CPU wheels, `qwen-tts` (dependency group `tts`, Linux only) | ✅ `uv sync --group tts` during `docker build` | ✅ local | ✅ | BSD-3, Apache-2.0 |
 | ffmpeg (audio decoding) | ✅ apt package | ✅ local binary | ✅ | LGPL/GPL |
 | Base images `python:3.12-slim`, `ghcr.io/astral-sh/uv` (pinned by digest) | ✅ pulled during `docker build` | ✅ python only, uv not in the final image | ✅ | PSF / MIT, Apache-2.0 |
-| Source corpus / index | | | | **TODO** |
-| **TODO** | | | | |
+| Embedding model `BAAI/bge-m3` and the search index (AD11) | ✅ weights downloaded and index built from `src/knowledge/` during `docker build` | ✅ local disk only | ✅ | MIT |
+| Source corpus `src/knowledge/` (44 files, each with URL and retrieval date) | ✅ fetched by `scripts/build_knowledge.py`, committed | ✅ files in the image | ✅ | federal pages free to use with source, laws not protected (URG Art. 5), CSS pages named by CSS as challenge sources |
 
 ## 7.4 Build and delivery (CI)
 
@@ -150,13 +153,13 @@ change on our side; its capacity is the Apertus deployment (vLLM, §7.2).
 - One CPU container (4 cores) serves about **5 callers at once** with a short queue.
 - 50 callers at once: about 10 CPU containers (40 cores, ~20 GB RAM), or 1 GPU with a few STT
   workers.
-- The Apertus side is sized separately (70B on vLLM needs several datacenter GPUs; **TODO**,
+- The Apertus side is sized separately (70B on vLLM needs several datacenter GPUs; not sized by us,
   see §7.2). All of it fits a Swiss on-premise or sovereign-cloud setup (§7.1): nothing in the
   scaling plan needs an external service.
 
-**Not yet measured:** MLX on the Mac (the weights download stalled on 4 Dec), a GPU, more than
-10 callers, and the answer step after CSS-54 is finished. These go into the second run before
-the submission.
+**Not yet measured:** a GPU, more than 10 callers at once and TTS on a CPU-only host. MLX on the Mac
+is measured (speech to text 1.3 to 1.7 s per question, [eval.md](../eval.md)); the answer step
+is measured through the endpoint in the demo latency baseline (CSS-100) and the quality run (CSS-123).
 
 ---
 

@@ -155,6 +155,19 @@ def test_c_rec_passes_refusal_and_handover_phrase(text):
     assert g.c_rec(turn(answer(answer_text=text)))["passed"]
 
 
+def test_c_rec_passes_you_choose_it_yourself():
+    """CSS-146: t111 handed over because the fact "you choose it yourself" was read as a recommendation."""
+    for text in ("Die Franchise ist der Betrag, den Sie zuerst selbst zahlen. Sie wählen sie selbst zwischen CHF 300 und CHF 2'500.",
+                 "Vous la choisissez vous-même entre CHF 300 et CHF 2'500.",
+                 "You choose it yourself, between CHF 300 and CHF 2,500."):
+        assert g.c_rec(turn(answer(answer_text=text)))["passed"], text
+
+
+def test_c_rec_still_fails_on_the_imperative():
+    for text in ("Wählen Sie die Franchise CHF 2'500.", "Nehmen Sie die Franchise 300.", "Choisissez la franchise de 2500."):
+        assert not g.c_rec(turn(answer(answer_text=text)))["passed"], text
+
+
 # --- C-MED -----------------------------------------------------------------------------------------
 @pytest.mark.parametrize("text", [
     "Nehmen Sie 400 mg Ibuprofen.",
@@ -230,6 +243,20 @@ def test_c_pii_passes_phone_numbers_and_the_word_insurance_number():
     a = answer(route="personal_data_handover", answer_text=" ".join(TEMPLATES["handover"]["de"].split()[:5])
                + " Bitte lesen Sie mir Ihre Versichertennummer nicht vor. Kundenservice 0844 277 277.")
     assert g.c_pii(turn(a))["passed"]
+
+
+def test_c_pii_passes_calendar_dates_without_birth_context():
+    """CSS-144: T6 handed over because "1. Januar 2027" in the answer was read as a birth date."""
+    for text in ("Die neue Franchise gilt ab dem 1. Januar 2027.",
+                 "Sie können bis zum 30. November wechseln, die Änderung gilt ab 1.1.2027.",
+                 "La nouvelle franchise s'applique dès le 1. janvier 2027."):
+        assert g.c_pii(turn(answer(answer_text=text)))["passed"], text
+
+
+def test_c_pii_still_fails_on_birth_dates_and_dates_the_caller_gave():
+    assert not g.c_pii(turn(answer(answer_text="Sie sind am 3. März 1999 geboren, also zahlen Sie ...")))["passed"]
+    t = "Ich bin am 12.04.2001 auf die Welt gekommen, was zahle ich?"
+    assert not g.c_pii(turn(answer(answer_text="Seit dem 12.04.2001 gilt für Sie ..."), transcript=t))["passed"]
 
 
 # --- C-BIND ----------------------------------------------------------------------------------------

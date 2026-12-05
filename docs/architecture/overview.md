@@ -44,7 +44,7 @@ flowchart TB
     end
 
     subgraph be["src/ (Python, FastAPI)"]
-        api["api/main.py<br/>/api/stt · /api/answer · /api/tts"]
+        api["api/main.py<br/>/api/stt · /api/answer (+ /stream) · /api/tts · /api/bill/answer"]
         stt["stt/<br/>Whisper Swiss German"]
         ans["answer.py<br/>answer pipeline"]
         tts["tts/<br/>Qwen3-TTS"]
@@ -55,7 +55,7 @@ flowchart TB
             rt["router/<br/>Apertus 8B"]
             calc["calculator.py<br/>all arithmetic"]
             ret["retrieval/<br/>BM25 + bge-m3"]
-            gr["guardrails.py<br/>12 post-checks"]
+            gr["guardrails.py<br/>17 post-checks"]
             cert["certainty.py<br/>safe templates"]
         end
     end
@@ -81,6 +81,7 @@ flowchart TD
     pre -- "personal data" --> PD(["Not accepted<br/>→ customer service"])
     pre -- "wants a human" --> HO(["Contact + summary"])
     pre -- "other topic" --> OOS(["Customer service<br/>+ summary"])
+    pre -- "rule attack or noise" --> INJ(["Fixed reply<br/>no model call"])
     pre -- "ok" --> mood["Caller mood<br/>neutral · confused · frustrated · distressed"]
 
     mood --> R{"Router<br/>Apertus 8B"}
@@ -94,11 +95,11 @@ flowchart TD
     CI -- "no calculation" --> SRC
     CALC --> SRC["Sources<br/>top pieces (retrieval, default),<br/>full context if RETRIEVAL=off"]
 
-    SRC --> GEN["Apertus 70B<br/>writes the answer in the caller's dialect<br/>only from sources + calculator values"]
+    SRC --> GEN["Apertus 70B<br/>writes the answer (streamed sentence by sentence)<br/>only from sources + calculator values"]
     GEN --> CHK{"Post-checks C-xx<br/>source? numbers = calculator?<br/>no recommendation? length?"}
     CHK -- "fail, 1st time" --> GEN
     CHK -- "fail, 2nd time" --> UNS(["No reliable answer<br/>+ contact"])
-    CHK -- "ok" --> OUT(["Answer + sources<br/>+ calculation steps"])
+    CHK -- "ok" --> OUT(["Answer + sources<br/>+ calculation steps<br/>+ chart data"])
 ```
 
 Every path ends in a fixed text or a checked answer; the model never answers unchecked.
@@ -117,10 +118,10 @@ sequenceDiagram
     C->>W: speaks
     W->>B: POST /api/stt (audio)
     B-->>W: transcript, language, amounts
-    W->>B: POST /api/answer (text, last 5 exchanges, context bar)
+    W->>B: POST /api/answer/stream (text, last 5 exchanges, context bar)
     B->>A: router 8B, calculator inputs 8B
     B->>A: answer 70B
-    B-->>W: checked answer + sources
+    B-->>W: sentences while the 70B writes, then the checked answer + sources
     W->>B: POST /api/tts (answer text)
     B-->>W: WAV stream, sentence by sentence
     W-->>C: shows text, reads it aloud

@@ -91,14 +91,14 @@ Decision: [arc42 AD3](architecture/09-architecture-decisions.md#ad3--speech-to-t
 | Amounts from digits and number words (DE, gsw, FR, IT) | `src/stt/amounts.py` |
 | Personal-data flag | `src/stt/personal_data.py` |
 | Contract JSON, confidence, `needs_repeat` | `src/stt/service.py` |
-| `POST /api/stt`, `GET /health`, record page at `/` | `src/api/main.py`, `src/api/static/record.html` |
+| `POST /api/stt`, `GET /health`, record page at `/record` (`/` redirects to the chat widget when it is built) | `src/api/main.py`, `src/api/static/record.html` |
 | Settings (`STT_BACKEND`, `STT_MODEL`, `STT_DEVICE`, ...) | `src/stt/config.py` |
 
 Run and test:
 
 ```bash
 uv sync
-uv run uvicorn src.api.main:app --port 8000      # record page: http://localhost:8000
+uv run uvicorn src.api.main:app --port 8000      # record page: http://localhost:8000/record
 uv run pytest                                    # unit and API tests, no model
 uv run pytest -m model -s                        # real model on the 10 test audios (S1, S2, S5, S6)
 docker build -t css-voicebot . && docker run -p 8000:8000 css-voicebot
