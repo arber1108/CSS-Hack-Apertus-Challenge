@@ -23,13 +23,15 @@ import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 
-from src.guardrails import Turn, c_bind, c_hand, c_lang, c_med, c_num, c_pii, c_prem, c_rec
+from src.guardrails import Turn, c_bind, c_doc, c_hand, c_lang, c_half, c_med, c_num, c_paid, c_pii, c_prem, c_rec
 
 # (messages, schema) -> text chunks of the model's reply. Replace in tests.
 StreamCall = Callable[[list[dict[str, str]], dict], Iterable[str]]
 TextSink = Callable[[str], None]
 
-SENTENCE_CHECKS = (c_rec, c_med, c_prem, c_bind, c_pii, c_hand, c_lang, c_num)
+# c_doc and c_paid (CSS-139): a "Quelle:" line or a wrong used-up sentence is not shown live; the final answer
+# drops it (guardrails._drop_label_and_paid).
+SENTENCE_CHECKS = (c_rec, c_med, c_prem, c_half, c_bind, c_pii, c_hand, c_lang, c_num, c_doc, c_paid)
 
 _KEY = re.compile(r'"answer_text"\s*:\s*"')
 # A sentence or list line is complete at . ? ! : followed by white space, or at a line break.

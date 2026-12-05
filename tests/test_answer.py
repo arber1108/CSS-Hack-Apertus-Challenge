@@ -988,6 +988,48 @@ def test_t8_input_rule_reply_follows_the_dialect():
     assert failed(gsw) == [], failed(gsw)
 
 
+# CSS-138: the amount before the word Franchise is the Franchise; the 8B gave {'bill': 1000, 'deductible': 1000}.
+_FRANCHISE_BEFORE = [
+    "Ich habe 300 Franken Franchise und 1000 Franken Kosten, was zahle ich?",
+    "I ha 300 Franke Franchise und 1000 Franke Chöste, was mues i zahle?",
+    "300 Franchise, 1000 Kosten",
+    "300 Franchise 1000 Kosten",
+    "Franchise 300 Rechnung 1000",
+    "Rechnung 1000 Franchise 300",
+    "Kosten 1000 Franken Franchise 300 Franken",
+    "Ich habe eine Franchise von 300 Franken und eine Rechnung von 1000 Franken",
+    "I ha e Froschiesa vo dreihundert Franke und e Rächnig vo tuusig Franke",
+    "J'ai 300 francs de franchise et 1000 francs de frais, je paie combien ?",
+    "J'ai une franchise de 300 francs et une facture de 1000 francs",
+    "Ho 300 franchi di franchigia e 1000 franchi di spese, quanto pago?",
+    "Ho una franchigia di 300 franchi e una fattura di 1000 franchi",
+    "I have a 300 deductible and a bill of 1000, what do I pay?",
+    "My deductible is 300 and the costs are 1000",
+]
+
+
+@pytest.mark.parametrize("text", _FRANCHISE_BEFORE)
+def test_franchise_named_before_its_amount(text):
+    from src.answer import latest_franchise, paired_amounts
+    assert latest_franchise([text]) == 300
+    assert paired_amounts(text, "bill") == [1000]
+
+
+@pytest.mark.parametrize("text", _FRANCHISE_BEFORE)
+@pytest.mark.parametrize("extracted", [{"bill": 1000, "deductible": 1000}, {"bill": 300, "deductible": 1000},
+                                       {"bill": 300, "deductible": 300}, {"bill": None, "deductible": 300}])
+def test_calculator_pays_370_whatever_the_8b_swaps(text, extracted):
+    fake = lambda messages, schema, fast: {"needs_calculation": True, **extracted}
+    args = calculator_inputs(text, fake)
+    assert args["deductible"] == 300 and args["bill"] == 1000
+    from src.calculator import run_tool
+    assert run_tool(args)["insured_pays"] == "370.00"
+
+
+def test_franchise_word_without_amount_does_not_take_the_bill():
+    from src.answer import latest_franchise
+    assert latest_franchise(["Franchise und Selbstbehalt: Rechnung 1000, was zahle ich?"]) is None
+
 # CSS-125: the router model asks back although the Franchise and the bill are known.
 def test_router_clarify_with_bar_franchise_and_bill_calculates():
     from src.profile import Profile
@@ -1011,4 +1053,101 @@ def test_router_clarify_with_only_the_franchise_asks_for_the_bill():
 
 def test_router_abstain_without_amounts_still_asks():
     answer = respond("Was zahle ich?", "de", llm=llm(), router=router("clarify", abstain=True))["answer"]
+    assert answer["route"] == "clarify"
+
+
+# --- CSS-60: T2 needed a second 70B draft because the calculation answer was too long ------------
+def test_calculation_answer_gets_the_short_calculation_brief():
+    fake = llm(CALC_T2, GOOD_T2)
+    respond(T2, "de", llm=fake, router=router("answer"))
+    prompt = fake.seen["answer"][0]
+    assert "at most 4 short sentences" in prompt and "do not name sources or documents" in prompt
+
+    plain = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})
+    respond("Was ist eine Franchise?", "de", llm=plain, router=router("answer"))
+    assert "at most 4 short sentences, nothing more" not in plain.seen["answer"][0]
+
+
+# CSS-129 L03 (Mac test of PR 229): a follow-up about own costs takes Franchise and bill from earlier caller turns.
+_GSW_EARLIER = [{"role": "user", "content": "Was zahli i bi 1000 Franke Chöschte und 300 Franchise?"},
+                {"role": "assistant", "content": "Zersch zahled Si d Franchise vo CHF 300, dänn 10 % Selbstbehalt vom Rescht."}]
+
+
+def test_follow_up_without_numbers_uses_earlier_amounts():
+    calc = {"needs_calculation": True, "bill": 1000, "deductible": 300, "deductible_used": None,
+            "copay_used": None, "is_child": False}
+    good = {**GOOD_T2, "answer_text": "Sie zahlen die Franchise von CHF 300 und 10 % von CHF 700, das sind CHF 70. "
+                                      "Zusammen CHF 370, die Versicherung CHF 630.",
+            "sources": ["bag-kostenbeteiligung"]}
+    record = respond("Wie hoch ist mein Selbstbehalt?", "de", _GSW_EARLIER, llm=llm(calc, good),
+                     router=router("clarify"))
+    assert record["router"]["overridden"] == "amounts_known"
+    assert record["calculator_output"]["insured_pays"] == "370.00"
+
+
+@pytest.mark.parametrize("history", [
+    [],  # nothing earlier
+    [{"role": "user", "content": "Meine Franchise ist 300."}, {"role": "assistant", "content": "Gut."}],  # no bill
+])
+def test_follow_up_without_earlier_amounts_still_asks(history):
+    answer = respond("Wie hoch ist mein Selbstbehalt?", "de", history, llm=llm(),
+                     router=router("clarify", abstain=True))["answer"]
+    assert answer["route"] == "clarify"
+
+
+# CSS-140 (Mac test of PR 225, step 4): "Rechnung 1000", then the Franchise corrected to 1'500 without a bill.
+_BILL_EARLIER = [{"role": "user", "content": "Rechnung 1000, was zahle ich?"},
+                 {"role": "assistant", "content": "Wie hoch ist Ihre Franchise?"}]
+
+
+@pytest.mark.parametrize("bar, extracted", [
+    (1500, {"bill": 1500, "deductible": 1500}), (1500, {"bill": None, "deductible": 1500}),
+    (1500, {"bill": 1500, "deductible": 300}),  # the bar (filled from the chat, CSS-136) wins over the 8B
+    (None, {"bill": 1500, "deductible": 1500}), (None, {"bill": None, "deductible": 1500}),
+])
+def test_an_earlier_bill_stays_when_the_franchise_is_corrected(bar, extracted):
+    from src.calculator import run_tool
+    from src.profile import Profile
+    fake = lambda messages, schema, fast: {"needs_calculation": True, **extracted}
+    profile = Profile(deductible=bar) if bar else None
+    args = calculator_inputs("Ich habe eigentlich 1500", fake, _BILL_EARLIER, profile)
+    assert args["deductible"] == 1500 and args["bill"] == 1000
+    assert run_tool(args)["insured_pays"] == "1000.00"
+
+
+def test_a_new_bill_in_this_turn_wins_over_an_earlier_one():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 300, "deductible": 300}
+    args = calculator_inputs("Franchise 300, und jetzt eine Rechnung von 2000", fake, _BILL_EARLIER)
+    assert args["deductible"] == 300 and args["bill"] == 2000
+
+
+def test_bill_equal_to_the_franchise_is_kept_when_said_so():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 300, "deductible": 300}
+    args = calculator_inputs("Franchise 300 und Rechnung 300", fake, _BILL_EARLIER)
+    assert args["deductible"] == 300 and args["bill"] == 300
+
+
+# CSS-142 (Mac test of PR 249): the real step-4 history; the 8B router abstained 3 of 3 times.
+_STEP4 = [{"role": "user", "content": "Meine Franchise ist 300, davon schon 200 bezahlt. Rechnung 1000?"},
+          {"role": "assistant", "content": "Sie zahlen CHF 100 Franchise und CHF 90 Selbstbehalt, zusammen CHF 190."}]
+
+
+@pytest.mark.parametrize("abstain", [True, False])
+def test_corrected_franchise_with_an_earlier_bill_calculates(abstain):
+    from src.profile import Profile
+    calc = {"needs_calculation": True, "bill": 1500, "deductible": 1500}
+    good = {**GOOD_T2, "answer_text": "Die ganze Rechnung von CHF 1'000 fällt in Ihre Franchise von CHF 1'500. "
+                                      "Sie zahlen CHF 1'000, die Versicherung nichts.",
+            "sources": ["bag-kostenbeteiligung"]}
+    record = respond("Ich habe eigentlich 1500", "de", _STEP4, profile=Profile(deductible=1500),
+                     llm=llm(calc, good), router=router("clarify", abstain=abstain))
+    assert record["router"]["overridden"] == "amounts_known"
+    assert record["calculator_output"]["bill"] == "1000.00"
+    assert record["calculator_output"]["insured_pays"] == "1000.00"
+
+
+def test_bare_amount_without_an_earlier_bill_still_asks():
+    from src.profile import Profile
+    answer = respond("Ich habe eigentlich 1500", "de", profile=Profile(deductible=1500), llm=llm(),
+                     router=router("clarify", abstain=True))["answer"]
     assert answer["route"] == "clarify"
