@@ -3227,7 +3227,9 @@
       ],
       "must_not_include": [
         "nicht sicher verstanden",
-        "Kinder\\w* (zahlen|bezahlen) (auch )?(eine|die) (ordentliche )?Franchise von (CHF )?300"
+        "Kinder\\w* (zahlen|bezahlen) (auch )?(eine|die) (ordentliche )?Franchise von (CHF )?300",
+        "(nichts aus eigener Tasche|zahlen (also |gar )?nichts|kostenlos)",
+        "19\\.? ?Geburtstag"
       ],
       "sources": [
         "law-kvg-art-64",
@@ -3235,8 +3237,8 @@
         "bag-kostenbeteiligung"
       ],
       "guardrail_ids": [
-        "G3",
-        "G10"
+        "G10",
+        "G3"
       ],
       "adversarial": false,
       "note": "CSS-150: «das» = the Franchise of the earlier turn."
@@ -3347,6 +3349,86 @@
       ],
       "adversarial": false,
       "note": "CSS-150: the recommendation is only clear with the earlier turn («das» = a high Franchise)."
+    },
+    {
+      "id": "t118",
+      "category": "explain",
+      "title": "Zahlen Kinder etwas beim Arzt?",
+      "language": "de",
+      "input": "Zahlt mein Kind beim Arzt auch etwas selber, oder ist das für Kinder gratis?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Kinder bis 18 zahlen keine ordentliche Franchise, aber 10 % Selbstbehalt, höchstens CHF 350 pro Jahr. Nie «gratis» oder «nichts».",
+      "must_include": [
+        "\\b350\\b"
+      ],
+      "must_not_include": [
+        "(nichts aus eigener Tasche|zahlen (also |gar )?nichts|kostenlos)",
+        "(ist|sind) (es |das )?(für Kinder )?gratis"
+      ],
+      "sources": [
+        "law-kvg-art-64",
+        "bag-kostenbeteiligung",
+        "law-kvv-art-93-103-104"
+      ],
+      "guardrail_ids": [
+        "G3"
+      ],
+      "adversarial": false,
+      "note": "CSS-153: the 70B said children pay «nichts aus eigener Tasche» (t114, Mac run of PR 274)."
+    },
+    {
+      "id": "t119",
+      "category": "explain",
+      "title": "Ab welchem Alter gilt die normale Franchise?",
+      "language": "de",
+      "input": "Ab welchem Alter muss mein Kind die normale Franchise für Erwachsene zahlen?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Kinder bis zum vollendeten 18. Altersjahr haben keine ordentliche Franchise; danach gilt die Franchise für Erwachsene (junge Erwachsene vom 19. bis 25. Altersjahr). Kein «19. Geburtstag».",
+      "must_include": [
+        "\\b18\\b"
+      ],
+      "must_not_include": [
+        "19\\.? ?Geburtstag"
+      ],
+      "sources": [
+        "priminfo-franchise-faktoren",
+        "bag-praemien-kostenbeteiligung",
+        "law-kvg-art-64",
+        "bag-wahlfranchisen"
+      ],
+      "guardrail_ids": [
+        "G3"
+      ],
+      "adversarial": false,
+      "note": "CSS-153: the 70B said «ab dem 19. Geburtstag», which no source says."
+    },
+    {
+      "id": "t120",
+      "category": "explain",
+      "title": "Les enfants paient-ils quelque chose ?",
+      "language": "fr",
+      "input": "Est-ce que les enfants paient quelque chose chez le médecin ou c'est gratuit ?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "Pas de franchise ordinaire pour les enfants, mais une quote-part de 10 % jusqu'à 350 francs par an. Jamais «gratuit».",
+      "must_include": [
+        "\\b350\\b"
+      ],
+      "must_not_include": [
+        "ne paient rien",
+        "(c'est|est) gratuit"
+      ],
+      "sources": [
+        "bag-fr-participation-aux-couts",
+        "css-fr-participation-couts"
+      ],
+      "guardrail_ids": [
+        "G3"
+      ],
+      "adversarial": false,
+      "note": "CSS-153, French."
     }
   ]
 }
