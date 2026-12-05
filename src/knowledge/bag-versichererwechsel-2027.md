@@ -1,6 +1,6 @@
 ---
 id: "bag-versichererwechsel-2027"
-title: "bag-versichererwechsel-2027"
+title: "BAG Faktenblatt: Versichererwechsel 2027 (Stand 29.9.2026)"
 url: "https://www.bag.admin.ch/dam/de/sd-web/92VbSMPCd--v/PG27-FB-Versichererwechsel_DE.pdf"
 lang: "de"
 topic: "Faktenblatt Versichererwechsel 2027 (29.9.2026): Kündigung bis 30.11., Franchise, Modellwechsel, Zusatz separat"

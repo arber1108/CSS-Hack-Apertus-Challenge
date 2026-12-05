@@ -1,6 +1,6 @@
 ---
 id: "bag-fr-changement-assureur-2027"
-title: "bag-fr-changement-assureur-2027"
+title: "OFSP Fiche d'information : changement de caisse-maladie 2027 (état au 29.9.2026)"
 url: "https://www.bag.admin.ch/dam/fr/sd-web/92VbSMPCd--v/PG27-FB-Versichererwechsel_FR.pdf"
 lang: "fr"
 topic: "Fiche changement d'assureur 2027: résiliation au 30.11., franchise, modèle, complémentaire séparée"
