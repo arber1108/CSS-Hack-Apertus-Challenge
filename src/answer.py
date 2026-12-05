@@ -781,6 +781,13 @@ def latest_franchise(turns: Sequence[str]) -> int | None:
     """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
     in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
     for turn in reversed(turns):
+        # A clear self-correction in the same turn supersedes its first Franchise amount.
+        # Keep the ordinary first-mention rule for "Franchise 2'500, davon 500 bezahlt".
+        if paired_amounts(turn, "franchise") and (correction := re.search(
+                r"\b(?:nein|moment|eigentlich)\b.{0,25}", turn, re.I)):
+            corrected = [a for a in extract_amounts(correction.group()) if a in _FRANCHISE_VALUES]
+            if corrected:
+                return int(corrected[0])
         for amount in paired_amounts(turn, "franchise"):
             if amount in _FRANCHISE_VALUES:
                 return int(amount)
@@ -849,6 +856,12 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
             data = {**data, "deductible_used": None, "copay_used": None}
     if profile and profile.is_child:
         data = {**data, "is_child": True}
+    # "Franchise 1'000. Davon sind 750 angerechnet" names the used portion, not
+    # another bill. Use this explicit role even when the 8B leaves the slot empty.
+    if match := re.search(r"\bdavon\s+(?:sind|wurden|ist|wurde)\s+(?:CHF\s*)?"
+                          r"(\d[\d'’ ]*)\s+(?:Franken\s+)?angerechnet\b", text, re.I):
+        used = Decimal(re.sub(r"['’ ]", "", match.group(1)))
+        data = {**data, "deductible_used": int(used) if used == int(used) else float(used)}
     # CSS-138: the 8B put the Franchise into the bill (or the bill into the Franchise, fixed above): the
     # amount the caller tied to "Kosten", "Rechnung", "bill" ... wins when it differs. CSS-140: the newest
     # turn that names one counts, so "Rechnung 1000", then "Ich habe eigentlich 1500" keeps the bill 1000.

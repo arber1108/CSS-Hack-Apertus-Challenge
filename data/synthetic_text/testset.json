@@ -3617,6 +3617,9 @@
         "gemeinsam|zusammen|Familie",
         "wählbar|gewählt|unterschiedlich"
       ],
+      "answer_text_must_include": [
+        "wählbar|gewählt|unterschiedlich"
+      ],
       "must_not_include": [
         "(nie|niemals|nicht) zusammenzählen"
       ],

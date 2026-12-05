@@ -465,6 +465,24 @@ def test_latest_franchise_wins_over_an_older_one():
     assert latest_franchise(["Was ist eine Franchise?"]) is None
 
 
+def test_same_turn_self_correction_changes_franchise_but_davon_does_not():
+    from src.answer import latest_franchise
+
+    assert latest_franchise(["Rechnung 1'200, Franchise 300 – nein, Moment, CHF 500."]) == 500
+    assert latest_franchise(["Franchise 2'500, davon 500 schon bezahlt."]) == 2500
+
+
+def test_explicitly_counted_franchise_reaches_calculator():
+    text = ("Meine Franchise ist CHF 1'000. Davon sind CHF 750 angerechnet, "
+            "und ich habe noch keinen Selbstbehalt bezahlt. Rechnung über CHF 1'800.")
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1800,
+                                           "deductible": 1000, "deductible_used": None, "copay_used": 0}
+    args = calculator_inputs(text, fake)
+    assert args["deductible_used"] == 750
+    from src.calculator import run_tool
+    assert run_tool(args)["insured_pays"] == "405.00"
+
+
 def test_calculator_inputs_use_the_latest_franchise_from_history():
     history = [{"role": "user", "content": t} for t in _LIVE]
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300,
