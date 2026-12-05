@@ -67,7 +67,7 @@ Everything not on this list is denied.
 **local** instance and prints the table below. Only `localhost` is allowed.
 
 ```
-uv run --group search uvicorn src.api.main:app --port 8000     # other terminal, needs .env
+uv run uvicorn src.api.main:app --port 8000     # other terminal, needs .env
 uv run python scripts/attack_run.py
 ```
 

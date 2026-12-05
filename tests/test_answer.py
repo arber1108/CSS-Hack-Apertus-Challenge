@@ -369,6 +369,21 @@ def test_child_bill_is_detected_when_the_8b_misses_it(text, bill, deductible):
     assert calculator_inputs(text, fake)["is_child"] is True
 
 
+@pytest.mark.parametrize("text, bill, deductible", [
+    ("Mein Kind hat Franchise 600 und eine Rechnung von 10000 Franken. Wie viel zahlen wir?", 10000, 600),
+    ("Für mein 8-jähriges Kind: Franchise 100, Rechnung 80 Franken. Was zahlen wir?", 80, 100),
+])
+def test_a_child_only_franchise_marks_the_childs_bill(text, bill, deductible):
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": bill, "deductible": deductible, "is_child": False}
+    assert calculator_inputs(text, fake)["is_child"] is True
+
+
+def test_a_child_only_franchise_with_an_adult_age_is_not_a_child():
+    text = "Meine Tochter ist 25, Franchise 400, Rechnung 900 Franken. Was zahlt sie?"
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 900, "deductible": 400, "is_child": False}
+    assert "is_child" not in calculator_inputs(text, fake)
+
+
 def test_adult_son_or_adult_franchise_is_not_a_child():
     text = "Mein Sohn ist 25 und hat eine Rechnung über 1000 Franken, Franchise 300. Was zahlt er?"
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 300, "is_child": False}

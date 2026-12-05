@@ -8,7 +8,7 @@ The bot answers with Apertus via `POST /api/answer` (voice goes through `POST /a
 The separate PDF button is for the two synthetic challenge samples and calls
 `POST /api/bill/answer`; see [CSS-57](../docs/file-upload.md). The question field can be left
 empty to ask for an explanation and a recalculation together. Do not select a real bill.
-Answer cards follow the Figma mockup: calculator table (screen 5), factors with priminfo / CSS buttons
+Answer cards follow the Figma mockup: a calculation as the stacked cost bar (CSS-83; the table was dropped in CSS-109), factors with priminfo / CSS buttons
 (screen 6), handover summary with contact rows (screen 7, no live transfer), "not sure" card with
 quick replies (screen 8), medical line + 144 on a medical referral, sources behind a "Quellen (n)" button next to "Anhören" that opens a pop-up with the numbered list (CSS-78).
 `?stt-only` in the page URL shows only the transcription (stage-1 test).
@@ -26,7 +26,7 @@ npm run build      # dist/voicebot-widget/{main.js,styles.css,index.html}
 ```
 
 The backend serves the built widget at `http://localhost:8000/widget/`
-(`uv run python -m manual_tests.chat_widget` builds and starts both).
+(`uv run python -m src.start` builds and starts both; `manual_tests.chat_widget` is an alias).
 
 ## Embed
 
@@ -41,7 +41,7 @@ The backend serves the built widget at `http://localhost:8000/widget/`
 
 | Attribute / event | Meaning |
 | --- | --- |
-| `lang` | `de` (default), `fr`, `it`. The user can switch in the header too. |
+| `lang` | `de` (default), `fr`, `it`, `en`. The user can switch in the header too. |
 | `api-base` | URL of the FastAPI backend. Empty = same origin. Other origins must be listed in the backend's `CORS_ORIGINS`. |
 | `terms-url`, `privacy-url` | Links in the consent banner (CSS-38). Empty = the banner shows a placeholder text instead. Only http(s). |
 | `save-chats` | `on` (default): past chats are saved in this browser only (`localStorage`, key `css-voicebot:chats:v1`) after consent (CSS-66, arc42 AD16). `off`: memory only, nothing saved. |
@@ -76,7 +76,7 @@ blocks storage.
 
 | `<css-voicebot-history>` | Meaning |
 | --- | --- |
-| `lang` | `de` (default), `fr`, `it`. |
+| `lang` | `de` (default), `fr`, `it`, `en`. |
 | `open-chat` (event) | A chat was picked; `event.detail` is its id. Open `<css-voicebot chat-id="…">` with it. |
 | `expanded-change` (event) | The list was unfolded (`event.detail === true`) or folded. Unfolded it fills its container's height and scrolls inside, so give it the room (the demo page hides its greeting). |
 
@@ -112,7 +112,15 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 | `src/app/answer-backend.ts` | Questions to `POST /api/answer` (voice: `/api/stt` first, then the transcript; with `needs_confirmation` it stops after STT and the widget shows the «Stimmt das?» card first, CSS-162: `uv run python -m manual_tests.confirm_transcript`), answer JSON -> reply with sources (CSS-37); default backend (`?stt-only` switches it off); streams the answer from `POST /api/answer/stream` (CSS-96, falls back to `/api/answer` on 404, `?no-stream` turns it off: `uv run python -m manual_tests.streaming`); cards: `uv run python -m manual_tests.mvp_cards` |
 | `src/app/recorder.ts` | MediaRecorder wrapper; audio stays in memory |
 | `src/app/offline-info.ts` | Contacts and static facts shown after "Decline" in the consent banner (CSS-38) |
-| `src/app/i18n.ts` | DE / FR / IT texts, CHF formatting |
+| `src/app/i18n.ts` | DE / FR / IT / EN texts, CHF formatting |
+| `src/app/context-bar.ts` | Context bar: adult or child, Franchise, amount paid, sent as `profile` (CSS-71) |
+| `src/app/quick-replies.ts` | Answer chips under a clarifying question (CSS-58) |
+| `src/app/handover-card.ts` | Summary card under a handover: copy, print, contact line (CSS-163) |
+| `src/app/chart-split.ts`, `chart-curve.ts`, `chart-year.ts`, `chart-age.ts`, `chart-maternity.ts` | The charts under an answer: cost split, explainer curve, year bar, age curves, maternity timeline (CSS-83, CSS-84, CSS-87; data from `src/chart.py`) |
+| `src/app/tts-player.ts` | Plays the streamed WAV from `POST /api/tts` (CSS-70) |
+| `src/app/live-transcript.ts`, `src/app/end-of-speech.ts` | Provisional transcript while speaking (`POST /api/stt/partial`) and local stop after a pause (CSS-171) |
+| `src/app/scroll-rules.ts` | Where the chat scrolls after a new message (CSS-114) |
+| `src/app/font.ts` | Registers the bundled Nunito Sans (no CDN) |
 
-To switch to Apertus answers: write a class implementing `ChatBackend` (e.g. STT first, then the answer
-endpoint, filling `BotReply.transcript` so the user bubble shows what was understood) and provide it in `main.ts`.
+Another backend: write a class implementing `ChatBackend` and provide it in `main.ts` (`answer-backend.ts` is the
+default and the example to copy).

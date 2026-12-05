@@ -145,7 +145,7 @@ uv run python -m src.start
   (slower, 63/80 instead of 71/80 in `docs/eval.md`). The log line `hybrid search ready` confirms it is on.
 - Rebuild the index after every change in `src/knowledge/` (same `build` command).
 - `RETRIEVAL=off` in `.env` switches back to the full context on purpose.
-- `uv run --group search python -m src.context_check` checks that an expected source of each text-set case
+- `uv run python -m src.context_check` checks that an expected source of each text-set case
   reaches the answer prompt (search hits plus the main page that always goes in whole, CSS-104).
 - The 8B calculator extractor (about 2 s) is skipped when the caller said no amount, no number word and
   did not ask about paying (CSS-60, CSS-99). **Default: on** (since the streaming change, CSS-95);

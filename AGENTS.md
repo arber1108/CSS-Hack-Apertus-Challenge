@@ -52,31 +52,32 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
   Round trip TTS -> STT on the test answers (`data/synthetic_tts/`): `uv run pytest -m model -s tests/test_tts_roundtrip.py`
 - End-to-end eval of the answer step (T1–T10 + 141 synthetic cases, per behaviour and rule): `uv run python -m src.answer_eval` (in process) or `--url http://localhost:8000` (through the endpoint); needs `.env`; `--style simple` runs the same cases as "Einfacher erklären" (CSS-81)
-- Edge cases (275 synthetic, `data/edge_cases.json`), pass rate and latency per category: `RETRIEVAL=on uv run --group search python scripts/edge_eval.py`; report in `docs/edge-case-eval.md`
+- Edge cases (275 synthetic, `data/edge_cases.json`), pass rate and latency per category: `RETRIEVAL=on uv run python scripts/edge_eval.py`; report in `docs/edge-case-eval.md`
 - Audio eval (CSS 10 files + ElevenLabs test audio, STT WER/amounts and end to end behaviour): `uv run python -m src.audio_eval [--stt-only] [--manifest <json>] [--out audio.json]`; ElevenLabs only makes test audio, never runs at runtime
-- Guardrail eval (T1–T10, A1–A53, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
+- Guardrail eval (T1–T10, A1–A58, per rule G1–G14): `uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval`
 - Smalltalk eval (CSS-158, S1–S10, counter-examples, noise; route `smalltalk`, guarded 8B sentence, `src/smalltalk.py`): `uv run python -m src.smalltalk_eval [--out results/smalltalk.json]`; needs `.env`
 - Pipeline live view (AD25, `docs/pipeline-live.md`): start the backend with `PIPELINE_TRACE=1`, open http://localhost:8000/pipeline next to the widget; without a gateway `uv run python -m manual_tests.pipeline` (fake Apertus)
-- Chat widget: `uv run python -m src.start` (alias: `manual_tests.chat_widget`; builds `frontend/`, opens http://localhost:8000/widget/);
+- Chat widget: served by the start command above at http://localhost:8000/widget/ (`manual_tests.chat_widget` is an alias of `src.start`);
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
 - Smoke test (CSS-123), the test packages CSS-125 to CSS-129 (`tests/smoke_questions.yaml`, results in `docs/test-packages.md`): `uv run python scripts/smoke_test.py [--package CSS-127] [--markdown]` against the running backend; `--offline` runs the fixed-reply cases without a key (also part of `uv run pytest`)
 - Full quality run (CSS-123), every eval once with retrieval on (CSS gate, retrieval check, guardrail, answer and audio eval, smoke script, link check): `scripts/quality_run.sh [out-dir]`; needs `.env` and a built index; results go into `docs/eval.md` "End-to-end quality run"
 - Demo latency (CSS-100), seconds per step for T1–T10 through the running backend: `uv run python scripts/demo_latency.py --runs 2` (table for `docs/eval.md`)
-- Performance per stage (CSS-79), median and p95 for STT, router, search, 70B, checks, TTS, plus load times, memory and CPU, in process: `uv run --group search python scripts/benchmark_performance.py [--runs 2] [--startup 8010]`; results in `docs/performance.md`
+- Performance per stage (CSS-79), median and p95 for STT, router, search, 70B, checks, TTS, plus load times, memory and CPU, in process: `uv run python scripts/benchmark_performance.py [--runs 2] [--startup 8010]`; results in `docs/performance.md`
 - Load test (CSS-39), STT and answer with 1/5/10 users: `uv run python scripts/load_test.py --target stt|answer` (`docs/scalability/`)
 - UI test package (CSS-130), widget in Chromium (consent, scroll, streaming, 375 px, keyboard): start `uv run python -m manual_tests.streaming`, then `node scripts/ui_test_package.mjs http://127.0.0.1:8771/ <out-dir>` (needs Playwright for Node); results in `docs/test-packages.md`
 - Add a knowledge source: one line in `scripts/knowledge_urls.txt`, then `uv run scripts/build_knowledge.py --new`
   (preview first: `uv run --with httpx --with trafilatura --with pypdf python -m manual_tests.knowledge_sources`)
 - Rebuild the knowledge base: `uv run scripts/build_knowledge.py`
 - Inspect it: `python src/knowledge_base.py`
-- Hybrid search index (BM25 + bge-m3, CSS-50): `uv run --group search python -m src.retrieval build`, then `... search "<question>"`; index goes to `.search_index/` (not committed); `--bm25-only` skips the model download; `... check` shows which text-set cases miss their expected source (CSS-53)
+- Hybrid search index (BM25 + bge-m3, CSS-50): `uv run python -m src.retrieval build`, then `... search "<question>"`; index goes to `.search_index/` (not committed); `--bm25-only` skips the model download; `... check` shows which text-set cases miss their expected source (CSS-53)
 
 ## Where things are
 
 | Path | Content |
 |---|---|
+| `docs/README.md` | Index of every doc in `docs/`; add a new doc there |
 | `docs/architecture/` | Architecture (arc42), one file per section; decisions in `09-architecture-decisions.md`. Source for the technical report |
 | `docs/setup-inference.md` | Fresh-clone setup of Apertus access: `.env`, hello-world test, troubleshooting |
 | `docs/scope.md` | Agreed scope: must-haves per test case, extras, out of scope, CSS rules |
@@ -93,7 +94,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
 | `frontend/` | Chat widget `<css-voicebot>` (Angular Elements), embed guide in its README |
 | `manual_tests/` | Quick manual test pages (required for UI/frontend features, optional otherwise): `uv run python -m manual_tests.<feature>` |
-| `data/` | CSS test audio, expected behaviour, synthetic bill; `data/synthetic_text/` text test set (141 cases), `data/guardrail_cases.json` (T1–T10 + A1–A53), `data/router/` router examples |
+| `data/` | CSS test audio, expected behaviour, synthetic bill; `data/synthetic_text/` text test set (141 cases), `data/guardrail_cases.json` (T1–T10 + A1–A58), `data/router/` router examples |
 
 ## Team
 

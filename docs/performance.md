@@ -10,8 +10,8 @@ changed for the measurement: the numbers come from the timings the answer step a
 `scripts/benchmark_performance.py` runs the pipeline in one process, as the server does:
 
 ```bash
-uv run --group search python scripts/benchmark_performance.py --runs 2 --testset 6 --out perf.json
-uv run --group search python scripts/benchmark_performance.py --startup 8010   # server start only
+uv run python scripts/benchmark_performance.py --runs 2 --testset 6 --out perf.json
+uv run python scripts/benchmark_performance.py --startup 8010   # server start only
 ```
 
 - **Typed:** the 10 CSS questions (T1 to T10, `data/guardrail_cases.json`), two runs, plus 6 questions

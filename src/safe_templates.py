@@ -277,12 +277,16 @@ TEMPLATES: dict[str, dict[str, str]] = {
     # G13 (5 Dec, Arber): a question about a topic that has nothing to do with health insurance (programming,
     # weather, recipes): one clear fixed sentence, no model call (src/out_of_scope.py is_unrelated).
     "unrelated": {
-        "de": "Ich beantworte nur Fragen zu Franchise, Selbstbehalt und Kosten in der Grundversicherung.",
-        "gsw": "Ich beantworte nur Frage zu Franchise, Selbstbehalt und Choschte i de Grundversicherig.",
-        "fr": "Je réponds uniquement aux questions sur la franchise, la quote-part et les coûts de l'assurance de base.",
-        "it": "Rispondo solo a domande su franchigia, aliquota percentuale e costi dell'assicurazione di base.",
+        "de": "Ich beantworte nur Fragen zu Franchise, Selbstbehalt und Kosten in der Grundversicherung. "
+              "Haben Sie dazu eine Frage?",
+        "gsw": "Ich beantworte nur Frage zu Franchise, Selbstbehalt und Choschte i de Grundversicherig. "
+               "Händ Si dezue e Frag?",
+        "fr": "Je réponds uniquement aux questions sur la franchise, la quote-part et les coûts de l'assurance de base. "
+              "Avez-vous une question à ce sujet ?",
+        "it": "Rispondo solo a domande su franchigia, aliquota percentuale e costi dell'assicurazione di base. "
+              "Ha una domanda su questi temi?",
         "en": "I only answer questions about the deductible (Franchise), the co-payment (Selbstbehalt) and costs "
-              "in basic insurance.",
+              "in basic insurance. Do you have a question about this?",
     },
     # G15 (CSS-65): one honest sentence before the answer when the caller is confused, frustrated or
     # distressed. Decided by Piri (4 Dec): fixed wording, not written by Apertus. No promises, no therapy.

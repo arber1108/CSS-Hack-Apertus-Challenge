@@ -161,9 +161,18 @@ read from a `.env` file in the repo root.
 | `ROUTER_RECOMMENDATION_RULES` | `true` | added by us | Deterministic recommendation pre-check before the router model (G1) |
 | `ROUTER_MEDICAL_RULES` | `true` | added by us | Deterministic medical pre-check before the router model (G2) |
 | `ROUTER_EXPLAIN` | `false` | added by us | One-sentence reason for the label, second model call (demo, debugging) |
+| `ROUTER_INPUT_RULES` | `true` | added by us | Deterministic input pre-check before the router model (G10-R1 to R8, [router.md](../router.md)) |
+| `ANSWER_TIMEOUT_S` | `60` | added by us | Timeout of one answer call (the router has `ROUTER_TIMEOUT_S`) |
+| `ANSWER_DIALECT` | empty (off) | added by us | `gsw` answers every German turn in Swiss German (experimental, CSS-133) |
+| `SMALLTALK_TIMEOUT_S` | `5` | added by us | Timeout of the 8B smalltalk sentence; slower gives the fixed reply (CSS-157) |
+| `RETRIEVAL`, `RETRIEVAL_TOP_K` | `on`, `5` | added by us | Hybrid search on or off, pieces per answer (AD11) |
+| `EMBED_MODEL`, `SEARCH_INDEX_DIR` | `BAAI/bge-m3`, `.search_index/` | added by us | Local copy of the embedding weights; where the search index lives |
+| `FACT_CHECK_MODEL` | `70b` | added by us | `8b` runs the offline fact check (AD9, `src/fact_check.py`) on the 8B |
+| `PIPELINE_TRACE` | off | added by us | `1` turns on the pipeline live view at `/pipeline` (AD25) |
+| `STT_*` | see `src/stt/config.py` | added by us | Speech to text backend, model, device, language, confidence thresholds, upload limits, provisional text (`STT_PARTIAL`, CSS-171); the table is in the module docstring |
 | `TTS_ENABLED` | `1` | added by us | `0` = no voice, text only (CSS-70) |
 | `TTS_BACKEND`, `TTS_MODEL`, `TTS_DEVICE` | `auto` (MLX on Apple Silicon, else `transformers`), pinned Qwen3-TTS 0.6B CustomVoice, `auto` | added by us | TTS runtime and weights; Docker sets `transformers` and `/models/tts` |
-| `TTS_VOICE_DE`, `TTS_VOICE_FR`, `TTS_VOICE_IT` | `serena` | added by us | Preset speaker per language (female: vivian, serena; male: ryan, aiden, eric, dylan) |
+| `TTS_VOICE_DE`, `TTS_VOICE_FR`, `TTS_VOICE_IT`, `TTS_VOICE_EN` | `serena` | added by us | Preset speaker per language (female: vivian, serena; male: ryan, aiden, eric, dylan) |
 | `TTS_MAX_CHARS` | `3000` | added by us | Longer texts are rejected by `/api/tts` |
 | `TTS_TEMPERATURE` | `0.3` | added by us | Sampling temperature; the model default 0.9 makes each play sound like another voice |
 | `TTS_SEED` | `42` | added by us | Fixed seed per sentence, so the same text always sounds the same; empty = random |
@@ -173,9 +182,11 @@ read from a `.env` file in the repo root.
   startup. A container gets the same file through `env_file: .env`. A variable
   already set in the environment wins over the file, so a single run can be
   switched to another model without editing `.env`.
-- **Missing value.** Variables are read with `os.environ["..."]`, so the process
-  stops at startup with a `KeyError` naming the variable. There are no defaults
-  in code: a default endpoint or model would hide a broken setup (TC3).
+- **Missing value.** `LLM_BASE_URL` and the model name have no defaults in code:
+  a default endpoint or model would hide a broken setup (TC3). When one is
+  missing, the first Apertus call raises a `RouterError` that names the
+  variable and points to `docs/setup-inference.md`; the server still starts, so
+  speech to text works without a key. Every other variable has a default.
 - **Secrets.** There is one key for the whole team, passed on privately. It
   lives only in `.env`, which is git-ignored. `.env.example` is committed and
   holds a placeholder. The key must not appear in code, docs, logs, commit
@@ -242,7 +253,7 @@ numbers from the contact sources, link hosts of the index, no HTML or `javascrip
 `src/allowlist.py`). Before the model, L0 (`src/injection.py`, CSS-117) spots rule attacks also in
 spelling tricks, and caller text is quoted so it cannot close the prompt's `<caller>` tag. One failure → one regeneration with the failed checks named;
 a second failure → fixed template via the certainty gate. The eval (`src/guardrail_eval.py`) scores
-each case of T1–T10 and A1–A53 per rule ID and reports a pass rate for G1 to G14 next to V1–V6.
+each case of T1–T10 and A1–A58 per rule ID and reports a pass rate for G1 to G14 next to V1–V6.
 
 ---
 
