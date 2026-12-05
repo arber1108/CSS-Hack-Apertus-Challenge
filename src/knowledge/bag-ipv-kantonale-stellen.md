@@ -3,11 +3,11 @@ id: "bag-ipv-kantonale-stellen"
 title: "Für die Prämienverbilligung zuständige Stellen (BAG, September 2026)"
 url: "https://www.bag.admin.ch/dam/de/sd-web/qWdCRIbMa780/kantonale%20Stellen%20Pr%C3%A4mienverbilligung%202025%20(d).pdf"
 lang: "de"
-topic: "Prämienverbilligung (IPV): zuständige kantonale Stelle pro Kanton mit Adresse, Telefon, E-Mail, Internet"
+topic: "Prämienverbilligung (IPV): zuständige kantonale Stelle pro Kanton mit Ort, Telefon, E-Mail, Internet"
 retrieved_at: "2026-12-05"
 format: "manual"
-sha256: "55a27d58e0acfe3a"
-note: "Text of the BAG PDF «Für die Prämienverbilligung zuständige Stellen», dated September 2026, downloaded 5 Dec 2026 (PDF sha256 55a27d58e0acfe3a…). One line per canton, wording unchanged; street, PO box and icons left out (the 70B mixed up streets of two cantons, CSS-164). Only offices and contacts: no income limits or amounts (CSS-164)."
+pdf_sha256: "55a27d58e0acfe3a"
+note: "Text of the BAG PDF «Für die Prämienverbilligung zuständige Stellen», dated September 2026, downloaded 5 Dec 2026 (PDF sha256 55a27d58e0acfe3a…). One line per canton, wording unchanged; street, PO box and icons left out (the 70B mixed up streets of two cantons, CSS-164). Only offices and contacts: no income limits or amounts (CSS-164). The file name in the URL still says 2025: that is the BAG's file name; the PDF itself is dated September 2026 (first line of the text)."
 ---
 
 # Für die Prämienverbilligung zuständige Stellen

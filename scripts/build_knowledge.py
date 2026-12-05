@@ -16,11 +16,17 @@ Safety checks for every fetched page (CSS-49):
 - every page is scanned for instructions aimed at a model (src/knowledge_scan.py, CSS-118): a hit is
   printed as WARN; with --strict the page is not written and the build exits with 1.
 
+A scraped page is never edited by hand (CSS-179): its `sha256` is the hash of the text the script
+extracted, and tests/test_knowledge_checksums.py fails when the text no longer matches it. A page that
+needs hand edits moves to CURATED (format "manual", with a note). If a scraped page was edited anyway,
+the build refuses to overwrite it (FAIL) unless --force is given, so a rebuild never drops an edit unseen.
+
 Add a source: add one line to scripts/knowledge_urls.txt, then from the repo root:
     uv run scripts/build_knowledge.py --new      # only sources without a file yet
     uv run scripts/build_knowledge.py --only bag-kostenbeteiligung
     uv run scripts/build_knowledge.py            # all sources (refreshes retrieved_at)
     uv run scripts/build_knowledge.py --strict   # stop on instruction-like text in a page (CSS-118)
+    uv run scripts/build_knowledge.py --only <id> --force  # overwrite a scraped page edited by hand
 """
 
 from __future__ import annotations
@@ -222,6 +228,30 @@ CURATED: list[dict[str, str]] = [
         "topic": "CSS contatto e consulenza medica (Frage 10)",
         "curated": True,
     },
+    # CSS-179: manual pages that were in neither list, so a build only kept them by chance (index.json reload)
+    {
+        "id": "css-multimed-kostenbeteiligung",
+        "url": "https://www.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/571_d_multimed_berechnung_kostenbeteiligung.pdf",
+        "lang": "de",
+        "topic": "Modellspezifische Selbstbehalt-Limiten für Multimed",
+        "curated": True,
+    },
+    # Made from the two synthetic challenge PDFs in data/: the url is their repo path (no web page exists),
+    # so sources.cite gives no link for them. tests/test_knowledge_checksums.py checks that the paths exist.
+    {
+        "id": "challenge-sample-bills",
+        "url": "data/synthetic_leistungsabrechnung.pdf, data/synthetic_leistungsabrechnung_v2.pdf",
+        "lang": "de",
+        "topic": "Musterabrechnungen für das Minimum-Szenario",
+        "curated": True,
+    },
+    {
+        "id": "challenge-upload-amounts",
+        "url": "data/synthetic_leistungsabrechnung.pdf, data/synthetic_leistungsabrechnung_v2.pdf",
+        "lang": "de",
+        "topic": "Beträge der zwei synthetischen Upload-Muster",
+        "curated": True,
+    },
     # CSS-28: emergency number 144, when to call it (guardrail G2)
     {
         "id": "notfall-144",
@@ -245,6 +275,40 @@ CURATED: list[dict[str, str]] = [
         "curated": True,
     },
 ]
+
+
+# Inline HTML that trafilatura leaves in the Markdown ("1<sup>er</sup> janvier", "Art. 64<sup>bis</sup>", CSS-179).
+_INLINE_TAGS = re.compile(r"</?(?:sup|sub)>", re.IGNORECASE)
+
+
+def clean_text(text: str) -> str:
+    """Same text on every OS and without inline HTML tags; this is the text that is hashed and written."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")  # same hash on every OS
+    return _INLINE_TAGS.sub("", text)
+
+
+def text_hash(text: str) -> str:
+    """The `sha256` of a scraped page: the first 16 hex digits of the hash of its extracted text."""
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def read_page(path: Path) -> tuple[dict[str, str], str]:
+    """(front matter, text) of a file in src/knowledge/; the text is what `render` was given.
+
+    The inverse of `render`: without the blank line after the front matter, without the `# {title}`
+    heading `render` adds when the text has no heading of its own, and without the final newline.
+    A body that starts with `# {title}` is ambiguous: most BAG pages bring that heading themselves
+    (trafilatura keeps the page's <h1>), a PDF gets it from `render`. The recorded sha256 says which.
+    """
+    raw = path.read_text(encoding="utf-8")
+    head, _, body = raw.removeprefix("---\n").partition("\n---\n")
+    fields = {k: json.loads(v) for k, _, v in (line.partition(": ") for line in head.splitlines())}
+    text = body.removeprefix("\n").removesuffix("\n")
+    heading = f"# {fields.get('title', '')}\n\n"
+    if (text.startswith(heading) and not text[len(heading):].startswith("# ")
+            and fields.get("sha256") != text_hash(text)):
+        text = text[len(heading):]
+    return fields, text
 
 
 def extract_html(html: str, url: str) -> tuple[str, str]:
@@ -293,7 +357,7 @@ def extract(
         if is_pdf
         else extract_html(response.text, source["url"])
     )
-    text = text.replace("\r\n", "\n").replace("\r", "\n")  # same hash on every OS
+    text = clean_text(text)
     if len(text) < 200:
         raise ValueError(
             f"only {len(text)} characters extracted: check the page by hand"
@@ -314,7 +378,7 @@ def extract(
         "topic": source["topic"],
         "retrieved_at": today,
         "format": "pdf" if is_pdf else "html",
-        "sha256": hashlib.sha256(text.encode()).hexdigest()[:16],
+        "sha256": text_hash(text),
     }
     return entry, text
 
@@ -365,14 +429,25 @@ def client() -> httpx.Client:
     )
 
 
-def build(source: dict[str, str], http: httpx.Client, today: str, strict: bool = False) -> dict[str, str]:
+def build(
+    source: dict[str, str], http: httpx.Client, today: str, strict: bool = False, force: bool = False
+) -> dict[str, str]:
+    path = OUT_DIR / f"{source['id']}.md"
+    previous, old_text = read_page(path) if path.exists() else ({}, "")
+    if previous.get("sha256") and text_hash(old_text) != previous["sha256"] and not force:
+        # CSS-179: the page was edited by hand after the last build; overwriting it would drop the edit unseen.
+        raise ValueError(
+            "edited by hand since the last build (its text no longer matches its sha256): keep the edit "
+            "by moving the page to CURATED (format manual, with a note), or drop it with --only <id> --force"
+        )
     entry, text = extract(source, http, today)
+    if entry["title"] == source["id"] and previous.get("title"):
+        entry["title"] = previous["title"]  # a PDF without a title keeps the one given by hand (CSS-179)
     findings = scan(text, source["id"])
     for finding in findings:
         print(f"WARN  {finding}", file=sys.stderr)
     if findings and strict:
         raise ValueError(f"{len(findings)} instruction-like passage(s), not written (--strict, CSS-118)")
-    path = OUT_DIR / f"{source['id']}.md"
     path.write_text(render(entry, text), encoding="utf-8", newline="\n")
     entry["file"] = path.name
     entry["chars"] = str(len(text))
@@ -388,6 +463,10 @@ def main() -> int:
     parser.add_argument(
         "--strict", action="store_true",
         help="do not write a page with instruction-like text and exit with 1 (CSS-118)",
+    )
+    parser.add_argument(
+        "--force", action="store_true",
+        help="overwrite a scraped page even if it was edited by hand since the last build (CSS-179)",
     )
     args = parser.parse_args()
 
@@ -450,7 +529,7 @@ def main() -> int:
                     time.sleep(REQUEST_DELAY_SECONDS)
                 if not robots.allows(source["url"]):
                     raise PermissionError("disallowed by robots.txt")
-                entry = build(source, http, today, args.strict)
+                entry = build(source, http, today, args.strict, args.force)
                 index[entry["id"]] = entry
                 print(f"ok    {entry['id']:<34} {entry['chars']:>7} chars")
             except Exception as error:  # report every failure, keep going

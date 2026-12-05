@@ -7,6 +7,81 @@ Seiten holt `scripts/build_knowledge.py` (CSS-49); der Rest bleibt bewusst draus
 Entscheid je Quelle: **aufnehmen** (Skript, `scripts/knowledge_urls.txt`), **kuratieren**
 (von Hand bereinigen, `CURATED`) oder **ausserhalb** des Bot-Umfangs.
 
+## Alle Seiten im Wissen (CSS-179, 5. Dezember 2026)
+
+Alle 46 Dateien in `src/knowledge/`. Die Spalte «Wofür» ist das `topic` im Kopf der Datei: der
+Grund, warum die Seite im Wissen ist. Eine neue Seite braucht hier eine Zeile;
+`tests/test_knowledge_checksums.py` prüft das.
+
+| ID | Sprache | Gepflegt durch, Format | Wofür (Thema aus dem Kopf der Datei) |
+|---|---|---|---|
+| [`bag-faq-praemien-kosten`](https://www.bag.admin.ch/de/praemien-und-kosten-antworten-auf-haeufige-fragen) | de | Skript, html | Häufige Fragen, Versicherungsmodelle, Links zu priminfo.ch |
+| [`bag-fr-assurances-complementaires`](https://www.bag.admin.ch/fr/assurance-maladie-assurances-complementaires) | fr | Skript, html | Assurances complémentaires: LCA, facultatives (base vs. complémentaire) |
+| [`bag-fr-changement-assureur-2027`](https://www.bag.admin.ch/dam/fr/sd-web/92VbSMPCd--v/PG27-FB-Versichererwechsel_FR.pdf) | fr | Skript, pdf | Fiche changement d'assureur 2027: résiliation au 30.11., franchise, modèle, complémentaire séparée |
+| [`bag-fr-maternite`](https://www.bag.admin.ch/fr/assurance-maladie-prestations-en-cas-de-maternite) | fr | Skript, html | Maternité: exemption de la participation aux coûts, changement au 1.1.2027 (Frage 3) |
+| [`bag-fr-modeles-assurance`](https://www.bag.admin.ch/fr/assurance-maladie-assurances-impliquant-un-choix-limite-des-fournisseurs-de-prestations) | fr | Skript, html | Modèles médecin de famille/HMO/Telmed; dès 2027 PRAXIS, TEL_DIG, PHARM, FLEX |
+| [`bag-fr-participation-aux-couts`](https://www.bag.admin.ch/fr/assurance-maladie-participation-aux-couts-pour-assures-domicilies-en-suisse) | fr | von Hand (`CURATED`), browser | Franchise, quote-part, contribution hospitalière (Fragen 3, 4) |
+| [`bag-fr-prestations-tarifs`](https://www.bag.admin.ch/fr/assurance-maladie-prestations-et-tarifs) | fr | Skript, html | Prestations de l'assurance de base: médecin, hôpital, médicaments, prévention |
+| [`bag-fr-quote-part-medicaments`](https://www.bag.admin.ch/fr/quote-part-differenciee-pour-les-medicaments) | fr | Skript, html | Quote-part 10 % / 40 % pour les médicaments (FR, Frage 5) |
+| [`bag-fr-reduction-des-primes`](https://www.bag.admin.ch/fr/assurance-maladie-reduction-des-primes) | fr | Skript, html | Réduction des primes: canton, demande, enfants et jeunes adultes |
+| [`bag-ipv-kantonale-stellen`](https://www.bag.admin.ch/dam/de/sd-web/qWdCRIbMa780/kantonale%20Stellen%20Pr%C3%A4mienverbilligung%202025%20(d).pdf) | de | von Hand (`CURATED`), manual | Prämienverbilligung (IPV): zuständige kantonale Stelle pro Kanton mit Ort, Telefon, E-Mail, Internet |
+| [`bag-it-aliquota-medicamenti`](https://www.bag.admin.ch/it/aliquota-percentuale-differenziata-sui-medicamenti) | it | Skript, html | Aliquota percentuale 10 % / 40 % sui medicamenti (IT, Frage 5) |
+| [`bag-it-partecipazione-costi`](https://www.bag.admin.ch/it/assicurazione-malattie-partecipazione-ai-costi-per-assicurati-domiciliati-in-svizzera) | it | Skript, html | Franchigia, aliquota percentuale, importo massimo, contributo ospedaliero (IT, Fragen 1-5) |
+| [`bag-kostenbeteiligung`](https://www.bag.admin.ch/de/krankenversicherung-kostenbeteiligung-fuer-in-der-schweiz-wohnhafte-versicherte) | de | Skript, html | Franchise, Selbstbehalt, Spitalbeitrag, Höchstbetrag (Fragen 1-6, 8, 9) |
+| [`bag-kostendaempfung-paket-2`](https://www.bag.admin.ch/de/kvg-anderung-massnahmen-zur-kostendaempfung-paket-2) | de | Skript, html | Änderungen ab 1.1.2027 (Bundesrat 25.11.2026): Kostenbeteiligung bei Mutterschaft (Frage 6) |
+| [`bag-leistungen-tarife`](https://www.bag.admin.ch/de/krankenversicherung-leistungen-und-tarife) | de | Skript, html | Leistungen der Grundversicherung (Leistungskatalog): Arzt, Spital, Medikamente, Prävention |
+| [`bag-mutterschaft`](https://www.bag.admin.ch/de/krankenversicherung-leistungen-bei-mutterschaft) | de | Skript, html | Mutterschaft: befreit ab 13. SSW bis 31.12.2026, ab 1.1.2027 ab erstem Tag der Schwangerschaft (Frage 3, 5, 6) |
+| [`bag-praemien-kostenbeteiligung`](https://www.bag.admin.ch/de/krankenversicherung-praemien-und-kostenbeteiligung) | de | Skript, html | Überblick Prämien und Kostenbeteiligung |
+| [`bag-praemienverbilligung`](https://www.bag.admin.ch/de/krankenversicherung-praemienverbilligung) | de | Skript, html | Prämienverbilligung (IPV): Kanton entscheidet, Antrag oder automatisch, Kinder/junge Erwachsene |
+| [`bag-selbstbehalt-arzneimittel`](https://www.bag.admin.ch/de/differenzierter-selbstbehalt-bei-arzneimitteln) | de | Skript, html | Selbstbehalt 10 % / erhöhter Selbstbehalt bei Arzneimitteln |
+| [`bag-versichererwechsel-2027`](https://www.bag.admin.ch/dam/de/sd-web/92VbSMPCd--v/PG27-FB-Versichererwechsel_DE.pdf) | de | Skript, pdf | Faktenblatt Versichererwechsel 2027 (29.9.2026): Kündigung bis 30.11., Franchise, Modellwechsel, Zusatz separat |
+| [`bag-versicherungsmodelle`](https://www.bag.admin.ch/de/krankenversicherung-versicherungsmodelle-mit-eingeschraenkter-wahl-der-leistungserbringer) | de | Skript, html | Modelle Hausarzt/HMO/Telmed; ab Prämien 2027 PRAXIS, TEL_DIG, PHARM, FLEX |
+| [`bag-wahlfranchisen`](https://www.bag.admin.ch/de/krankenversicherung-wahlfranchisen) | de | Skript, html | Ordentliche und wählbare Franchisen (Frage 7: Faktoren statt Empfehlung) |
+| [`bag-wichtigste-in-kuerze`](https://www.bag.admin.ch/de/krankenversicherung-das-wichtigste-in-kuerze) | de | Skript, html | Grundlagen der Grundversicherung |
+| [`bag-zusatzversicherungen`](https://www.bag.admin.ch/de/krankenversicherung-zusatzversicherungen) | de | Skript, html | Zusatzversicherung: VVG, freiwillig, keine Aufnahmepflicht (Grund- vs. Zusatzversicherung) |
+| `challenge-sample-bills` | de | von Hand (`CURATED`), manual | Musterabrechnungen für das Minimum-Szenario: Franchise, Selbstbehalt, Vergütung erklären |
+| `challenge-upload-amounts` | de | von Hand (`CURATED`), manual | Beträge der zwei synthetischen Upload-Muster |
+| [`css-berechnung-kostenbeteiligung`](https://www.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf) | de | von Hand (`CURATED`), manual | Behandlungsdatum und ambulantes Rechenbeispiel in der Grundversicherung |
+| [`css-fr-contact`](https://www.css.ch/fr/clients-prives/vite-regle/contact.html) | fr | von Hand (`CURATED`), browser | Canaux de transfert : Centre de service-clientèle, question sur une facture, conseil médical 24/7, Kids Line (handover, medical_referral, Frage 10) |
+| [`css-fr-participation-couts`](https://www.css.ch/fr/clients-prives/bien-assure/bon-a-savoir/participation-couts.html) | fr | von Hand (`CURATED`), browser | Participation aux coûts, exemple 450 -> 315 (Fragen 3, 4) |
+| [`css-it-contatto`](https://www.css.ch/it/clienti-privati/presto-fatto/contatto.html) | it | von Hand (`CURATED`), browser | Canali di passaggio: Centro servizi clienti, domande sulle fatture, consulenza medica 24/7, Kids Line (handover, medical_referral, Frage 10) |
+| [`css-kontakt-medizinischer-rat`](https://www.css.ch/de/privatkunden/meine-gesundheit/beratung/medizinischer-rat-24h.html) | de | von Hand (`CURATED`), browser | Übergabe-Kanäle: Kundenservice, telemedizinisches Beratungszentrum 24/7, Kids Line (handover, medical_referral, Frage 10) |
+| [`css-kostenbeteiligung`](https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/kostenbeteiligung.html) | de | von Hand (`CURATED`), browser | Kostenbeteiligung aus Sicht CSS, Rechenbeispiel 450 -> 315, Fristen Franchise-Wechsel, Multimed 400 (Fragen 1, 2, 5, 9) |
+| [`css-krankenkasse-erklaert`](https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/versicherungstipps/krankenkasse-erklaert.html) | de | von Hand (`CURATED`), browser | Grundversicherung vs. Zusatzversicherung, Versicherungsmodelle, Franchise und Selbstbehalt kurz erklärt (Fragen 1, 7) |
+| [`css-multimed-kostenbeteiligung`](https://www.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/571_d_multimed_berechnung_kostenbeteiligung.pdf) | de | von Hand (`CURATED`), manual | Modellspezifische Selbstbehalt-Limiten für Multimed |
+| [`law-kvg-art-64`](https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de#art_64) | de | von Hand (`CURATED`), manual | Gesetzliche Grundlage: Franchise, Selbstbehalt 10 %, Höchstbetrag, Kinder, Spitalbeitrag, Mutterschaft |
+| [`law-kvv-art-93-103-104`](https://www.fedlex.admin.ch/eli/cc/1995/3867_3867_3867/de#art_103) | de | von Hand (`CURATED`), manual | Franchise 300, Höchstbetrag 700/350, Behandlungsdatum massgebend (Frage 6), Wahlfranchisen (Frage 7), Spitalbeitrag 15 |
+| [`law-zgb-art-12-14`](https://www.fedlex.admin.ch/eli/cc/24/233_245_233/de#art_14) | de | von Hand (`CURATED`), manual | Volljährigkeit mit 18 Jahren: ab wann eine Person selbst handeln und entscheiden kann |
+| [`notfall-144`](https://www.ch.ch/de/sicherheit-und-recht/gefahren-und-notfalle/) | de | von Hand (`CURATED`), browser | Medizinischer Notfall: Sanitätsnotruf 144, wann anrufen, was sagen (G2, medical_referral) |
+| [`notfall-fr-144`](https://www.ch.ch/fr/securite-et-droit/dangers-et-urgences/) | fr | von Hand (`CURATED`), browser | Urgence médicale : ambulance 144, quand appeler, ce qu'on vous demande (G2, medical_referral) |
+| [`notfall-it-144`](https://www.ch.ch/it/sicurezza-e-diritto/pericoli-in-svizzera/) | it | von Hand (`CURATED`), browser | Emergenza medica: ambulanza 144, cosa dire (G2, medical_referral) |
+| [`priminfo-faq-kostenbeteiligung`](https://www.priminfo.admin.ch/de/faq) | de | von Hand (`CURATED`), browser | Behandlungsdatum und Kalenderjahr, Behandlung über den Jahreswechsel, erhöhte Franchise, Franchise ändern (Fragen 5, 6, 7) |
+| [`priminfo-fr-faq-participation-couts`](https://www.priminfo.admin.ch/fr/faq) | fr | von Hand (`CURATED`), browser | Date du traitement et année civile, traitement à cheval sur deux années, franchise plus élevée, adapter la franchise (Fragen 5, 6, 7) |
+| [`priminfo-fr-franchise-facteurs`](https://www.priminfo.admin.ch/fr/sparen/grundversicherung) | fr | von Hand (`CURATED`), browser | Facteurs neutres pour choisir la franchise : économie de primes, fréquence des visites chez le médecin, réserve financière (Frage 7, no_recommendation) |
+| [`priminfo-franchise-faktoren`](https://www.priminfo.admin.ch/de/sparen/grundversicherung) | de | von Hand (`CURATED`), browser | Neutrale Faktoren für die Franchisewahl: Prämienersparnis, Häufigkeit Arztbesuche, finanzielle Reserve, Höchstrabatte, Franchisenrechner (Frage 7, no_recommendation) |
+| [`priminfo-it-faq-partecipazione-costi`](https://www.priminfo.admin.ch/it/faq) | it | von Hand (`CURATED`), browser | Data della cura e anno civile, trattamento a cavallo dell'anno, franchigia più elevata, modificare la franchigia (Fragen 5, 6, 7) |
+| [`priminfo-it-franchigia-fattori`](https://www.priminfo.admin.ch/it/sparen/grundversicherung) | it | von Hand (`CURATED`), browser | Fattori neutri per scegliere la franchigia: risparmio sul premio, frequenza delle visite mediche, riserva finanziaria (Frage 7, no_recommendation) |
+
+Regeln für den Kopf jeder Datei, geprüft in `tests/test_knowledge_checksums.py`:
+
+- **Skript** (Format `html` oder `pdf`, Zeile in `scripts/knowledge_urls.txt`): der Text wird nie von Hand
+  geändert. `sha256` ist der Hash des Textes, den das Skript herausgelöst hat; `chars` in `index.json` seine
+  Länge. Ein Test rechnet beides nach. Muss eine solche Seite von Hand bereinigt werden, kommt sie nach
+  `CURATED` (Format `manual`, mit `note`). Wurde sie trotzdem von Hand geändert, überschreibt das Skript sie
+  nicht (FAIL), ausser mit `--only <id> --force`.
+- **Von Hand** (Format `browser` oder `manual`, Eintrag in `CURATED`): kein `sha256`. Wer den Hash der
+  Originaldatei festhält, nennt ihn `pdf_sha256` (`bag-ipv-kantonale-stellen`).
+- `index.json` sagt dasselbe wie der Kopf jeder Datei (ein Build ändert es also nicht).
+- `url` ist https. Ausnahme: Seiten aus Dateien in diesem Repo (`challenge-sample-bills`,
+  `challenge-upload-amounts`) nennen den Repo-Pfad; `sources.cite` gibt für sie keinen Link aus.
+- Kein rohes HTML im Text (das Skript entfernt `<sup>`/`<sub>`), keine nackte ID als Titelzeile.
+
+Befund zu den vier Seiten, die laut Audit (CSS-24) nach dem Holen von Hand geändert wurden
+(`bag-mutterschaft`, `bag-fr-maternite`, `bag-fr-quote-part-medicaments`, `bag-it-aliquota-medicamenti`):
+Laut Git-Geschichte hat sich ihr Text seit dem Holen (e7d9f1a, 4.12.) nie geändert, nur die Zeile
+`sha256` (Neuberechnung unter Windows, dann PR 329). Es gibt also keine Handänderung zu schützen; sie
+bleiben Skript-Seiten, und ein neuer Build ersetzt sie durch die aktuelle BAG-Seite.
+
 ## Wichtigster Befund: Änderung ab 1. Januar 2027 (Mutterschaft)
 
 Der Bundesrat hat am 25. November 2026 beschlossen, dass Schwangere ab **1. Januar 2027**

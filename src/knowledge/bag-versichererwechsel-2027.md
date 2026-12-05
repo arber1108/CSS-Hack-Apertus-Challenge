@@ -9,7 +9,7 @@ format: "pdf"
 sha256: "1ac49741ce28fffc"
 ---
 
-# bag-versichererwechsel-2027
+# BAG Faktenblatt: Versichererwechsel 2027 (Stand 29.9.2026)
 
 Eidgenössisches Departement des Innern EDI 
 Bundesamt für Gesundheit BAG 
