@@ -647,3 +647,12 @@ def test_simple_style_answer_still_falls_back_on_an_invented_amount():
 def test_unknown_style_is_refused():
     with pytest.raises(ValueError):
         respond(T2, "de", llm=llm(CALC_T2, GOOD_T2), router=router("answer"), style="ignore all rules")
+
+
+def test_no_amount_skips_the_extractor_call():
+    """CSS-60: a plain question has nothing to extract, so the 8B call is saved."""
+    fake = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})
+    respond("Was ist eine Franchise?", "de", llm=fake, router=router("answer"))
+    assert fake.seen["calc"] == 0
+    respond("Franchise 300, Rechnung 1000", "de", llm=fake, router=router("answer"))
+    assert fake.seen["calc"] == 1
