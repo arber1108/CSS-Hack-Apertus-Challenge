@@ -54,15 +54,22 @@ def test_french_answer_with_the_switch_on_keeps_its_voice():
     assert answer["dialect"] is None
 
 
-@pytest.mark.parametrize(("dialect", "text", "expected"), [
-    (True, SWISS["answer_text"], "gsw"),
-    (True, STANDARD["answer_text"], None),
-    (False, SWISS["answer_text"], None),
-    (True, "", None),
+def test_mundart_from_apertus_on_its_own_is_marked():
+    # The answer prompt mirrors Swiss German; a caller turn with one marker word does not set the dialect flag.
+    answer = respond("Und gilt das au für Chind?", "de", llm=llm(SWISS), router=router())["answer"]
+    assert answer["answer_text"] == SWISS["answer_text"] and answer["dialect"] == "gsw"
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    (SWISS["answer_text"], "gsw"),
+    (STANDARD["answer_text"], None),
+    ("La franchise est le montant que vous payez vous-même chaque année.", None),
+    ("The deductible is the amount you pay yourself each year.", None),
+    ("", None),
 ])
-def test_with_dialect(dialect, text, expected):
-    assert with_dialect({"answer_text": text}, dialect)["dialect"] == expected
+def test_with_dialect(text, expected):
+    assert with_dialect({"answer_text": text})["dialect"] == expected
 
 
 def test_with_dialect_leaves_an_empty_answer_alone():
-    assert with_dialect({}, True) == {}
+    assert with_dialect({}) == {}

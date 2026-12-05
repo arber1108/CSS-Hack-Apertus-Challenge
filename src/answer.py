@@ -1180,19 +1180,19 @@ def with_empathy(answer: dict, mood: Mood, lang: str, dialect: bool = False) -> 
     return {**answer, "answer_text": text.strip(), "handover": handover}
 
 
-def with_dialect(answer: dict, dialect: bool) -> dict:
+def with_dialect(answer: dict) -> dict:
     """CSS-180: `dialect: "gsw"` when the answer text is Swiss German, else None.
 
     There is no Swiss German voice (Qwen3-TTS reads Standard German, French, Italian and English, AD12),
-    so the widget greys out "Anhören" for these answers. Set only when the pipeline wrote the answer in
-    Swiss German (the caller writes it, CSS-88/92, or the Mundart switch, CSS-133) and the text really
-    is Swiss German (the same check as the "dialect kept" eval): a fixed reply without a Swiss German
-    variant, or a draft that fell back to Standard German, keeps its voice.
+    so the widget greys out "Anhören" for these answers. Decided on the checked text itself, with the
+    same check as the "dialect kept" eval (`is_swiss_german`): a Swiss German caller (CSS-88/92), the
+    Mundart switch (CSS-133) and a 70B that mirrors Mundart on its own (answer prompt) are all covered,
+    while a fixed reply without a Swiss German variant, or a draft that fell back to Standard German,
+    keeps its voice. French, Italian and English text never counts.
     """
     if not answer:
         return answer
-    spoken = dialect and is_swiss_german(answer.get("answer_text") or "")
-    return {**answer, "dialect": "gsw" if spoken else None}
+    return {**answer, "dialect": "gsw" if is_swiss_german(answer.get("answer_text") or "") else None}
 
 
 # --- one turn ----------------------------------------------------------------------------------
@@ -1329,8 +1329,7 @@ def respond(
                    rules=list(answer.get("guardrails_triggered") or []), clarify_kind=answer.get("clarify_kind"),
                    reason=(answer.get("handover") or {}).get("reason"))
         record["answer"] = with_dialect(with_facts({**with_empathy(check_answer(answer, None, record["calculator_output"], text,
-                                                                           language), mood, lang, dialect), "chart": None}),
-                                        dialect)
+                                                                           language), mood, lang, dialect), "chart": None}))
         return record
 
     def with_facts(answer: dict) -> dict:
@@ -1577,8 +1576,7 @@ def respond(
     own_franchise = latest_franchise([text])
     if own_franchise is None and profile:
         own_franchise = profile.deductible
-    record["answer"] = with_dialect(with_facts({**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)}),
-                                    dialect)
+    record["answer"] = with_dialect(with_facts({**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)}))
     return record
 
 

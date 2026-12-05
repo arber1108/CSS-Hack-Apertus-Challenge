@@ -94,8 +94,8 @@ Out of scope for the calculator, and the answer must say so when relevant: child
 ```
 
 Every answer also carries `chart` (CSS-82), `null` unless one of the cases in §6.1 applies, and `dialect` (CSS-180):
-`"gsw"` when the answer was written in Swiss German (caller writes it, CSS-92, or the Mundart switch, CSS-133) and its
-text is Swiss German (`is_swiss_german`), else `null`. There is no Swiss German voice, so the widget greys out "Anhören" for it (§7).
+`"gsw"` when the answer text is Swiss German (`is_swiss_german`, the same check as the "dialect kept" eval), whether the
+caller wrote Swiss German (CSS-92), the Mundart switch was on (CSS-133) or Apertus answered in Mundart on its own, else `null`. There is no Swiss German voice, so the widget greys out "Anhören" for it (§7).
 
 A `clarify` answer also carries `clarify_kind`, what the question asks for (CSS-58): `amounts` (Franchise and what is already counted), `invalid_franchise`, `contradiction`, `bill_missing`, `franchise_missing` (router input rules G10-R1 to R4), `unclear` (router not sure) or `off_topic` (G14). The widget shows matching quick-reply chips under the question (Figma screen 4, `frontend/src/app/quick-replies.ts`); a chip either sends a full sentence the caller sees in their bubble, or puts the start of an amount into the text field. Manual test: `uv run python -m manual_tests.quick_replies`.
 
