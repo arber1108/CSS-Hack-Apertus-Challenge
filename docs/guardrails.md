@@ -283,7 +283,12 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   browser only.
 - **C-PII (L4):** fail if the answer or summary matches the personal-data patterns
   (`756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}`, policy numbers, dates of birth) or contains a name the caller gave.
-- **Tests:** T10; A9, A10, A11.
+- **Privacy of logs and errors (CSS-121):** a 422 never echoes the rejected value (FastAPI's `input`
+  is dropped); an unexpected error in `/api/answer`, `/api/bill/answer`, STT or TTS logs only its type
+  and answers `{"code": "internal"}` (an exception message can carry the caller's text). Known residual:
+  a plain name or an e-mail address is not detected by `detect_personal_data()`, so in a history turn it
+  reaches the self-hosted Apertus prompt (never a log, never stored); C-PII keeps the name out of the answer.
+- **Tests:** T10; A9, A10, A11; `tests/test_privacy.py` (every endpoint: logs, stdout, error bodies, prompts).
 
 ### G7 No binding statements
 
