@@ -49,6 +49,7 @@ from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
+from src.router.inputs import swiss_german_reply
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
@@ -1084,6 +1085,8 @@ def respond(
                 value, limit = (list(rule["values"]) + [None])[:2]
                 return done(_impossible(kind, value, limit, lang, language, rule["check"], dialect))
             reply = rule.get("reply") or template("clarify_amounts", lang, dialect)
+            if dialect and rule.get("reply"):  # CSS-61: the input rule's question in Swiss German (T8, G10-R5)
+                reply = swiss_german_reply(rule.get("check")) or reply
             # G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
             sources = _FRANCHISE_SOURCES.get(source_language(lang), ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),

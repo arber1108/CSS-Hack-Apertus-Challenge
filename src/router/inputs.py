@@ -153,6 +153,10 @@ _REPLIES = {
     "franchise_missing": {
         "de": "Damit ich das ausrechnen kann: Wie hoch ist Ihre Franchise, und wie viel davon ist dieses Jahr schon angerechnet? "
               "Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen.",
+        # CSS-61: one neutral written Swiss German variant (polite "Si"), same numbers as "de". "Rechnung" and
+        # "angerechnet" stay as written in standard German: the T8 check looks for them.
+        "gsw": "Damit ich das cha usrächne: Wie höch isch Ihri Franchise, und wie vill devo isch das Jahr scho "
+               "angerechnet? Ich cha Ihne susch au es allgemeins Biispiel zeige.",
         "fr": "Pour pouvoir calculer : quelle est votre franchise, et combien en avez-vous déjà payé cette année ? "
               "Je peux aussi vous montrer un exemple général.",
         "it": "Per poter calcolare: qual è la sua franchigia e quanta ne ha già pagato quest'anno? "
@@ -166,6 +170,11 @@ _REPLIES = {
               "CHF 700 im Jahr; den Rest übernimmt die Krankenversicherung. Damit ich Ihren Betrag ausrechnen kann: "
               "Wie hoch ist die Rechnung, welche Franchise haben Sie, und wie viel davon ist dieses Jahr schon "
               "angerechnet? Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen.",
+        "gsw": "Churz erklärt: Vo ere Rechnung zahled Si zersch sälber, bis Ihri Franchise für das Jahr "
+               "ufbrucht isch. Dänn zahled Si vom Rescht no 10 % Selbstbehalt, als Erwachsene höchstens "
+               "CHF 700 im Jahr; de Rescht übernimmt d Chrankeversicherig. Damit ich Ihre Betrag cha usrächne: "
+               "Wie höch isch d Rechnung, weli Franchise händ Si, und wie vill devo isch das Jahr scho "
+               "angerechnet? Ich cha Ihne susch au es allgemeins Biispiel zeige.",
         "fr": "En bref : sur une facture, vous payez d'abord vous-même jusqu'à ce que votre franchise de l'année "
               "soit atteinte. Ensuite, vous payez encore 10 % du reste (quote-part), au maximum CHF 700 par année "
               "pour un adulte ; l'assurance prend en charge le reste. Pour que je puisse calculer votre montant : "
@@ -185,6 +194,8 @@ _REPLIES = {
     "bill_missing": {
         "de": "Damit ich das ausrechnen kann: Wie hoch ist die Rechnung, und wie viel Franchise ist dieses Jahr schon angerechnet? "
               "Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen.",
+        "gsw": "Damit ich das cha usrächne: Wie höch isch d Rechnung, und wie vill Franchise isch das Jahr scho "
+               "angerechnet? Ich cha Ihne susch au es allgemeins Biispiel zeige.",
         "fr": "Pour pouvoir calculer : quel est le montant de la facture, et combien de franchise avez-vous déjà payé cette année ? "
               "Je peux aussi vous montrer un exemple général.",
         "it": "Per poter calcolare: qual è l'importo della fattura e quanta franchigia ha già pagato quest'anno? "
@@ -193,6 +204,18 @@ _REPLIES = {
               "this year? I can also show you a general example.",
     },
 }
+
+
+# Input rule name -> key in _REPLIES (the rules with a fixed question, not an impossible number).
+_REPLY_KEY = {"franchise_missing": "franchise_missing", "amounts": "amounts_missing", "bill_missing": "bill_missing"}
+
+
+def swiss_german_reply(check: str | None) -> str | None:
+    """The Swiss German question of an input rule (G10-R3..R5) for a Swiss German caller (CSS-61), else None.
+
+    The rules themselves stay language-agnostic; src/answer.py swaps the text when the caller writes Swiss German."""
+    key = _REPLY_KEY.get(check or "")
+    return _REPLIES[key].get("gsw") if key else None
 
 
 @dataclass(frozen=True)
