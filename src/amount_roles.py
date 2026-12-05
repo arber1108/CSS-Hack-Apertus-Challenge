@@ -15,6 +15,8 @@ from src.stt.amounts import _CURRENCY, _PERCENT, _TOKEN as _AMOUNT_TOKEN, _compo
 FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*|deductible\w*)", re.IGNORECASE)
 # "und", a comma or a full stop end the pairing.
 _BILL_WORD = re.compile(r"kost|chöst|chost|rechn|rächn|bill|cost|invoice|factur|fattur|frais|spese", re.I)
+# CSS-145: "angerechnet", "berechnet", "rechnen" are verbs, not a bill ("schon 1000 angerechnet").
+_RECKON_VERB = re.compile(r"^(?!.*(?:rechnung|rechnig|rächnig)).*(?:rechn|rächn)", re.I)
 _PAIR_STOP = {",", ";", ".", "?", "!", "und", "u", "and", "et", "e", "ed", "aber", "but", "mais", "ma", "plus",
               "davon", "dont", "sowie"}
 _PAIR_JOIN = {"und", "et", "e", "and"}  # inside a written number: "mille e cinquecento"
@@ -51,7 +53,7 @@ def _pair_items(turn: str) -> list[tuple[str, float | None]]:
             items.append(("skip", None))
         elif FRANCHISE_WORD.match(tok):
             items.append(("franchise", None))
-        elif _BILL_WORD.search(tok):
+        elif _BILL_WORD.search(tok) and not _RECKON_VERB.search(tok):
             items.append(("bill", None))
         elif tok == "." and items and i > 0 and tokens[i - 1] in _CURRENCY:  # "300 Fr. Franchise"
             items.append(("skip", None))

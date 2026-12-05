@@ -1115,6 +1115,25 @@ def test_an_earlier_bill_stays_when_the_franchise_is_corrected(bar, extracted):
     assert run_tool(args)["insured_pays"] == "1000.00"
 
 
+def test_the_amount_already_counted_is_not_taken_as_the_bill():
+    """CSS-145 (t026): the 8B put "schon 1000 angerechnet" into the bill; the bill is 1500."""
+    from src.calculator import run_tool
+    text = ("Ich habe eine Franchise von 1500 Franken, davon sind dieses Jahr schon 1000 angerechnet. "
+            "Jetzt habe ich eine Rechnung über 1500 Franken. Wie viel zahle ich?")
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 1000, "deductible": 1500,
+                                           "deductible_used": 1000}
+    args = calculator_inputs(text, fake)
+    assert args["bill"] == 1500 and args["deductible"] == 1500 and args["deductible_used"] == 1000
+    out = run_tool(args)
+    assert out["insured_pays"] == "600.00" and out["insurer_pays"] == "900.00"
+
+
+def test_reckon_verbs_are_not_bill_words():
+    from src.amount_roles import paired_amounts
+    assert paired_amounts("Franchise 1500, schon 1000 angerechnet. Rechnung über 1500 Franken.", "bill") == [1500]
+    assert paired_amounts("Spitalrechnung von 800 Franken", "bill") == [800]
+
+
 def test_a_new_bill_in_this_turn_wins_over_an_earlier_one():
     fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 300, "deductible": 300}
     args = calculator_inputs("Franchise 300, und jetzt eine Rechnung von 2000", fake, _BILL_EARLIER)

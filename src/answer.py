@@ -801,6 +801,11 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     bills = next((b for b in (paired_amounts(t, "bill") for t in reversed([*earlier_turns, text])) if b), [])
     if bills and (data.get("bill") is None or data.get("bill") == data.get("deductible")) and bills[0] != data.get("deductible"):
         data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
+    # CSS-145: the 8B took the amount already counted as the bill ("schon 1000 angerechnet ... Rechnung über
+    # 1500"): the amount tied to the bill word wins, also when it equals the Franchise.
+    elif bills and data.get("bill") is not None and data.get("bill") != bills[0] \
+            and data.get("bill") in (data.get("deductible_used"), data.get("copay_used")):
+        data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
