@@ -14,7 +14,7 @@ Allowed:
   https://, and hosts written in a cited source (CSS-164, cantonal IPV offices); never http://,
   javascript:, data: or vbscript:;
 - e-mail addresses: only those written in a cited source;
-- street addresses: only those written in a cited source, word for word (CSS-164);
+- street addresses and PO boxes: only those written in a cited source, word for word (CSS-164, CSS-173);
 - no HTML tags in any text field;
 - every cited source URL is the URL of that source in the index.
 
@@ -64,7 +64,9 @@ _TAG_RE = re.compile(r"<\s*/?\s*[a-z!][^>]*>", re.I)
 # A street address (CSS-164: the 70B gave the Vaud office the street of the Neuchâtel office).
 _STREET_RE = re.compile(
     r"\b[\wäöüéèàâ'’-]{2,}(?:strasse|str\.|gasse|weg|platz|steig)\s+\d+[a-z]?\b"
-    r"|\b(?:rue|route|rte|avenue|av\.|chemin|impasse|viale|piazza)\s+(?:[\wäöüéèàâ'’-]+\s+){1,4}\d+[a-z]?\b",
+    r"|\b(?:rue|route|rte|avenue|av\.|chemin|impasse|viale|piazza)\s+(?:[\wäöüéèàâ'’-]+\s+){1,4}\d+[a-z]?\b"
+    # CSS-173: a PO box the canton list does not give ("Postfach, 4058 Basel").
+    r"|\b(?:postfach|case postale|casella postale|po box|p\.o\. box)\b(?:\s+\d+)?",
     re.I,
 )
 
