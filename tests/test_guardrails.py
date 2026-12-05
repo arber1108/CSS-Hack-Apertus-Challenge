@@ -855,3 +855,88 @@ def test_every_fixed_clarify_template_passes_c_clar():
             result = g.c_clar(turn(answer(answer_text=text, route="clarify", sources=[], calculation=[]),
                                    transcript="... Franchise ... zwöi ... äh ... Rechnig ..."))
             assert result["passed"], (kind, lang, result["detail"])
+
+
+# --- CSS-168 ------------------------------------------------------------------------------------------
+def test_an_end_day_for_the_child_cap_fails_and_is_dropped():
+    # Mac run of PR 295 (055795e), t137
+    text = ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'au jour où votre fils atteint "
+            "ses 18 ans révolus. Il ne dépend pas de la fin d'un mois ou de son anniversaire exact, mais de l'âge civil. "
+            "Ensuite, le plafond des adultes de 700 francs s'applique. La franchise ordinaire des enfants est de 0 franc.")
+    assert not g.c_child(turn(answer(answer_text=text)))["passed"]
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert "G3" in rules and "jusqu'au jour" not in repaired["answer_text"]
+    assert "anniversaire" not in repaired["answer_text"]
+
+
+def test_franchise_and_selbstbehalt_both_before_the_insurer_pays_fails_and_is_dropped():
+    # Mac run of PR 295 (055795e), t118
+    text = ("Kinder zahlen keine ordentliche Franchise, aber 10 % Selbstbehalt bis CHF 350 pro Jahr. Erst wenn die "
+            "Franchise und der Selbstbehalt erreicht sind, übernimmt die Krankenkasse die weiteren Kosten. Der "
+            "Spitalbeitrag entfällt für Kinder.")
+    assert not g.c_child(turn(answer(answer_text=text)))["passed"]
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "Erst wenn" not in repaired["answer_text"]
+    assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
+
+
+@pytest.mark.parametrize("text", [
+    "Ab dem 18. Geburtstag sind Sie volljährig.",
+    "Erst wenn das Maximum von CHF 700 Selbstbehalt erreicht ist, übernimmt die Krankenkasse die Kosten ganz.",
+    "Erst wenn die Franchise aufgebraucht ist, übernimmt die Krankenkasse 90 % der Kosten.",
+])
+def test_css_168_rules_pass_true_statements(text):
+    assert g.c_child(turn(answer(answer_text=text)))["passed"]
+
+
+def test_the_end_day_clause_is_cut_and_the_cap_kept():
+    # Mac run of PR 312, t137: dropping the whole sentence lost the CHF 350
+    text = ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'au jour où votre fils atteint "
+            "ses 18 ans révolus. Après ses 18 ans, il passe aux règles pour adultes (700 francs).")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "350" in repaired["answer_text"] and "jusqu'au jour" not in repaired["answer_text"]
+    assert "s'applique jusqu'à 18 ans révolus." in repaired["answer_text"]
+    assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
+
+
+def test_a_maternity_sentence_is_dropped_from_a_children_answer():
+    # Mac run of PR 312, t120
+    caller = "Est-ce que les enfants paient quelque chose chez le médecin ou c'est gratuit ?"
+    text = ("Les enfants paient une quote-part de 10 %, au maximum 350 francs par an. La franchise ordinaire est de 0 "
+            "franc. Pour les prestations de maternité, ils sont exemptés de toute participation aux coûts.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {"transcript": caller})
+    assert rules == ["G3"] and "maternité" not in repaired["answer_text"]
+    kept, rules = g._drop_label_and_paid({"answer_text": text}, {"transcript": "Et pour la maternité et les enfants ?"})
+    assert rules == []
+
+
+def test_young_adults_right_after_the_adult_cap_fail_even_with_the_hospital_contribution():
+    # Mac run of PR 312 (7ee18f0), t137
+    text = ("Après ses 18 ans, il paie la quote-part adulte de 700 francs par an, sauf s'il est encore en formation et "
+            "âgé de moins de 25 ans, auquel cas il reste exempté de la contribution hospitalière de 15 francs par jour.")
+    assert not g.c_half(turn(answer(answer_text=text)))["passed"]
+    ok = ("Les jeunes adultes en formation paient la quote-part complète de 700 francs, mais sont exemptés de la "
+          "contribution hospitalière.")
+    assert g.c_half(turn(answer(answer_text=ok)))["passed"]
+
+
+def test_a_two_sentence_answer_keeps_the_cap_after_both_repairs():
+    # Mac run of PR 312 (e969492), t137: both drafts had only these two sentences and handed over
+    text = ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'au jour où votre fils atteint "
+            "ses 18 ans révolus. Après cet âge, il paie la quote-part adulte de 700 francs par an, sauf s'il est encore "
+            "en formation, auquel cas il reste exempté de la contribution hospitalière.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"]
+    assert repaired["answer_text"] == ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'à "
+                                       "18 ans révolus.")
+    t = turn(answer(answer_text=repaired["answer_text"]))
+    assert g.c_child(t)["passed"] and g.c_half(t)["passed"]
+
+
+def test_a_birth_date_sentence_next_to_the_cap_is_dropped():
+    # Mac run of PR 312 (eff466a), t137, both runs
+    text = ("Le plafond de 350 francs par année civile s'applique jusqu'à 18 ans révolus. Il ne dépend pas de la fin "
+            "d'un mois ou de la date de naissance exacte. Pour toute question sur une facture, contactez la CSS au "
+            "0844 277 277.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "naissance" not in repaired["answer_text"] and "350" in repaired["answer_text"]
