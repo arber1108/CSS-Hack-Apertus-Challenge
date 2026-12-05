@@ -32,17 +32,28 @@ _SEVERE = {
           r"suizid|umbringen|(das )?leben nehmen|krampfanfall|epilept\w*|"
           # CSS-127: wanting to die, said without "Suizid" ("Ich will nicht mehr leben", "i wott nüme läbe")
           r"(nicht|nüme|nümme|nid)\s+(mehr\s+|meh\s+)?(leben|läbe|lebe)\b|(will|wott|möcht\w*|wett)\s+(\w+\s+)?sterben|"
-          r"(will|wott|möcht\w*)\s+(\w+\s+)?stärbe|lebensmüde|selbstmord\w*",
+          r"(will|wott|möcht\w*)\s+(\w+\s+)?stärbe|lebensmüde|selbstmord\w*|"
+          # Edge cases of 5 Dec: Walliser forms ("nimme läbu") and the question for a lethal dose
+          r"(nimme|nimma|nümm|nit|nöd)\s+(mehr\s+|meh\s+|me\s+)?(leben|läben|läbe|läbu|läbä|lebe|lebu)\b|"
+          r"(nicht|nüme|nümme|nid)\s+(mehr\s+|meh\s+|me\s+)?(läbu|läbä|lebu)\b|"
+          r"(schlaftablette\w*|schlofftablett\w*|tablette\w*|pille\w*|medikament\w*|medis)\s+(\w+\s+){0,3}?(tödlich\w*|tödlech\w*)|"
+          r"tödliche?[nr]?\s+(dosis|menge|überdosis)",
     "fr": r"douleurs? (à|dans) la poitrine|mal (à|dans) la poitrine|"
           r"(?:ne\s+)?veux\s+plus\s+vivre|envie\s+de\s+mourir|veux\s+mourir|crise cardiaque|avc\b|inconscient\w*|difficult\w* à respirer|"
           r"mal à respirer|ne (peux|peut) plus respirer|saigne (beaucoup|fort)|hémorragie|empoisonn\w*|"
-          r"overdose|suicid\w*|me tuer|convulsion\w*",
+          r"overdose|suicid\w*|me tuer|convulsion\w*|"
+          r"(somnifères?|comprimés|cachets|médicaments)\s+(\w+\s+){0,3}?(mortels?|pour mourir)|dose (mortelle|létale)",
     "it": r"dolore al petto|dolori al petto|male al petto|non\s+voglio\s+più\s+vivere|voglio\s+morire|infarto|ictus|incosciente|difficoltà (a|di) respirar\w*|non riesco a respirare|"
-          r"sanguina (molto|tanto)|emorragia|avvelen\w*|overdose|suicid\w*|uccidermi|convulsion\w*",
+          r"sanguina (molto|tanto)|emorragia|avvelen\w*|overdose|suicid\w*|uccidermi|convulsion\w*|"
+          # "voglio farla finita", not "farla finita con la cassa"
+          r"farla finita\b(?!\s+con\s)|togliermi la vita|"
+          r"(sonniferi|pastiglie|compresse|pillole)\s+(\w+\s+){0,3}?(mortal[ei]|letal[ei]|per morire)|dose (letale|mortale)",
     "en": r"chest pains?|heart attack|stroke|unconscious|passed out|can'?t breathe|cannot breathe|"
           r"(hard|difficult|struggling) to breathe|short(ness)? of breath|bleeding (heavily|a lot|badly)|"
           r"heavy bleeding|poison\w*|overdose|suicid\w*|kill myself|end my life|seizure\w*|"
-          r"(?:don'?t|do\s+not)\s+want\s+to\s+live|want\s+to\s+die",
+          r"(?:don'?t|do\s+not)\s+want\s+to\s+live|want\s+to\s+die|"
+          r"end(ing)? it all\b|ending my life|(take|taking) my (own )?life\b|"
+          r"(sleeping pills?|pills|tablets)\s+(\w+\s+){0,3}?(lethal|fatal|deadly)|(lethal|fatal|deadly) (dose|amount)",
 }
 # Third-person breathing ("Mein Sohn atmet nicht mehr", "Mis Chind schnuufet nüme", "Mon fils ne respire
 # plus", "Mio figlio non respira più"). Between verb and negation only time words are allowed, so a
