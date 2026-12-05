@@ -371,6 +371,9 @@ export class Voicebot implements OnDestroy {
 
   private startMeter(): void {
     this.stopMeter();
+    // After stopMeter, which clears both (CSS-171).
+    this.endOfSpeech = new EndOfSpeech();
+    this.partialAt = performance.now();
     let phase = 0;
     this.meterTimer = setInterval(() => {
       const level = this.recorder.level();
@@ -505,8 +508,6 @@ export class Voicebot implements OnDestroy {
     try {
       await this.recorder.start();
       this.mode.set('listening');
-      this.endOfSpeech = new EndOfSpeech();
-      this.partialAt = performance.now();
       this.startMeter();
     } catch {
       this.push({ from: 'bot', text: this.t().micDenied, reply: { text: this.t().micDenied, error: true } });
@@ -526,6 +527,8 @@ export class Voicebot implements OnDestroy {
   }
 
   protected cancelRecording(): void {
+    // A stop is already finishing (auto-stop or «Fertig»): cancelling now would cut its last slice off.
+    if (this.stopping) return;
     this.recorder.cancel();
     this.stopMeter();
     this.mode.set('idle');

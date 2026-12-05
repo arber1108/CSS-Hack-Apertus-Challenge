@@ -210,6 +210,30 @@ describe('Voicebot', () => {
     [play, stop, start].forEach((s) => s.mockRestore());
   });
 
+  it('stops the recording by itself after a pause once the caller has spoken (CSS-171)', async () => {
+    const start = vi.spyOn(Recorder.prototype, 'start').mockResolvedValue();
+    const stop = vi.spyOn(Recorder.prototype, 'stop').mockResolvedValue(null);
+    const elapsed = vi.spyOn(Recorder.prototype, 'elapsed').mockReturnValue(0); // no provisional requests
+    let level = 0.6;
+    const meter = vi.spyOn(Recorder.prototype, 'level').mockImplementation(() => level);
+    const { fixture } = await setup();
+    const bot = fixture.componentInstance as unknown as { startRecording(): Promise<void>; mode(): string };
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+    try {
+      await bot.startRecording();
+      expect(bot.mode()).toBe('listening');
+      vi.advanceTimersByTime(1600); // speaking
+      level = 0.05;
+      vi.advanceTimersByTime(1500); // a short pause: still listening
+      expect(stop).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1200); // the pause is now longer than 2.2 s
+      expect(stop).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      [start, stop, elapsed, meter].forEach((s) => s.mockRestore());
+    }
+  });
+
   it('does not read errors aloud', async () => {
     const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
     const { fixture, backend, root } = await setup();
