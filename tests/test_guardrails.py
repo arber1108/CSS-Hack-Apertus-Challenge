@@ -495,6 +495,27 @@ def test_c_doc_passes_on_named_tools_of_a_cited_source(text, sources):
     assert g.c_doc(turn(answer(answer_text=text, sources=sources)))["passed"]
 
 
+@pytest.mark.parametrize("text", [
+    "Damit sind Ihre Franchise und Ihr Selbstbehalt ausgeschöpft.",  # PR 225 Mac test, Rechnung 800 / Franchise 500
+    "Franchise und Selbstbehalt sind jetzt aufgebraucht.",
+    "Votre franchise et votre quote-part sont épuisées.",
+    "Your deductible and co-payment are now used up.",
+])
+def test_c_paid_fails_on_a_selbstbehalt_claimed_as_used_up(text):
+    calc = run_tool({"bill": 800, "deductible": 500})
+    assert calc["insured_pays"] == "530.00" and calc["copay_cap_remaining"] != "0.00"
+    result = g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 800, Franchise 500. Was zahle ich?", calc=calc))
+    assert not result["passed"], result
+
+
+def test_c_paid_passes_a_franchise_used_up_when_the_calculator_shows_it():
+    calc = run_tool({"bill": 800, "deductible": 500})
+    text = "Damit ist Ihre Franchise ausgeschöpft."
+    assert g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 800, Franchise 500.", calc=calc))["passed"]
+    calc = run_tool({"bill": 200, "deductible": 500})
+    assert not g.c_paid(turn(answer(answer_text=text), transcript="Rechnung 200, Franchise 500.", calc=calc))["passed"]
+
+
 def test_c_paid_fails_on_a_cap_claimed_as_already_paid():
     """T2 run 2 draft 2: after 1'000 with Franchise 300 only 70 of the 700 Selbstbehalt are paid."""
     text = _T2_BASE + " Damit sind Franchise und Selbstbehalt bis zum Maximum vo CHF 700.00 bereits bezahlt."

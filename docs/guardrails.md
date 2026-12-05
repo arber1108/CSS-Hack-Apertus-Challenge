@@ -240,7 +240,10 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   bezahlt" after a bill of 1'000 with Franchise 300 (only 70 of the 700 paid); C-NUM passed because 700 is in
   the sources. A sentence that says the Selbstbehalt cap is already reached or paid fails unless the
   calculator shows `copay_cap_remaining` 0 or the caller said so; the same for the Franchise with
-  `deductible_remaining`. Questions, rules ("wenn … bereits") and negations claim nothing.
+  `deductible_remaining`. A claim that it is used up ("ausgeschöpft", "aufgebraucht", "épuisé", "used up")
+  counts without "bereits": an answer to "Rechnig 800" with Franchise 500 computed 530/270 correctly, then
+  said Franchise and Selbstbehalt were "ausgeschöpft" (only 30 of the 700 paid). The calculator result is the
+  source of truth. Questions, rules ("wenn … bereits") and negations claim nothing.
 - **Tests:** T2, T9, sample bills (570/630, 1'200/0/1'300); A12, A15, A16.
 
 ### G5 State assumptions and uncertainty

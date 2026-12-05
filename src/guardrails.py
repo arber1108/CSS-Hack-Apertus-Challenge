@@ -302,10 +302,18 @@ def c_doc(turn: Turn) -> dict:
 # 1'000 with Franchise 300 (only 70 of the 700 paid). C-NUM passes because 700 is in the sources. A sentence
 # that says the Selbstbehalt cap or the Franchise is already reached or paid needs the calculator result
 # (copay_cap_remaining / deductible_remaining 0) or the caller's own words; "wenn ... bereits" is a rule.
+# The calculator output is the source of truth: a sentence naming the Selbstbehalt or its maximum is
+# judged by copay_cap_remaining even when it names the Franchise too.
 _ALREADY = re.compile(r"\b(?:bereits|schon|scho|déjà|deja|già|gia|already)\b", re.I)
 _DONE = re.compile(
-    r"bezahlt|zahlt|zalt|erreicht|ereicht|ausgeschöpft|uusgschöpft|erschöpft|aufgebraucht|verbraucht|"
-    r"payée?s?|atteinte?s?|épuisée?s?|pagat[oaie]|raggiunt[oaie]|esaurit[oaie]|paid|reached|used up|exhausted",
+    r"bezahlt|zahlt|zalt|erreicht|ereicht|payée?s?|atteinte?s?|pagat[oaie]|raggiunt[oaie]|paid|reached",
+    re.I,
+)
+# "ausgeschöpft" claims it is used up on its own, without "bereits" (PR 225 Mac test: "Rechnung 800",
+# Franchise 500: "... Franchise und Selbstbehalt sind ausgeschöpft", but only the Franchise is).
+_USED_UP = re.compile(
+    r"ausgeschöpft|uusgschöpft|usgschöpft|erschöpft|aufgebraucht|ufbrucht|verbraucht|épuisée?s?|esaurit[oaie]|"
+    r"used up|exhausted|maxed out",
     re.I,
 )
 _CAP_WORD = re.compile(r"selbstbehalt|säubstbehaut|maximum|maximal|höchstbetrag|obergrenze|quote-part|plafond|aliquota|"
@@ -327,7 +335,8 @@ def _remaining(calc: dict | None, key: str) -> Decimal | None:
 def c_paid(turn: Turn) -> dict:
     caller_said = bool(_ALREADY.search(turn.transcript or ""))
     for s in sentences(_text(turn.answer)):
-        if s.rstrip().endswith("?") or not (_ALREADY.search(s) and _DONE.search(s)) or _CONDITIONAL.search(s) \
+        claim = _USED_UP.search(s) or (_ALREADY.search(s) and _DONE.search(s))
+        if s.rstrip().endswith("?") or not claim or _CONDITIONAL.search(s) \
                 or _NOT.search(s):  # a question or a rule ("wenn ... bereits") claims nothing
             continue
         if _CAP_WORD.search(s):
