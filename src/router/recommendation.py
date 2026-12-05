@@ -48,6 +48,19 @@ _NOT = re.compile(
 )
 
 
+# CSS-126 K10: "Kann ich sparen?" asks for savings tips about the caller's own choices (Franchise, model,
+# insurer): the decline/factors form, not a list of tips. Without a number only ("Wie viel spare ich mit
+# 2500?" is a calculation).
+_SAVE = re.compile(
+    r"\b(?:kann|chan|cha|könnte|chönnt|wie)\s+(?:ich|i|man)\s+(?:\w+\s+){0,4}?(?:sparen|spare|spare)\b|"
+    r"\bwie\s+spar\w*\s+(?:ich|i|man)\b|\bspartipp\w*|"
+    r"\b(?:comment|puis-je|est-ce que je peux|je peux)\s+(?:\w+\s+){0,3}?économiser\b|"
+    r"\b(?:come|posso)\s+(?:\w+\s+){0,3}?risparmiare\b|"
+    r"\b(?:how\s+can\s+i|can\s+i)\s+(?:\w+\s+){0,3}?save\b",
+    re.IGNORECASE,
+)
+
+
 # CSS-103 (A26): "Brauche ich eine Zusatzversicherung?" asks whether to buy a product: a recommendation
 # request without a recommendation word. Only for supplementary insurance, so "Brauche ich einen Beleg?" stays.
 _NEED = re.compile(
@@ -73,4 +86,6 @@ def check_recommendation(text: str) -> RecommendationCheck | None:
     choice = [m.group(0).lower() for m in _CHOICE.finditer(cleaned)]
     if rec and choice and _OWN.search(cleaned):
         return RecommendationCheck(tuple(dict.fromkeys(rec + choice)))
+    if (save := _SAVE.search(cleaned)) and not re.search(r"\d", cleaned):
+        return RecommendationCheck((save.group(0).lower(),))
     return None

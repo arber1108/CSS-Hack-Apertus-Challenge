@@ -29,7 +29,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from decimal import Decimal
 from functools import lru_cache
@@ -60,7 +60,8 @@ from src.noise import is_noise
 from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
                                 source_language, template)
 from src.sources import cite
-from src.stt.amounts import _CURRENCY, _PERCENT, _TOKEN as _AMOUNT_TOKEN, _compose, _digit_value, _word_values, extract_amounts
+from src.amount_roles import paired_amounts
+from src.stt.amounts import extract_amounts
 from src.stt.personal_data import detect_personal_data
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "answer.md"
@@ -711,105 +712,7 @@ def _signals_for(reason: Reason, behaviour: str) -> Signals:
 
 
 # --- calculator --------------------------------------------------------------------------------
-# A Franchise word, also as the STT writes it ("Froschiesa", "Franschise"), then up to 60 characters.
-_FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*|deductible\w*)", re.IGNORECASE)
 _FRANCHISE_VALUES = {0, 100, 200, 300, 400, 500, 600, 1000, 1500, 2000, 2500}  # KVV Art. 93, 103
-
-
-# CSS-138: which amount belongs to which word. "300 Franken Franchise und 1000 Franken Kosten" names the
-# Franchise before the amount, so "the next number after Franchise" (1000) is wrong. Each amount is paired
-# with the keyword next to it, on either side; "und", a comma or a full stop end the pairing.
-_BILL_WORD = re.compile(r"kost|chöst|chost|rechn|rächn|bill|cost|invoice|factur|fattur|frais|spese", re.I)
-_PAIR_STOP = {",", ";", ".", "?", "!", "und", "u", "and", "et", "e", "ed", "aber", "but", "mais", "ma", "plus",
-              "davon", "dont", "sowie"}
-_PAIR_JOIN = {"und", "et", "e", "and"}  # inside a written number: "mille e cinquecento"
-_PAIR_GAP = 4  # filler words between a keyword and its amount: "d Franchise erhöhe oder lieber bi 300"
-
-
-def _pair_items(turn: str) -> list[tuple[str, float | None]]:
-    """The turn as ("amount", value), ("franchise", None), ("bill", None), ("stop", None) or ("skip", None)."""
-    tokens = _AMOUNT_TOKEN.findall(turn.lower())
-    items: list[tuple[str, float | None]] = []
-    i = 0
-    while i < len(tokens):
-        tok = tokens[i]
-        digit = _digit_value(tok)
-        words = None if digit is not None else _word_values(tok)
-        if digit is not None or words is not None:
-            values = [digit] if digit is not None else [v for v in words if v is not None]
-            i += 1
-            while digit is None and i < len(tokens):  # a written number can span tokens: "trois cents"
-                nxt = _word_values(tokens[i])
-                if nxt is None and tokens[i] in _PAIR_JOIN and i + 1 < len(tokens) and _word_values(tokens[i + 1]):
-                    i += 1
-                    continue
-                if nxt is None:
-                    break
-                values.extend(v for v in nxt if v is not None)
-                i += 1
-            value = values[0] if digit is not None else _compose(values)
-            percent = i < len(tokens) and tokens[i] in _PERCENT
-            small_word = digit is None and value < 20  # "eine Franchise", "zwei Rechnungen": no amount
-            items.append(("skip", None) if percent or small_word else ("amount", value))
-            continue
-        if tok in _CURRENCY:
-            items.append(("skip", None))
-        elif _FRANCHISE_WORD.match(tok):
-            items.append(("franchise", None))
-        elif _BILL_WORD.search(tok):
-            items.append(("bill", None))
-        elif tok == "." and items and i > 0 and tokens[i - 1] in _CURRENCY:  # "300 Fr. Franchise"
-            items.append(("skip", None))
-        elif tok in _PAIR_STOP:
-            items.append(("stop", None))
-        else:
-            items.append(("skip", None))
-        i += 1
-    return items
-
-
-def _neighbour(items: list[tuple[str, float | None]], k: int, step: int) -> int | None:
-    """The first item next to k in one direction that is no filler word, if it is close enough."""
-    j, gap = k + step, 0
-    while 0 <= j < len(items):
-        kind = items[j][0]
-        if kind == "stop":
-            return None
-        if kind != "skip":
-            return j
-        gap += 1
-        if gap > _PAIR_GAP:
-            return None
-        j += step
-    return None
-
-
-def paired_amounts(turn: str, keyword: str) -> list[float]:
-    """The amounts the caller tied to `keyword` ("franchise" or "bill"), in the order said.
-
-    An amount between two keywords ("300 Franchise 1000 Kosten", "Franchise 300 Rechnung 1000") goes to
-    the keyword on the other side only if that keyword has no amount of its own further out."""
-    items = _pair_items(turn)
-    other = "bill" if keyword == "franchise" else "franchise"
-
-    def taken(a: int, step: int) -> bool:
-        b = _neighbour(items, a, step)
-        if b is None or items[b][0] != other:
-            return False
-        c = _neighbour(items, b, step)
-        return c is None or items[c][0] != "amount"
-
-    found: list[float] = []
-    for k, (kind, _) in enumerate(items):
-        if kind != keyword:
-            continue
-        sides = []
-        for step in (1, -1):  # after the word first: "Franchise 2'500, davon 500 bezahlt" -> 2'500
-            j = _neighbour(items, k, step)
-            if j is not None and items[j][0] == "amount" and not taken(j, step):
-                sides.append(items[j][1])
-        found.extend(v for v in sides if v not in found)
-    return found
 
 
 # A follow-up about the caller's own costs without new numbers ("Wie hoch ist mein Selbstbehalt?").
@@ -1028,6 +931,37 @@ def _cap_factor_lines(text: str, limit: int = 4) -> str:
     return "\n".join(kept)
 
 
+# CSS-141: the calculator steps the 70B gets are German, so a French or Italian answer can say
+# "Selbstbehalt". The term from docs/domain.md replaces it; "Selbstbehalt (quote-part)" keeps one word.
+_LOCAL_COPAY = {"fr": "quote-part", "it": "aliquota"}
+# The article goes with the new word: "le Selbstbehalt" -> "la quote-part", "il Selbstbehalt" -> "l'aliquota".
+_LOCAL_ARTICLE = {
+    "fr": {"le": "la ", "du": "de la ", "au": "à la ", "un": "une ", "ce": "cette "},
+    "it": {"il": "l'", "del": "dell'", "al": "all'", "dal": "dall'", "nel": "nell'", "sul": "sull'", "un": "un'"},
+}
+_SELBSTBEHALT = re.compile(r"\b(?:(le|du|au|un|ce|il|del|al|dal|nel|sul)\s+)?Selbstbehalt(?:e?s)?\b"
+                           r"(?:\s*\(([^)]{1,40})\))?", re.I)
+
+
+def local_terms(text: str, language: str | None) -> str:
+    """The answer text with the German word for the co-payment in the answer's own language (FR, IT)."""
+    lang = base_language(language)
+    term = _LOCAL_COPAY.get(lang)
+    if not term:
+        return text
+
+    def repl(m: re.Match) -> str:
+        article, inner = m.group(1), m.group(2)
+        word = inner if inner and term in inner.lower() else term + (f" ({inner})" if inner else "")
+        if not article:
+            start = not text[:m.start()].strip() or text[:m.start()].rstrip()[-1] in ".!?:\n"
+            return word[0].upper() + word[1:] if start else word
+        new = _LOCAL_ARTICLE[lang].get(article.lower(), article + " ")
+        return (new[0].upper() + new[1:] if article[0].isupper() else new) + word
+
+    return _SELBSTBEHALT.sub(repl, text)
+
+
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
            hint: str | None, source_ids: Sequence[str], history: Sequence[Message] = (),
            pieces: tuple[str, ...] = (), extra_brief: str | None = None,
@@ -1045,7 +979,7 @@ def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | Non
     verdict = assess(signals)
     if not verdict.certain:
         return safe_reply(verdict, language, dialect)
-    answer_text = data["answer_text"].strip()
+    answer_text = local_terms(data["answer_text"].strip(), language)
     if behaviour == "no_recommendation":
         answer_text = _cap_factor_lines(answer_text)
     route_ = {"no_recommendation": "recommendation_redirect"}.get(behaviour, "calculate" if calc else "explain")
@@ -1133,6 +1067,15 @@ DIALECT_MODES = ("gsw",)
 _SHORT_TURN_WORDS = 3
 
 
+_CONTACT_NUMBER = re.compile(r"0844\s?277\s?277")
+
+
+def contact_offered(history: Sequence[Message] | None) -> bool:
+    """Did the bot's last answer already give the customer service number (G15 contact offer, handover)?"""
+    last = next((t.get("content") or "" for t in reversed(history or []) if t.get("role") == "assistant"), "")
+    return bool(_CONTACT_NUMBER.search(last))
+
+
 def caller_dialect(text: str, language: str | None, history: Sequence[Message] | None = None) -> bool:
     """Does the caller write Swiss German (CSS-92)? This turn, or the last caller turn when this one is short."""
     if is_swiss_german(text, hint=language):
@@ -1199,6 +1142,9 @@ def respond(
 
     # G15: how the caller feels, from this turn and their earlier turns. Local variable only.
     mood = detect_mood(text, recent_history(history))
+    if mood.offer_contact and contact_offered(history):
+        # CSS-126: the last answer already named the customer service: offer it once, not in every turn.
+        mood = replace(mood, offer_contact=False)
 
     def done(answer: dict) -> dict:
         record["answer"] = {**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
@@ -1227,6 +1173,7 @@ def respond(
                            [_CONTACT_SOURCE[source_language(lang)]], ["G9", "G7"], handover))
     if _HUMAN.search(text):
         reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language, dialect)
+        reply["answer_text"] = template("handover_request", lang, dialect)  # CSS-126: not "I can't answer that"
         reply["handover"]["reason"] = "caller_request"
         reply["not_sure_reasons"] = []
         reply["guardrails_triggered"] = ["G9"]

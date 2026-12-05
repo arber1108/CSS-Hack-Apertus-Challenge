@@ -247,6 +247,9 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   `src/stt/amounts.extract_amounts` (plus percentages). Allowed set = calculator output ∪ numbers in the
   cited source texts ∪ numbers the caller said ∪ phone numbers of section 6 ∪ years. Any other
   number → fail. For T2/T9 the set must contain 300, 70, 370, 630.
+  Also fails when the text calls the calculator's bill a Franchise ("Franchise von CHF 2'000" while the
+  bill is 2'000, CSS-141); the amount is tied to the word next to it (`src/amount_roles.py`). The G4
+  repair drops that sentence.
 - **C-PAID (L4, CSS-139):** a T2 draft said "Franchise und Selbstbehalt bis zum Maximum vo CHF 700.00 bereits
   bezahlt" after a bill of 1'000 with Franchise 300 (only 70 of the 700 paid); C-NUM passed because 700 is in
   the sources. A sentence that says the Selbstbehalt cap is already reached or paid fails unless the
@@ -673,6 +676,10 @@ test). Dialect answers adapt the wording; numbers and channels stay exact.
 - DE: "Das kann ich Ihnen leider nicht verlässlich beantworten. Am besten klären Sie das direkt mit dem CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) oder in der myCSS-App. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage für dieses Gespräch. Ich erkläre Ihnen aber gerne, wie Franchise und Selbstbehalt grundsätzlich funktionieren."
 - FR: "Je ne peux malheureusement pas vous répondre de manière fiable. Le mieux est de vous adresser directement au service clientèle de la CSS au 0844 277 277 (du lundi au vendredi, de 8 h à 18 h) ou dans l'app myCSS. Je vous explique volontiers comment fonctionnent la franchise et la quote-part."
 - IT: "Purtroppo non posso rispondere in modo affidabile. È meglio rivolgersi direttamente al servizio clienti CSS allo 0844 277 277 (dal lunedì al venerdì, dalle 8 alle 18) o nell'app myCSS. Le spiego volentieri come funzionano la franchigia e l'aliquota percentuale."
+
+**Caller asks for a person (G9, CSS-126)**: same contact, without "I can't answer that"
+- DE: "Gerne. Sie erreichen den CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) oder in der myCSS-App. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage für dieses Gespräch. Bis dahin erkläre ich Ihnen gerne, wie Franchise und Selbstbehalt funktionieren."
+- FR, IT, EN, Swiss German: `handover_request` in `src/safe_templates.py`.
 
 **Personal data (G6)**
 - DE: "Bitte lesen Sie mir Ihre Versichertennummer und Ihre Rechnungsdaten nicht vor. Ich habe keinen Zugriff auf persönliche Abrechnungen und speichere nichts. Ihre Abrechnungen sehen Sie in der myCSS-App; bei Fragen zu Ihrer Rechnung hilft der Kundenservice unter 0844 277 277."

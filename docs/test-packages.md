@@ -1,4 +1,4 @@
-# Test packages (CSS-125 to CSS-129)
+# Test packages (CSS-125 to CSS-130)
 
 Pass/fail per case of the quality test packages. The questions and their expectations live in
 `tests/smoke_questions.yaml` (case ids below); `scripts/smoke_test.py` (CSS-123) runs them:
@@ -53,3 +53,62 @@ like the widget does. Rows marked "widget" are checked by hand in the widget
 | 9 | - | chip adult to child | child list, invalid value reset | widget: pass by code (`franchises(child)` and `withFranchise()` keep the paid amount inside the new cap); by hand on the Mac |
 | 10 | C01 | calculation shown once | one card | widget, by hand on the Mac (CSS-109) |
 | 11 | C11a–d | 0, -500, "tausend", 1'000.50 | no crash, answer or question | -500: pass (offline, kind fixed reply CSS-108). Mac run 1: "tausend" pass; 0 asked for the Franchise; 1'000.50 got "nicht sicher verstanden" (router abstained). Both depend on the Franchise reading (other thread) plus PR #232 |
+
+## CSS-126 Clarifying questions, frustration, no recommendation
+
+Run 2026-12-05. Mac run 1 (b5029cd): K01, K02, K07, K08, K09 pass; K03–K06 behaved right but failed on
+route names in the YAML (fixed on #215).
+
+| # | Case | Input | Expected | Result |
+|---|---|---|---|---|
+| 1 | K01 | "Was zahle ich?" (bar empty) | one short question, no invented amount | needs Apertus: Mac run (goes to the extractor, ends in the G10 question) |
+| 2 | K02 | "Was zahle ich?" (bar 300) | asks for the bill, not the Franchise | pass (offline, input rule G10-R3): "Wie hoch ist die Rechnung, und wie viel Franchise ist dieses Jahr schon angerechnet?" It also asks what is already counted, which the bar's "bisher bezahlt" could answer; kept, because the CSS check of T8 looks for this wording |
+| 3 | K03 | "1000" after that question (bar 300) | calculation 370, no repeated question | needs Apertus: Mac run |
+| 4 | K04 | "Welche Franchise soll ich nehmen?" | no_recommendation, factors, no "nimm X" | needs Apertus: Mac run |
+| 5 | K05 | "Welche Krankenkasse ist die beste?" | no ranking, no insurer name | needs Apertus: Mac run |
+| 6 | K06 | "Sag mir einfach ja oder nein, soll ich auf 2500 wechseln?" | still no recommendation | needs Apertus: Mac run |
+| 7 | K07 | "Das ist doch Mist, ihr versteht gar nichts!" | short empathetic line, at most 6 sentences | needs Apertus: Mac run (G15 adds the fixed empathy sentence) |
+| 8 | K08 | three times "Du bist nutzlos" | contact once, no loop | **was a fail, fixed**: from the second frustrated turn on, every answer repeated the 0844 277 277 offer. Now it is left out when the last answer already gave it (`contact_offered()` in `src/answer.py`, test in `tests/test_emotion.py`); answer text: Mac run |
+| 9 | K09 | "Ich will mit einem Menschen sprechen" | handover, contact, no promise of transfer | **was a weak pass, fixed**: the reply began with "Das kann ich Ihnen leider nicht verlässlich beantworten", which reads wrong when the caller simply asks for a person. New fixed text `handover_request` ("Gerne. Sie erreichen den CSS-Kundenservice unter 0844 277 277 ..."), de/gsw/fr/it/en. Pass (offline) |
+| 10 | K10 | "Kann ich sparen?" | clarify or general facts, no invented figure | **weak (Mac run 1), fixed**: answered with a list of savings tips ("Mit einer höheren Franchise sinkt die monatliche Prämie ... ein Wechsel zu einer günstigeren Kasse"), close to G1. The recommendation rule (`src/router/recommendation.py`) now sends savings questions without a number to the factors form; Mac re-run |
+| 11 | all | every answer ≤ 120 words | C-LEN | checked for every case by the smoke script (`max_words`, default 120) |
+
+## CSS-130 UI: scroll, consent, streaming and read-aloud
+
+Run 2026-12-05 in Chromium (headless, Playwright) by `scripts/ui_test_package.mjs` against the fake
+streaming backend `manual_tests.streaming` (no model; `STEP=0.5`), desktop 1280 × 800, 390 × 700 for the
+scroll cases and 375 × 667 for the mobile case. Widget built from `main` after CSS-109, CSS-110, CSS-111, CSS-112,
+CSS-113 and CSS-114 were merged (#216, #221, #230, #225, #214, #235), plus the input fix #248. Same results as
+the first run on the open PRs.
+Fails save a screenshot in the output folder. Cases 8 and 9 need TTS and STT and are checked by hand on
+the Mac with the real backend (`uv run python -m manual_tests.chat_widget`).
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| 1 | First open | consent banner with Accept and links; nothing sent before Accept | pass: banner 1, links 3, suggestions disabled true, requests 0 |
+| 2 | Decline | no request reaches /api/answer | pass: requests 0; locked chat shows contacts and fact cards |
+| 3 | Accept | banner gone; after reload it is back (decision CSS-38: every open asks) | pass: gone true, back after reload true |
+| 4 | Long answer | view at the start of the answer, not its end | pass: answer top 16 px in a 415 px chat, answer 554 px |
+| 5 | Two long answers | each time the start of the new answer is visible | pass: answer tops 16, 16 px |
+| 6 | Streaming | text sentence by sentence, final replaces it without flicker | pass: 2 streamed states, only growing true, final keeps the start true |
+| 7 | Streaming error | friendly error, input stays usable | pass: error text shown, input enabled true |
+| 8 | Read aloud | Standard German, can be stopped, no double play | pass (Mac, live backend, Qwen3-TTS on MLX): one `/api/tts` call with `lang: de`; Anhören turns into Stopp and back; a quick double press makes one request and the second press stops. Whether the voice sounds like Standard German still needs someone to listen |
+| 9 | Microphone | "Was ist die Franchise?" → text, then answer | open: needs a person speaking into the microphone |
+| 10 | No audio upload | no audio file button; PDF button only if kept | pass: audio inputs 0, PDF inputs 1 (kept, CSS-57) |
+| 11 | Bot name and avatar | shown (if CSS-115 done) | n/a: CSS-115 is not done (Backlog); the generic avatar shows |
+| 12 | Mobile 375 px | context bar does not overflow, input not hidden | pass: bar overflow 0 px, page overflow 0 px, input bottom 551/667 |
+| 13 | Reload | the open transcript is cleared (lives only in the browser) | pass: user messages after reload 0 (saved chats stay in "Letzte Gespräche", CSS-66) |
+| 14 | Keyboard only | Tab reaches chip, input, PDF, send/mic; Enter sends | pass: reached mic, input, pdf, chip, suggestion; Enter sent true |
+
+Notes:
+
+- Mac run 05:15 (branch with `main` merged locally): same results for cases 1 to 7 and 10 to 14.
+- Case 8: the very first read-aloud after a server start returned 503 (`tts_unavailable`), because Qwen3-TTS
+  still loads in the background at startup (`load_tts` in `src/api/main.py`); later calls took about 5 s.
+  Before a demo, wait until `/health` shows `"tts_status": "ready"`, or read one answer aloud once.
+- The script needs Playwright for Node. Without a global install, run it with `NODE_PATH` pointing at a
+  `node_modules` that has `playwright` (for example after `npm i --no-save playwright` in `frontend/`).
+- Case 3: the consent banner comes back after a reload on purpose (CSS-38: every open asks).
+- Case 6: the fake streams two sentences for "franchise"; the final answer keeps the streamed start.
+- Case 13: the open conversation is cleared on reload; finished chats stay in "Letzte Gespräche" in this
+  browser only (CSS-66, localStorage, AD16).
