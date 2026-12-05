@@ -8,6 +8,8 @@ POST /api/stt   multipart field "audio" (any format ffmpeg reads) -> stage-1 JSO
 POST /api/bill/answer  JSON {pdf_base64, text?, lang?}; only the two challenge sample PDFs
 POST /api/tts   {"text", "lang"} -> the checked answer read aloud, streamed WAV (mono 16-bit, 24 kHz), CSS-70
 GET  /health    status plus the active STT and TTS models, runtimes and devices
+GET  /pipeline  live view of every answer turn (guardrails, router, search, 70B, checks); only with PIPELINE_TRACE=1
+GET  /api/trace server-sent events for /pipeline (src/trace.py); only with PIPELINE_TRACE=1
 GET  /widget/   chat widget <css-voicebot> (Angular Element), built from frontend/ with `npm run build`
 
 CORS: CORS_ORIGINS (comma-separated) lists the hosts that may embed the widget and call the API
@@ -39,6 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src import answer as answer_pipeline
+from src import trace
 from src.retrieval import context as retrieval_context
 from src.profile import from_request
 from src.router import RouterError
@@ -300,6 +303,59 @@ def turn_log(record: dict, latency_ms: int) -> dict:
     }
 
 
+def trace_start(body: "AnswerRequest") -> dict:
+    """What /pipeline shows when a turn starts (only with PIPELINE_TRACE=1; nothing is stored, src/trace.py)."""
+    return {"text": body.text, "lang": body.lang, "history_turns": len(body.history or []),
+            "profile": bool(body.profile), "style": body.style, "dialect": body.dialect}
+
+
+def trace_final(record: dict, latency_ms: int, **extra: object) -> dict:
+    """What /pipeline shows when a turn ends: the turn_log() fields plus the answer itself."""
+    result = record.get("answer") or {}
+    chart = result.get("chart") or {}
+    return {**turn_log(record, latency_ms), **extra,
+            "router": record.get("router"),
+            "answer_text": result.get("answer_text"),
+            "checks_detail": [{"id": c.get("id"), "rule": c.get("rule"), "passed": c.get("passed"),
+                               "detail": c.get("detail")} for c in result.get("checks") or []],
+            "clarify_kind": result.get("clarify_kind"),
+            "handover": bool(result.get("handover")),
+            "chart": chart.get("typ") or chart.get("type") if isinstance(chart, dict) else None,
+            "calculated": record.get("calculator_output") is not None}
+
+
+@app.get("/pipeline", include_in_schema=False)
+def pipeline_page() -> FileResponse:
+    """Live view of the answer pipeline (demo, pitch). 404 unless PIPELINE_TRACE=1."""
+    if not trace.enabled():
+        raise HTTPException(404, detail={"code": "trace_off"})
+    return FileResponse(STATIC / "pipeline.html")
+
+
+@app.get("/api/trace", include_in_schema=False, response_class=StreamingResponse)
+async def trace_events(request: Request) -> StreamingResponse:
+    """Server-sent events `trace` with every pipeline event of every turn while the page is open (src/trace.py)."""
+    if not trace.enabled():
+        raise HTTPException(404, detail={"code": "trace_off"})
+    q = trace.subscribe()
+
+    async def events():
+        try:
+            yield _sse("hello", {"listeners": trace.listeners()})
+            while not await request.is_disconnected():
+                try:
+                    item = await anyio.to_thread.run_sync(lambda: q.get(timeout=1.0))
+                except queue.Empty:
+                    yield ": ping\n\n"
+                    continue
+                yield f"event: trace\ndata: {json.dumps(item, ensure_ascii=False, default=str)}\n\n"
+        finally:
+            trace.unsubscribe(q)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @app.post("/api/answer")
 def answer(body: AnswerRequest, response: Response) -> dict:
     """Stage 2 for one text turn (src/answer.py): answer JSON of stage-2 §6 with sources and checks.
@@ -313,8 +369,10 @@ def answer(body: AnswerRequest, response: Response) -> dict:
     except ValueError:
         raise HTTPException(422, detail={"code": "invalid_profile"}) from None
     try:
-        record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile, style=body.style,
-                                         **({"dialect_mode": body.dialect} if body.dialect else {}))
+        with trace.turn("answer", **trace_start(body)):
+            record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile, style=body.style,
+                                             **({"dialect_mode": body.dialect} if body.dialect else {}))
+            trace.end(**trace_final(record, round((time.perf_counter() - start) * 1000)))
     except RouterError as error:
         # Only the error type: a model error message can echo the caller's words (CSS-30).
         log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
@@ -356,13 +414,19 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
         if not first:
             first.append(time.perf_counter() - start)
         events.put(("text", {"text": text}))
+        trace.emit("text", text=text)
+
+    def on_reset() -> None:
+        events.put(("reset", {}))
+        trace.emit("reset")
 
     def work() -> None:
+        trace.begin("answer/stream", **trace_start(body))
         try:
             llm = answer_pipeline.Llm.from_env()
             record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile,
                                              style=body.style, llm=llm.json_call, on_text=on_text,
-                                             stream=llm.stream_call, on_reset=lambda: events.put(("reset", {})),
+                                             stream=llm.stream_call, on_reset=on_reset,
                                              **({"dialect_mode": body.dialect} if body.dialect else {}))
             record["style"] = body.style
             latency_ms = round((time.perf_counter() - start) * 1000)
@@ -370,13 +434,16 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
             log.info("answer %s", json.dumps(info, ensure_ascii=False))
             # `steps`: seconds per whitelisted step, as in the log line (CSS-100, scripts/demo_latency.py).
             events.put(("final", {"answer": record["answer"], "steps": step_seconds(record)}))
+            trace.end(**trace_final(record, latency_ms, first_text_ms=info["first_text_ms"]))
         except RouterError as error:
             # Only the error type: a model error message can echo the caller's words (CSS-30).
             log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
             events.put(("error", {"code": "llm_unavailable"}))
+            trace.end(error="llm_unavailable")
         except Exception as error:  # the stream must always end with a final or an error event
             log.error("answer failed: %s", type(error).__name__)
             events.put(("error", {"code": "internal"}))
+            trace.end(error="internal")
         finally:
             events.put(None)
 
@@ -427,8 +494,10 @@ async def answer_sample_bill(request: Request) -> dict:
     safe_text = bill.safe_context(lang) + " " + (question.strip() or BILL_DEFAULT_QUESTION[lang])
     start = time.perf_counter()
     try:
-        record = answer_pipeline.respond(safe_text, lang, calculator_args=bill.calculator_args(),
-                                         sample_bill_mode=True)
+        with trace.turn("bill/answer", text="(Muster-PDF) " + (question.strip() or BILL_DEFAULT_QUESTION[lang]), lang=lang):
+            record = answer_pipeline.respond(safe_text, lang, calculator_args=bill.calculator_args(),
+                                             sample_bill_mode=True)
+            trace.end(**trace_final(record, round((time.perf_counter() - start) * 1000)))
     except RouterError as error:
         log.error("bill answer failed: %s latency_ms=%d", type(error).__name__,
                   round((time.perf_counter() - start) * 1000))

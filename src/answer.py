@@ -62,6 +62,7 @@ from src.noise import is_noise
 from src.smalltalk import base_of, looks_like_smalltalk, smalltalk_language, smalltalk_reply
 from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
                                 source_language, template)
+from src import trace
 from src.sources import cite
 from src.amount_roles import paired_amounts
 from src.stt.amounts import extract_amounts
@@ -1111,14 +1112,18 @@ def _timed_stream(steps: list[dict], stream: StreamCall) -> StreamCall:
     """The streamed 70B call with time to first chunk and total time in record["timings"] (CSS-62)."""
     def wrapper(messages: list[Message], schema: dict) -> Iterator[str]:
         step: dict[str, Any] = {"step": "70b", "prompt_chars": sum(len(m.get("content") or "") for m in messages)}
+        trace.emit("step_start", step="70b", streamed=True, prompt_chars=step["prompt_chars"])
         started = time.perf_counter()
         try:
             for chunk in stream(messages, schema):
-                step.setdefault("first_s", round(time.perf_counter() - started, 2))
+                if "first_s" not in step:
+                    step["first_s"] = round(time.perf_counter() - started, 2)
+                    trace.emit("first_token", step="70b", s=step["first_s"])
                 yield chunk
         finally:
             step["s"] = round(time.perf_counter() - started, 2)
             steps.append(step)
+            trace.emit("step_end", **step)
     return wrapper
 
 
@@ -1129,6 +1134,7 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
         if name == "llm":  # (messages, schema, fast)
             step["step"] = "8b" if (args[2] if len(args) > 2 else kwargs.get("fast")) else "70b"
             step["prompt_chars"] = sum(len(m.get("content") or "") for m in args[0])
+        trace.emit("step_start", **step)  # live view /pipeline (src/trace.py); no-op unless PIPELINE_TRACE=1
         started = time.perf_counter()
         try:
             result = fn(*args, **kwargs)
@@ -1138,6 +1144,7 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
         finally:
             step["s"] = round(time.perf_counter() - started, 2)
             steps.append(step)
+            trace.emit("step_end", **step)
     return wrapper
 
 
@@ -1229,10 +1236,16 @@ def respond(
         mood = replace(mood, offer_contact=False)
 
     def done(answer: dict) -> dict:
+        # Live view (src/trace.py): a fixed reply ends the turn here, before or after the router.
+        trace.emit("stop", stage="router" if passed_input else "input", route=answer.get("route"),
+                   rules=list(answer.get("guardrails_triggered") or []), clarify_kind=answer.get("clarify_kind"),
+                   reason=(answer.get("handover") or {}).get("reason"))
         record["answer"] = {**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
                                            mood, lang, dialect), "chart": None}
         return record
 
+    passed_input = False
+    trace.emit("input", lang=lang, dialect=dialect, mood=mood.state)
     # The child may be named in an earlier turn ("Mein Sohn ist 4." -> "Er hat Fieber."): CSS-34.
     child = is_about_child(text) or _child_from_history(text, history) or bool(profile and profile.is_child)
     if hit := check_medical(text):
@@ -1281,6 +1294,8 @@ def respond(
         record["calculator_output"] = output
         return done(_fixed("explain", reply, lang, language, sources, ["G4", "G13"]))
 
+    passed_input = True
+    trace.emit("input_ok", recommendation=behaviour == "no_recommendation")
     call = _timed(steps, "llm", llm or Llm.from_env().json_call)
     router = _timed(steps, "router", router)
     history = recent_history(history)
@@ -1300,12 +1315,15 @@ def respond(
     standalone = standalone_question(text, history, call) if rewrite else None
     if standalone:
         record["follow_up"] = True  # only that a rewrite happened, never its text (CSS-30)
+        trace.emit("rewrite", question=standalone)
     question = standalone or text
     route_text = f"{question}\n{selected}" if selected and latest_franchise([text]) is None else question
     if behaviour is None:
         result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
         rule_ = getattr(result, "rule", None) or {}
+        trace.emit("router", label=result.label, abstain=result.abstain, confidence=result.confidence,
+                   rule=rule_.get("id") or rule_.get("check"))
         if (result.abstain or result.label == "clarify") and not rule_:
             # CSS-125: the router model asks back although the Franchise (said or in the bar) and a bill are
             # known ("Kosten 600" with the bar at 100): calculate; the calculator still checks every value.
@@ -1334,6 +1352,7 @@ def respond(
             if known is not None and bills:
                 result = SimpleNamespace(label="answer", abstain=False, rule=None)
                 record["router"]["overridden"] = "amounts_known"
+                trace.emit("router", label="answer", abstain=False, confidence=None, rule="amounts_known")
             elif known is not None and not result.abstain:
                 # Only the bill is missing: ask for it, not for the Franchise the caller already gave.
                 reply = (swiss_german_reply("bill_missing") if dialect else None) or bill_missing_reply(lang)
@@ -1373,6 +1392,7 @@ def respond(
         if args is not None:
             calc = args if "error" in args else run_tool(args)
             record["calculator_output"] = calc
+            trace.emit("calculator", ok="error" not in calc, output=None if "error" in calc else calc)
             if impossible := calc.get("impossible"):
                 # CSS-108: the calculator found a number that cannot be true: say so kindly, with the rule.
                 check = _CLARIFY_FOR_KIND.get(impossible["kind"], impossible["kind"])
@@ -1392,6 +1412,7 @@ def respond(
             history = [*history, {"role": "user", "content": f"(Settings picked in the app) {selected}"}]
         source_ids, pieces = _timed(steps, "search", select_context)(question, lang, history)
     record["retrieved_sources"] = source_ids
+    trace.emit("sources", ids=list(source_ids), pieces=len(pieces))
     if pieces:
         record["retrieved_pieces"] = list(pieces)
     extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None,
@@ -1413,6 +1434,7 @@ def respond(
             gate.stopped = True
             on_reset()
         attempts.append(hint)
+        trace.emit("draft", attempt=len(attempts), retry=hint is not None)
         return _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces, extra, live,
                       dialect)
 

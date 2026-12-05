@@ -522,6 +522,19 @@ by a numeric-only source on this path. The code and HTTP contract are in
   the guard or comes from the fixed hint. Code: `src/smalltalk.py`, `src/router/core.py`; tests
   `tests/test_smalltalk.py`; eval `src/smalltalk_eval.py` ([router-evaluation.md](../router-evaluation.md#smalltalk-label-css-156-5-dec)).
 
+## AD25 — Live pipeline view as an opt-in in-memory event stream
+
+- **Context:** for the pitch and for debugging, the team wants to see how a real question moves through the
+  pipeline (guardrails, router, calculator, search, 70B, checks) while the widget is used, not only the log line.
+- **Decision (Arber, 5 Dec):** `respond()` calls `src/trace.py` at each stage (`emit(...)`); the API marks each
+  turn (`trace.turn`/`begin`/`end`) and serves the events as server-sent events at `GET /api/trace` and the page
+  `GET /pipeline`. Off unless `PIPELINE_TRACE=1` (both routes answer 404). No buffer, file or log: an event no
+  page listens for is dropped at once.
+- **Consequences:** while the flag is on, an open page sees the caller text and the answer text of every turn
+  (needed to show real questions), so the flag stays off outside demos (AD10, G6). With the flag off `emit` is a
+  no-op and nothing changes for the widget. Code: `src/trace.py`, `src/api/static/pipeline.html`; tests
+  `tests/test_trace.py`; manual page `manual_tests/pipeline.py` (fake Apertus).
+
 ---
 
 [← 8. Cross-cutting Concepts](08-crosscutting-concepts.md) · [Overview](README.md) · [10. Quality Requirements →](10-quality-requirements.md)
