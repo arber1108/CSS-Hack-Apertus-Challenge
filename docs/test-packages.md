@@ -46,9 +46,9 @@ like the widget does. Rows marked "widget" are checked by hand in the widget
 | 2 | C02 | "Was zahle ich bei 1000 Franken Kosten?" (bar 300) | no question about the Franchise, 370 | needs Apertus: Mac run |
 | 3 | C03 | "Ich hatte Kosten von 5000" (bar 2500) | 2750 | needs Apertus: Mac run |
 | 4 | C04 | "Kosten 600" (child, bar 100) | 150 | needs Apertus: Mac run |
-| 5 | C05 | "Ich habe eigentlich Franchise 1500. Was zahle ich bei 1000 Franken?" (bar 300) | chat wins: 1000, bar switches to 1500 | backend: Mac run. Widget: **fail for the bare "Ich habe eigentlich 1500"**: `detect()` needs the word Franchise, so the bar stays at 300 (and the backend's `latest_franchise` also ignores it). Linear issue below |
+| 5 | C05 | "Ich habe eigentlich Franchise 1500. Was zahle ich bei 1000 Franken?" (bar 300) | chat wins: 1000, bar switches to 1500 | backend: Mac run. Widget: **fail for the bare "Ich habe eigentlich 1500"**: `detect()` needs the word Franchise, so the bar stays at 300 (and the backend's `latest_franchise` also ignores it). CSS-136 |
 | 6 | C06 | "meine Franchise ist 2500" | bar shows 2500, no wrong value | widget: pass by code (`detect()` returns 2500, spec "reads Franchise and paid amount from the chat"); answer: Mac run |
-| 7 | C07 | "Franchise 400" (adult) | no bar change, question for a valid Franchise | backend: Mac run (calculator rejects 400 for adults). Widget: **fail**: `detect()` takes 400 as a children's Franchise and switches an adult bar to child. Linear issue below |
+| 7 | C07 | "Franchise 400" (adult) | no bar change, question for a valid Franchise | backend: Mac run (calculator rejects 400 for adults). Widget: **fail**: `detect()` takes 400 as a children's Franchise and switches an adult bar to child. CSS-136 |
 | 8 | C08 | 1000 Kosten (bar 300, paid 200) | 100 Franchise left, then 90: 190 | needs Apertus: Mac run |
 | 9 | - | chip adult to child | child list, invalid value reset | widget: pass by code (`franchises(child)` and `withFranchise()` keep the paid amount inside the new cap); by hand on the Mac |
 | 10 | C01 | calculation shown once | one card | widget, by hand on the Mac (CSS-109) |
