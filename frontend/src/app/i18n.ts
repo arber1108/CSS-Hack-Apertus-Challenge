@@ -584,9 +584,10 @@ export function texts(lang: Lang): Texts {
 }
 
 /** Only http(s) links are rendered as links (no javascript: or relative URLs from the server). */
+/** A source link the widget may open: https only (CSS-119), never http:, javascript: or data:. */
 export function safeLink(url: string | null | undefined): string | null {
   const u = (url ?? '').trim();
-  return /^https?:\/\//i.test(u) ? u : null;
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
 }
 
 export function toLang(value: string | null | undefined): Lang {

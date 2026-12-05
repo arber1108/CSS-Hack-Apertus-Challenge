@@ -1,4 +1,4 @@
-import { chf, toLang } from './i18n';
+import { chf, safeLink, toLang } from './i18n';
 
 describe('i18n', () => {
   it('formats Swiss francs', () => {
@@ -12,5 +12,16 @@ describe('i18n', () => {
     expect(toLang('en')).toBe('en'); // CSS-77
     expect(toLang('es')).toBe('de');
     expect(toLang(null)).toBe('de');
+  });
+
+  it('opens only https source links (CSS-119)', () => {
+    expect(safeLink('https://www.bag.admin.ch/de/x')).toBe('https://www.bag.admin.ch/de/x');
+    expect(safeLink('http://evil.example/login')).toBeNull();
+    expect(safeLink('javascript:alert(1)')).toBeNull();
+    expect(safeLink(' JavaScript:alert(1)')).toBeNull();
+    expect(safeLink('data:text/html;base64,PHNjcmlwdD4=')).toBeNull();
+    expect(safeLink('data/synthetic_leistungsabrechnung.pdf')).toBeNull();
+    expect(safeLink('https://x.example/"onmouseover="a')).toBeNull();
+    expect(safeLink(null)).toBeNull();
   });
 });
