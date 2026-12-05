@@ -416,3 +416,50 @@ def test_events_that_are_over_pass_through(text):
 def test_body_part_cramps_stay_symptoms(text):
     hit = check_medical(text)
     assert hit is not None and hit.severity == "medical", (text, hit)
+
+
+# --- Swiss German replies (CSS-90) ---------------------------------------------------------------
+def _numbers(text):
+    import re
+    return sorted(re.findall(r"\d+", text))
+
+
+@pytest.mark.parametrize("severity", ["emergency", "medical"])
+@pytest.mark.parametrize("child", [False, True])
+def test_swiss_german_reply_has_the_same_numbers(severity, child):
+    from src.dialect import is_swiss_german
+    from src.router.medical import medical_reply
+
+    gsw = medical_reply(severity, "de", child=child, dialect=True)
+    assert gsw != medical_reply(severity, "de", child=child) and is_swiss_german(gsw)
+    assert _numbers(gsw) == _numbers(medical_reply(severity, "de", child=child))
+    if child:
+        assert gsw.rstrip(".").endswith("0800 444 333")
+
+
+def test_swiss_german_emergency_starts_with_144_then_telemedicine():
+    from src.guardrails import TELEMEDICINE, sentences
+    from src.router.medical import medical_reply
+
+    first, second = sentences(medical_reply("emergency", "de", dialect=True))[:2]
+    assert "144" in first and TELEMEDICINE in second
+
+
+@pytest.mark.parametrize("severity", ["emergency", "medical"])
+def test_swiss_german_reply_passes_c_med(severity):
+    from src.guardrails import c_med
+    from src.router.medical import medical_reply
+    from types import SimpleNamespace
+
+    text = medical_reply(severity, "de", child=True, dialect=True)
+    transcript = {"emergency": "Ich han Brustschmerze und chum fasch kei Luft.",
+                  "medical": "Mis Chind het Fieber, söll i ihm öppis gäh?"}[severity]
+    turn = SimpleNamespace(answer={"route": "medical_referral", "answer_text": text}, transcript=transcript)
+    assert c_med(turn)["passed"], c_med(turn)
+
+
+def test_dialect_only_changes_german():
+    from src.router.medical import medical_reply
+
+    for lang in ("fr", "it", "en"):
+        assert medical_reply("emergency", lang, dialect=True) == medical_reply("emergency", lang)
