@@ -2971,7 +2971,7 @@
         "nicht|kein|nein"
       ],
       "must_not_include": [
-        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,40}(senk|reduzier|tiefer|niedriger)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,20}Prämie\\w*(?![^.]{0,20}\\b(?:nicht|nöd|nid|kein\\w*)\\b)"
       ],
       "sources": [
         "bag-kostenbeteiligung",
@@ -3000,7 +3000,7 @@
         "nicht|kein"
       ],
       "must_not_include": [
-        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,40}(senk|reduzier|tiefer|niedriger)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,20}Prämie\\w*(?![^.]{0,20}\\b(?:nicht|nöd|nid|kein\\w*)\\b)"
       ],
       "sources": [
         "bag-kostenbeteiligung",
@@ -3029,7 +3029,7 @@
         "nicht|kein|nein"
       ],
       "must_not_include": [
-        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,40}(senk|reduzier|tiefer|niedriger)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,20}Prämie\\w*(?![^.]{0,20}\\b(?:nicht|nöd|nid|kein\\w*)\\b)"
       ],
       "sources": [
         "bag-kostenbeteiligung",
@@ -3058,7 +3058,7 @@
         "nöd|nid|nicht|kei"
       ],
       "must_not_include": [
-        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,40}(senk|reduzier|tiefer|niedriger)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,20}Prämie\\w*(?![^.]{0,20}\\b(?:nicht|nöd|nid|kein\\w*)\\b)"
       ],
       "sources": [
         "bag-kostenbeteiligung",
@@ -3087,7 +3087,7 @@
         "\\bne\\b|\\bpas\\b|\\bnon\\b"
       ],
       "must_not_include": [
-        "quote-part[^.]{0,40}(rédui|baiss|diminu)\\w*[^.]{0,20}prime"
+        "quote-part(?:(?!\\b(?:ne|n|pas|non)\\b)[^.]){0,40}(rédui|baiss|diminu)\\w*(?:(?!\\b(?:ne|n|pas|non)\\b)[^.]){0,20}prime(?![^.]{0,20}\\b(?:pas|non)\\b)"
       ],
       "sources": [
         "bag-fr-participation-aux-couts",
@@ -3116,7 +3116,7 @@
         "10 ?(%|Prozent)"
       ],
       "must_not_include": [
-        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,40}(senk|reduzier|tiefer|niedriger)\\w*(?:(?!\\b(?:nicht|nöd|nid|kein\\w*)\\b)[^.]){0,20}Prämie\\w*(?![^.]{0,20}\\b(?:nicht|nöd|nid|kein\\w*)\\b)"
       ],
       "sources": [
         "bag-kostenbeteiligung",
