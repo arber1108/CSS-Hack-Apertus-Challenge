@@ -28,7 +28,7 @@ import json
 import os
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
@@ -37,6 +37,7 @@ from typing import Any
 
 import httpx
 
+from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
@@ -283,6 +284,20 @@ class Llm:
     def json_call(self, messages: list[Message], schema: dict, fast: bool) -> dict:
         return self.json(messages, schema, fast=fast)
 
+    def stream_call(self, messages: list[Message], schema: dict) -> Iterator[str]:
+        """The 70B answer as text chunks while it is written (CSS-62, `stream: true`, server-sent events)."""
+        if not self.api_key:
+            raise RouterError("LLM_API_KEY is not set (see docs/setup-inference.md)")
+        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": 700,
+                   "structured_outputs": {"json": schema}, "stream": True}
+        try:
+            with httpx.stream("POST", self.base_url.rstrip("/") + "/chat/completions", json=payload,
+                              headers={"Authorization": f"Bearer {self.api_key}"}, timeout=self.timeout_s) as response:
+                response.raise_for_status()
+                yield from sse_chunks(response.iter_lines())
+        except httpx.HTTPError as error:
+            raise RouterError(f"answer stream failed: {error}") from error
+
 
 # (messages, schema, fast) -> parsed JSON. Replace in tests.
 JsonCall = Callable[[list[Message], dict, bool], dict]
@@ -429,9 +444,9 @@ def select_sources(text: str, lang: str) -> list[str]:
 def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
     """(source IDs, retrieved piece IDs) for the answer prompt.
 
-    With `RETRIEVAL=on` (CSS-51, default off since the 4 Dec A/B): the top pieces of the hybrid search plus the always-sources whole.
-    Otherwise, or when the search is unavailable or finds nothing: the full context of `select_sources`
-    and no pieces. Retrieval stays off by default until an eval shows it is not worse than the full context.
+    Retrieval is on by default (CSS-51, arc42 AD11): the top pieces of the hybrid search plus the always-sources whole.
+    With `RETRIEVAL=off`, or when the search is unavailable or finds nothing: the full context of `select_sources`
+    and no pieces.
     """
     lang = source_language(lang)
     if retrieval.enabled():
@@ -595,6 +610,21 @@ def latest_franchise(turns: Sequence[str]) -> int | None:
     return None
 
 
+SKIP_EXTRACTOR = os.environ.get("ANSWER_SKIP_EXTRACTOR", "1") != "0"
+# A digit or a number word (DE/Swiss German/FR/IT/EN) that can be part of an amount.
+_AMOUNT_WORDS = re.compile(
+    r"\d|null|hundert|hunderd|tausend|tuusig|tusig|zwanzig|dreissig|dreißig|vierzig|fünfzig|fuffzig|sechzig|siebzig"
+    r"|achtzig|neunzig|zähni?|zehn|\bcent|mille|vingt|trente|quarante|cinquante|soixante|\bcento|\bmila\b|venti|trenta"
+    r"|quaranta|cinquanta|sessanta|hundred|thousand",
+    re.I,
+)
+_PAY_CUE = re.compile(r"zahl|zalt|bezahl|kost|übernimm|rechn|pay|paie|facture|coût|pag|fattura|cost|rembours|bill", re.I)
+
+
+def _has_amount_words(text: str) -> bool:
+    return bool(_AMOUNT_WORDS.search(text))
+
+
 def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
                       profile: Profile | None = None) -> dict | None:
     """Calculator arguments from the caller's words, or None if no calculation is asked for.
@@ -608,6 +638,10 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     """
     earlier = [t["content"] for t in history if t["role"] == "user"]
     selected = profile.sentence() if profile else ""
+    # CSS-60: no number in the caller's words or the bar means no amount to extract: skip the 8B call (~2 s).
+    # A question about paying without an amount still goes to the extractor: it ends in the G10 question.
+    if SKIP_EXTRACTOR and not _PAY_CUE.search(text) and not _has_amount_words(" ".join([text, selected, *earlier])):
+        return None
     prompt = f"<caller>\n{text}\n</caller>"
     if selected:
         prompt = f"The caller's own settings, picked in the app:\n<settings>\n{selected}\n</settings>\n" + prompt
@@ -756,10 +790,15 @@ def _cap_factor_lines(text: str, limit: int = 4) -> str:
 
 def _draft(text: str, lang: str, language: str, behaviour: str, calc: dict | None, llm: JsonCall,
            hint: str | None, source_ids: Sequence[str], history: Sequence[Message] = (),
-           pieces: tuple[str, ...] = (), extra_brief: str | None = None, dialect: bool = False) -> dict:
+           pieces: tuple[str, ...] = (), extra_brief: str | None = None,
+           live: tuple[StreamCall, SentenceGate] | None = None, dialect: bool = False) -> dict:
     brief = "\n\n".join(b for b in (_brief(text, behaviour, calc, lang), extra_brief) if b) or None
-    data = llm(_answer_messages(text, language, calc, brief, hint, source_ids, history, pieces, dialect), ANSWER_SCHEMA,
-               False)
+    messages = _answer_messages(text, language, calc, brief, hint, source_ids, history, pieces, dialect)
+    if live:  # CSS-62: the first draft is shown sentence by sentence; the checks below still decide
+        stream, gate = live
+        data = parse_json(read_stream(stream(messages, ANSWER_SCHEMA), gate))
+    else:
+        data = llm(messages, ANSWER_SCHEMA, False)
     cited = [s for s in data.get("sources") or [] if isinstance(s, str)]
     signals = Signals(behaviour=behaviour, cited_source_ids=tuple(cited),
                       not_covered=bool(data.get("not_covered")) or not data.get("answer_text"))
@@ -812,6 +851,21 @@ def with_empathy(answer: dict, mood: Mood, lang: str, dialect: bool = False) -> 
 
 
 # --- one turn ----------------------------------------------------------------------------------
+def _timed_stream(steps: list[dict], stream: StreamCall) -> StreamCall:
+    """The streamed 70B call with time to first chunk and total time in record["timings"] (CSS-62)."""
+    def wrapper(messages: list[Message], schema: dict) -> Iterator[str]:
+        step: dict[str, Any] = {"step": "70b", "prompt_chars": sum(len(m.get("content") or "") for m in messages)}
+        started = time.perf_counter()
+        try:
+            for chunk in stream(messages, schema):
+                step.setdefault("first_s", round(time.perf_counter() - started, 2))
+                yield chunk
+        finally:
+            step["s"] = round(time.perf_counter() - started, 2)
+            steps.append(step)
+    return wrapper
+
+
 def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
     """Wrap a model or search call so its duration lands in record["timings"] (latency only, AD10)."""
     def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -853,6 +907,8 @@ def respond(
     calculator_args: dict | None = None,
     sample_bill_mode: bool = False,
     style: str | None = None,
+    on_text: Callable[[str], None] | None = None,
+    stream: StreamCall | None = None,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
@@ -861,7 +917,10 @@ def respond(
     answer is in English and cites the German sources). `profile` holds the settings picked in the
     widget's context bar (CSS-71, src/profile.py). `style` is None or one of STYLES: "simple" re-explains
     the same question in plain words (CSS-81, "Einfacher erklären"); it only adds a fixed brief to the
-    answer prompt, every check still runs. Raises RouterError when Apertus is not
+    answer prompt, every check still runs. With `on_text` and `stream` (CSS-62, arc42 AD19) the
+    first 70B draft is passed on sentence by sentence while it is written, each sentence only after the
+    sentence checks (src/answer_stream.py); the returned answer is always the fully checked one. Fixed
+    replies never call `on_text`. Raises RouterError when Apertus is not
     reachable (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
@@ -972,9 +1031,24 @@ def respond(
         record["retrieved_pieces"] = list(pieces)
     extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _MOOD_BRIEF.get(mood.state),
                                      _STYLE_BRIEF.get(style or "")) if b) or None
+    gate = live_stream = None
+    if on_text and stream:
+        live_stream = _timed_stream(steps, stream)
+        gate = SentenceGate(
+            on_text, prefix=template(_MOOD_TEMPLATE[mood.state], lang, dialect) if mood.state != NEUTRAL else "",
+            allowed_sources=source_ids, calculator_output=calc, transcript=text, input_language=language,
+            max_factor_lines=4 if behaviour == "no_recommendation" else None)
+        gate.start()
+    attempts: list[str | None] = []
+
+    def generate(hint: str | None) -> dict:
+        live = (live_stream, gate) if gate and live_stream and not attempts else None  # only the first draft
+        attempts.append(hint)
+        return _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces, extra, live,
+                      dialect)
+
     answer = answer_with_fallback(
-        lambda hint: _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces,
-                            extra, dialect),
+        generate,
         retrieved_sources=source_ids,
         calculator_output=calc,
         transcript=text,

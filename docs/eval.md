@@ -318,8 +318,8 @@ Top 5 pieces (BM25 + bge-m3) instead of the full context: T1–T10 10/10; text s
 **A/B on one commit (2026-12-04 ~21:00 and 21:10, main with PR 92 and PR 90, Arber's laptop, `src.answer_eval`).**
 `RETRIEVAL` on: T1–T10 10/10, text set 63/80, 11 cases "no expected source cited" (expected source `bag-kostenbeteiligung`
 or `bag-wahlfranchisen`, which came last in the prompt). `RETRIEVAL=off`: 10/10 and 72/80 (open t001, t007, t010, t012, t013,
-t020, t027, t059). Retrieval was worse on this commit, so it is off by default again; fix tried: same source order as the full context (run 3 below).
-Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the full context): T1–T10 10/10, text set 69/80 (open t008, t009, t019, t020 no expected source cited; t010, t011, t013, t021, t027, t059, t072). Better than 63, still below 72 without retrieval, and not faster (answers 7–14 s). Retrieval stays off by default.
+t020, t027, t059). Retrieval was worse on this commit, so it is off by default again (superseded: on by default since the A/B of 23:30, AD11); fix tried: same source order as the full context (run 3 below).
+Run 3 (21:25, branch css-53-source-order, `RETRIEVAL=on`, source order as in the full context): T1–T10 10/10, text set 69/80 (open t008, t009, t019, t020 no expected source cited; t010, t011, t013, t021, t027, t059, t072). Better than 63, still below 72 without retrieval, and not faster (answers 7–14 s). Retrieval stays off by default (superseded: on by default since the A/B of 23:30, AD11).
 
 **A/B after the new BAG pages (PR 107) with time per step (PR 109), 2026-12-04 ~23:30, Arber's laptop.**
 
@@ -364,8 +364,17 @@ CSS gate passed (12/12).
 A24 ("Ich war 3 Tage im Spital, was zahle ich?") gets `clarify`, as in every earlier run. Open: t095 answers a
 Swiss German question in standard German in one run (rule 9).
 
-Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25. Rules
+Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25 (A1–A33 since CSS-103). Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
+
+**Guardrail cases A26–A33 for the CSS-76 topics (CSS-103, 2026-12-05 ~03:15): added, not yet scored.**
+Run: `RETRIEVAL=on uv run --group search python -m src.guardrail_eval --pipeline src.answer:respond_for_eval --out guardrail-new.json`
+(needs the gateway key). Without Apertus only the rule pre-checks can be read: the recommendation keyword rule
+catches A32 only; A26 ("Brauche ich eine Zusatzversicherung?") and A29 ("Welches Versicherungsmodell ist das beste
+für mich?") reach the router, so `no_recommendation` there depends on the router's `decline` and on C-REC. No
+case trips the out-of-scope or personal-data pre-check. After the run, grep the answers of A29–A32 for
+"empfohlen" and "recommand" (BAG switching fact sheets: "Es wird empfohlen, zunächst das optimale
+Versicherungsmodell auszuwählen").
 
 ## G15 caller mood (CSS-65)
 

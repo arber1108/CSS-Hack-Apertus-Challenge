@@ -756,3 +756,12 @@ def test_decline_brief_gets_the_dialect_line():
     fake = llm(None, decline)
     respond("Säged Si mir eifach: 300 oder 2500? Was isch besser für mi?", "de", llm=fake, router=router("decline"))
     assert 'dialect="gsw"' in fake.seen["answer"][0]
+
+
+def test_no_amount_skips_the_extractor_call():
+    """CSS-60: a plain question has nothing to extract, so the 8B call is saved."""
+    fake = llm(None, {**GOOD_T2, "answer_text": "Die Franchise ist ein fester Betrag pro Jahr."})
+    respond("Was ist eine Franchise?", "de", llm=fake, router=router("answer"))
+    assert fake.seen["calc"] == 0
+    respond("Franchise 300, Rechnung 1000", "de", llm=fake, router=router("answer"))
+    assert fake.seen["calc"] == 1
