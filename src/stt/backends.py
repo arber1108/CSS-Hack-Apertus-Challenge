@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import math
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 import numpy as np
 
-from .config import Settings
+from .config import SAMPLE_RATE, Settings, default_cpu_threads
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,20 @@ class Backend(Protocol):
     info: dict[str, str]
 
     def transcribe(self, audio: np.ndarray, language: str | None) -> Transcription: ...
+
+
+# Whisper can loop on repetitive or unclear audio ("test, test, ..." 200 times for 3.7 s of speech)
+# and on a CPU every extra token costs about a tenth of a second. Fast speech is about 3 words or
+# 8 tokens per second, so this cap never cuts real speech and stops a loop after a few seconds.
+TOKENS_PER_SECOND = 10
+MIN_NEW_TOKENS = 24
+MAX_NEW_TOKENS = 400  # prompt + new tokens must stay below Whisper's 448
+
+
+def max_new_tokens(duration_s: float) -> int:
+    """Token budget per 30 s window, from the length of the audio."""
+    window = min(duration_s, 30.0)
+    return max(MIN_NEW_TOKENS, min(MAX_NEW_TOKENS, round(window * TOKENS_PER_SECOND) + MIN_NEW_TOKENS))
 
 
 def _confidence(segments: list[tuple[float, float, int]]) -> float:
@@ -98,25 +113,62 @@ class FasterWhisperBackend:
         compute = settings.compute_type
         if compute == "auto":
             compute = "float16" if device == "cuda" else "int8"
-        self._model = WhisperModel(str(path), device=device, compute_type=compute)
+        threads = settings.cpu_threads or default_cpu_threads()
+        self._model = WhisperModel(str(path), device=device, compute_type=compute, cpu_threads=threads)
         self.name = f"{Path(settings.model).name} (faster-whisper, {device}, {compute})"
-        self.info = {"model": settings.model, "backend": "faster-whisper (CTranslate2)",
-                     "device": f"{device}, {compute}"}
+        where = f"{device}, {compute}" + (f", {threads} threads" if device == "cpu" else "")
+        self.info = {"model": settings.model, "backend": "faster-whisper (CTranslate2)", "device": where}
         self._lock = threading.Lock()
 
     def transcribe(self, audio: np.ndarray, language: str | None) -> Transcription:
         with self._lock:
+            first = None
             if language is None:
-                _, _, all_probs = self._model.detect_language(audio)
-                language = pick_language(dict(all_probs))
-            segments, info = self._model.transcribe(
-                audio, language=language, beam_size=1, temperature=0.0,
-                condition_on_previous_text=False, vad_filter=False,
-            )
-            segments = list(segments)
+                language, first = self._detect_language(audio)
+            with _reuse_first_encoding(self._model, first):
+                segments, info = self._model.transcribe(
+                    audio, language=language, beam_size=1, temperature=0.0,
+                    condition_on_previous_text=False, vad_filter=False,
+                    max_new_tokens=max_new_tokens(len(audio) / SAMPLE_RATE),
+                )
+                segments = list(segments)
         segs = [(s.avg_logprob, s.no_speech_prob, len(s.tokens)) for s in segments]
         text = " ".join(s.text.strip() for s in segments).strip()
         return Transcription(text, info.language or language or "", _confidence(segs))
+
+    def _detect_language(self, audio: np.ndarray):
+        """Language of the first 30 s window, plus that window's encoder output. The encoder is
+        most of the work on a CPU (large-v3: several seconds per window), so transcribe() reuses it
+        instead of running it a second time (faster-whisper's own detect_language would not)."""
+        from faster_whisper.audio import pad_or_trim
+
+        model = self._model
+        features = model.feature_extractor(audio)
+        # Same first window as faster-whisper's transcribe loop (generate_segments).
+        size = min(model.feature_extractor.nb_max_frames, features.shape[-1] - 1)
+        encoded = model.encode(pad_or_trim(features[:, :size]))
+        probs = {token[2:-2]: p for token, p in model.model.detect_language(encoded)[0]}
+        return pick_language(probs), encoded
+
+
+@contextmanager
+def _reuse_first_encoding(model, encoded):
+    """While active, the model's next encode() call returns `encoded` instead of computing it.
+    Callers hold the backend lock, so no other request can see the swap."""
+    if encoded is None:
+        yield
+        return
+    original = model.encode
+    pending = [encoded]
+
+    def encode(features):
+        return pending.pop() if pending else original(features)
+
+    model.encode = encode
+    try:
+        yield
+    finally:
+        del model.encode  # back to the class method
 
 
 def resolve_ct2_path(model: str) -> Path:
