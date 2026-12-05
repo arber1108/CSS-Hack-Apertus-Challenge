@@ -106,6 +106,15 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | 2026-12-04 17:12 | router input rules (CSS-47) | text (no STT) | apertus-v1-5-8b | | | | | | | | | | | synthetic text, router only: 72/72 (100 %), CSS gate passed (cases 1 to 10). After input rules G10-R1..R4 and the what-if fix for t031 |
 | 2026-12-04 17:00 | router + CSS-47 | text (no STT) | apertus-v1-5-8b | | | | | | | | | | 121 ms median | synthetic text, router only: 68/72 (94 %); answer 98 %, clarify 75 %, decline 100 %, emergency 100 %; no costly miss. Fails: t031 what-if → decline (rule), t036/t037 invalid Franchise / contradiction → answer, t077 FR missing bill → answer |
 
+## Dialect experiment (CSS-133)
+
+15 German cases (the German T1–T10 first, then Standard German text-set cases, calculations first) through
+`src.answer.respond` twice: flag off and `dialect_mode="gsw"` (the widget switch "Mundart (experimentell)",
+`?dialect=1`). The calculator output must be identical; behaviour and checks should be the same.
+`uv run python scripts/dialect_eval.py [--out dialect-eval.json]` (needs `.env`) prints the table and 5 example answers.
+
+Run 1: pending (Mac).
+
 ## End-to-end run of the answer step (CSS-54)
 
 `uv run python -m src.answer_eval [--url http://localhost:8000] [--set official|synthetic] [--out results/answer-run.json]`
