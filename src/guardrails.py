@@ -487,10 +487,31 @@ def bill_called_franchise(text: str, calc: dict | None, transcript: str = "") ->
     return [a for a in wrong if a == bill and a not in own]
 
 
+_TEN_PERCENT = re.compile(r"\b10\s?(?:%|prozent|prozänt|pour ?cent|per ?cento|percent)", re.I)
+_LIMIT_WORD = re.compile(r"maxim|höchst|hoechst|begrenz|plafon|limit|massim|tetto|\bcap\b|obergrenze", re.I)
+
+
+def capped_copay_as_ten_percent(text: str, calc: dict | None) -> list[str]:
+    """CSS-148: sentences that give the capped Selbstbehalt as "10 %" without the yearly maximum.
+
+    t027: rest CHF 400, cap reached at CHF 20; the 70B wrote "10 % Selbstbehalt, also CHF 20.00" (wrong
+    arithmetic, and the cap that explains the 20 is missing)."""
+    if not calc or "error" in calc or calc.get("copay_part") is None:
+        return []
+    if not any("Jahresmaximum" in str(s) for s in calc.get("steps") or []):
+        return []
+    part = _dec(calc["copay_part"])
+    return [s for s in sentences(_spaces(text))
+            if _TEN_PERCENT.search(s) and part in all_numbers(s) and not _LIMIT_WORD.search(s)]
+
+
 def c_num(turn: Turn) -> dict:
     if wrong := bill_called_franchise(_text(turn.answer), turn.calculator_output, turn.transcript):
         return _result("C-NUM", "G4", False, "the bill is called a Franchise: CHF " + ", ".join(format(n, "f") for n in wrong)
                        + " is the bill in the calculator result, not the Franchise")
+    if capped := capped_copay_as_ten_percent(_text(turn.answer), turn.calculator_output):
+        return _result("C-NUM", "G4", False, "the Selbstbehalt is limited by the yearly maximum, not 10 % of the rest; "
+                       f"name the maximum as in the calculator step: {capped[0][:120]}")
     stated = _numbers_in_answer(_text(turn.answer) + " " + _calc_text(turn.answer))
     stated |= {_dec(s["chf"]) for s in turn.answer.get("calculation") or [] if s.get("chf") is not None}
     # Years and zero ("CHF 0 Franchise für Kinder") are never an invented amount.
@@ -790,7 +811,8 @@ def _drop_invented_amounts(checked: dict, kwargs: dict) -> dict | None:
 
     def ok(part: str) -> bool:
         return all(n == 0 or n in allowed for n in _numbers_in_answer(part)) and not bill_called_franchise(
-            part, kwargs.get("calculator_output"), turn.transcript)
+            part, kwargs.get("calculator_output"), turn.transcript) \
+            and not capped_copay_as_ten_percent(part, kwargs.get("calculator_output"))
 
     if not ok(_calc_text(checked)):
         return None  # the table itself is wrong: no repair

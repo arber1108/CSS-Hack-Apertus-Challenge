@@ -1115,6 +1115,26 @@ def test_an_earlier_bill_stays_when_the_franchise_is_corrected(bar, extracted):
     assert run_tool(args)["insured_pays"] == "1000.00"
 
 
+def test_copay_already_paid_is_not_taken_as_franchise_counted():
+    """CSS-148 (t027): the 8B put "schon 680 Franken Selbstbehalt bezahlt" into deductible_used."""
+    from src.calculator import run_tool
+    text = ("Franchise 300 ist bezahlt, und ich habe dieses Jahr schon 680 Franken Selbstbehalt bezahlt. "
+            "Jetzt kommt noch eine Rechnung von 400 Franken. Was muss ich noch zahlen?")
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 400, "deductible": 300,
+                                           "deductible_used": 680}
+    args = calculator_inputs(text, fake)
+    assert args == {"bill": 400, "deductible": 300, "deductible_used": 300, "copay_used": 680}
+    out = run_tool(args)
+    assert out["insured_pays"] == "20.00" and out["insurer_pays"] == "380.00"
+
+
+def test_franchise_counted_stays_when_no_copay_is_said():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 800, "deductible": 1000,
+                                           "deductible_used": 600}
+    args = calculator_inputs("Franchise 1000, davon schon 600 angerechnet. Rechnung 800, was zahle ich?", fake)
+    assert args["deductible_used"] == 600 and "copay_used" not in args
+
+
 def test_the_amount_already_counted_is_not_taken_as_the_bill():
     """CSS-145 (t026): the 8B put "schon 1000 angerechnet" into the bill; the bill is 1500."""
     from src.calculator import run_tool
@@ -1204,3 +1224,26 @@ def test_follow_up_bill_without_an_earlier_franchise_still_asks():
                {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen."}]
     answer = respond(_FOLLOW_UP_BILL, "de", earlier, llm=llm(), router=router("clarify"))["answer"]
     assert answer["route"] == "clarify"
+
+
+# CSS-148 (Mac test of PR 270, t027): with the cap reached the 70B wrote "10 % Selbstbehalt, also CHF 20".
+def test_capped_copay_gets_the_cap_brief():
+    from src.answer import _brief
+    from src.calculator import run_tool
+    capped = run_tool({"bill": 400, "deductible": 300, "deductible_used": 300, "copay_used": 680})
+    assert "yearly maximum" in _brief("Was zahle ich?", "answer", capped)
+    assert "yearly maximum (with its amount)" not in _brief("Was zahle ich?", "answer", run_tool({"bill": 1000, "deductible": 300}))
+
+
+def test_c_num_fails_when_the_capped_copay_is_called_ten_percent():
+    from src.calculator import run_tool
+    from src.guardrails import check_answer
+    calc = run_tool({"bill": 400, "deductible": 300, "deductible_used": 300, "copay_used": 680})
+    c_num = lambda text: next(c for c in check_answer({"answer_text": text, "sources": [], "calculation": []},
+                                                      calculator_output=calc, transcript="")["checks"] if c["id"] == "C-NUM")
+    wrong = c_num("Von den verbleibenden CHF 400 zahlen Sie 10 % Selbstbehalt, also CHF 20.00. "
+                  "Die Krankenkasse übernimmt CHF 380.00.")
+    assert not wrong["passed"] and "yearly maximum" in wrong["detail"]
+    right = c_num("10 % Selbstbehalt wären CHF 40.00, aber das Jahresmaximum von CHF 700.00 begrenzt ihn auf "
+                  "CHF 20.00. Die Krankenkasse übernimmt CHF 380.00.")
+    assert right["passed"], right["detail"]

@@ -834,6 +834,13 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     elif bills and data.get("bill") is not None and data.get("bill") != bills[0] \
             and data.get("bill") in (data.get("deductible_used"), data.get("copay_used")):
         data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
+    # CSS-148 (t027): "schon 680 Franken Selbstbehalt bezahlt" is co-payment paid, not Franchise counted.
+    # The 8B put it into deductible_used, so the calculator refused 680 > 300 and the bot asked back.
+    copay_paid = _copay_paid([*earlier_turns, text])
+    if copay_paid is not None and data.get("deductible_used") is not None \
+            and Decimal(str(data["deductible_used"])) == copay_paid:
+        franchise_done = data.get("deductible") if _FRANCHISE_DONE.search(" ".join([*earlier_turns, text])) else None
+        data = {**data, "copay_used": data.get("copay_used") or data["deductible_used"], "deductible_used": franchise_done}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
@@ -873,6 +880,28 @@ def _plain(value: Decimal) -> int | float:
 
 
 # Words that say something was already paid or counted this year; without one, nothing was paid yet.
+# CSS-148: an amount of co-payment the caller says is paid already ("schon 680 Franken Selbstbehalt bezahlt").
+_COPAY_PAID = re.compile(
+    r"(\d{1,3}(?:['’ ]\d{3})*|\d+)\s*(?:franken|franke|fr\.|chf|francs?|franchi)?\s+(?:an\s+|de\s+|di\s+)?"
+    r"(?:selbstbehalt|säubstbehaut|quote-part|aliquota|co-?pay\w*)\b[^.?!]{0,40}?"
+    r"\b(?:bezahlt|gezahlt|zahlt|zalt|payée?s?|pagat\w*|paid)\b",
+    re.I,
+)
+# The Franchise is used up: "Franchise 300 ist bezahlt", "die Franchise ist schon aufgebraucht".
+_FRANCHISE_DONE = re.compile(
+    r"franchise\w*\s+(?:von\s+)?(?:CHF\s*)?(?:\d[\d'’ ]*\s*(?:franken\s+)?)?(?:ist|isch|est|è|is)\s+(?:schon\s+|bereits\s+|scho\s+|déjà\s+|già\s+|already\s+)?"
+    r"(?:ganz\s+|voll\s+|komplett\s+)?(?:bezahlt|zahlt|aufgebraucht|ausgeschöpft|erreicht|payée|atteinte|pagata|raggiunta|paid|used up)",
+    re.I,
+)
+
+
+def _copay_paid(turns: Sequence[str]) -> Decimal | None:
+    for turn in reversed(turns):
+        if m := _COPAY_PAID.search(turn):
+            return Decimal(re.sub(r"['’ ]", "", m.group(1)))
+    return None
+
+
 _PAID_CUE = re.compile(
     r"bezahlt|zahlt|angerechnet|schon|bereits|verbraucht|aufgebraucht|gno|zalt|scho\b"
     r"|pay[ée]|déjà|utilisé|atteint|pagat|già|raggiunt|utilizzat|already|paid|used up|counted",
@@ -941,11 +970,26 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
     return [{"role": "system", "content": _system_prompt(tuple(source_ids), pieces)}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
+# CSS-148 (t027, Mac test of PR 270): with the Selbstbehalt cap reached, the 70B wrote "10 % Selbstbehalt,
+# also CHF 20" for a rest of CHF 400 and left out the CHF 700 cap that explains the 20.
+_CAP_BRIEF = (
+    "The yearly maximum of the Selbstbehalt limits it here (see the calculator step 'Jahresmaximum'). In "
+    "sentence 2 say exactly that: 10 % of the rest would be the first amount of that step, but the yearly "
+    "maximum (with its amount) limits the Selbstbehalt to the second amount. Never write that 10 % of the "
+    "rest is the limited amount."
+)
+
+
+def copay_capped(calc: dict | None) -> bool:
+    """True when the calculator limited the Selbstbehalt to its yearly maximum."""
+    return bool(calc) and "error" not in calc and any("Jahresmaximum" in str(s) for s in calc.get("steps") or [])
+
+
 def _brief(text: str, behaviour: str, calc: dict | None, lang: str | None = None) -> str | None:
     if behaviour == "no_recommendation":
         return _DECLINE_BRIEF
     if behaviour == "answer" and calc and "error" not in calc:
-        return _CALC_BRIEF
+        return _CALC_BRIEF + ("\n\n" + _CAP_BRIEF if copay_capped(calc) else "")
     if behaviour != "answer" or calc:
         return None
     brief = _RATE_BRIEF if stated_rate(text) else _PLAIN_BRIEF
