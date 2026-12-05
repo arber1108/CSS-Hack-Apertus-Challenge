@@ -146,6 +146,20 @@ describe('Voicebot', () => {
     expect(field.value).toBe('');
   });
 
+  it('empties the field when Enter follows the typing before the view updated', async () => {
+    const { fixture, backend, root } = await setup();
+    const field = root().querySelector<HTMLTextAreaElement>('.input-row textarea')!;
+    for (const text of ['Erste Frage', 'Zweite Frage']) {
+      // Typed and sent within one frame: no change detection runs between the input and the Enter.
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      await fixture.whenStable();
+      expect(field.value).toBe('');
+    }
+    expect(backend.calls).toEqual([{ kind: 'text', text: 'Erste Frage' }, { kind: 'text', text: 'Zweite Frage' }]);
+  });
+
   it('sends a suggestion as text', async () => {
     const { fixture, backend, root } = await setup();
     root().querySelector<HTMLButtonElement>('.suggestion')!.click();
