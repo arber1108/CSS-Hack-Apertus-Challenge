@@ -173,9 +173,15 @@ backend it starts itself, and the source link check. Every failure becomes its o
 | Run | Commit | Steps (exit 0) | T1–T10 | Text set | Guardrail fails | Audio (WER CSS / synth, E2E) | Retrieval top 5 | Smoke | Links | Note |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 (Mac, 5 Dec 06:10–06:29 UTC) | b866937 | 8/8 | 9/10 | 92/111 | T6 (G3, G7) | 0.04 / 0.00, 15/15 | 41/59 | 60/60 | 42/42 | T6: C-PII false positive on dates |
+| 2 (Mac, 5 Dec 08:15–08:45 UTC, smoke included) | e6c334e | 8/8 ran, smoke repeated | 10/10 | 103/120 | A4, A21, A36, A37 | 0.04 / 0.00, 15/15 | 48/67 | 60/60 | 43/43 | First smoke attempt invalid: port 8000 held by a Docker container; repeated against an own backend |
+| 3 (Mac, 5 Dec 08:50–09:33 UTC) | 6dd6312 | 8/8 | 10/10 | 114/137 (t001–t111: 99/111) | A4 (G1, G13) | 0.04 / 0.00, 15/15 | 54/77 | 60/60 | 43/43 | Own port for the smoke backend; 2468 tests; T7 answered largely in Standard German |
 
 Text set per behaviour (behaviour right / all checks): answer 57/43 of 59, clarify 19/18 of 19,
 handover 10/9 of 11, medical_referral 9/9 of 9, no_recommendation 13/13 of 13.
+
+Run 3, text set per behaviour (behaviour right / all checks): answer 78/62 of 79, clarify 20/18 of 23,
+handover 11/10 of 11, medical_referral 9/9 of 9, no_recommendation 15/15 of 15. Behaviour wrong: t126,
+t129, t131, t134; wrong amounts: t121, t130 (cases added with CSS-151). Answer turn median 10.2 s, p95 18.9 s.
 
 Real failures of run 1, one Linear issue each:
 
