@@ -374,6 +374,39 @@ describe('Voicebot', () => {
     expect(root().textContent).toContain('Gerechnet vom Rechner');
   });
 
+  it('scrolls to the start of a new long answer, not to its end (CSS-114)', async () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    // jsdom has no layout: the scroller starts at 100, the new answer row is 900 px tall and starts at 600.
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'log') return { top: 100, height: 400, bottom: 500, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON() {} } as DOMRect;
+      if (this.classList.contains('row') && this.classList.contains('bot')) return { top: 600, height: 900, bottom: 1500, left: 0, right: 0, width: 0, x: 0, y: 600, toJSON() {} } as DOMRect;
+      return rect.call(this);
+    });
+    try {
+      const { fixture, backend, root } = await setup();
+      const scroller = root().querySelector<HTMLElement>('.scroller[role=log]')!;
+      const scrollTo = vi.fn();
+      Object.defineProperty(scroller, 'scrollTo', { value: scrollTo });
+      backend.reply = { text: 'Eine lange Antwort.\n'.repeat(40), route: 'explain' };
+      const send = backend.send.bind(backend);
+      backend.send = async (input, ctx) => {
+        await new Promise((r) => setTimeout(r, 20)); // the loading bubble is shown first, as with a real backend
+        return send(input, ctx);
+      };
+      await askSuggestion(fixture, root);
+      expect(scrollTo).not.toHaveBeenCalled(); // question + loading bubble: to the bottom (scrollTop)
+      await new Promise((r) => setTimeout(r, 40));
+      await fixture.whenStable();
+      expect(root().querySelectorAll('.row.bot[data-message-id]').length).toBe(1);
+      expect(scrollTo).toHaveBeenCalled();
+      const top = scrollTo.mock.calls.at(-1)![0].top as number;
+      expect(top).toBeGreaterThan(400); // 600 - 100 minus the padding: the start of the answer, not the end
+      expect(top).toBeLessThanOrEqual(500);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('shows summary and contact rows on a handover, no live transfer (Figma screen 7)', async () => {
     const { fixture, backend, root } = await setup();
     backend.reply = {
