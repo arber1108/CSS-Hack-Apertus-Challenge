@@ -1061,7 +1061,7 @@ def respond(
 
     # A24 (CSS-87): a hospital stay with days but no bill: answer with the rule and the CHF 15 per day for the
     # days said, then ask for the bill. No model call; children and exemptions go the usual way.
-    if (behaviour is None and (detected or hinted) and _PAY_CUE.search(text) and not child and not hospital_exempt([text])
+    if (behaviour is None and (detected or hinted or dialect) and _PAY_CUE.search(text) and not child and not hospital_exempt([text])
             and not (profile and profile.deductible is not None) and (days := stay_without_bill(text))):
         reply, sources, output = no_bill_reply(days, lang, dialect)
         record["calculator_output"] = output
