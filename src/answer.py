@@ -1584,7 +1584,10 @@ def respond(
     own_franchise = latest_franchise([text])
     if own_franchise is None and profile:
         own_franchise = profile.deductible
-    record["answer"] = with_dialect(with_facts({**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)}))
+    # CSS-87 year bar: what the context bar says was paid belongs to the bar's own Franchise only.
+    paid = profile.paid if profile and profile.deductible is not None and profile.deductible == own_franchise else None
+    record["answer"] = with_dialect(with_facts({**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child,
+                                                                              paid)}))
     return record
 
 
