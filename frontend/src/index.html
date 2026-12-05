@@ -8,11 +8,11 @@
 </head>
 <body>
   <!--
-    Demo host page (Figma screen 1, CSS-59): a mock of the myCSS bill view with the assistant entry.
-    In myCSS the element sits inside the app; here it is framed like a phone. The bill is the
-    public sample bill "Lea" (franchise 2'500, bill 1'200), no real customer data.
-    "Assistent starten" or the mic button opens a fresh <css-voicebot>; its back arrow closes it again,
-    so every open starts a new conversation with the consent banner. #assistant opens it directly.
+    Demo host page (Figma screens 1 to 1d, CSS-59 / CSS-66): a mock of a myCSS "Support" page with the
+    assistant entry and the past chats. In myCSS the elements sit inside the app; here they are framed
+    like a phone. "Neues Gespräch starten" opens a fresh <css-voicebot>; a chat picked in
+    <css-voicebot-history> opens it with that chat (attribute chat-id). The back arrow closes it again.
+    Every open shows the consent banner. #assistant opens a new conversation directly.
   -->
   <main class="phone">
     <div class="entry" id="entry">
@@ -24,27 +24,8 @@
       <div class="body">
         <div class="greeting">
           <h1>Guten Tag, Lea</h1>
-          <p>Ihre Leistungsabrechnungen 2026</p>
+          <p>Wie können wir Ihnen helfen?</p>
         </div>
-
-        <article class="bill" aria-label="Rechnung Praxis Beispiel">
-          <div class="bill-head">
-            <div>
-              <h2>Praxis Beispiel</h2>
-              <p>Behandlung 10.11.2026 · Abrechnung 15.11.2026</p>
-            </div>
-            <span class="badge">Neu</span>
-          </div>
-          <div class="row"><span>Rechnungsbetrag</span><span class="num">CHF 1'200.00</span></div>
-          <div class="row total"><span>Ihr Anteil</span><span class="num">CHF 1'200.00</span></div>
-          <div class="row muted"><span>Vergütung durch Ihre Krankenversicherung</span><span class="num">CHF 0.00</span></div>
-          <div class="progress">
-            <p class="progress-label">Franchise 2026: CHF 1'200 von CHF 2'500 ausgeschöpft</p>
-            <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="2500" aria-valuenow="1200"
-                 aria-label="Franchise ausgeschöpft"><div class="used"></div></div>
-            <p class="progress-note">CHF 1'300 offen · Selbstbehalt CHF 0 von max. CHF 700</p>
-          </div>
-        </article>
 
         <section class="assistant-card" aria-labelledby="assistant-title">
           <div class="assistant-row">
@@ -52,21 +33,19 @@
               <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
             </span>
             <div>
-              <h2 id="assistant-title">Fragen zu Ihrer Rechnung?</h2>
+              <h2 id="assistant-title">Fragen zu Franchise und Selbstbehalt?</h2>
               <p>Fragen Sie den Assistenten. Sie können einfach sprechen, auch auf Schweizerdeutsch.</p>
             </div>
           </div>
-          <button type="button" class="start" data-open-assistant>Assistent starten</button>
+          <button type="button" class="start" data-open-assistant>Neues Gespräch starten</button>
         </section>
-      </div>
 
-      <button type="button" class="fab" data-open-assistant aria-label="Assistent starten">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>
-      </button>
+        <css-voicebot-history lang="de" id="history"></css-voicebot-history>
+      </div>
 
       <nav class="tabs" aria-label="myCSS (Attrappe)">
         <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l8-6 8 6v10h-5v-6H9v6H4z" /></svg>Start</span>
-        <span class="active" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" /></svg>Rechnungen</span>
+        <span class="active" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.2A8 8 0 1 1 20 11.5z" /></svg>Support</span>
         <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>Leistungen</span>
         <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>Profil</span>
       </nav>
@@ -78,12 +57,14 @@
     (() => {
       const phone = document.querySelector('.phone');
       const entry = document.getElementById('entry');
+      const chats = document.getElementById('history');
       let lastTrigger = null;
 
-      function openAssistant(trigger) {
+      function openAssistant(trigger, chatId) {
         lastTrigger = trigger ?? null;
         const bot = document.createElement('css-voicebot');
         bot.setAttribute('lang', document.documentElement.lang || 'de');
+        if (chatId) bot.setAttribute('chat-id', chatId);
         bot.addEventListener('dismiss', closeAssistant);
         entry.hidden = true;
         phone.append(bot);
@@ -98,6 +79,10 @@
       }
 
       document.querySelectorAll('[data-open-assistant]').forEach((b) => b.addEventListener('click', () => openAssistant(b)));
+      // A past chat was picked: open the assistant with it, so it can be read and continued.
+      chats.addEventListener('open-chat', (e) => openAssistant(chats, e.detail));
+      // The list was unfolded: hide the greeting and shrink the start card to its button (Figma 1b).
+      chats.addEventListener('expanded-change', (e) => entry.classList.toggle('history-open', !!e.detail));
       if (location.hash === '#assistant') openAssistant();
     })();
   </script>

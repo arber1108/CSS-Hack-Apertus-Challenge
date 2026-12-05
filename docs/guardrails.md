@@ -241,10 +241,16 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   (CSS-27), and the server keeps nothing after the answer. Logs hold route, router label and
   confidence, triggered rules, check results, source IDs and latency per turn, never the
   transcript, the history or the answer text (`turn_log()` in `src/api/main.py`). The summary to
-  take along (G9) is shown on screen only, never saved.
+  take along (G9) is never saved on the server.
+- **Saved chats in the browser (CSS-66) [decided 4 Dec, Alperen]:** past chats are saved only in the
+  user's browser (`localStorage`, never a cookie, so nothing is sent to the server), and only after
+  consent; at most 20 chats and 30 days; delete one or all in the chat history (`<css-voicebot-history>`); its search runs in the browser only. A question flagged as
+  personal data is saved as a placeholder, never in its wording
+  ([AD16](architecture/09-architecture-decisions.md#ad16--past-chats-saved-in-the-browser-only)).
+  `save-chats="off"` turns saving off.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
   when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
-  DE/FR/IT; acceptance kept in memory only; "Decline" keeps the chat locked and shows contacts
+  DE/FR/IT; acceptance kept in memory only; the text says chats are saved on this device (CSS-66); "Decline" keeps the chat locked and shows contacts
   and static facts with sources, nothing is sent) **[done 4 Dec]**. Uploading a bill is **not allowed**: a bill contains personal data
   and nothing personal is stored (CSS-30). If allowed later, only the synthetic sample bills for the
   demo **[decided 4 Dec]**.
@@ -326,6 +332,13 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
     (not for general questions about the maximum).
   - **G10-R4** Franchise missing: the caller asks what they pay and gives amounts but no Franchise
     amount (not for examples, days or percentages).
+  - **G10-R5** amounts missing: the caller asks what they pay for their own bill and gives no amount at
+    all, now or in earlier turns (T8). Reply: two sentences on the order (Franchise, then 10 % up to
+    CHF 700, source priminfo) plus the questions for bill, Franchise and what is already counted.
+    Before, the 8B abstained on a reworded T8 from the widget and the caller got the unclear fallback.
+  - **Noise** (`src/noise.py`, in `src.answer` before the router): a turn of only filler words ("test, test
+    test", "äh", "Hallo?", "123", keyboard mash) gets `clarify_unclear` at once, no model call. After a bot
+    turn, yes/no and numbers count as answers and go on.
   The calculator (L3) stays the second net for anything the patterns miss.
 - **Tests:** T4, T8; A15, A16, A21.
 

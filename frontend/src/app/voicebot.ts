@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 
 import { BotReply, CHAT_BACKEND, ChatInput, HISTORY_EXCHANGES, HistoryTurn } from './chat-backend';
+import { CHAT_STORE, ChatStore, NO_CHAT_STORE, chatTitle, newChatId, toSaved } from './chat-store';
 import { LANGS, Lang, chf, safeLink, texts, toLang } from './i18n';
 import { EMPTY_PROFILE, Profile, cap, detect, franchises, maxPaid, PAID_STEP, split, toRequest, withFranchise } from './context-bar';
 import { Contact, contacts, infoCards } from './offline-info';
@@ -42,12 +43,13 @@ type Mode = 'idle' | 'listening' | 'busy';
 @Component({
   selector: 'css-voicebot-chat',
   templateUrl: './voicebot.html',
-  styleUrl: './voicebot.css',
+  styleUrls: ['./tokens.css', './voicebot.css'],
   encapsulation: ViewEncapsulation.ShadowDom,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Voicebot implements OnDestroy {
   private readonly backend = inject(CHAT_BACKEND);
+  private readonly chatStore = inject(CHAT_STORE);
   private readonly recorder = new Recorder();
   private readonly player = new TtsPlayer();
   private nextId = 1;
@@ -60,6 +62,10 @@ export class Voicebot implements OnDestroy {
   readonly termsUrl = input('');
   /** Attribute `privacy-url`: link to the privacy policy. Empty = placeholder text in the banner (CSS-38). */
   readonly privacyUrl = input('');
+  /** Attribute `save-chats`: `off` keeps the chat in memory only (CSS-66, arc42 AD16). */
+  readonly saveChats = input('on');
+  /** Attribute `chat-id`: id of a saved chat to open and continue (CSS-66). Empty = a new chat. */
+  readonly chatId = input('');
   /** Event `dismiss`: the back arrow was pressed (the host app decides what to do). */
   readonly dismiss = output<void>();
 
@@ -79,6 +85,11 @@ export class Voicebot implements OnDestroy {
   protected readonly consented = computed(() => this.consent() === 'accepted');
   protected readonly cards = computed(() => infoCards(this.activeLang()));
   protected readonly contacts = computed(() => contacts(this.activeLang()));
+  /** Past chats (CSS-66): saved in this browser only, after consent. */
+  protected readonly store = computed(() => (this.saveChats() === 'off' ? NO_CHAT_STORE : this.chatStore));
+  protected readonly saving = computed(() => this.store().enabled);
+  /** The saved chat this window continues; null until the first answer of a new chat is saved. */
+  private current: { id: string; createdAt: number } | null = null;
   /** Which placeholder text is open in the banner when no URL is configured. */
   protected readonly legalOpen = signal<'terms' | 'privacy' | null>(null);
   /** Transparency screen (Figma screen 9, CSS-59): replaces the chat until "Back to the conversation". */
@@ -126,6 +137,7 @@ export class Voicebot implements OnDestroy {
       if (!on) this.playingId.set(null);
     };
     effect(() => this.activeLang.set(toLang(this.lang())));
+    effect(() => this.open(this.chatId(), this.store()));
     effect(() => {
       this.messages();
       const el = this.scroller()?.nativeElement;
@@ -404,6 +416,34 @@ export class Voicebot implements OnDestroy {
   protected reset(): void {
     this.stopAudio();
     this.messages.set([]);
+    this.current = null;
+  }
+
+  /** Shows a saved chat so the user can read it and continue it (CSS-66). Unknown id: a new chat. */
+  private open(id: string, store: ChatStore): void {
+    const chat = id ? store.get(id) : null;
+    if (!chat) return;
+    this.current = { id: chat.id, createdAt: chat.createdAt };
+    this.nextId = Math.max(0, ...chat.messages.map((m) => m.id)) + 1;
+    this.messages.set(chat.messages.map((m) => ({ ...m })));
+  }
+
+  /** Saves the finished exchanges of this chat in the browser. Nothing is saved before "Accept". */
+  private persist(): void {
+    const store = this.store();
+    if (!store.enabled || !this.consented()) return;
+    const messages = toSaved(this.messages(), this.t().removedPersonalData);
+    if (!messages.length) return;
+    const now = Date.now();
+    this.current ??= { id: newChatId(), createdAt: now };
+    store.save({
+      id: this.current.id,
+      title: chatTitle(messages, this.t().title),
+      lang: this.activeLang(),
+      createdAt: this.current.createdAt,
+      updatedAt: now,
+      messages,
+    });
   }
 
   /** Sends one turn: user bubble, pending bot bubble, then the reply from the backend. */
@@ -440,6 +480,7 @@ export class Voicebot implements OnDestroy {
     );
     if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
     this.mode.set('idle');
+    this.persist();
     // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.
     const answered = this.messages().find((m) => m.id === bot.id);
     if (answered && reply.speech && !reply.error) this.toggleListen(answered);
