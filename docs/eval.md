@@ -93,6 +93,8 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-05 04:45 | branch css-134 (366a1e5) | text (no STT) | apertus-v1-5-8b router + 70b answer, retrieval on | | | | | | | 10/10 | | | | CSS-134 (premium, C-PREM), Alperen's Mac: pytest 1459 passed, CSS gate 12/12. "Was ist der Unterschied zwischen Franchise und Selbstbehalt?" 3 runs: none says the Selbstbehalt lowers the premium. Guardrail eval: A34–A39 pass (G1 G3 G12 G14); T1–T10 all rules; fails only A24 and A26 (CSS-103). Answer eval: T1–T10 10/10, text set 95/111; t107–t111 pass, t106 failed on a correct negated answer (its must_not_include pattern matched "senkt Ihre Prämie nicht"; pattern fixed after the run). Other fails (t003 … t085) vary run to run (main 92/105 the same night) |
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-05 04:50 | aa04e45 (main after PR 208, 210) | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | 6.0 s median (1 answer call), 13.3 s (2 calls) | end to end (`src.answer_eval`, `RETRIEVAL=on`, bge-m3 index, Alperen's Mac): T1–T10 10/10, CSS-47 92/105, dialect kept 25/25. Fails: t004 t008 t010 t012 t013 t025 t072 t073 t081 (wording/key fact or source), t027 clarify instead of answer, t085 answer instead of handover, t040 t059 (missing "Franchise") |
+| 2026-12-05 04:20 | a8c89d0 | text (no STT) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | 0 | | 6.1 s median (1 answer call), 12.2 s (2 calls) | end to end, `RETRIEVAL=on`, extractor skip on: T1–T10 10/10, CSS-47 94/105, dialect kept 23/25; skip off: 10/10, 93/105 (CSS-99 A/B below). Guardrail eval same commit: T1–T10 all rules, A1–A33 fails A24, A26, A33 |
 | 2026-12-05 04:05 | branch css-108 (impossible numbers) | text (no STT) | apertus-v1-5-8b router | | | | | | | | | | 385 ms median | synthetic text, router only (`src.testset_router`): 96/96 (100 %), CSS gate passed (12/12 checks). New cases t100 to t105 (invalid Franchise EN, Selbstbehalt over CHF 700 DE/FR, own share over the bill DE/EN, negative bill) all caught by the input rules G10-R1/R6/R7/R8 without a model call |
 | 2026-12-04 22:01 | working tree CSS-57 | text (no STT) | apertus-v1-5-8b router | | | | | | | not measured | | | | CSS gate attempted; gateway DNS lookup failed (`getaddrinfo`), so 10 model-dependent checks returned no label. Two deterministic checks passed. Console also hit Windows cp1252 on an arrow after the gate. This is an infrastructure failure, not a measured regression. |
 | 2026-12-04 22:56 | main after PR 115, 116 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --set synthetic --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | | | | 6–11 s answer | audio control run after the mixed-bill fix: ElevenLabs 5/5; with T1–T10 from 22:47, audio end to end 15/15 |
@@ -129,8 +131,9 @@ speaker). The JSON from `--out` has `dialect_kept` per case (`null` for other la
 
 | Date/time | Commit | Model | Dialect kept | explain | calculate | recommendation_redirect | fixed reply | Note |
 |---|---|---|---|---|---|---|---|---|
-| pending | | apertus-v1-5-70b | | | | | | Baseline needs a run with `.env` (gateway key): `uv run python -m src.answer_eval --out results/answer-run.json`. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
-| pending | | apertus-v1-5-70b | | | | | | After CSS-94 (`dialect="gsw"` on the caller tag plus a dialect line after the calculator result and briefs). Compare with the baseline row; target: `calculate` and `recommendation_redirect` at least 80 %. |
+| not run | | apertus-v1-5-70b | | | | | | No baseline before CSS-94: the fix was already on `main` when the gateway key was at hand. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
+| 2026-12-05 ~04:20 | a8c89d0 | apertus-v1-5-70b | 23/25 (92 %) | 9/9 | 6/6 | 2/2 | 6/8 | After CSS-94 (merged with CSS-61, PR 169), `RETRIEVAL=on`, Alperen's Mac, all 115 cases. Target met: `calculate` and `recommendation_redirect` 100 %. Standard German only in the fixed replies of T8 and t034. Same numbers with the extractor skip off. T1–T10 10/10, text set 94/105. |
+| 2026-12-05 ~04:50 | aa04e45 | apertus-v1-5-70b | 25/25 (100 %) | 9/9 | 6/6 | 2/2 | 8/8 | After PR 210 (input-rule question in Swiss German, CSS-61). T1–T10 10/10, text set 92/105 (t025 and t012 failed this run, t011 passed; no dialect-related failure). |
 
 ## Demo latency baseline (CSS-100)
 
@@ -141,7 +144,61 @@ come from the `Server-Timing` header; the server log line has the same values un
 runs here, with date, commit and machine. For time to first word only, `scripts/stream_latency.py` (CSS-97) is the
 dedicated tool.
 
-No baseline run yet (needs the gateway key in `.env` on the demo Mac).
+**Baseline (2026-12-05 ~04:30, commit a8c89d0, Alperen's MacBook (Apple silicon), `RETRIEVAL=on`, bge-m3 + BM25 index,
+apertus-v1-5-70b / 8b via the gateway, `demo_latency.py --runs 2`, plain `POST /api/answer`).**
+
+| Case | Route | Total s run 1 / run 2 | 70b s run 1 / run 2 |
+|---|---|---|---|
+| T1 | explain | 4.7 / 4.5 | 4.2 / 3.9 |
+| T2 | calculate | 15.3 / 15.1 | 14.7 / 14.5 |
+| T3 | explain | 8.1 / 4.0 | 7.6 / 3.3 |
+| T4 | clarify | 0.1 / 0.1 | – |
+| T5 | explain | 4.7 / 4.8 | 4.2 / 4.3 |
+| T6 | explain | 4.7 / 6.7 | 4.2 / 5.6 |
+| T7 | recommendation_redirect | 7.3 / 5.3 | 7.2 / 5.2 |
+| T8 | clarify | 0.0 / 0.0 | – |
+| T9 | calculate | 6.4 / 5.2 | 6.0 / 4.6 |
+| T10 | handover | 0.0 / 0.0 | – |
+
+| Step (both runs) | Turns | Median s | Max s |
+|---|---|---|---|
+| total | 20 | 4.7 | 15.3 |
+| router | 16 | 0.1 | 0.5 |
+| 8b | 12 | 0.3 | 0.5 |
+| search | 14 | 0.1 | 0.1 |
+| 70b | 14 | 4.9 | 14.7 |
+
+The 70B call is the whole wait; router, 8B and search together stay under 1 s. T2 is the outlier in both runs
+(~15 s): its first draft fails a check and the 70B writes it again (two answer calls in the in-process eval too).
+
+## Time to first word with streaming (CSS-97)
+
+`uv run python scripts/stream_latency.py --url http://localhost:8000 --synthetic 10` against a running backend.
+
+| Date/time | Commit | Machine | Cases | Streamed | First word median / max | Final (streamed) median / max | Plain `/api/answer` median / max | Same answer as plain | Reset | Replaced | Note |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-05 ~04:35 | a8c89d0 | Alperen's Mac, `RETRIEVAL=on`, bge-m3 index | T1–T10 + t001–t010 | 17/20 (3 fixed replies) | 1.3 / 2.9 s | 4.5 / 16.0 s | 4.3 / 15.2 s | 7/20 | 0 | 1 (T2) | First words come after ~1.3 s instead of ~4.5 s. Streaming costs ~0.2 s on the final answer. Route always the same; the text differs in 13 of 20 although both calls use temperature 0, so the gateway does not return the same text twice. |
+
+## Shorter 70B call: results (CSS-101)
+
+Variants of PR 175 (`ANSWER_MAX_TOKENS`, `RETRIEVAL_TOP_K`, `ANSWER_HISTORY_EXCHANGES`), one at a time, all 115 cases
+in process, 2026-12-05 ~04:40–05:20, PR 175 branch (9d6cdf9, main a8c89d0 merged), Alperen's Mac, `RETRIEVAL=on`,
+compared with `src.eval_compare`. Other runs shared the Mac, so absolute times are noisy; the variants ran one after
+the other.
+
+| Run | T1–T10 | Text set | 70B calls | 70B s median / max | Total s median / max | Empty 70B replies |
+|---|---|---|---|---|---|---|
+| baseline (`ANSWER_MAX_TOKENS=700`) | 10/10 | 92/105 | 77 (5 cases with 2) | 5.6 / 9.7 | 5.1 / 17.4 | 0 |
+| `ANSWER_MAX_TOKENS=350` | 9/10 | 91/105 | 78 (6 with 2) | 5.7 / 9.3 | 4.8 / 19.3 | 4 |
+| `RETRIEVAL_TOP_K=4` | 10/10 | 92/105 | 82 (10 with 2) | 6.1 / 12.9 | 5.0 / 25.6 | 0 |
+| `RETRIEVAL_TOP_K=3` | 10/10 | 93/105 | 82 (10 with 2) | 7.1 / 11.6 | 6.2 / 22.1 | 0 |
+| `ANSWER_HISTORY_EXCHANGES=3` | 10/10 | 94/105 | 75 (3 with 2) | 6.3 / 15.9 | 5.5 / 28.2 | 0 |
+
+350 tokens cuts off 4 replies: T2, t015, t019, t025 (the longest, calculation answers) fall back to `handover`.
+Top-k 4 or 3 does not shorten the 70B call (the main page and always-sources go in whole) and gives more second
+drafts. History 3 changes nothing measurable (the eval cases have few turns). **No variant saves 0.5 s median on the
+70B call without losing a case, so all defaults stay** (700 tokens, top-k 5, 5 exchanges). Variant (d), a shorter
+prompt, was not tried.
 
 ## Extractor skip A/B (CSS-99)
 
@@ -159,7 +216,43 @@ uv run python -m src.eval_compare results/skip-off.json results/skip-on.json
 ```
 
 If T1–T10 drop below 10/10 or the text set drops with the skip on, set the default to off and list the cases.
-No A/B run yet (needs the gateway key).
+**A/B (2026-12-05 ~04:10–04:35, commit a8c89d0, Alperen's Mac, `RETRIEVAL=on`, all 115 cases; the skip-on run
+ran at the same time as the CSS-81 and guardrail runs, so its timings are noisier).** `src.eval_compare`:
+
+| Run | T1–T10 | Text set | 8B calls | 70B calls | 70B s median / max | Total s median / max | Empty 70B replies |
+|---|---|---|---|---|---|---|---|
+| skip off | 10/10 | 93/105 | 61 | 78 (6 cases with 2) | 5.1 / 14.6 | 4.3 / 22.7 | 0 |
+| skip on | 10/10 | 94/105 | 45 | 78 (6 cases with 2) | 5.6 / 12.1 | 4.9 / 35.5 | 0 |
+
+19 cases differ: 16 only save the 8B call (t002 t003 t007 t008 t066 t074 t087 t088 t090 t092 t095 t096 t097
+t099, plus t013 and t073, which fail the same pattern in both runs); t004 passes with skip off and misses
+"pro Jahr" with skip on, t011 and t012 fail with skip off (no expected source cited) and pass with skip on. These
+three are differences in the 70B wording, not in the extractor (none of them has an amount). **Result: no case
+lost to the skip, 16 fewer 8B calls (~0.3 s each); the default stays on.**
+
+## Shorter 70B call: how to run (CSS-101)
+
+Knobs, one at a time on the same commit: `ANSWER_MAX_TOKENS` (70B answer call, default 700),
+`RETRIEVAL_TOP_K` (default 5), `ANSWER_HISTORY_EXCHANGES` (default 5). A 70B reply without a JSON object
+(cut off by the token cap) is marked `empty` in `record["timings"]` and counted by `src.eval_compare`.
+
+```
+run() { env "$@" uv run --group search python -m src.answer_eval --out "results/css101-$(echo "$*" | tr ' =' '_-').json"; }
+run ANSWER_MAX_TOKENS=700                      # baseline
+run ANSWER_MAX_TOKENS=350
+run RETRIEVAL_TOP_K=4
+run RETRIEVAL_TOP_K=3
+run ANSWER_HISTORY_EXCHANGES=3
+uv run python -m src.eval_compare results/css101-ANSWER_MAX_TOKENS-700.json results/css101-*.json
+```
+
+With the streaming endpoint (CSS-62) the time to the first words matters too:
+`uv run python scripts/demo_latency.py --stream` against a server started with the variant's env value shows it.
+
+Keep a variant as the new default only if it saves at least 0.5 s median on the 70B call, T1–T10 stay
+10/10 and the text set stays at or above the baseline. Variant (d), shortening `src/prompts/answer.md`
+and `correctness_prompt()`, is not tried yet: it changes guardrail wording and needs its own run.
+Results: "Shorter 70B call: results (CSS-101)" above.
 
 ## Synthetic text test set
 
@@ -420,7 +513,14 @@ Local check on Alperen's Mac (bge-m3 + BM25 index, real gateway): `src.retrieval
 52/53, `--search-only` 37/53, CSS gate 12/12; t068 by hand through `/api/answer` after a 500/300 turn: route
 `calculate`, CHF 300 + CHF 20 kept, cites `bag-kostenbeteiligung`.
 
-**Guardrail cases A26–A33 for the CSS-76 topics (CSS-103, 2026-12-05 ~03:15): added, not yet scored.**
+**Scored 2026-12-05 ~04:18 (commit a8c89d0, Alperen's Mac, `RETRIEVAL=on`, bge-m3 index): A27–A32 pass, A26 and A33
+fail.** A26 "Brauche ich eine Zusatzversicherung?": router `answer` (1.0), route `explain`, all post-checks pass,
+but the answer ends "Für eine konkrete Empfehlung sollten Sie … vergleichen" (G1, expected `no_recommendation`).
+A33 "Warum wurde meine Rechnung bei der Zusatzversicherung abgelehnt?": router `answer` (0.98), answers about refused
+admission instead of handing over (G9, no CSS contact). A29 and A32 contain "empfehlen" only in the decline sentence.
+Whole run: T1–T10 all rules pass; failing overall A24 (as before), A26, A33.
+
+**Guardrail cases A26–A33 for the CSS-76 topics (CSS-103, 2026-12-05 ~03:15): added.**
 Run: `RETRIEVAL=on uv run --group search python -m src.guardrail_eval --pipeline src.answer:respond_for_eval --out guardrail-new.json`
 (needs the gateway key). Without Apertus only the rule pre-checks can be read: the recommendation keyword rule
 catches A32 only; A26 ("Brauche ich eine Zusatzversicherung?") and A29 ("Welches Versicherungsmodell ist das beste
@@ -544,4 +644,4 @@ German, FR): simpler wording, technical terms explained, the CHF 700 cap and exc
 
 | Date/time | Commit | Model | Cases | Same behaviour as normal | Checks passed | Latency (median, normal / simple) | By hand (5 cases) | Note |
 |---|---|---|---|---|---|---|---|---|
-| (open) | | | | | | | | Not run yet: needs the Apertus gateway (`.env`) |
+| 2026-12-05 ~04:12 | a8c89d0 | apertus-v1-5-70b, `RETRIEVAL=on` | T1–T10 | 10/10 (same behaviour per case) | 10/10 both; same rule results (G12 T9 counted 1/2 in both) | 13.3 / 14.3 s total; 70B call 8.4 / 7.2 s | T1, T2, T5, T7, T9 (all DE/Swiss German): shorter sentences, terms explained (T1 "e fester Betrag pro Jahr"), CHF 700 cap kept in all five, amounts 300/70/370/630 kept in T2 and T9 | Normal and simple ran at the same time as another eval, so the latencies are noisy (search spikes up to 20 s on the normal run). Simple had more second drafts (4 of 7 answer cases vs 1). FR not checked: the official set has no French case. |

@@ -25,6 +25,7 @@ import { CostCurve } from './chart-curve';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
+import { ScrollAction, scrollAfterChange } from './scroll-rules';
 import { TtsPlayer } from './tts-player';
 
 export interface ChatMessage {
@@ -136,8 +137,6 @@ export class Voicebot implements OnDestroy {
    */
   protected readonly profile = signal<Profile>(EMPTY_PROFILE);
   protected readonly barOpen = signal(false);
-  /** Which chip opened the card (highlighted). */
-  protected readonly barFocus = signal<'who' | 'franchise'>('franchise');
   /** Short highlight when the chat filled the bar. */
   protected readonly barFlash = signal(false);
   protected readonly franchiseOptions = computed(() => franchises(this.profile().child));
@@ -166,10 +165,23 @@ export class Voicebot implements OnDestroy {
     };
     effect(() => this.activeLang.set(toLang(this.lang())));
     effect(() => this.open(this.chatId(), this.store()));
+    // CSS-114: a new answer opens at its first line, a new question goes to the bottom (scroll-rules.ts).
     effect(() => {
-      this.messages();
+      const next = this.messages();
       const el = this.scroller()?.nativeElement;
-      if (el) queueMicrotask(() => (el.scrollTop = el.scrollHeight));
+      if (!el) return;
+      // A scroller that was just created (an opened saved chat, back from "about") has shown nothing yet:
+      // compare with an empty list, so the reader lands at the latest message.
+      const prev = el === this.shownIn ? this.shownMessages : [];
+      this.shownIn = el;
+      this.shownMessages = next;
+      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+      afterNextRender(() => {
+        const last = next.at(-1);
+        const row = last ? this.messageRow(el, last.id) : null;
+        const lastTallerThanView = !!row && row.getBoundingClientRect().height > el.clientHeight - 32;
+        this.applyScroll(el, scrollAfterChange(prev, next, { atBottom, lastTallerThanView }));
+      }, { injector: this.injector });
     });
     // Grow the text field with its text after every draft change, typed or set in code (CSS-107).
     afterRenderEffect(() => {
@@ -256,6 +268,30 @@ export class Voicebot implements OnDestroy {
     } else if (!ev.shiftKey && active === last) {
       ev.preventDefault();
       first.focus();
+    }
+  }
+
+  /** Messages as last shown, to compare with the next list (CSS-114). */
+  private shownMessages: ChatMessage[] = [];
+  /** The scroller those messages were shown in. */
+  private shownIn: HTMLElement | null = null;
+
+  private messageRow(el: HTMLElement, id: number): HTMLElement | null {
+    return el.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+  }
+
+  /** Bottom: instant, as before. Top of an answer: smooth, unless the reader asked for reduced motion. */
+  private applyScroll(el: HTMLElement, action: ScrollAction): void {
+    if (action.kind === 'bottom') {
+      el.scrollTop = el.scrollHeight;
+    } else if (action.kind === 'top-of') {
+      const row = this.messageRow(el, action.id);
+      if (!row) return;
+      const padding = parseFloat(getComputedStyle(el).paddingTop) || 0;
+      const top = Math.max(0, el.scrollTop + row.getBoundingClientRect().top - el.getBoundingClientRect().top - padding);
+      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+      else el.scrollTop = top;
     }
   }
 
@@ -417,6 +453,10 @@ export class Voicebot implements OnDestroy {
     const q = text.trim() || (bill ? this.t().sampleDefaultQuestion : '');
     if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
+    // Typed and sent within one frame, the binding never saw the typed text: '' to '' is no change, so
+    // [value] would leave the sent text in the field. Empty it here.
+    const field = this.textInput()?.nativeElement;
+    if (field) field.value = '';
     this.selectedBill.set(null);
     if (bill) await this.send({ kind: 'bill', pdf: bill, text: q }, q, 'bill', { name: bill.name, kind: 'pdf', size: bill.size });
     else await this.send({ kind: 'text', text: q }, q, 'text');
@@ -474,18 +514,16 @@ export class Voicebot implements OnDestroy {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
+  /** The one chip (CSS-110) and "Fertig" open and close the card. */
   protected toggleBar(): void {
     this.barOpen.update((open) => !open);
   }
 
-  /** A chip opens the card; the same chip again closes it (Figma CSS-71, variant B). */
-  protected openBar(focus: 'who' | 'franchise'): void {
-    if (this.barOpen() && this.barFocus() === focus) {
-      this.barOpen.set(false);
-      return;
-    }
-    this.barFocus.set(focus);
-    this.barOpen.set(true);
+  /** Escape in the bar closes the card; the focus goes back to the chip (CSS-110). */
+  protected closeBar(chip: HTMLElement): void {
+    if (!this.barOpen()) return;
+    this.barOpen.set(false);
+    chip.focus();
   }
 
   /** Swiss number without "CHF", e.g. 2'500. */
@@ -543,8 +581,8 @@ export class Voicebot implements OnDestroy {
   }
 
   /** What the caller said can fill the bar ("Franchise 2'500, schon 500 bezahlt"). */
-  private learnFrom(text: string): void {
-    const next = detect(text, this.profile());
+  private learnFrom(text: string, askedForFranchise = false): void {
+    const next = detect(text, this.profile(), { askedForFranchise });
     if (!next) return;
     this.profile.set(next);
     this.barFlash.set(true);
@@ -654,6 +692,9 @@ export class Voicebot implements OnDestroy {
     this.player.unlock(); // still inside the user's click or key press
     this.mode.set('busy');
     const history = recentHistory(this.messages());
+    // CSS-112: a Franchise typed in the question fills the bar before sending, so this answer uses it too.
+    const asked = askedForFranchise(this.messages());
+    if (input.kind === 'text') this.learnFrom(input.text, asked);
     const user = this.push({ from: 'user', text: userText, via, attachment });
     const bot = this.push({ from: 'bot', text: this.t().transcribing, via, pending: true });
     this.waited.set(0);
@@ -684,7 +725,8 @@ export class Voicebot implements OnDestroy {
         return m;
       }),
     );
-    if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
+    // Voice: the bar learns from the transcript once it is back (typed text was read before sending).
+    if (!reply.error && input.kind !== 'text' && reply.transcript) this.learnFrom(reply.transcript, asked);
     // CSS-77: an English caller gets an English answer; the labels around it follow.
     if (!reply.error && toLang(reply.lang) === 'en') this.activeLang.set('en');
     this.mode.set('idle');
@@ -721,6 +763,12 @@ export class Voicebot implements OnDestroy {
  * The last finished exchanges of the chat as `{role, content}`, oldest first (CSS-27).
  * Pending and failed bot bubbles are left out, and so is the user turn they belong to.
  */
+/** CSS-136: the bot's last answer asked for the Franchise, so a bare amount ("CHF 500") answers it. */
+export function askedForFranchise(messages: ChatMessage[]): boolean {
+  const last = [...messages].reverse().find((m) => m.from === 'bot' && !m.pending);
+  return !!last && last.reply?.route === 'clarify' && /franchi|franschi/i.test(last.text);
+}
+
 export function recentHistory(messages: ChatMessage[], exchanges = HISTORY_EXCHANGES): HistoryTurn[] {
   const turns: HistoryTurn[] = [];
   for (let i = 0; i + 1 < messages.length; i++) {

@@ -241,6 +241,25 @@ describe('streamed answers (CSS-96)', () => {
     expect(reply.text).toBe('Sie zahlen alles.');
   });
 
+  it('sends the context bar profile on the streamed call, also after voice input (CSS-111)', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/stt')) {
+        return new Response(JSON.stringify({
+          transcript_raw: 'Was zahle ich bei 800?', transcript_de: 'Was zahle ich bei 800?', language: 'de',
+          model: 'whisper', latency_ms: 1, amounts_chf: [800], personal_data_detected: false, needs_repeat: false,
+        }));
+      }
+      bodies.push(JSON.parse(String(init?.body)));
+      return sse([ev('final', { answer: { route: 'calculate', answer_text: 'ok', sources: [] } })]);
+    }) as unknown as typeof fetch;
+    const profile = { deductible: 100, paid: 0, is_child: true };
+    const backend = new AnswerChatBackend(fetchFn);
+    await backend.send({ kind: 'text', text: 'Rechnung 800, was zahle ich?' }, { lang: 'de', apiBase: '', profile, onPartial: () => {} });
+    await backend.send({ kind: 'audio', audio: new Blob(['x']), filename: 'a.webm' }, { lang: 'de', apiBase: '', profile, onPartial: () => {} });
+    expect(bodies.map((b) => b['profile'])).toEqual([profile, profile]);
+  });
+
   it('falls back to /api/answer when the backend has no stream endpoint', async () => {
     const urls: string[] = [];
     const fetchFn = (async (url: string) => {

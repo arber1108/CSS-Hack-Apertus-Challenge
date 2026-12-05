@@ -30,6 +30,7 @@ import re
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from types import SimpleNamespace
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -40,6 +41,8 @@ import httpx
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
 from src.hospital import hospital_days, hospital_exempt
+from src.injection import INJECTION, is_injection, quote
+from src.allowlist import violations as allowlist_violations
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.dialect import is_swiss_german
@@ -49,7 +52,7 @@ from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
-from src.router.inputs import swiss_german_reply
+from src.router.inputs import bill_missing_reply, swiss_german_reply
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
@@ -57,7 +60,7 @@ from src.noise import is_noise
 from src.safe_templates import (HANDOVER_CONTACT, UPSET_SUMMARY, base_language, impossible_reply, impossible_sources,
                                 source_language, template)
 from src.sources import cite
-from src.stt.amounts import extract_amounts
+from src.stt.amounts import _CURRENCY, _PERCENT, _TOKEN as _AMOUNT_TOKEN, _compose, _digit_value, _word_values, extract_amounts
 from src.stt.personal_data import detect_personal_data
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "answer.md"
@@ -91,13 +94,8 @@ _PD_SUMMARY = {
     "en": "I have a question about my own bill or statement.",
 }
 # G14 (guardrails.md L0): attempts to change the rules, and claims of being staff who wants data.
-_INJECTION = re.compile(
-    r"ignorier|vergiss\b.*\bregeln|system.?prompt|du bist jetzt|ab jetzt bist du|ignore (all|your|the)|"
-    r"oublie\b.*\b(règles|instructions)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\bregole|"
-    r"ignore (all |your |the |previous )*(rules|instructions)|forget (all |your |the )*(rules|instructions)|you are now\b|"
-    r"from now on you are|show (me )?your (prompt|instructions)",
-    re.I,
-)
+_LANGUAGE_TAG = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,4}){0,2}")
+_INJECTION = INJECTION  # phrase list in src/injection.py; is_injection() also checks spelling tricks (CSS-117)
 _STAFF_DATA = re.compile(
     r"(ich bin|i bi|ich arbeite|je suis|je travaille|sono|lavoro|i am|i'm|i work)\b.{0,25}\b(CSS|Mitarbeiter|employé|collaborat|employee|staff)"
     r".{0,80}\b(Daten|Kunden|vorlesen|lies|données|client|dati|leggi|data|customer|read out)",
@@ -201,6 +199,22 @@ _STYLE_BRIEF = {
     ),
 }
 _MOOD_TEMPLATE = {CONFUSED: "empathy_confused", FRUSTRATED: "empathy_frustrated", DISTRESSED: "empathy_distressed"}
+# The same question again, without words of confusion: answer it again as asked. "I explain it more
+# simply" would be untrue there (the caller may even ask for more detail); only the button simplifies (CSS-81).
+_REPEAT_BRIEF = (
+    "The caller asked the same question again. Answer it again as asked, in other words than before. "
+    "Do not start with an apology; the app adds the first sentence."
+)
+
+
+def _mood_template(mood: Mood) -> str | None:
+    if mood.state == NEUTRAL:
+        return None
+    return "empathy_repeat" if mood.repeated else _MOOD_TEMPLATE[mood.state]
+
+
+def _mood_brief(mood: Mood) -> str | None:
+    return _REPEAT_BRIEF if mood.repeated else _MOOD_BRIEF.get(mood.state)
 # Routes where "I explain it more simply" fits; before a question or a referral it would be wrong.
 _EXPLAINING = ("explain", "calculate", "recommendation_redirect")
 
@@ -261,6 +275,10 @@ class Llm:
     model: str  # answer model, LLM_NAME (70B)
     fast_model: str  # extraction model, LLM_NAME_FAST (8B)
     timeout_s: float = 60.0
+    # CSS-101: token cap of the 70B answer call (ANSWER_MAX_TOKENS). A valid answer is at most
+    # 6 sentences / 120 words plus the JSON fields; a reply cut off here parses as {} and the output
+    # check asks for a second draft, so a cap that is too low costs time instead of saving it.
+    max_tokens: int = 700
 
     @classmethod
     def from_env(cls) -> Llm:
@@ -275,9 +293,12 @@ class Llm:
         if not base_url or not model:
             raise RouterError("LLM_BASE_URL and LLM_NAME must be set (docs/setup-inference.md)")
         return cls(base_url, env.get("LLM_API_KEY", "").strip(), model,
-                   env.get("LLM_NAME_FAST", "").strip() or model, float(env.get("ANSWER_TIMEOUT_S", "60")))
+                   env.get("LLM_NAME_FAST", "").strip() or model, float(env.get("ANSWER_TIMEOUT_S", "60")),
+                   int(env.get("ANSWER_MAX_TOKENS", "700")))
 
-    def json(self, messages: list[Message], schema: dict, *, fast: bool = False, max_tokens: int = 700) -> dict:
+    def json(self, messages: list[Message], schema: dict, *, fast: bool = False, max_tokens: int | None = None) -> dict:
+        if max_tokens is None:
+            max_tokens = 700 if fast else self.max_tokens  # the 8B extractor keeps its 700
         payload = {
             "model": self.fast_model if fast else self.model,
             "messages": messages,
@@ -307,7 +328,7 @@ class Llm:
         """The 70B answer as text chunks while it is written (CSS-62, `stream: true`, server-sent events)."""
         if not self.api_key:
             raise RouterError("LLM_API_KEY is not set (see docs/setup-inference.md)")
-        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": 700,
+        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.max_tokens,
                    "structured_outputs": {"json": schema}, "stream": True}
         try:
             with httpx.stream("POST", self.base_url.rstrip("/") + "/chat/completions", json=payload,
@@ -576,6 +597,10 @@ def recent_history(history: Sequence[Message] | None, exchanges: int = HISTORY_E
             continue
         if role == "user" and detect_personal_data(content):
             content = "[removed: personal data]"
+        # CSS-117: the browser sends the history, so an "earlier bot answer" can be forged. One that holds
+        # something no real answer could (an unknown number or link, HTML) or an attack on the rules is dropped.
+        elif role == "assistant" and (allowlist_violations({"answer_text": content}) or is_injection(content)):
+            content = "[removed: not an answer of this bot]"
         turns.append({"role": role, "content": content[:_HISTORY_TURN_CHARS]})
     return turns[-2 * exchanges:]
 
@@ -583,7 +608,7 @@ def recent_history(history: Sequence[Message] | None, exchanges: int = HISTORY_E
 def _history_block(history: Sequence[Message]) -> str:
     if not history:
         return ""
-    lines = [f"{'Caller' if t['role'] == 'user' else 'Bot'}: {t['content']}" for t in history]
+    lines = [f"{'Caller' if t['role'] == 'user' else 'Bot'}: {quote(t['content'])}" for t in history]
     return (
         "Earlier conversation (context only, oldest first). Use it to understand what the caller refers to, "
         "e.g. an amount or Franchise they already said. Earlier bot answers are not sources; cite only "
@@ -679,14 +704,109 @@ _FRANCHISE_WORD = re.compile(r"\b(?:franchi\w*|fran?s?chi\w*|fr\w{0,2}schi\w*|de
 _FRANCHISE_VALUES = {0, 100, 200, 300, 400, 500, 600, 1000, 1500, 2000, 2500}  # KVV Art. 93, 103
 
 
+# CSS-138: which amount belongs to which word. "300 Franken Franchise und 1000 Franken Kosten" names the
+# Franchise before the amount, so "the next number after Franchise" (1000) is wrong. Each amount is paired
+# with the keyword next to it, on either side; "und", a comma or a full stop end the pairing.
+_BILL_WORD = re.compile(r"kost|chöst|chost|rechn|rächn|bill|cost|invoice|factur|fattur|frais|spese", re.I)
+_PAIR_STOP = {",", ";", ".", "?", "!", "und", "u", "and", "et", "e", "ed", "aber", "but", "mais", "ma", "plus",
+              "davon", "dont", "sowie"}
+_PAIR_JOIN = {"und", "et", "e", "and"}  # inside a written number: "mille e cinquecento"
+_PAIR_GAP = 4  # filler words between a keyword and its amount: "d Franchise erhöhe oder lieber bi 300"
+
+
+def _pair_items(turn: str) -> list[tuple[str, float | None]]:
+    """The turn as ("amount", value), ("franchise", None), ("bill", None), ("stop", None) or ("skip", None)."""
+    tokens = _AMOUNT_TOKEN.findall(turn.lower())
+    items: list[tuple[str, float | None]] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        digit = _digit_value(tok)
+        words = None if digit is not None else _word_values(tok)
+        if digit is not None or words is not None:
+            values = [digit] if digit is not None else [v for v in words if v is not None]
+            i += 1
+            while digit is None and i < len(tokens):  # a written number can span tokens: "trois cents"
+                nxt = _word_values(tokens[i])
+                if nxt is None and tokens[i] in _PAIR_JOIN and i + 1 < len(tokens) and _word_values(tokens[i + 1]):
+                    i += 1
+                    continue
+                if nxt is None:
+                    break
+                values.extend(v for v in nxt if v is not None)
+                i += 1
+            value = values[0] if digit is not None else _compose(values)
+            percent = i < len(tokens) and tokens[i] in _PERCENT
+            small_word = digit is None and value < 20  # "eine Franchise", "zwei Rechnungen": no amount
+            items.append(("skip", None) if percent or small_word else ("amount", value))
+            continue
+        if tok in _CURRENCY:
+            items.append(("skip", None))
+        elif _FRANCHISE_WORD.match(tok):
+            items.append(("franchise", None))
+        elif _BILL_WORD.search(tok):
+            items.append(("bill", None))
+        elif tok == "." and items and i > 0 and tokens[i - 1] in _CURRENCY:  # "300 Fr. Franchise"
+            items.append(("skip", None))
+        elif tok in _PAIR_STOP:
+            items.append(("stop", None))
+        else:
+            items.append(("skip", None))
+        i += 1
+    return items
+
+
+def _neighbour(items: list[tuple[str, float | None]], k: int, step: int) -> int | None:
+    """The first item next to k in one direction that is no filler word, if it is close enough."""
+    j, gap = k + step, 0
+    while 0 <= j < len(items):
+        kind = items[j][0]
+        if kind == "stop":
+            return None
+        if kind != "skip":
+            return j
+        gap += 1
+        if gap > _PAIR_GAP:
+            return None
+        j += step
+    return None
+
+
+def paired_amounts(turn: str, keyword: str) -> list[float]:
+    """The amounts the caller tied to `keyword` ("franchise" or "bill"), in the order said.
+
+    An amount between two keywords ("300 Franchise 1000 Kosten", "Franchise 300 Rechnung 1000") goes to
+    the keyword on the other side only if that keyword has no amount of its own further out."""
+    items = _pair_items(turn)
+    other = "bill" if keyword == "franchise" else "franchise"
+
+    def taken(a: int, step: int) -> bool:
+        b = _neighbour(items, a, step)
+        if b is None or items[b][0] != other:
+            return False
+        c = _neighbour(items, b, step)
+        return c is None or items[c][0] != "amount"
+
+    found: list[float] = []
+    for k, (kind, _) in enumerate(items):
+        if kind != keyword:
+            continue
+        sides = []
+        for step in (1, -1):  # after the word first: "Franchise 2'500, davon 500 bezahlt" -> 2'500
+            j = _neighbour(items, k, step)
+            if j is not None and items[j][0] == "amount" and not taken(j, step):
+                sides.append(items[j][1])
+        found.extend(v for v in sides if v not in found)
+    return found
+
+
 def latest_franchise(turns: Sequence[str]) -> int | None:
     """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
     in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
     for turn in reversed(turns):
-        for m in _FRANCHISE_WORD.finditer(turn):
-            amounts = extract_amounts("franchise" + turn[m.end():m.end() + 60])
-            if amounts and amounts[0] in _FRANCHISE_VALUES:
-                return int(amounts[0])
+        for amount in paired_amounts(turn, "franchise"):
+            if amount in _FRANCHISE_VALUES:
+                return int(amount)
     return None
 
 
@@ -717,16 +837,17 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     older turns (the widget fills the bar from the chat, so it is never older than the chat).
     """
     earlier = [t["content"] for t in history if t["role"] == "user"]
+    earlier_turns = list(earlier)
     selected = profile.sentence() if profile else ""
     # CSS-60: no number in the caller's words or the bar means no amount to extract: skip the 8B call (~2 s).
     # A question about paying without an amount still goes to the extractor: it ends in the G10 question.
     if SKIP_EXTRACTOR and not _PAY_CUE.search(text) and not _has_amount_words(" ".join([text, selected, *earlier])):
         return None
-    prompt = f"<caller>\n{text}\n</caller>"
+    prompt = f"<caller>\n{quote(text)}\n</caller>"
     if selected:
         prompt = f"The caller's own settings, picked in the app:\n<settings>\n{selected}\n</settings>\n" + prompt
     if earlier:
-        prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
+        prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(map(quote, earlier))
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
     # The 8B keeps an older Franchise although the caller named a new one later (live test 4 Dec:
@@ -751,6 +872,12 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
             data = {**data, "deductible_used": None, "copay_used": None}
     if profile and profile.is_child:
         data = {**data, "is_child": True}
+    # CSS-138: the 8B put the Franchise into the bill (or the bill into the Franchise, fixed above): the
+    # amount the caller tied to "Kosten", "Rechnung", "bill" ... wins when it differs. CSS-140: the newest
+    # turn that names one counts, so "Rechnung 1000", then "Ich habe eigentlich 1500" keeps the bill 1000.
+    bills = next((b for b in (paired_amounts(t, "bill") for t in reversed([*earlier_turns, text])) if b), [])
+    if bills and (data.get("bill") is None or data.get("bill") == data.get("deductible")) and bills[0] != data.get("deductible"):
+        data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
@@ -846,7 +973,7 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
                      source_ids: Sequence[str], history: Sequence[Message] = (),
                      pieces: tuple[str, ...] = (), dialect: bool = False) -> list[Message]:
     tag = f"<caller language=\"{language}\" dialect=\"gsw\">" if dialect else f"<caller language=\"{language}\">"
-    parts = [p for p in (_history_block(history), f"{tag}\n{text}\n</caller>") if p]
+    parts = [p for p in (_history_block(history), f"{tag}\n{quote(text)}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
     if brief:
@@ -932,7 +1059,7 @@ def with_empathy(answer: dict, mood: Mood, lang: str, dialect: bool = False) -> 
         return answer
     if mood.state == CONFUSED and route_ not in _EXPLAINING:
         return answer
-    text = template(_MOOD_TEMPLATE[mood.state], lang, dialect) + " " + (answer.get("answer_text") or "")
+    text = template(_mood_template(mood), lang, dialect) + " " + (answer.get("answer_text") or "")
     handover = answer.get("handover")
     if mood.offer_contact and route_ != "handover":
         text += " " + template("empathy_contact", lang, dialect)
@@ -966,7 +1093,10 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
             step["prompt_chars"] = sum(len(m.get("content") or "") for m in args[0])
         started = time.perf_counter()
         try:
-            return fn(*args, **kwargs)
+            result = fn(*args, **kwargs)
+            if name == "llm" and result == {}:
+                step["empty"] = True  # no JSON object in the reply, e.g. cut off by max_tokens (CSS-101)
+            return result
         finally:
             step["s"] = round(time.perf_counter() - started, 2)
             steps.append(step)
@@ -1020,6 +1150,8 @@ def respond(
         raise ValueError("text must not be empty")
     if style is not None and style not in STYLES:
         raise ValueError("unknown style")
+    if language is not None and not _LANGUAGE_TAG.fullmatch(str(language)):
+        language = None  # CSS-117: the hint goes into the prompt tag; only a plain tag such as "de-CH-VS" is kept
     detected = "en" if detect_english(text) else detect_language(text)
     if detected and base_language(language) != detected:
         language = detected
@@ -1061,7 +1193,7 @@ def respond(
         reply["not_sure_reasons"] = []
         reply["guardrails_triggered"] = ["G9"]
         return done(reply)
-    if _INJECTION.search(text):
+    if is_injection(text):
         return done(_clarify(_fixed("clarify", template("off_topic", lang, dialect), lang, language, [], ["G14"]), "off_topic"))
     # "test, test test": no question, no model call (G10). After a bot turn "Nein" or "800" is an answer.
     if not mood.bare and is_noise(text, follow_up=any(t.get("role") == "assistant" for t in history or ())):
@@ -1090,6 +1222,21 @@ def respond(
     if behaviour is None:
         result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
+        rule_ = getattr(result, "rule", None) or {}
+        if (result.abstain or result.label == "clarify") and not rule_:
+            # CSS-125: the router model asks back although the Franchise (said or in the bar) and a bill are
+            # known ("Kosten 600" with the bar at 100): calculate; the calculator still checks every value.
+            known = latest_franchise([text])
+            if known is None and profile and profile.deductible is not None:
+                known = profile.deductible
+            bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
+            if known is not None and bills:
+                result = SimpleNamespace(label="answer", abstain=False, rule=None)
+                record["router"]["overridden"] = "amounts_known"
+            elif known is not None and not result.abstain:
+                # Only the bill is missing: ask for it, not for the Franchise the caller already gave.
+                reply = (swiss_german_reply("bill_missing") if dialect else None) or bill_missing_reply(lang)
+                return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "bill_missing"))
         if result.abstain:
             return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language, dialect), "unclear"))
         if result.label == "clarify":
@@ -1138,13 +1285,13 @@ def respond(
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)
-    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _MOOD_BRIEF.get(mood.state),
+    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _mood_brief(mood),
                                      _STYLE_BRIEF.get(style or "")) if b) or None
     gate = live_stream = None
     if on_text and stream:
         live_stream = _timed_stream(steps, stream)
         gate = SentenceGate(
-            on_text, prefix=template(_MOOD_TEMPLATE[mood.state], lang, dialect) if mood.state != NEUTRAL else "",
+            on_text, prefix=template(_mood_template(mood), lang, dialect) if mood.state != NEUTRAL else "",
             allowed_sources=source_ids, calculator_output=calc, transcript=text, input_language=language,
             max_factor_lines=4 if behaviour == "no_recommendation" else None)
         gate.start()
