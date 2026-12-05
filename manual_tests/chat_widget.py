@@ -12,6 +12,10 @@ Try:
   - Mic button: speak a question, press "Fertig". The bot replies with the transcription.
   - Paperclip: upload a file from data/ (e.g. 02_basel_frage02.wav: amounts CHF 300 and CHF 1'000;
     10_innerschweiz_frage10.wav: personal-data note).
+  - PDF icon: select data/synthetic_leistungsabrechnung.pdf. The attachment card appears above the
+    composer with its filename, type and size. Type a question, remove the PDF, select it again and
+    send. The sent card stays above the question. Try a narrow window and a long filename.
+    Audio uploads still send immediately and use the same card style in the conversation.
   - DE / FR / IT switch, a suggested question (text answers come with the answer stage).
 
 Env: PORT (default 8000; stop any other backend on that port first), REBUILD=1 to force a build (it also rebuilds by itself when frontend/src changed).

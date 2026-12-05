@@ -458,7 +458,9 @@ export class Voicebot implements OnDestroy {
       list.map((m) => {
         if (m.id === bot.id) return { ...m, text: reply.text, pending: false, reply };
         // Voice turns show what we understood in the user's own bubble, as in the mockup.
-        if (m.id === user.id && reply.transcript) return { ...m, text: reply.transcript };
+        if (m.id === user.id && (via === 'voice' || via === 'file') && reply.transcript) {
+          return { ...m, text: reply.transcript };
+        }
         return m;
       }),
     );

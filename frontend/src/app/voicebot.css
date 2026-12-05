@@ -221,20 +221,22 @@ span.chip-source { color: var(--vb-text-muted); }
 .contact-note { grid-column: 1 / -1; font-size: 12px; color: var(--vb-text-muted); }
 .accept-btn:hover { background: var(--vb-primary-hover); }
 
-.pdf-btn { display: inline-flex; align-items: center; justify-content: center; min-width: var(--vb-size-tap); min-height: var(--vb-size-tap); border-radius: var(--vb-radius-pill); color: var(--vb-primary); font-size: 11px; font-weight: 700; cursor: pointer; }
+.pdf-btn { cursor: pointer; }
 .pdf-btn:hover { background: var(--vb-primary-tint); }
 .pdf-btn.disabled { opacity: .5; cursor: default; }
-.attachment-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--vb-border); border-radius: var(--vb-radius-md); background: var(--vb-surface); color: var(--vb-text); }
+.attachment-card { display: flex; align-items: center; gap: var(--vb-space-8); min-width: 0; padding: var(--vb-space-8); border: 1px solid var(--vb-border); border-radius: var(--vb-radius-md); background: var(--vb-surface); color: var(--vb-text); }
 .selected-pdf { width: 100%; max-width: 100%; background: var(--vb-surface); }
-.sent-attachment { margin-bottom: 8px; max-width: 100%; color: var(--vb-text); }
-.attachment-icon { display: grid; place-items: center; width: 36px; height: 42px; flex: none; border-radius: 6px; background: var(--vb-primary-tint); color: var(--vb-primary); font-size: 10px; font-weight: 700; }
-.attachment-details { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.sent-attachment { margin-bottom: var(--vb-space-8); max-width: 100%; }
+.attachment-icon { display: grid; place-items: center; width: var(--vb-size-tap); height: var(--vb-size-tap); flex: none; border-radius: var(--vb-radius-sm); background: var(--vb-primary-tint); color: var(--vb-primary); }
+.attachment-icon svg { width: 20px; height: 20px; }
+.attachment-details { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .attachment-details strong, .attachment-details small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.attachment-details strong { font-size: 13px; font-weight: 600; }
-.attachment-details small { color: var(--vb-text-muted); font-size: 12px; }
+.attachment-details strong { font-size: 15px; line-height: 22px; font-weight: 600; }
+.attachment-details small { color: var(--vb-text-muted); font-size: 12px; line-height: 16px; }
 .user-question { display: block; overflow-wrap: anywhere; }
-.selected-pdf button { border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; }
-.pdf-hint { margin: 0; color: var(--vb-text-muted); font-size: 12px; text-align: center; }
+.selected-pdf button { display: grid; place-items: center; width: var(--vb-size-tap); height: var(--vb-size-tap); flex: none; border: 0; border-radius: var(--vb-radius-pill); background: none; color: var(--vb-primary); }
+.selected-pdf button:hover { background: var(--vb-primary-tint); }
+.pdf-hint { margin: 0; color: var(--vb-text-muted); font-size: 12px; line-height: 16px; text-align: center; }
 /* Composer: text field pill, audio file, then mic (empty) or send (text typed). */
 .footer.compact { background: var(--vb-surface); border-top: 1px solid var(--vb-border); }
 .input-row { width: 100%; display: flex; align-items: center; gap: var(--vb-space-4); }

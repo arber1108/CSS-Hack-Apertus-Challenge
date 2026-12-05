@@ -73,6 +73,8 @@ describe('Voicebot', () => {
     expect(backend.calls).toEqual([{ kind: 'audio', audio: file, filename: 'frage.wav' }]);
     expect(root().querySelector('.user .bubble')?.textContent).toContain('Hallo');
     expect(root().querySelector('.user .via')?.textContent).toContain('Audiodatei');
+    expect(root().querySelector('.user .sent-attachment .attachment-icon svg')).not.toBeNull();
+    expect(root().querySelector('.user .sent-attachment .attachment-details strong')?.textContent).toBe(file.name);
     expect(root().querySelector('.bot-col .bubble')?.textContent).toContain('Ich habe verstanden');
     expect(root().querySelector('.chip')?.textContent).toBe('CHF 1’200');
     expect(root().querySelectorAll('.suggestion').length).toBe(0);
@@ -86,12 +88,33 @@ describe('Voicebot', () => {
     input.dispatchEvent(new Event('change'));
     await fixture.whenStable();
     expect(root().querySelector('.selected-pdf')?.textContent).toContain(file.name);
+    expect(root().querySelector('.selected-pdf .attachment-icon svg')).not.toBeNull();
     root().querySelector<HTMLButtonElement>('.input-row .send')!.click();
     await fixture.whenStable();
     expect(backend.calls).toEqual([{
       kind: 'bill', pdf: file, text: 'Wie ist diese Musterabrechnung aufgeteilt, und stimmt die Rechnung?',
     }]);
     expect(root().querySelector('.user .via')?.textContent).toContain('Muster-PDF');
+    expect(root().querySelector('.user .sent-attachment .attachment-details strong')?.textContent).toBe(file.name);
+    expect(root().querySelector('.user .user-question')?.textContent).toBe('Wie ist diese Musterabrechnung aufgeteilt, und stimmt die Rechnung?');
+  });
+
+  it('removes a selected PDF without losing the drafted question', async () => {
+    const { fixture, backend, root } = await setup();
+    const question = root().querySelector<HTMLInputElement>('.input-row input[type=text]')!;
+    question.value = 'Wie hoch ist der Selbstbehalt?';
+    question.dispatchEvent(new Event('input'));
+    const input = root().querySelector<HTMLInputElement>('input[accept="application/pdf,.pdf"]')!;
+    const file = new File(['%PDF-demo'], 'sehr_langer_name_der_synthetischen_musterabrechnung.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(root().querySelector('.selected-pdf .attachment-details strong')?.getAttribute('title')).toBe(file.name);
+    root().querySelector<HTMLButtonElement>('.selected-pdf button')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.selected-pdf')).toBeNull();
+    expect(question.value).toBe('Wie hoch ist der Selbstbehalt?');
+    expect(backend.calls).toEqual([]);
   });
 
   it('sends a suggestion as text', async () => {
