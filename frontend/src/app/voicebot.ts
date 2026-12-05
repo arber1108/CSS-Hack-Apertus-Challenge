@@ -135,8 +135,6 @@ export class Voicebot implements OnDestroy {
    */
   protected readonly profile = signal<Profile>(EMPTY_PROFILE);
   protected readonly barOpen = signal(false);
-  /** Which chip opened the card (highlighted). */
-  protected readonly barFocus = signal<'who' | 'franchise'>('franchise');
   /** Short highlight when the chat filled the bar. */
   protected readonly barFlash = signal(false);
   protected readonly franchiseOptions = computed(() => franchises(this.profile().child));
@@ -481,18 +479,16 @@ export class Voicebot implements OnDestroy {
     queueMicrotask(() => this.textInput()?.nativeElement.focus());
   }
 
+  /** The one chip (CSS-110) and "Fertig" open and close the card. */
   protected toggleBar(): void {
     this.barOpen.update((open) => !open);
   }
 
-  /** A chip opens the card; the same chip again closes it (Figma CSS-71, variant B). */
-  protected openBar(focus: 'who' | 'franchise'): void {
-    if (this.barOpen() && this.barFocus() === focus) {
-      this.barOpen.set(false);
-      return;
-    }
-    this.barFocus.set(focus);
-    this.barOpen.set(true);
+  /** Escape in the bar closes the card; the focus goes back to the chip (CSS-110). */
+  protected closeBar(chip: HTMLElement): void {
+    if (!this.barOpen()) return;
+    this.barOpen.set(false);
+    chip.focus();
   }
 
   /** Swiss number without "CHF", e.g. 2'500. */

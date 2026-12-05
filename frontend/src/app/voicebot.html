@@ -21,17 +21,17 @@
   </header>
 
   @if (view() === 'chat' && consented()) {
-  <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle">
+  <section class="ctx" [class.open]="barOpen()" [class.flash]="barFlash()" [attr.aria-label]="t().barTitle"
+           (keydown.escape)="closeBar(ctxPill)">
     <div class="ctx-chips-row" role="group" [attr.aria-label]="t().barOpen">
-      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'who'" (click)="openBar('who')"
-              [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
-        <strong>{{ profile().child ? t().child : t().adult }}</strong>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
-      <button type="button" class="ctx-pill" [class.active]="barOpen() && barFocus() === 'franchise'" (click)="openBar('franchise')"
+      <!-- CSS-110: one chip. Adult or child is chosen inside the panel; a child shows "· Kind" here. -->
+      <button #ctxPill type="button" class="ctx-pill" [class.active]="barOpen()" (click)="toggleBar()"
               [attr.aria-expanded]="barOpen()" aria-controls="ctx-panel">
         <span>{{ t().barFranchise }}</span>
         <strong>{{ profile().franchise !== null ? amount(profile().franchise!) : '–' }}</strong>
+        @if (profile().child) {
+          <strong class="ctx-kind">· {{ t().barChild }}</strong>
+        }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
     </div>
