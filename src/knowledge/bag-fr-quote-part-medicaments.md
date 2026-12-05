@@ -6,7 +6,7 @@ lang: "fr"
 topic: "Quote-part 10 % / 40 % pour les médicaments (FR, Frage 5)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "0f2b02de2abcca02"
+sha256: "2bd32a1e455f6cd2"
 ---
 
 # Quote-part différenciée pour les médicaments
@@ -62,7 +62,7 @@ Dans ce cas, la personne assurée doit payer la franchise et 1 120 francs. Comme
 
 ## Quote-part prévue
 
-Les valeurs limites indiquées dans la liste ci-dessous s’appliquent à partir du 1er décembre 2026. Les prix de fabrique sont basés sur le fichier des articles de la LS au 1<sup>er</sup> août 2026. Les données de la liste des spécialités sont toujours déterminantes pour la quote-part actuellement en vigueur (voir sous liens).
+Les valeurs limites indiquées dans la liste ci-dessous s’appliquent à partir du 1er décembre 2026. Les prix de fabrique sont basés sur le fichier des articles de la LS au 1er août 2026. Les données de la liste des spécialités sont toujours déterminantes pour la quote-part actuellement en vigueur (voir sous liens).
 
 ## Informations complémentaires
 

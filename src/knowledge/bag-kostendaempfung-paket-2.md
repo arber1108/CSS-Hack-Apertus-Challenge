@@ -6,7 +6,7 @@ lang: "de"
 topic: "Änderungen ab 1.1.2027 (Bundesrat 25.11.2026): Kostenbeteiligung bei Mutterschaft (Frage 6)"
 retrieved_at: "2026-12-04"
 format: "html"
-sha256: "ef7247b25532a9e6"
+sha256: "ac0e2af15e1e32bd"
 ---
 
 # KVG-Änderung: Massnahmen zur Kostendämpfung – Paket 2
@@ -43,11 +43,11 @@ Der Bundesrat wird befugt, je nach Eigenschaft der Leistung differenziert festzu
 
 Aktuell sind drei Eidgenössische Kommissionen in den Prozess zur Vergütung von Impfungen involviert: Die Eidgenössische Kommission für Impffragen (EKIF), die Eidgenössische Kommission für Allgemeine Leistungen und Grundsatzfragen (ELGK) und die Eidg. Arzneimittelkommission (EAK). Künftig werden für die Vergütung von Impfstoffen nur noch zwei statt wie bisher drei ausserparlamentarische Kommissionen konsultiert. So erfolgt nach der Empfehlung seitens EKIF keine Konsultation der ELGK mehr, sondern direkt eine Konsultation der EAK. Dadurch wird der Prozess zur Aufnahme auf die SL den anderen (therapeutisch eingesetzten) Arzneimitteln angeglichen.
 
-### Faire Referenztarife für eine schweizweit freie Spitalwahl (Art. 41 Abs. 1<sup>bis</sup> ff. KVG)
+### Faire Referenztarife für eine schweizweit freie Spitalwahl (Art. 41 Abs. 1bis ff. KVG)
 
 Die Kantonsregierungen müssen Referenztarife für ausserkantonale stationäre Wahlbehandlungen festlegen. Die Referenztarife orientieren sich am Tarif für eine vergleichbare Behandlung in einem Spital, das auf der Spitalliste des Wohnkantons aufgeführt ist. Mit dieser Massnahme soll der kantonsübergreifende Spitalwettbewerb gefördert werden.
 
-### Elektronische Rechnungsübermittlung (Art. 42 Abs. 3<sup>ter</sup> KVG)
+### Elektronische Rechnungsübermittlung (Art. 42 Abs. 3ter KVG)
 
 Die Massnahme sieht vor, dass sämtliche Leistungserbringer im stationären und im ambulanten Bereich verpflichtet werden, ihre Rechnungen künftig grundsätzlich in elektronischer Form zu übermitteln. Auf Verlangen der versicherten Person übermittelt der Leistungserbringer ihr diese in Papierform kostenlos.
 
