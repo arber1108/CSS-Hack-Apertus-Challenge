@@ -39,6 +39,7 @@ from typing import Any
 
 import httpx
 
+from src.age_question import is_age_question
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
 from src.hospital import hospital_days, hospital_exempt, no_bill_reply, stay_without_bill
@@ -592,8 +593,53 @@ _NO_PREMIUM_BRIEF = (
 )
 
 
+# Age questions (src/age_question.py, Alperen's widget test 5 Dec): "Ab welchem Alter kann ich die Versicherung meiner
+# Eltern übernehmen?" was handed over as "no source" by the 70B, although the age rules are in the sources. The pages
+# that hold them go into the prompt (`age_pages`); the brief names the rules and the next step for the contract itself.
+# German also gets the Priminfo page with the children's Franchise; the French and Italian core pages hold it themselves.
+_AGE_PAGES = {
+    "de": ("law-zgb-art-12-14", "law-kvg-art-64", "priminfo-franchise-faktoren"),
+    "fr": ("law-zgb-art-12-14", "law-kvg-art-64"),
+    "it": ("law-zgb-art-12-14", "law-kvg-art-64"),
+}
+_AGE_WHOLE = frozenset(p for pages in _AGE_PAGES.values() for p in pages)
+_AGE_BRIEF = (
+    "The caller asks from what age they can take over or manage their own basic insurance instead of their parents, "
+    "or from what age the adult rules apply. The sources answer the age part: answer it, set not_covered to false, "
+    "and do not ask back. Use only these rules: "
+    "(1) At 18 a person is of age (volljährig) and can act and decide for themselves (law-zgb-art-12-14, ZGB Art. 13 "
+    "and 14). "
+    "(2) In a sentence of its own, without the CHF 350: until the end of the month in which the child becomes of age, "
+    "the child's cost sharing is owed only by the people who owe its premiums, usually the parents (law-kvg-art-64, "
+    "KVG Art. 64 Abs. 1bis). "
+    "(3) Children up to the completed 18th year of age pay no ordinary Franchise and at most CHF 350 Selbstbehalt per "
+    "calendar year; after that the rules for adults apply: Franchise from CHF 300, at most CHF 700 Selbstbehalt per "
+    "year ({pages}). "
+    "(4) Moving the policy or the premium bill to the caller's own name is done by the insurer: name the CSS customer "
+    "service as the next step ({contact}). "
+    "Write the age as '18' or 'bis zum vollendeten 18. Altersjahr'. Never write a 19th birthday, '19. Altersjahr' or "
+    "'ab 19 Jahren', and never tie the CHF 350 to the end of a month or a birthday. Do not mention premiums or "
+    "premium discounts for young adults: the sources give none. Do not recommend a Franchise. Cite law-zgb-art-12-14 "
+    "and the page you take the amounts from."
+)
+
+
+def age_pages(text: str, lang: str | None) -> list[str]:
+    """The pages with the age rules for an age question (src/age_question.py), else []."""
+    if not is_age_question(text):
+        return []
+    language = source_language(lang or "de")
+    return [*_AGE_PAGES.get(language, _AGE_PAGES["de"]), _CORE.get(language, _CORE["de"]),
+            _CONTACT_SOURCE.get(language, _CONTACT_SOURCE["de"])]
+
+
 def _topic_briefs(text: str, lang: str | None) -> list[str]:
     briefs = []
+    if is_age_question(text):
+        language = source_language(lang or "de")
+        pages = [_CORE.get(language, _CORE["de"])] + (["priminfo-franchise-faktoren"] if language == "de" else [])
+        briefs.append(_AGE_BRIEF.format(pages=", ".join(pages),
+                                        contact=_CONTACT_SOURCE.get(language, _CONTACT_SOURCE["de"])))
     if _PREMIUM_RE.search(text) and _COST_SHARING_RE.search(text):
         briefs.append(_PREMIUM_BRIEF.format(source=_CORE.get(source_language(lang or "de"), _CORE["de"])))
     elif _COST_SHARING_RE.search(text):
@@ -642,9 +688,13 @@ def select_sources(text: str, lang: str) -> list[str]:
     cannot help, to keep the 70B prompt short (latency, flow.md). Cited IDs outside the list fail C-SRC.
     """
     maternity = maternity_source(text, lang)  # Italian has no maternity page: the German one (CSS-176)
+    ages = set(age_pages(text, lang))  # the age rules: ZGB Art. 14 is German only, also for French and Italian
     lang = source_language(lang)
     chosen = []
     for s in _sources():
+        if s.id in ages:
+            chosen.append(s.id)
+            continue
         if s.id in _ON_TOPIC and not _ON_TOPIC[s.id].search(text):
             continue
         if s.lang == lang or s.id in _ALWAYS or s.id == maternity:
@@ -698,7 +748,8 @@ def select_context(text: str, lang: str, history: Sequence[Message] | None = Non
                 pieces = tuple(dict.fromkeys([*pieces, *rules]))
             also = [_CORE_ALSO[lang]] if lang in _CORE_ALSO else []
             ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, *also, contact,
-                                      *topic_pages(text, lang), *edge, *([maternity] if maternity else [])]))
+                                      *topic_pages(text, lang), *edge, *([maternity] if maternity else []),
+                                      *age_pages(text, lang)]))
             return ids, pieces
     return select_sources(text, lang), ()
 
@@ -713,7 +764,7 @@ def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) ->
     if pieces:  # retrieval: the found sections; always-sources, core pages and short pages with a hit whole
         whole = [s for s in _sources() if s.id in source_ids
                  and (s.id in _ALWAYS or s.id in _CORE.values() or s.id in _CORE_ALSO.values() or s.id in _TOPIC_PAGES
-                      or s.id in _EDGE_TOPIC_PAGES or len(s.text) <= _WHOLE_PAGE_CHARS)]
+                      or s.id in _EDGE_TOPIC_PAGES or s.id in _AGE_WHOLE or len(s.text) <= _WHOLE_PAGE_CHARS)]
         whole_ids = {s.id for s in whole}
         # Same order as the full context (alphabetical by id: bag-… first), pieces in page order. In the eval
         # (21:00) bag-kostenbeteiligung, then listed last, was not cited in 11 cases (63/80 with retrieval against
@@ -917,6 +968,29 @@ _PAY_CUE = re.compile(r"zahl|zalt|bezahl|kost|übernimm|rechn|pay|paie|facture|c
 
 def _has_amount_words(text: str) -> bool:
     return bool(_AMOUNT_WORDS.search(text))
+
+
+# What the caller pays or was billed: a bill, paying, how much, what is still open or credited, a cost sharing word,
+# or a number ("Wivill choschtet mich das jetz?", "Alors, c'est combien ?", "Wie viel Franchise han ich no offe?").
+_OWN_COST_CUE = re.compile(
+    r"rechn|rächn|facture|fattura|\bbill|invoice|zahl|zale|zalt|bezahl|chöscht|chost|choscht|kostet|\bpai|\bpay|\bpag|"
+    r"coût|costa|\bcost|übernimmt|rembours|angerechnet|aagrächnet|\boffen?\b|reste|rimane|left\b|"
+    r"wie\s?vie?ll?|wivill|combien|quanto|how\s+much|geld|argent|soldi|money|"
+    r"franchise|franchigia|s[äe]lb\w{0,4}b\w{0,2}halt|quote-part|aliquota|deductible|co-?pay",
+    re.I,
+)
+
+
+def asks_own_cost(text: str, history: Sequence[Message] | None = None) -> bool:
+    """Is a turn the router wants to ask back about the caller's own costs? Only then the clarifying question asks
+    for the Franchise and what was already credited (`clarify_amounts`); otherwise it asks to rephrase. A short turn
+    ("Und jetzt?") follows the last caller turn."""
+    if _OWN_COST_CUE.search(text) or re.search(r"\d", text) or _has_amount_words(text):
+        return True
+    if len(text.split()) > 6:
+        return False
+    earlier = [t.get("content") or "" for t in history or () if t.get("role") == "user"]
+    return bool(earlier) and bool(_OWN_COST_CUE.search(earlier[-1]) or re.search(r"\d", earlier[-1]))
 
 
 def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
@@ -1528,6 +1602,12 @@ def respond(
         rule_ = getattr(result, "rule", None) or {}
         trace.emit("router", label=result.label, abstain=result.abstain, confidence=result.confidence,
                    rule=rule_.get("id") or rule_.get("check"))
+        if (result.abstain or result.label == "clarify") and not rule_ and is_age_question(question):
+            # Age questions (src/age_question.py): the 8B abstained or asked back on "Ab welchem Alter kann ich die
+            # Versicherung meiner Eltern übernehmen?" (5 Dec). The sources answer it: no question back.
+            result = SimpleNamespace(label="answer", abstain=False, rule=None)
+            record["router"]["overridden"] = "age_question"
+            trace.emit("router", label="answer", abstain=False, confidence=None, rule="age_question")
         if (result.abstain or result.label == "clarify") and not rule_:
             # CSS-125: the router model asks back although the Franchise (said or in the bar) and a bill are
             # known ("Kosten 600" with the bar at 100): calculate; the calculator still checks every value.
@@ -1571,13 +1651,16 @@ def respond(
                 # CSS-108: numbers that cannot be true get the fixed, sourced text in the caller's language.
                 value, limit = (list(rule["values"]) + [None])[:2]
                 return done(_impossible(kind, value, limit, lang, language, rule["check"], dialect))
-            reply = rule.get("reply") or template("clarify_amounts", lang, dialect)
+            # The amounts question only for a turn about the caller's own costs (5 Dec: "Ab welchem Alter kann ich die
+            # Versicherung meiner Eltern übernehmen?" got "Wie hoch ist Ihre Franchise ..." and the amounts chips).
+            own_cost = bool(rule.get("reply")) or asks_own_cost(question, history)
+            reply = rule.get("reply") or template("clarify_amounts" if own_cost else "clarify_unclear", lang, dialect)
             if dialect and rule.get("reply"):  # CSS-61: the input rule's question in Swiss German (T8, G10-R5)
                 reply = swiss_german_reply(rule.get("check")) or reply
             # G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
             sources = _FRANCHISE_SOURCES.get(source_language(lang), ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
-                                 rule.get("check") or "amounts"))
+                                 rule.get("check") or ("amounts" if own_cost else "unclear")))
         if result.label == "emergency":
             return done(_medical("medical", lang, language, child, dialect))
         if result.label == "smalltalk":

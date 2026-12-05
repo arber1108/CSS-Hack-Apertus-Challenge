@@ -127,6 +127,11 @@ in the widget. The widget sends the last 5 exchanges with the next turn, so the 
 read together with the earlier amounts (a follow-up like "Und bei einer Rechnung von 3000?" reuses the
 Franchise from before, CSS-149). Numbers that cannot be true (a Selbstbehalt above CHF 700, a negative bill)
 get a kind fixed reply with the rule (CSS-108).
+A router `clarify` without an input rule asks for the Franchise and what was already credited only when the turn
+is about the caller's own costs (a bill, paying, "wie viel", a cost sharing word or a number, `asks_own_cost`);
+any other unclear turn is asked to rephrase. An age question ("Ab welchem Alter kann ich die Versicherung meiner
+Eltern übernehmen?", `src/age_question.py`) is never asked back: it is answered with ZGB Art. 14, KVG Art. 64 and
+the Franchise page, and the contract itself goes to the customer service (5 Dec, widget test).
 
 ## 6.4 Out-of-scope or unanswerable question — handover
 
