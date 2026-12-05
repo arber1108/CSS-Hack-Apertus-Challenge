@@ -507,12 +507,18 @@ _ZUSATZ_BRIEF = (
 # 31 December 2026 (from week 13). For a pregnancy question the maternity page goes into the prompt (with retrieval
 # on: its pieces with the two rules) and the brief asks for both rules with their dates. There is no Italian
 # maternity page, so Italian cites the German one; English cites German anyway (CSS-77).
+# Miscarriage and abortion words (CSS-176 re-test); also pregnancy words. Not a bare "abort": it is inside
+# "Labortest" and is Swiss German for a toilet.
+_MISCARRIAGE_WORDS = (
+    r"fehlgeburt\w*|spontanabort\w*|fr[üu]habort\w*|schwangerschaftsabbr[uü]ch\w*|abtreibung\w*|"
+    r"fausses?[- ]couches?|avortement\w*|interruption de (?:la )?grossesse|"
+    r"\babort[oi]\b|\babortit[oa]\b|interruzione (?:di|della) gravidanza|miscarr\w*|\babortions?\b")
 _MATERNITY_RE = re.compile(
     r"schwanger\w*|mutterschaft\w*|\w*geburt\w*|entbindung\w*|niederkunft|wochenbett\w*|hebamme\w*|kaiserschnitt\w*|"
-    r"grossesse|enceinte|maternit\w*|accouch\w*|naissance|sages?-femmes?|fausse[- ]couche|c[ée]sarienne|"
+    r"grossesse|enceinte|maternit\w*|accouch\w*|naissance|sages?-femmes?|c[ée]sarienne|"
     r"gravidanz\w*|incinta|(?:il|del|al|dal|nel|un|dopo il|prima del|per il) parto\b|partori\w*|nascita|"
-    r"levatric\w*|ostetric\w*|abort\w*|abtreibung\w*|avortement|cesareo|"
-    r"pregnan\w*|\w*birth\b|midwi\w*|miscarr\w*|c-section|ca?esarean", re.I)
+    r"levatric\w*|ostetric\w*|cesareo|"
+    r"pregnan\w*|\w*birth\b|midwi\w*|c-section|ca?esarean|" + _MISCARRIAGE_WORDS, re.I)
 # CSS-176 review: a birth that is not a pregnancy ("seit meiner Geburt versichert", "Geburtsdatum",
 # "Geburtsgebrechen", "date de naissance", "data di nascita", "date of birth") does not bring the brief.
 _NOT_MATERNITY_RE = re.compile(
@@ -538,17 +544,17 @@ _MATERNITY_BRIEF = (
 )
 
 
-# CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise ..." contradicted bag-mutterschaft,
-# which exempts services directly linked to a miscarriage or a legal abortion (bag-fr-maternite says the same).
-_MISCARRIAGE_RE = re.compile(r"fehlgeburt\w*|schwangerschaftsabbruch\w*|abtreibung\w*|fausse[- ]couche|avortement|"
-                             r"interruption de (?:la )?grossesse|aborto|interruzione (?:di|della) gravidanza|"
-                             r"miscarr\w*|abortion", re.I)
+# CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise ..." contradicted bag-mutterschaft.
+# Its FAQ for 2027 exempts services directly linked to a miscarriage or a legal abortion (bag-fr-maternite says the
+# same); until 31 December 2026 the exemption starts only in week 13, like every other service when ill.
+_MISCARRIAGE_RE = re.compile(_MISCARRIAGE_WORDS, re.I)
 _MISCARRIAGE_RULE = re.compile(r"direktem Zusammenhang mit einer Fehlgeburt|lien directs? avec la fausse couche", re.I)
 _MISCARRIAGE_BRIEF = (
-    "The caller mentions a miscarriage or an abortion. Rule of {source}: services directly linked to a miscarriage "
-    "or to a legal or medically indicated abortion (for example a curettage or the medical check-up after it) are "
-    "free of Franchise and Selbstbehalt. Say this first. Never write that the ordinary Franchise and Selbstbehalt "
-    "apply to these services. Cite {source}."
+    "The caller mentions a miscarriage or an abortion. Rules of {source}: from 1 January 2027 the services directly "
+    "linked to a miscarriage or to a legal or medically indicated abortion (for example a curettage) are free of "
+    "Franchise and Selbstbehalt. For treatments until 31 December 2026 rule (2) "
+    "applies: free only from the 13th week of pregnancy. Give both with their dates; the date of the treatment "
+    "decides. Never write that the ordinary Franchise always applies, and never that it is always free. Cite {source}."
 )
 
 

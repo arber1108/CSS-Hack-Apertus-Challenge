@@ -1040,6 +1040,17 @@ def test_sentences_keep_z_b_with_a_no_break_space(space):
     ("J'ai mal à la poitrine", "fr"),
     ("Combien coûte un séjour à la clinique ?", "fr"),
     ("Quelle est la franchise pour un enfant ?", "fr"),
+    # CSS-176 second review: "la" and "un" for Italian turned these French; they stay French only
+    ("Il faut payer la franchise après un accident ?", "fr"),
+    ("Il paie la franchise ou la caisse ?", "fr"),
+    ("Il faut payer la franchise pour un séjour à l'hôpital ?", "fr"),
 ])
-def test_detect_language_counts_la_and_un_for_italian_too(text, lang):
+def test_detect_language_with_italian_only_words(text, lang):
     assert g.detect_language(text) == lang
+
+
+@pytest.mark.parametrize("text", ["Quand faut-il changer la franchise ?",
+                                  "Chan i d Franchise la ändere, wenn i e Rächnig ha?",
+                                  "Cha mer d Franchise la erhöhe, wenn mer e Rächnig het?"])
+def test_french_and_swiss_german_are_never_italian(text):
+    assert g.detect_language(text) != "it"
