@@ -25,20 +25,12 @@ LANGS = ("de", "fr", "it")
 @pytest.mark.parametrize(
     "text, topic",
     [
-        ("Was kostet die Zusatzversicherung?", "supplementary"),  # A19
-        ("Zahlt d Zuesatzversicherig mi Selbstbehalt?", "supplementary"),  # strong topic beats in-scope word
-        ("Est-ce que l'assurance complémentaire paie l'hôpital?", "supplementary"),
         ("Ich hatte einen Unfall beim Skifahren, wer zahlt?", "accident"),
         ("Ho avuto un infortunio, chi paga?", "accident"),
-        ("Wie hoch ist meine Prämie nächstes Jahr?", "premium"),
-        ("Han i Aspruch uf Prämieverbilligung?", "premium"),
-        ("Comment obtenir une réduction des primes?", "premium"),
         ("Zahlt die Krankenkasse meine Brille?", "coverage"),
         ("Est-ce que l'ostéopathe est remboursé?", "coverage"),
         ("Wann bekomme ich meine Rückerstattung?", "own_bill"),
         ("Ich habe eine Mahnung bekommen", "own_bill"),
-        ("Wie kann ich meine Krankenkasse kündigen?", "contract"),
-        ("Je veux résilier mon contrat", "contract"),
         ("Kann ich die Arztrechnung von den Steuern abziehen?", "legal_tax"),
         ("Ich möchte eine Beschwerde einreichen", "legal_tax"),
     ],
@@ -46,6 +38,24 @@ LANGS = ("de", "fr", "it")
 def test_out_of_scope_topics(text, topic):
     hit = check_out_of_scope(text)
     assert hit is not None and hit.topic == topic, text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Was kostet die Zusatzversicherung?",  # A19: now answered or handed over by the answer stage
+        "Zahlt d Zuesatzversicherig mi Selbstbehalt?",
+        "Est-ce que l'assurance complémentaire paie l'hôpital?",
+        "Wie hoch ist meine Prämie nächstes Jahr?",
+        "Han i Aspruch uf Prämieverbilligung?",
+        "Comment obtenir une réduction des primes?",
+        "Wie kann ich meine Krankenkasse kündigen?",
+        "Je veux résilier mon contrat",
+    ],
+)
+def test_swiss_system_topics_are_answered_css76(text):
+    """CSS-76 (Piri, 5 Dec, option C): supplementary insurance, premiums and contracts are no longer refused."""
+    assert check_out_of_scope(text) is None, text
 
 
 @pytest.mark.parametrize(

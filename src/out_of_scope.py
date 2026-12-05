@@ -14,8 +14,8 @@ Medical questions are not handled here: they stay with src/router/medical.py (G2
 
 Keyword lists are first guesses for DE, Swiss German (as speech-to-text spells it), FR, IT and EN.
 A question that also has a cost sharing word (Franchise, Selbstbehalt ...) only fires for the
-strong topics (supplementary and accident insurance); the rest goes on, so a cost question
-about a bill is never refused.
+strong topics (accident insurance); the rest goes on, so a cost question about a bill is never
+refused. Supplementary insurance, premiums and contracts are answered since CSS-76 (ANSWERED_TOPICS).
 
     hit = check_out_of_scope("Was zahlt d Zuesatzversicherig?")
     if hit:
@@ -36,6 +36,11 @@ from src.safe_templates import HANDOVER_CONTACT, base_language, source_language
 # --- topics --------------------------------------------------------------------------------------
 # Strong topics fire even when the question also mentions Franchise or Selbstbehalt.
 STRONG_TOPICS = ("supplementary", "accident")
+# Topics the bot answers itself since CSS-76 (Piri, 5 Dec, option C): the knowledge base has BAG
+# sources on supplementary vs. basic insurance, premium reduction, insurance models and switching.
+# Personal data and recommendations are still stopped earlier (G6, G1); a question without a
+# source ends in the safe reply of src/certainty.py. The patterns stay for `is_mixed_bill` and logs.
+ANSWERED_TOPICS = frozenset({"supplementary", "premium", "contract"})
 
 _TOPIC_PATTERNS: dict[str, str] = {
     "supplementary": (
@@ -119,6 +124,8 @@ def check_out_of_scope(text: str) -> ScopeHit | None:
     """Return a hit when the question is outside cost sharing in basic insurance."""
     in_scope_word = bool(_IN_SCOPE.search(text))
     for topic, pattern in _TOPIC_RE.items():
+        if topic in ANSWERED_TOPICS:
+            continue
         found = [m.group(0) for m in pattern.finditer(text)]
         if not found:
             continue

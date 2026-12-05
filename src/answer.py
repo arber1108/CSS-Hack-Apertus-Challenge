@@ -315,6 +315,28 @@ _ON_TOPIC = {
     "bag-faq-praemien-kosten": re.compile(r"prämie|praemie|prime|premio|modell|modèle|modello|wechsel|premium|model|switch",
                                           re.I),
 }
+# CSS-76: the Swiss health insurance system beyond cost sharing; each page only for its topic, so the
+# cost sharing prompt does not grow (retrieval off) and the topic words decide (Swiss German spellings too).
+_TOPIC_ZUSATZ = r"zusatz|zuesatz|halbprivat|privatabteil|\bvvg\b|compl[ée]mentaire|\blca\b|demi-priv"
+_TOPIC_IPV = r"verbillig|\bipv\b|subside|r[ée]duction (des|de) primes?"
+_TOPIC_MODEL = (r"modell|model|hmo|hausarzt|huusarzt|telmed|telemed|praxis|tel_dig|pharm|flex\b|"
+                r"m[ée]decin de famille|choix limit")
+_TOPIC_SWITCH = (r"wechs|wächs|kündig|kündung|r[ée]sili|chang\w* (de|d')\s?(caisse|assur)|"
+                 r"30\.? ?nov|frist|d[ée]lai")
+_TOPIC_BENEFITS = (r"leistung|gedeckt|übernimm|vergüt|(zahlt|zahle|deckt) (\w+ ){0,2}(grundversicher|okp|krankenkasse)|"
+                   r"prestation|rembours|pris en charge")
+_ON_TOPIC.update({
+    "bag-zusatzversicherungen": re.compile(_TOPIC_ZUSATZ, re.I),
+    "bag-fr-assurances-complementaires": re.compile(_TOPIC_ZUSATZ, re.I),
+    "bag-praemienverbilligung": re.compile(_TOPIC_IPV, re.I),
+    "bag-fr-reduction-des-primes": re.compile(_TOPIC_IPV, re.I),
+    "bag-versicherungsmodelle": re.compile(_TOPIC_MODEL, re.I),
+    "bag-fr-modeles-assurance": re.compile(_TOPIC_MODEL, re.I),
+    "bag-versichererwechsel-2027": re.compile(_TOPIC_SWITCH + "|" + _TOPIC_ZUSATZ + "|" + _TOPIC_MODEL, re.I),
+    "bag-fr-changement-assureur-2027": re.compile(_TOPIC_SWITCH + "|" + _TOPIC_ZUSATZ + "|" + _TOPIC_MODEL, re.I),
+    "bag-leistungen-tarife": re.compile(_TOPIC_BENEFITS, re.I),
+    "bag-fr-prestations-tarifs": re.compile(_TOPIC_BENEFITS, re.I),
+})
 
 
 def select_sources(text: str, lang: str) -> list[str]:
