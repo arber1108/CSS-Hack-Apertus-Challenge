@@ -441,7 +441,7 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
   3.11.2026 über 1200" gives the bill CHF 1200); a `personal_data` handover is not read for amounts. The list runs
   through C-PII and is dropped (generic sentence only) if it fails. The summary sentence stays as before, so
   C-HAND is unchanged. The widget offers "Kopieren" (clipboard, with fallback) and "Drucken" (only the card) and
-  the contact line: Mon–Fri 8–18 (Europe/Zurich) phone first, otherwise "Schreib es in myCSS" first. The card
+  the contact line: Mon–Fri 8–18 (Europe/Zurich) phone first, otherwise "Schreiben Sie es in myCSS" first. The card
   shows on every answer with a handover object (handover, G15 contact offer, out of scope, own bill). Nothing is
   sent, stored or logged (AD10).
 - **C-HAND (L4):** `handover` answers name ≥1 contact with number or URL; summary present,

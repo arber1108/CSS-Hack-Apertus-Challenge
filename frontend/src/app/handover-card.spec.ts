@@ -12,8 +12,8 @@ import { Voicebot } from './voicebot';
 const SATURDAY_21 = new Date('2026-12-05T20:00:00Z');
 const TUESDAY_10 = new Date('2026-12-08T09:00:00Z');
 
-const FACTS = ['Thema: Eigene Rechnung oder Leistungsentscheid', 'Franchise: CHF 2500, erwachsen',
-  'Rechnung: CHF 1200', 'Aufteilung: selbst CHF 1200, Versicherung CHF 0'];
+const FACTS = ['Thema: Eigene Rechnung oder Leistungsentscheid', 'Franchise: CHF 2\'500, erwachsen',
+  'Rechnung: CHF 1\'200', 'Aufteilung: selbst CHF 1\'200, Versicherung CHF 0'];
 const REPLY: BotReply = {
   text: 'Das kann nur der Kundenservice prüfen.', route: 'handover',
   handover: { summary: 'Ich habe eine Frage zu meiner Rechnung.', contact: 'Kundenservice 0844 277 277', reason: 'own_bill', facts: FACTS },
@@ -64,16 +64,16 @@ describe('handover summary card (CSS-163)', () => {
   it('copies the summary and one line per fact', () => {
     expect(summaryText(REPLY.handover!)).toBe(
       'Ich habe eine Frage zu meiner Rechnung.\n- Thema: Eigene Rechnung oder Leistungsentscheid\n'
-      + '- Franchise: CHF 2500, erwachsen\n- Rechnung: CHF 1200\n- Aufteilung: selbst CHF 1200, Versicherung CHF 0');
+      + '- Franchise: CHF 2\'500, erwachsen\n- Rechnung: CHF 1\'200\n- Aufteilung: selbst CHF 1\'200, Versicherung CHF 0');
     expect(summaryText({ summary: 'Nur der Satz.', contact: 'c' })).toBe('Nur der Satz.');
   });
 
   it('maps the facts from the answer JSON and drops empty ones', () => {
     const reply = toAnswerReply({
       route: 'handover', answer_text: 'x',
-      handover: { summary_for_caller: 's', contact: 'c', reason: 'own_bill', facts: ['Rechnung: CHF 1200', ' '] },
+      handover: { summary_for_caller: 's', contact: 'c', reason: 'own_bill', facts: ['Rechnung: CHF 1\'200', ' '] },
     });
-    expect(reply.handover?.facts).toEqual(['Rechnung: CHF 1200']);
+    expect(reply.handover?.facts).toEqual(['Rechnung: CHF 1\'200']);
   });
 
   it('shows the facts and puts the text on the clipboard with a short confirmation', async () => {
@@ -101,7 +101,7 @@ describe('handover summary card (CSS-163)', () => {
 
   it('prints only the summary', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
-      expect(document.querySelector('[data-css-voicebot-print].sheet')?.textContent).toContain('Rechnung: CHF 1200');
+      expect(document.querySelector('[data-css-voicebot-print].sheet')?.textContent).toContain('Rechnung: CHF 1\'200');
     });
     printSummary('Zusammenfassung', summaryText(REPLY.handover!), 'Ohne Namen.');
     expect(print).toHaveBeenCalledTimes(1);
@@ -112,13 +112,13 @@ describe('handover summary card (CSS-163)', () => {
   it('Saturday 21:00: myCSS first, the phone number second', async () => {
     const { root } = await setup(SATURDAY_21);
     const contact = root().querySelector('.summary-contact')!.textContent!;
-    expect(contact).toContain('Schreib es in myCSS');
+    expect(contact).toContain('Schreiben Sie es in myCSS');
     expect(root().querySelector('.summary-later')!.textContent).toContain('erreichbar Mo–Fr 8–18');
   });
 
   it('Tuesday 10:00: the phone number first', async () => {
     const { root } = await setup(TUESDAY_10);
-    expect(root().querySelector('.summary-contact')!.textContent).toContain('Nenne dies dem Kundenservice (0844 277 277');
+    expect(root().querySelector('.summary-contact')!.textContent).toContain('Nennen Sie dies dem Kundenservice (0844 277 277');
     expect(root().querySelector('.summary-later')).toBeNull();
   });
 

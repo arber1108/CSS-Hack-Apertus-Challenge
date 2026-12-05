@@ -62,9 +62,8 @@ _CALENDAR_DATE = re.compile(
 
 def _chf(value: Decimal | float | int | str) -> str:
     amount = Decimal(str(value))
-    if amount == amount.to_integral_value():
-        return f"CHF {int(amount)}"
-    return f"CHF {amount.quantize(Decimal('0.01'))}"
+    text = f"{int(amount):,}" if amount == amount.to_integral_value() else f"{amount.quantize(Decimal('0.01')):,}"
+    return "CHF " + text.replace(",", "'")  # Swiss thousands separator, as the calculator writes it
 
 
 def _latest(turns: Sequence[str], keyword: str) -> float | None:

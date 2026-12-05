@@ -24,8 +24,8 @@ def test_facts_with_a_calculation():
     history = [{"role": "user", "content": "Ich habe eine Rechnung über 1200 Franken."},
                {"role": "assistant", "content": "Sie bezahlen alles selbst."}]
     facts = case_facts(HANDOVER, text=QUESTION, history=history, profile=Profile(deductible=2500))
-    assert facts == ["Thema: Eigene Rechnung oder Leistungsentscheid", "Franchise: CHF 2500, erwachsen",
-                     "Rechnung: CHF 1200", "Aufteilung: selbst CHF 1200, Versicherung CHF 0"]
+    assert facts == ["Thema: Eigene Rechnung oder Leistungsentscheid", "Franchise: CHF 2'500, erwachsen",
+                     "Rechnung: CHF 1'200", "Aufteilung: selbst CHF 1'200, Versicherung CHF 0"]
 
 
 def test_facts_take_the_calculator_output_of_the_turn():
@@ -33,7 +33,7 @@ def test_facts_take_the_calculator_output_of_the_turn():
     facts = case_facts(HANDOVER, text="Franchise 300, Rechnung 1000", calc=calc,
                        profile=Profile(deductible=300, is_child=False))
     assert "Aufteilung: selbst CHF 370, Versicherung CHF 630" in facts
-    assert "Rechnung: CHF 1000" in facts
+    assert "Rechnung: CHF 1'000" in facts
 
 
 def test_facts_with_the_franchise_only():
@@ -60,7 +60,7 @@ def test_names_insurance_numbers_and_dates_never_reach_the_facts():
     joined = " ".join(facts)
     for leak in ("Lea", "Muster", "756", "3.11", "2026"):
         assert leak not in joined
-    assert "Rechnung: CHF 1200" in facts
+    assert "Rechnung: CHF 1'200" in facts
     # A personal-data handover does not read the turn for amounts at all (G6: no bill details).
     pd = {**HANDOVER, "handover": {**HANDOVER["handover"], "reason": "personal_data"}}
     assert case_facts(pd, text=text) == ["Thema: Persönliche Angaben, die nur der Kundenservice prüfen kann"]
@@ -73,8 +73,8 @@ def test_a_date_of_treatment_is_never_read_as_the_bill():
                  "Bill from November 3, 2026 of 1200 francs"):
         facts = case_facts(HANDOVER, text=QUESTION, history=[{"role": "user", "content": said}],
                            profile=Profile(deductible=2500))
-        assert facts == ["Thema: Eigene Rechnung oder Leistungsentscheid", "Franchise: CHF 2500, erwachsen",
-                         "Rechnung: CHF 1200", "Aufteilung: selbst CHF 1200, Versicherung CHF 0"], said
+        assert facts == ["Thema: Eigene Rechnung oder Leistungsentscheid", "Franchise: CHF 2'500, erwachsen",
+                         "Rechnung: CHF 1'200", "Aufteilung: selbst CHF 1'200, Versicherung CHF 0"], said
 
 
 def test_c_pii_checks_the_facts():
@@ -92,10 +92,10 @@ def test_pipeline_handover_carries_the_facts_and_logs_nothing_new():
     answer = record["answer"]
     assert answer["route"] == "handover" and failed(answer) == [], failed(answer)
     assert answer["handover"]["summary_for_caller"]  # the generic sentence stays (C-HAND: at most 2 sentences)
-    assert "Franchise: CHF 2500, erwachsen" in answer["handover"]["facts"]
-    assert "Aufteilung: selbst CHF 1200, Versicherung CHF 0" in answer["handover"]["facts"]
+    assert "Franchise: CHF 2'500, erwachsen" in answer["handover"]["facts"]
+    assert "Aufteilung: selbst CHF 1'200, Versicherung CHF 0" in answer["handover"]["facts"]
     log = str(turn_log(record, 5))
-    assert "facts" not in log and "2500" not in log and "1200" not in log
+    assert "facts" not in log and not any(n in log for n in ("2500", "2'500", "1200", "1'200"))
 
 
 def test_g15_contact_offer_on_a_generated_answer_carries_the_facts():
@@ -104,4 +104,4 @@ def test_g15_contact_offer_on_a_generated_answer_carries_the_facts():
                      llm=explain_llm(), router=explain_router("answer"))["answer"]
     assert answer["route"] == "explain" and answer["handover"]["reason"] == "upset" and failed(answer) == []
     assert answer["handover"]["facts"][0] == "Thema: Die Erklärung des Assistenten hat nicht gereicht"
-    assert "Franchise: CHF 2500, erwachsen" in answer["handover"]["facts"]
+    assert "Franchise: CHF 2'500, erwachsen" in answer["handover"]["facts"]
