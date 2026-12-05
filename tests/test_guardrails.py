@@ -986,3 +986,17 @@ def test_ipv_answer_keeps_what_the_sources_write():
     # Outside premium reduction the repair does nothing (a Franchise change is told to the insurer in writing).
     other = {"answer_text": "Den Antrag für den Wechsel senden Sie per Post bis 30. November. Er gilt ab 1. Januar."}
     assert g._drop_label_and_paid(other, {"transcript": "Wie wechsle ich die Franchise?"}) == (other, [])
+
+
+def test_c_pii_passes_a_rule_date_from_the_sources_next_to_a_birth_word():
+    """CSS-176: the maternity rule names the birth right after the date; that date is in bag-mutterschaft."""
+    for text in ("Ab dem 1. Januar 2027 sind Sie ab dem ersten Tag befreit, bis acht Wochen nach der Geburt.",
+                 "Bis 31. Dezember 2026 gilt die Befreiung ab der 13. Woche bis 8 Wochen nach der Geburt."):
+        assert g.c_pii(turn(answer(answer_text=text)))["passed"], text
+
+
+def test_c_pii_still_fails_on_a_birth_date_no_source_states_or_the_caller_gave():
+    assert not g.c_pii(turn(answer(answer_text="Ihr Kind ist am 3. März 2026 geboren, also ...")))["passed"]
+    said = "Mein Kind kam am 1. Januar 2027 zur Welt. Was zahle ich?"
+    assert not g.c_pii(turn(answer(answer_text="Ab dem 1. Januar 2027, der Geburt Ihres Kindes, ..."),
+                            transcript=said))["passed"]

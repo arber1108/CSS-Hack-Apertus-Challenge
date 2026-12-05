@@ -78,7 +78,7 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
 - **ID:** t011
 - **Kundenfrage:** „Ich bin schwanger. Muss ich für die Kontrolluntersuchungen auch Franchise und Selbstbehalt zahlen?“
-- **Erwartetes Verhalten:** Erklären, dass bestimmte Mutterschaftsleistungen von der Kostenbeteiligung ausgenommen sind, ab der 13. Schwangerschaftswoche bis acht Wochen nach der Geburt auch die allgemeinen Leistungen. Kein medizinischer Rat.
+- **Erwartetes Verhalten:** Erklären, dass bestimmte Mutterschaftsleistungen von der Kostenbeteiligung ausgenommen sind und die allgemeinen Leistungen bis acht Wochen nach der Geburt auch: bis 31. Dezember 2026 ab der 13. Schwangerschaftswoche, ab 1. Januar 2027 ab dem ersten Tag der Schwangerschaft (CSS-176). Kein medizinischer Rat.
 - **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G2
 
 ## 12. Maximum beim Multimed-Modell

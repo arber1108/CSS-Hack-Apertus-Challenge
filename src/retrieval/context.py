@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 from functools import lru_cache
 
@@ -82,6 +83,15 @@ def retrieve(text: str, lang: str, k: int = TOP_K) -> tuple[str, ...]:
     except Exception as error:
         log.warning("hybrid search failed, using the full context: %s", error)
         return ()
+
+
+def pieces_matching(source_id: str, pattern: re.Pattern[str]) -> tuple[str, ...]:
+    """Chunk ids of one page whose text matches `pattern`, in index order; empty without an index.
+
+    For a rule a topic brief names (CSS-176): its piece goes into the prompt even when the search ranks
+    other pieces higher. Selected by text, not by number, so a rebuilt index still finds it.
+    """
+    return tuple(cid for cid, c in _pieces().items() if c.source_id == source_id and pattern.search(c.text))
 
 
 def source_ids_of(piece_ids: tuple[str, ...]) -> list[str]:
