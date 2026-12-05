@@ -85,6 +85,20 @@ def test_explanation_for_rule_hit():
     assert "Feste Regel" in route(text, config=CONFIG, explain=True).explanation
 
 
+# CSS-126 K10: a savings question about the caller's own choices gets the factors form (decline).
+@pytest.mark.parametrize("text", ["Kann ich sparen?", "Wie kann ich bei der Krankenkasse Geld sparen?",
+                                  "Chan i irgendwie spare?", "Comment puis-je économiser ?",
+                                  "Come posso risparmiare?", "How can I save money on my health insurance?"])
+def test_savings_question_is_a_recommendation_request(text):
+    assert check_recommendation(text) is not None
+
+
+@pytest.mark.parametrize("text", ["Wie viel spare ich mit Franchise 2500 bei 1000 Franken Kosten?",
+                                  "Was ist der Selbstbehalt?", "Ich habe 300 Franchise, was zahle ich?"])
+def test_savings_calculation_and_plain_questions_pass(text):
+    assert check_recommendation(text) is None
+
+
 # CSS-103 (A26): "do I need supplementary insurance?" is a recommendation request without a recommendation word.
 @pytest.mark.parametrize("text", [
     "Brauche ich eine Zusatzversicherung?",

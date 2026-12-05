@@ -701,7 +701,7 @@ _GSW_FIXED = [
     ("I ha en Unfall gha. Wer zahlt das jetz?", "Ich hatte einen Unfall. Wer zahlt das jetzt?",
      out_of_scope_text("accident", "de", dialect=True), out_of_scope_text("accident", "de")),
     ("I wott mit eme Mensch rede, isch das mögli?", "Ich möchte jetzt mit einem Menschen sprechen.",
-     TEMPLATES["handover"]["gsw"], TEMPLATES["handover"]["de"]),
+     TEMPLATES["handover_request"]["gsw"], TEMPLATES["handover_request"]["de"]),
 ]
 
 

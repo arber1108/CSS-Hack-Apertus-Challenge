@@ -58,6 +58,34 @@ TEMPLATES: dict[str, dict[str, str]] = {
             "explain how the deductible (Franchise) and the co-payment (Selbstbehalt) work in general."
         ),
     },
+    # G9: the caller asks for a person (CSS-126). Same contact as "handover", without "I can't answer that".
+    "handover_request": {
+        "de": (
+            "Gerne. Sie erreichen den CSS-Kundenservice unter 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) "
+            "oder in der myCSS-App. Unten finden Sie eine kurze Zusammenfassung Ihrer Frage für dieses Gespräch. "
+            "Bis dahin erkläre ich Ihnen gerne, wie Franchise und Selbstbehalt funktionieren."
+        ),
+        "gsw": (
+            "Gern. Si erreiched de CSS-Kundeservice under 0844 277 277 (Montag bis Freitag, 8 bis 18 Uhr) "
+            "oder i de myCSS-App. Une finded Si e churzi Zämefassig vo Ihrere Frag für das Gspräch. "
+            "Bis dänn erklär ich Ihne gern, wie Franchise und Selbstbehalt funktioniered."
+        ),
+        "fr": (
+            "Volontiers. Vous pouvez joindre le service clientèle de la CSS au 0844 277 277 (du lundi au "
+            "vendredi, de 8 h à 18 h) ou dans l'app myCSS. En attendant, je vous explique volontiers comment "
+            "fonctionnent la franchise et la quote-part."
+        ),
+        "it": (
+            "Volentieri. Può raggiungere il servizio clienti CSS allo 0844 277 277 (dal lunedì al venerdì, "
+            "dalle 8 alle 18) o nell'app myCSS. Nel frattempo le spiego volentieri come funzionano la "
+            "franchigia e l'aliquota percentuale."
+        ),
+        "en": (
+            "Of course. You can reach CSS customer service on 0844 277 277 (Monday to Friday, 8 am to 6 pm) "
+            "or in the myCSS app. Below you will find a short summary of your question for that conversation. "
+            "Until then, I'm happy to explain how the deductible (Franchise) and the co-payment (Selbstbehalt) work."
+        ),
+    },
     # G10: the router is not sure what the caller wants (abstain). Decided 4 Dec (CSS-33).
     "clarify_unclear": {
         "de": (
