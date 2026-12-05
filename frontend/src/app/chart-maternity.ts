@@ -43,7 +43,7 @@ export interface TimelineTick {
   share: number;
   /** Text line under the bars: 0 upper, 1 lower (neighbouring ticks alternate so labels never overlap). */
   line: 0 | 1;
-  /** Dashed guide line through the rows. */
+  /** Dashed guide line through each bar (not through the row texts) and down to the label. */
   guide: boolean;
 }
 
@@ -254,29 +254,30 @@ interface SegmentView extends TimelineSegment {
     <div class="card maternity">
       <p class="label">{{ tx.title }}</p>
       <div class="plot">
-        <div class="guides" aria-hidden="true">
-          @for (k of ticks(); track k.key) {
-            @if (k.guide) {
-              <span class="guide" [class.low]="k.line === 1" [style.left.%]="k.share * 100"></span>
-            }
-          }
-        </div>
         <ul class="rows">
           @for (r of rows(); track r.key) {
             <li [class]="'tl-row row-' + r.key">
-              <p class="row-title"><span>{{ r.title }}</span></p>
-              <p class="row-sub"><span>{{ r.sub }}</span></p>
-              <div class="bar" aria-hidden="true">
-                @for (s of r.segments; track s.from) {
-                  <span class="seg" [class.free]="s.free" [class.cost]="!s.free" [style.flex-grow]="s.share">
-                    @if (s.label) { <span class="seg-label">{{ s.label }}</span> }
-                  </span>
+              <p class="row-title">{{ r.title }}</p>
+              <p class="row-sub">{{ r.sub }}</p>
+              <div class="lane" aria-hidden="true">
+                <div class="bar" aria-hidden="true">
+                  @for (s of r.segments; track s.from) {
+                    <span class="seg" [class.free]="s.free" [class.cost]="!s.free" [style.flex-grow]="s.share">
+                      @if (s.label) { <span class="seg-label">{{ s.label }}</span> }
+                    </span>
+                  }
+                </div>
+                @for (k of guides(); track k.key) {
+                  <span class="guide" [style.left.%]="k.share * 100"></span>
                 }
               </div>
             </li>
           }
         </ul>
         <div class="ticks" aria-hidden="true">
+          @for (k of guides(); track k.key) {
+            <span class="guide" [class.low]="k.line === 1" [style.left.%]="k.share * 100"></span>
+          }
           @for (k of ticks(); track k.key) {
             <span [class]="'tick tick-' + k.key" [class.low]="k.line === 1" [style.left.%]="k.share * 100"
                   [style.transform]="k.shift">{{ k.label }}</span>
@@ -296,18 +297,19 @@ interface SegmentView extends TimelineSegment {
     p { margin: 0; }
     ul { list-style: none; margin: 0; padding: 0; }
     .label { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--vb-text-muted); }
-    .plot { position: relative; display: flex; flex-direction: column; gap: var(--vb-space-4); }
-    /* Guides sit behind the rows; the row texts mask them with the card colour, the bar gaps let them through. */
-    .guides { position: absolute; inset: 0; pointer-events: none; }
-    .guide { position: absolute; top: 0; bottom: 32px; border-left: 1px dashed var(--vb-border-strong); transform: translateX(-0.5px); }
-    .guide.low { bottom: 16px; }
-    .rows { position: relative; display: flex; flex-direction: column; gap: var(--vb-space-12); }
+    .plot { display: flex; flex-direction: column; gap: var(--vb-space-4); }
+    .rows { display: flex; flex-direction: column; gap: var(--vb-space-12); }
     /* Not .row: the chat rows of voicebot.css (.row) would leak in and stop the bars from stretching. */
     .tl-row { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
-    .row-title span, .row-sub span { background: var(--vb-surface); padding: 1px 2px 1px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     .row-title { font-weight: 600; }
     .row-sub { font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
-    .bar { display: flex; gap: 2px; height: 20px; margin-top: 2px; }
+    /* Dashed week guides only through the bars and down to the tick labels, never through the row texts. */
+    .lane { position: relative; margin-top: 2px; }
+    .guide { position: absolute; border-left: 1px dashed var(--vb-border-strong); transform: translateX(-0.5px); pointer-events: none; }
+    .lane .guide { top: calc(-1 * var(--vb-space-4)); bottom: calc(-1 * var(--vb-space-4)); }
+    .ticks .guide { top: calc(-1 * var(--vb-space-4)); height: var(--vb-space-4); }
+    .ticks .guide.low { height: calc(var(--vb-space-4) + 16px); }
+    .bar { display: flex; gap: 2px; height: 20px; }
     .seg { flex: 0 1 0; min-width: 2px; display: flex; align-items: center; justify-content: center; padding: 0 var(--vb-space-4); overflow: hidden; }
     .seg:first-child { border-top-left-radius: var(--vb-radius-sm); border-bottom-left-radius: var(--vb-radius-sm); }
     .seg:last-child { border-top-right-radius: var(--vb-radius-sm); border-bottom-right-radius: var(--vb-radius-sm); }
@@ -344,6 +346,9 @@ export class MaternityTimeline {
       }),
     }));
   });
+
+  /** Ticks with a dashed guide: drawn through each bar and down to its label, not through the row texts. */
+  protected readonly guides = computed(() => timelineTicks(this.chart()).filter((k) => k.guide));
 
   protected readonly ticks = computed(() => {
     const c = this.chart();

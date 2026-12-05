@@ -69,7 +69,22 @@ describe('MaternityTimeline', () => {
     expect(texts(el, '.legend li')).toEqual(['Keine Franchise, kein Selbstbehalt', 'Franchise und Selbstbehalt wie üblich']);
     expect(el.querySelector('.note')!.textContent).toContain('Es zählt das Datum der Behandlung');
     expect(el.querySelector('.note')!.textContent).toContain('keinen Spitalbeitrag');
-    expect(el.querySelectorAll('.guide')).toHaveLength(3);
+  });
+
+  it('draws the week guides only through the bars and down to the ticks, never through the row texts', async () => {
+    const el = await render();
+    const guides = [...el.querySelectorAll<HTMLElement>('.guide')];
+    // 3 guides (Woche 13, Geburt, +8 Wochen) in each of the 3 bar lanes, plus their 3 tick connectors.
+    expect(guides).toHaveLength(12);
+    expect(guides.every((g) => g.closest('.lane, .ticks') !== null)).toBe(true);
+    expect(guides.some((g) => g.closest('.row-title, .row-sub') !== null)).toBe(false);
+    const lefts = (root: Element) => [...root.querySelectorAll<HTMLElement>(':scope > .guide')].map((g) => parseFloat(g.style.left));
+    const expected = timelineTicks(MATERNITY).filter((k) => k.guide).map((k) => k.share * 100);
+    for (const lane of el.querySelectorAll('.lane')) {
+      expect(lane.getAttribute('aria-hidden')).toBe('true');
+      lefts(lane).forEach((left, i) => expect(left).toBeCloseTo(expected[i], 4));
+    }
+    lefts(el.querySelector('.ticks')!).forEach((left, i) => expect(left).toBeCloseTo(expected[i], 4));
   });
 
   it('draws the parts per row, labels the wide free parts, hides the bars from screen readers', async () => {

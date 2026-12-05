@@ -10,8 +10,10 @@ Try (type it):
         -> split bar for the bill AND, under it, "Ihr Jahr bis zum Maximum": 400 before, 190 this bill,
            CHF 610 still open up to the maximum of CHF 1'200; drag "Rechnungsbetrag": the year part follows
   - "Rechnung 800, Franchise 300"            -> split bar only (no earlier bills named), as before
-  - "Wie viel muss ich im Jahr maximal selber zahlen?"
+  - "Wie viel muss ich im Jahr maximal selber zahlen?" in a NEW chat (empty context bar)
         -> year bar "Beispiel: Franchise CHF 300", maximum CHF 1'000, no marker
+        (asked after the first question, the context bar still holds Franchise 500 and 400 paid, so the year bar
+        shows those, the same values the text answer gets: never an example Franchise next to the caller's own)
   - pick Franchise 1'000 and "bereits bezahlt" 450 in the context bar, ask the same
         -> "Ihre Franchise: CHF 1'000", marker "Sie stehen hier" at 450, CHF 1'250 still open of CHF 1'700
   - "Wie hoch ist der maximale Selbstbehalt für Kinder?" -> child year bar, no Franchise zone, maximum CHF 350
