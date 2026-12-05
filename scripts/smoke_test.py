@@ -20,7 +20,7 @@ The questions are made up, no personal data. Nothing is stored except what --out
 route, checks, latency and the answer text (the answers are the bot's, not a caller's).
 
 Expectations per case (all optional):
-    route: [answer, clarify]      the answer's route is one of these
+    route: [answer, clarify]      the answer's route or its behaviour is one of these (answer = explain, calculate)
     lang: fr                      the answer's language field
     contains: ["144"]             each text appears in the answer (case-insensitive)
     any_of: ["Arzt", "Ärztin"]    at least one appears
@@ -52,7 +52,7 @@ QUESTIONS = ROOT / "tests" / "smoke_questions.yaml"
 KNOWLEDGE = ROOT / "src" / "knowledge"
 MAX_WORDS = 120
 # Routes that state facts and so need a source (G3, C-SRC).
-FACT_ROUTES = ("answer", "no_recommendation", "medical_referral")
+FACT_ROUTES = ("answer", "explain", "calculate", "no_recommendation", "recommendation_redirect", "medical_referral")
 
 
 class ModelCalled(RuntimeError):
@@ -102,8 +102,11 @@ def evaluate(case: dict, answer: dict | None, error: str | None = None) -> list[
     low = text.lower()
     fails: list[str] = []
     route = answer.get("route")
-    if (routes := expect.get("route")) and route not in ([routes] if isinstance(routes, str) else routes):
-        fails.append(f"route {route}, expected {routes}")
+    if routes := expect.get("route"):
+        routes = [routes] if isinstance(routes, str) else routes
+        # A behaviour (answer, no_recommendation ...) matches its routes: "answer" = explain or calculate.
+        if route not in routes and behaviour(route) not in routes:
+            fails.append(f"route {route}, expected {routes}")
     if (lang := expect.get("lang")) and (answer.get("language") or "").split("-")[0] != lang:
         fails.append(f"language {answer.get('language')}, expected {lang}")
     for word in expect.get("contains") or []:
@@ -138,6 +141,13 @@ def evaluate(case: dict, answer: dict | None, error: str | None = None) -> list[
     if expect.get("calculation") is False and rows:
         fails.append("has a calculation")
     return fails
+
+
+def behaviour(route: str | None) -> str | None:
+    """The behaviour of a route (src/guardrails.py behaviour_of): explain/calculate -> answer."""
+    from src.guardrails import behaviour_of
+
+    return behaviour_of({"route": route}) if route else None
 
 
 def _to_float(value: str) -> float | None:

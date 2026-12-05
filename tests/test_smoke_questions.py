@@ -50,3 +50,10 @@ def test_phone_numbers_are_not_amounts():
 def test_unknown_source_and_long_answer_fail():
     fails = evaluate({"expect": {}}, _answer("wort " * 130, sources=[{"id": "nope"}]))
     assert any("words" in f for f in fails) and any("unknown source" in f for f in fails)
+
+
+def test_route_answer_means_explain_or_calculate():
+    case = {"expect": {"route": "answer"}}
+    assert evaluate(case, _answer("Die Franchise ist ...", route="explain")) == []
+    assert evaluate(case, _answer("Sie zahlen ...", route="calculate")) == []
+    assert evaluate(case, _answer("Wie hoch ...", route="clarify"))
