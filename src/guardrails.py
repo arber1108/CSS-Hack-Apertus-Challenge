@@ -44,7 +44,8 @@ MAX_ITEMS = 4  # G1 factor list (decided 4 Dec)
 MAX_ITEM_WORDS = 25
 
 # --- sentence splitting --------------------------------------------------------------------------
-_ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\. ?B|u\. ?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\. ?ex|ecc|e\. ?g|i\. ?e|approx|incl)\.", re.I)
+# "z. B." may come with a no-break space (U+00A0, U+202F) from the 70B, so \s? and not " ?" (CSS-176 re-test).
+_ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\.\s?B|u\.\s?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\.\s?ex|ecc|e\.\s?g|i\.\s?e|approx|incl)\.", re.I)
 
 
 def sentences(text: str) -> list[str]:
