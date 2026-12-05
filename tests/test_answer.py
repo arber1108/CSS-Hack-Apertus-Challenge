@@ -1389,6 +1389,13 @@ def test_maternity_brief_names_the_contribution_to_birth_preparation():
     ("J'ai fait deux fausses couches cette année, dois-je payer la franchise ?", "fr", "bag-fr-maternite"),
     ("Ho avuto due aborti spontanei, pago la franchigia?", "it", "bag-mutterschaft"),
     ("Ho abortito il mese scorso, pago la franchigia?", "it", "bag-mutterschaft"),
+    # final review: medical forms and the medication abortion
+    ("Ich hatte einen Spätabort in der 18. Woche, zahle ich die Franchise?", "de", "bag-mutterschaft"),
+    ("Ich hatte einen Abortus in der 16. Woche, zahle ich die Franchise?", "de", "bag-mutterschaft"),
+    ("Muss ich die Abortkürettage selber zahlen?", "de", "bag-mutterschaft"),
+    ("Devo abortire, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("Ho preso la pillola abortiva, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("J'ai pris la pilule abortive, je paie la franchise ?", "fr", "bag-fr-maternite"),
 ])
 def test_miscarriage_question_gets_the_rule_that_exempts_it(text, lang, source):
     """CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise" contradicted the source.

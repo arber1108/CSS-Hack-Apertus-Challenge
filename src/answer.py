@@ -508,11 +508,12 @@ _ZUSATZ_BRIEF = (
 # on: its pieces with the two rules) and the brief asks for both rules with their dates. There is no Italian
 # maternity page, so Italian cites the German one; English cites German anyway (CSS-77).
 # Miscarriage and abortion words (CSS-176 re-test); also pregnancy words. Not a bare "abort": it is inside
-# "Labortest" and is Swiss German for a toilet.
+# "Labortest" and is Swiss German for a toilet. The endings cover Abortus, aborto/i, abortire, abortito/a,
+# abortiva/o (pillola abortiva), abortive (pilule abortive) and abortion(s).
 _MISCARRIAGE_WORDS = (
-    r"fehlgeburt\w*|spontanabort\w*|fr[üu]habort\w*|schwangerschaftsabbr[uü]ch\w*|abtreibung\w*|"
-    r"fausses?[- ]couches?|avortement\w*|interruption de (?:la )?grossesse|"
-    r"\babort[oi]\b|\babortit[oa]\b|interruzione (?:di|della) gravidanza|miscarr\w*|\babortions?\b")
+    r"fehlgeburt\w*|(?:spontan|fr[üu]h|sp[äa]t)abort\w*|abortk[üu]rettage\w*|schwangerschaftsabbr[uü]ch\w*|"
+    r"abtreibung\w*|fausses?[- ]couches?|avortement\w*|interruption de (?:la )?grossesse|"
+    r"\babort(?:us|o|i|ire|it[oa]|iv[aeo]s?|ions?)\b|interruzione (?:di|della) gravidanza|miscarr\w*")
 _MATERNITY_RE = re.compile(
     r"schwanger\w*|mutterschaft\w*|\w*geburt\w*|entbindung\w*|niederkunft|wochenbett\w*|hebamme\w*|kaiserschnitt\w*|"
     r"grossesse|enceinte|maternit\w*|accouch\w*|naissance|sages?-femmes?|c[ée]sarienne|"
