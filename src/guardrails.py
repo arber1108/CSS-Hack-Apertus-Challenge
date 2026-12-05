@@ -521,6 +521,11 @@ _END_DAY = re.compile(r"jusqu'au\s+jour|jusqu’au\s+jour|anniversaire|bis\s+zum
                       r"fino\s+al\s+giorno|birthday|until\s+the\s+day", re.I)
 
 
+_UNTIL = re.compile(r"jusqu|bis\b|until|fino|\bab\b|dès|a\s+partire", re.I)
+_MATERNITY = re.compile(r"maternit\w*|mutterschaft\w*|schwanger\w*|grossesse|enceinte|gravidanz\w*|incinta|pregnan\w*|"
+                        r"accouchement|geburt\b|niederkunft|parto|childbirth", re.I)
+
+
 def _month_error(sentence: str, capped: bool) -> bool:
     """The cap tied to the end of the month; also "Cette règle s'applique jusqu'à la fin du mois ..." right after
     the CHF 350 sentence (t115), unless the sentence says who owes the cost sharing. Also an end day (CSS-168)."""
@@ -1044,6 +1049,8 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
     caller_said = bool(_ALREADY.search(kwargs.get("transcript") or ""))
     capped = bool(re.search(r"\b350\b", text))
     bill_caller = _bill_caller(kwargs.get("transcript") or "")
+    child_answer = bool(_CHILD.search(kwargs.get("transcript") or ""))
+    maternity_asked = bool(_MATERNITY.search(kwargs.get("transcript") or ""))
     rules: list[str] = []
     stripped = _LABEL_PAREN.sub("", text)
     if stripped != text:
@@ -1067,6 +1074,19 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
                 sentence = sentence if sentence[-1] in ".!?" else sentence + "."
             if _paid_error(sentence, calc, caller_said):
                 rules.append("G4")
+                continue
+            # CSS-168 (t137): the end day sat in the sentence that also gave the CHF 350 cap. Cut the clause with the
+            # end day and keep the cap; dropping the whole sentence lost the answer.
+            if capped and re.search(r"\b350\b", sentence) and (d := _END_DAY.search(sentence)):
+                start = max((c.start() for c in _UNTIL.finditer(sentence[:d.start()])), default=d.start())
+                head = sentence[:start].rstrip(" ,;:-–(")
+                if len(head.split()) >= 4 and not _END_DAY.search(head):
+                    rules.append("G3")
+                    sentence = head + "."
+            # CSS-168 (t120): a maternity sentence in an answer about children ("ils sont exemptés") when the caller
+            # did not ask about it
+            if child_answer and _MATERNITY.search(sentence) and not maternity_asked:
+                rules.append("G3")
                 continue
             # CSS-160: the 70B repeated these in both drafts (Mac run, t121 and t122); drop the sentence, keep the answer
             if _month_error(sentence, capped) or _young_cap_error(sentence) or _both_error(sentence):

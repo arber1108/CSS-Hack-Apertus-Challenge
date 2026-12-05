@@ -887,3 +887,23 @@ def test_franchise_and_selbstbehalt_both_before_the_insurer_pays_fails_and_is_dr
 ])
 def test_css_168_rules_pass_true_statements(text):
     assert g.c_child(turn(answer(answer_text=text)))["passed"]
+
+
+def test_the_end_day_clause_is_cut_and_the_cap_kept():
+    # Mac run of PR 312, t137: dropping the whole sentence lost the CHF 350
+    text = ("Le plafond de la quote-part de 350 francs par année civile s'applique jusqu'au jour où votre fils atteint "
+            "ses 18 ans révolus. Après ses 18 ans, il passe aux règles pour adultes (700 francs).")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "350" in repaired["answer_text"] and "jusqu'au jour" not in repaired["answer_text"]
+    assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
+
+
+def test_a_maternity_sentence_is_dropped_from_a_children_answer():
+    # Mac run of PR 312, t120
+    caller = "Est-ce que les enfants paient quelque chose chez le médecin ou c'est gratuit ?"
+    text = ("Les enfants paient une quote-part de 10 %, au maximum 350 francs par an. La franchise ordinaire est de 0 "
+            "franc. Pour les prestations de maternité, ils sont exemptés de toute participation aux coûts.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {"transcript": caller})
+    assert rules == ["G3"] and "maternité" not in repaired["answer_text"]
+    kept, rules = g._drop_label_and_paid({"answer_text": text}, {"transcript": "Et pour la maternité et les enfants ?"})
+    assert rules == []

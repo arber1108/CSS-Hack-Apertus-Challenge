@@ -273,6 +273,9 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   end day for it (jusqu'au jour, anniversaire, Geburtstag; t137), and any sentence that says the insurer pays
   only once Franchise and Selbstbehalt are both reached (t118). The prompt asks for "ordentliche Franchise CHF 0"
   plus the Franchise up to CHF 600, no maternity sentence in a children answer, and one form of address.
+  When the end day sits in the sentence that gives the CHF 350 cap, the repair cuts only that clause and keeps
+  the cap (Mac run of PR 312, t137). A maternity sentence in an answer to a question about children is dropped
+  unless the caller asked about maternity (t120).
 - **C-LINE (L4, G13, CSS-160):** t118 sent a question about a bill to the telemedical line 058 277 77 77. The
   check fails a sentence part that names that line together with a bill or cost word (Rechnung, Kosten,
   Franchise, facture, fattura, bill ...); those go to customer service 0844 277 277 or myCSS. Also sentence by
