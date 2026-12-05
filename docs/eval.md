@@ -115,6 +115,20 @@ Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 
 (`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
 run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
 
+### Dialect kept (CSS-93, hard rule 9)
+
+The answer eval also prints `dialect kept: X/Y Swiss German cases`, split by route (`explain`,
+`calculate`, `recommendation_redirect`, fixed reply), and lists the Swiss German cases that got a
+standard German answer. A case counts as Swiss German when its language is `gsw` (text set) or a
+region hint such as `de-CH-VS` (T1, T2, T5 to T10); the answer counts as Swiss German when
+`src.dialect.is_swiss_german` finds at least two Swiss German marker words in `answer_text`
+(CSS-88). Report metric only, not a pass/fail check (G11: dialect quality is judged by a native
+speaker). The JSON from `--out` has `dialect_kept` per case (`null` for other languages).
+
+| Date/time | Commit | Model | Dialect kept | explain | calculate | recommendation_redirect | fixed reply | Note |
+|---|---|---|---|---|---|---|---|---|
+| pending | | apertus-v1-5-70b | | | | | | Baseline needs a run with `.env` (gateway key): `uv run python -m src.answer_eval --out results/answer-run.json`. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,

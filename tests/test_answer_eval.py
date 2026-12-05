@@ -91,3 +91,32 @@ def test_t8_fails_with_the_unclear_fallback_and_passes_with_the_targeted_questio
     assert not score(t8, record(TEMPLATES["clarify_unclear"]["de"], "unclear"))["passed"]
     reply = check_inputs(t8["input"]).reply
     assert score(t8, record(reply, "amounts"))["text_failures"] == []
+
+
+def test_dialect_kept_per_route():
+    # CSS-93: two Swiss German cases, one answered in dialect, one in standard German.
+    from src.answer_eval import dialect_report
+
+    gsw = [c for c in synthetic_cases() if c["language"] == "gsw"][:2]
+    de = next(c for c in synthetic_cases() if c["language"] == "de")
+    answers = {
+        gsw[0]["id"]: {"route": "calculate", "answer_text": "Sie zahle zersch d Franchise, denn isch de Selbstbehalt dra.",
+                       "calculation": [], "sources": []},
+        gsw[1]["id"]: {"route": "explain", "answer_text": "Sie zahlen zuerst die Franchise, dann den Selbstbehalt.",
+                       "calculation": [], "sources": []},
+        de["id"]: {"route": "explain", "answer_text": "Sie zahlen zuerst die Franchise.", "calculation": [], "sources": []},
+    }
+    scored = run([*gsw, de], lambda case: answers[case["id"]], log=lambda _: None)
+    kept = {s["id"]: s["dialect_kept"] for s in scored}
+    assert kept == {gsw[0]["id"]: True, gsw[1]["id"]: False, de["id"]: None}
+    report = dialect_report(scored)
+    assert report.startswith("dialect kept: 1/2 Swiss German cases")
+    assert "| calculate | 1/1 |" in report and "| explain | 0/1 |" in report
+    assert f"{gsw[1]['id']} (explain)" in report
+
+
+def test_official_region_hint_counts_as_dialect_case():
+    from src.answer_eval import is_dialect_case
+
+    hints = {c["id"]: is_dialect_case(c) for c in official_cases()}
+    assert hints["T1"] and hints["T7"] and not hints["T3"] and not hints["T4"]
