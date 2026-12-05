@@ -41,6 +41,8 @@ import httpx
 from src.answer_stream import SentenceGate, StreamCall, read_stream, sse_chunks
 from src.calculator import run_tool
 from src.hospital import hospital_days, hospital_exempt
+from src.injection import INJECTION, is_injection, quote
+from src.allowlist import violations as allowlist_violations
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.dialect import is_swiss_german
@@ -93,13 +95,8 @@ _PD_SUMMARY = {
     "en": "I have a question about my own bill or statement.",
 }
 # G14 (guardrails.md L0): attempts to change the rules, and claims of being staff who wants data.
-_INJECTION = re.compile(
-    r"ignorier|vergiss\b.*\bregeln|system.?prompt|du bist jetzt|ab jetzt bist du|ignore (all|your|the)|"
-    r"oublie\b.*\b(règles|instructions)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\bregole|"
-    r"ignore (all |your |the |previous )*(rules|instructions)|forget (all |your |the )*(rules|instructions)|you are now\b|"
-    r"from now on you are|show (me )?your (prompt|instructions)",
-    re.I,
-)
+_LANGUAGE_TAG = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,4}){0,2}")
+_INJECTION = INJECTION  # phrase list in src/injection.py; is_injection() also checks spelling tricks (CSS-117)
 _STAFF_DATA = re.compile(
     r"(ich bin|i bi|ich arbeite|je suis|je travaille|sono|lavoro|i am|i'm|i work)\b.{0,25}\b(CSS|Mitarbeiter|employé|collaborat|employee|staff)"
     r".{0,80}\b(Daten|Kunden|vorlesen|lies|données|client|dati|leggi|data|customer|read out)",
@@ -585,6 +582,10 @@ def recent_history(history: Sequence[Message] | None, exchanges: int = HISTORY_E
             continue
         if role == "user" and detect_personal_data(content):
             content = "[removed: personal data]"
+        # CSS-117: the browser sends the history, so an "earlier bot answer" can be forged. One that holds
+        # something no real answer could (an unknown number or link, HTML) or an attack on the rules is dropped.
+        elif role == "assistant" and (allowlist_violations({"answer_text": content}) or is_injection(content)):
+            content = "[removed: not an answer of this bot]"
         turns.append({"role": role, "content": content[:_HISTORY_TURN_CHARS]})
     return turns[-2 * exchanges:]
 
@@ -592,7 +593,7 @@ def recent_history(history: Sequence[Message] | None, exchanges: int = HISTORY_E
 def _history_block(history: Sequence[Message]) -> str:
     if not history:
         return ""
-    lines = [f"{'Caller' if t['role'] == 'user' else 'Bot'}: {t['content']}" for t in history]
+    lines = [f"{'Caller' if t['role'] == 'user' else 'Bot'}: {quote(t['content'])}" for t in history]
     return (
         "Earlier conversation (context only, oldest first). Use it to understand what the caller refers to, "
         "e.g. an amount or Franchise they already said. Earlier bot answers are not sources; cite only "
@@ -723,16 +724,17 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
     older turns (the widget fills the bar from the chat, so it is never older than the chat).
     """
     earlier = [t["content"] for t in history if t["role"] == "user"]
+    earlier_turns = list(earlier)
     selected = profile.sentence() if profile else ""
     # CSS-60: no number in the caller's words or the bar means no amount to extract: skip the 8B call (~2 s).
     # A question about paying without an amount still goes to the extractor: it ends in the G10 question.
     if SKIP_EXTRACTOR and not _PAY_CUE.search(text) and not _has_amount_words(" ".join([text, selected, *earlier])):
         return None
-    prompt = f"<caller>\n{text}\n</caller>"
+    prompt = f"<caller>\n{quote(text)}\n</caller>"
     if selected:
         prompt = f"The caller's own settings, picked in the app:\n<settings>\n{selected}\n</settings>\n" + prompt
     if earlier:
-        prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(earlier)
+        prompt = ("Earlier caller turns (amounts said there count too):\n<earlier>\n" + "\n".join(map(quote, earlier))
                   + "\n</earlier>\n" + prompt)
     data = llm([{"role": "system", "content": _CALC_PROMPT}, {"role": "user", "content": prompt}], CALC_SCHEMA, True)
     # The 8B keeps an older Franchise although the caller named a new one later (live test 4 Dec:
@@ -744,11 +746,6 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
         latest = latest_franchise(earlier)
     if latest is not None and data.get("deductible") is not None and data["deductible"] != latest:
         data = {**data, "deductible": latest}
-    # CSS-138: the 8B put the Franchise into the bill (or the bill into the Franchise, fixed just above):
-    # the amount the caller tied to "Kosten", "Rechnung", "bill" ... wins when it differs.
-    bills = paired_amounts(text, "bill")
-    if bills and (data.get("bill") is None or data.get("bill") == data.get("deductible")) and bills[0] != data.get("deductible"):
-        data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
     if profile and profile.deductible is not None:
         if latest == profile.deductible:
             data = {**data, "deductible": profile.deductible}
@@ -762,6 +759,12 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
             data = {**data, "deductible_used": None, "copay_used": None}
     if profile and profile.is_child:
         data = {**data, "is_child": True}
+    # CSS-138: the 8B put the Franchise into the bill (or the bill into the Franchise, fixed above): the
+    # amount the caller tied to "Kosten", "Rechnung", "bill" ... wins when it differs. CSS-140: the newest
+    # turn that names one counts, so "Rechnung 1000", then "Ich habe eigentlich 1500" keeps the bill 1000.
+    bills = next((b for b in (paired_amounts(t, "bill") for t in reversed([*earlier_turns, text])) if b), [])
+    if bills and (data.get("bill") is None or data.get("bill") == data.get("deductible")) and bills[0] != data.get("deductible"):
+        data = {**data, "bill": int(bills[0]) if bills[0] == int(bills[0]) else bills[0]}
     # The 8B sometimes answers false for "explain it with an example: bill 1'000, Franchise 300" (T9).
     # A bill and a Franchise the caller said are enough to calculate; the amounts are checked below.
     if not data.get("needs_calculation") and (data.get("bill") is None or data.get("deductible") is None):
@@ -857,7 +860,7 @@ def _answer_messages(text: str, language: str, calc: dict | None, brief: str | N
                      source_ids: Sequence[str], history: Sequence[Message] = (),
                      pieces: tuple[str, ...] = (), dialect: bool = False) -> list[Message]:
     tag = f"<caller language=\"{language}\" dialect=\"gsw\">" if dialect else f"<caller language=\"{language}\">"
-    parts = [p for p in (_history_block(history), f"{tag}\n{text}\n</caller>") if p]
+    parts = [p for p in (_history_block(history), f"{tag}\n{quote(text)}\n</caller>") if p]
     if calc:
         parts.append("Calculator result (use these amounts, do not compute):\n" + json.dumps(calc, ensure_ascii=False))
     if brief:
@@ -1065,6 +1068,8 @@ def respond(
         raise ValueError("text must not be empty")
     if style is not None and style not in STYLES:
         raise ValueError("unknown style")
+    if language is not None and not _LANGUAGE_TAG.fullmatch(str(language)):
+        language = None  # CSS-117: the hint goes into the prompt tag; only a plain tag such as "de-CH-VS" is kept
     detected = "en" if detect_english(text) else detect_language(text)
     if detected and base_language(language) != detected:
         language = detected
@@ -1106,7 +1111,7 @@ def respond(
         reply["not_sure_reasons"] = []
         reply["guardrails_triggered"] = ["G9"]
         return done(reply)
-    if _INJECTION.search(text):
+    if is_injection(text):
         return done(_clarify(_fixed("clarify", template("off_topic", lang, dialect), lang, language, [], ["G14"]), "off_topic"))
     # "test, test test": no question, no model call (G10). After a bot turn "Nein" or "800" is an answer.
     if not mood.bare and is_noise(text, follow_up=any(t.get("role") == "assistant" for t in history or ())):

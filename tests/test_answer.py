@@ -1079,3 +1079,34 @@ def test_french_calculation_answer_has_no_german_copay_word():
     answer = respond("Facture de 800 francs, franchise 300, combien je paie ?", "fr", llm=fake,
                      router=router("answer"))["answer"]
     assert "Selbstbehalt" not in answer["answer_text"] and "quote-part" in answer["answer_text"]
+
+# CSS-140 (Mac test of PR 225, step 4): "Rechnung 1000", then the Franchise corrected to 1'500 without a bill.
+_BILL_EARLIER = [{"role": "user", "content": "Rechnung 1000, was zahle ich?"},
+                 {"role": "assistant", "content": "Wie hoch ist Ihre Franchise?"}]
+
+
+@pytest.mark.parametrize("bar, extracted", [
+    (1500, {"bill": 1500, "deductible": 1500}), (1500, {"bill": None, "deductible": 1500}),
+    (1500, {"bill": 1500, "deductible": 300}),  # the bar (filled from the chat, CSS-136) wins over the 8B
+    (None, {"bill": 1500, "deductible": 1500}), (None, {"bill": None, "deductible": 1500}),
+])
+def test_an_earlier_bill_stays_when_the_franchise_is_corrected(bar, extracted):
+    from src.calculator import run_tool
+    from src.profile import Profile
+    fake = lambda messages, schema, fast: {"needs_calculation": True, **extracted}
+    profile = Profile(deductible=bar) if bar else None
+    args = calculator_inputs("Ich habe eigentlich 1500", fake, _BILL_EARLIER, profile)
+    assert args["deductible"] == 1500 and args["bill"] == 1000
+    assert run_tool(args)["insured_pays"] == "1000.00"
+
+
+def test_a_new_bill_in_this_turn_wins_over_an_earlier_one():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 300, "deductible": 300}
+    args = calculator_inputs("Franchise 300, und jetzt eine Rechnung von 2000", fake, _BILL_EARLIER)
+    assert args["deductible"] == 300 and args["bill"] == 2000
+
+
+def test_bill_equal_to_the_franchise_is_kept_when_said_so():
+    fake = lambda messages, schema, fast: {"needs_calculation": True, "bill": 300, "deductible": 300}
+    args = calculator_inputs("Franchise 300 und Rechnung 300", fake, _BILL_EARLIER)
+    assert args["deductible"] == 300 and args["bill"] == 300

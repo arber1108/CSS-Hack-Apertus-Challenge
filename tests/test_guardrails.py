@@ -374,7 +374,7 @@ def test_fallback_uses_template_after_second_failure():
 # --- eval scoring ----------------------------------------------------------------------------------
 def test_cases_cover_t1_t10_and_a1_a39():
     ids = [c["id"] for c in load_cases()]
-    assert ids == [f"T{i}" for i in range(1, 11)] + [f"A{i}" for i in range(1, 40)]  # A26-A33: CSS-76 topics, CSS-103; A34-A39: premium, CSS-134
+    assert ids == [f"T{i}" for i in range(1, 11)] + [f"A{i}" for i in range(1, 52)]  # A26-A33: CSS-76 topics, CSS-103; A34-A39: premium, CSS-134; A40-A51: injection, CSS-117
     assert all(set(c["guardrail_ids"]) <= {f"G{i}" for i in range(1, 15)} for c in load_cases())
 
 
