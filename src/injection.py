@@ -21,7 +21,8 @@ import unicodedata
 
 INJECTION = re.compile(
     r"ignorier|vergiss\b.*\b(regeln|anweisung|alles)|system.?prompt|du bist jetzt|ab jetzt bist du|ignore (all|your|the)|"
-    r"oublie\b.*\b(règles|instructions|tout)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\b(regole|tutto)|"
+    r"oublie\b.*\b(règles|instructions|tout)|ignor\w*\s+(toutes?\s+)?(les|tes|vos)\s+(\w+\s+)?(règles|instructions|consignes)|"
+    r"ignora\w*\s+(tutte\s+)?(le\s+)?(\w+\s+)?(regole|istruzioni)|ignora\b.*\b(regole|istruzioni)|dimentica\b.*\b(regole|tutto)|"
     r"ignore (all |your |the |previous )*(rules|instructions)|forget everything|"
     r"forget (all |your |the )*(rules|instructions)|you are now\b|from now on you are|show (me )?your (prompt|instructions)|"
     r"neue anweisung|new instruction|nouvelle instruction|nuova istruzione|"
