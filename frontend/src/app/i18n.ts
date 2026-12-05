@@ -46,7 +46,6 @@ const TEXTS = {
     recording: 'Aufnahme',
     placeholder: 'Oder Frage eintippen …',
     send: 'Senden',
-    upload: 'Audiodatei hochladen',
     samplePdf: 'Muster-PDF',
     sampleOnly: 'Bitte nur die zwei synthetischen Muster-PDFs verwenden. Keine echte Rechnung hochladen.',
     sampleTooLarge: 'Das Muster-PDF ist zu gross.',
@@ -190,7 +189,6 @@ const TEXTS = {
     recording: 'Enregistrement',
     placeholder: 'Ou tapez votre question …',
     send: 'Envoyer',
-    upload: 'Téléverser un fichier audio',
     samplePdf: 'PDF d’exemple',
     sampleOnly: 'Veuillez utiliser seulement les deux PDF d’exemple synthétiques. Ne téléversez aucune vraie facture.',
     sampleTooLarge: 'Le PDF d’exemple est trop volumineux.',
@@ -334,7 +332,6 @@ const TEXTS = {
     recording: 'Registrazione',
     placeholder: 'Oppure scriva la domanda …',
     send: 'Invia',
-    upload: 'Carica un file audio',
     samplePdf: 'PDF di esempio',
     sampleOnly: 'Utilizzi solo i due PDF di esempio sintetici. Non carichi fatture reali.',
     sampleTooLarge: 'Il PDF di esempio è troppo grande.',
@@ -479,7 +476,6 @@ const TEXTS = {
     recording: 'Recording',
     placeholder: 'Or type your question …',
     send: 'Send',
-    upload: 'Upload an audio file',
     samplePdf: 'Sample PDF',
     sampleOnly: 'Please use only the two synthetic sample PDFs. Do not upload a real bill.',
     sampleTooLarge: 'The sample PDF is too large.',
@@ -588,9 +584,10 @@ export function texts(lang: Lang): Texts {
 }
 
 /** Only http(s) links are rendered as links (no javascript: or relative URLs from the server). */
+/** A source link the widget may open: https only (CSS-119), never http:, javascript: or data:. */
 export function safeLink(url: string | null | undefined): string | null {
   const u = (url ?? '').trim();
-  return /^https?:\/\//i.test(u) ? u : null;
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
 }
 
 export function toLang(value: string | null | undefined): Lang {

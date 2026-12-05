@@ -7,7 +7,7 @@ real calculator (`src.calculator.calculate`), the real hospital rules (`src.hosp
 builder (`src.chart.split_chart`).
 
 Try (type it):
-  - "Rechnung 800, Franchise 300"            -> 300 / 50 / 450, bar under the calculation table
+  - "Rechnung 800, Franchise 300"            -> 300 / 50 / 450, the bar only, no table (CSS-109), note under it
   - "Rechnung 150, Franchise 300"            -> all Franchise, insurance pays nothing (one segment)
   - "Rechnung 5000, Franchise 2500"          -> Franchise + Selbstbehalt + insurance
   - "Rechnung 12000, Franchise 300"          -> Selbstbehalt hits the cap of 700

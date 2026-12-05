@@ -30,6 +30,7 @@ import re
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from types import SimpleNamespace
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -49,7 +50,7 @@ from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
-from src.router.inputs import swiss_german_reply
+from src.router.inputs import bill_missing_reply, swiss_german_reply
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
@@ -124,6 +125,18 @@ _HUMAN = re.compile(
     r"(talk|speak) (to|with) (a|an|some) ?(human|person|real person|agent|advisor|adviser|employee|someone)|"
     r"(talk|speak) to someone|real person",
     re.I,
+)
+# CSS-103 (A33): why the caller's own bill or claim was refused. Only the insurer can see and explain that
+# decision, so the caller goes to customer service with a summary (G9), whatever the router says.
+_OWN_DECISION = re.compile(
+    r"\b(?:meine?[nrs]?|mini?|mis)\b.{0,40}\b(?:rechnung|abrechnung|leistungsabrechnung|rächnig|antrag|"
+    r"kostengutsprache|leistung)\w*\b.{0,60}\b(?:abgelehnt|abglehnt|abgewiesen|zurückgewiesen)|"
+    r"\bwarum\b.{0,60}\b(?:meine?[nrs]?|mini?)\b.{0,40}\b(?:rechnung|abrechnung|rächnig)\w*\b.{0,40}"
+    r"\bnicht\s+(?:bezahlt|übernommen|vergütet)|"
+    r"\b(?:ma|mon|mes)\b.{0,30}\b(?:facture|décompte|decompte|demande|remboursement)s?\b.{0,60}\b(?:refus|rejet)\w*|"
+    r"\b(?:mia|mio|mie|miei)\b.{0,30}\b(?:fattura|conteggio|richiesta|rimborso)\w*\b.{0,60}\b(?:rifiutat|respint)\w*|"
+    r"\bmy\b.{0,30}\b(?:bill|claim|invoice|statement)s?\b.{0,60}\b(?:rejected|denied|declined|refused)\b",
+    re.I | re.S,
 )
 _STEP_LABELS = {
     "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
@@ -249,6 +262,10 @@ class Llm:
     model: str  # answer model, LLM_NAME (70B)
     fast_model: str  # extraction model, LLM_NAME_FAST (8B)
     timeout_s: float = 60.0
+    # CSS-101: token cap of the 70B answer call (ANSWER_MAX_TOKENS). A valid answer is at most
+    # 6 sentences / 120 words plus the JSON fields; a reply cut off here parses as {} and the output
+    # check asks for a second draft, so a cap that is too low costs time instead of saving it.
+    max_tokens: int = 700
 
     @classmethod
     def from_env(cls) -> Llm:
@@ -263,9 +280,12 @@ class Llm:
         if not base_url or not model:
             raise RouterError("LLM_BASE_URL and LLM_NAME must be set (docs/setup-inference.md)")
         return cls(base_url, env.get("LLM_API_KEY", "").strip(), model,
-                   env.get("LLM_NAME_FAST", "").strip() or model, float(env.get("ANSWER_TIMEOUT_S", "60")))
+                   env.get("LLM_NAME_FAST", "").strip() or model, float(env.get("ANSWER_TIMEOUT_S", "60")),
+                   int(env.get("ANSWER_MAX_TOKENS", "700")))
 
-    def json(self, messages: list[Message], schema: dict, *, fast: bool = False, max_tokens: int = 700) -> dict:
+    def json(self, messages: list[Message], schema: dict, *, fast: bool = False, max_tokens: int | None = None) -> dict:
+        if max_tokens is None:
+            max_tokens = 700 if fast else self.max_tokens  # the 8B extractor keeps its 700
         payload = {
             "model": self.fast_model if fast else self.model,
             "messages": messages,
@@ -295,7 +315,7 @@ class Llm:
         """The 70B answer as text chunks while it is written (CSS-62, `stream: true`, server-sent events)."""
         if not self.api_key:
             raise RouterError("LLM_API_KEY is not set (see docs/setup-inference.md)")
-        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": 700,
+        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.max_tokens,
                    "structured_outputs": {"json": schema}, "stream": True}
         try:
             with httpx.stream("POST", self.base_url.rstrip("/") + "/chat/completions", json=payload,
@@ -954,7 +974,10 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
             step["prompt_chars"] = sum(len(m.get("content") or "") for m in args[0])
         started = time.perf_counter()
         try:
-            return fn(*args, **kwargs)
+            result = fn(*args, **kwargs)
+            if name == "llm" and result == {}:
+                step["empty"] = True  # no JSON object in the reply, e.g. cut off by max_tokens (CSS-101)
+            return result
         finally:
             step["s"] = round(time.perf_counter() - started, 2)
             steps.append(step)
@@ -1040,6 +1063,10 @@ def respond(
         handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
         return done(_fixed("handover", template("no_access", lang, dialect), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
                            ["G6", "G14"], handover))
+    if _OWN_DECISION.search(text):
+        handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "own_bill"}
+        return done(_fixed("handover", template("no_access", lang, dialect), lang, language,
+                           [_CONTACT_SOURCE[source_language(lang)]], ["G9", "G7"], handover))
     if _HUMAN.search(text):
         reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language, dialect)
         reply["handover"]["reason"] = "caller_request"
@@ -1083,6 +1110,21 @@ def respond(
     if behaviour is None:
         result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
+        rule_ = getattr(result, "rule", None) or {}
+        if (result.abstain or result.label == "clarify") and not rule_:
+            # CSS-125: the router model asks back although the Franchise (said or in the bar) and a bill are
+            # known ("Kosten 600" with the bar at 100): calculate; the calculator still checks every value.
+            known = latest_franchise([text])
+            if known is None and profile and profile.deductible is not None:
+                known = profile.deductible
+            bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
+            if known is not None and bills:
+                result = SimpleNamespace(label="answer", abstain=False, rule=None)
+                record["router"]["overridden"] = "amounts_known"
+            elif known is not None and not result.abstain:
+                # Only the bill is missing: ask for it, not for the Franchise the caller already gave.
+                reply = (swiss_german_reply("bill_missing") if dialect else None) or bill_missing_reply(lang)
+                return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "bill_missing"))
         if result.abstain:
             return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language, dialect), "unclear"))
         if result.label == "clarify":

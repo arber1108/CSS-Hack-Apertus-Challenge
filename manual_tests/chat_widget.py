@@ -6,16 +6,15 @@ http://127.0.0.1:<PORT>/widget/. The widget is itself the test page, so this doe
 `serve(...)` from _serve.py.
 
 Try:
-  - On open: consent banner (CSS-38). Mic, paperclip, text and suggestions are blocked until
+  - On open: consent banner (CSS-38). Mic, PDF icon, text and suggestions are blocked until
     "Akzeptieren"; the two links show placeholder texts. Reload: the banner comes back.
     "Ablehnen": chat stays locked, contacts + 3 fact cards with sources; "Doch zustimmen" unlocks.
   - Mic button: speak a question, press "Fertig". The bot replies with the transcription.
-  - Paperclip: upload a file from data/ (e.g. 02_basel_frage02.wav: amounts CHF 300 and CHF 1'000;
-    10_innerschweiz_frage10.wav: personal-data note).
+  - No paperclip / audio file upload any more (CSS-113): the input row has the PDF icon, the text
+    field and the mic (or send). Old saved chats with an audio file message still open.
   - PDF icon: select data/synthetic_leistungsabrechnung.pdf. The attachment card appears above the
     composer with its filename, type and size. Type a question, remove the PDF, select it again and
     send. The sent card stays above the question. Try a narrow window and a long filename.
-    Audio uploads still send immediately and use the same card style in the conversation.
   - DE / FR / IT switch, a suggested question (text answers come with the answer stage).
   - Saved chats (CSS-66): the first screen is the "Support" page: start card, then "Letzte
     Gespräche" (empty text at first). "Neues Gespräch starten", "Akzeptieren", ask a question, back
