@@ -371,8 +371,11 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   DE/FR/IT; the text says chats are saved on this device (CSS-66);
   "Decline" keeps the chat locked and shows contacts and static facts with sources, nothing is sent)
   **[done 4 Dec]**. **Remembered consent (CSS-165, 5 Dec):** "Accept" is stored in the user's
-  browser only (`localStorage` key `css-voicebot:consent:v1`, never a cookie, never sent to the
-  server) as `{"version", "acceptedAt"}`, nothing else (no user id). It counts while `version`
+  browser only (`localStorage` key `css-voicebot:consent:v1`) as `{"version", "acceptedAt"}`, nothing
+  else (no user id). Since CSS-188 (Alperen, 5 Dec) the same two values also sit in a first-party
+  cookie `css_voicebot_consent` (path `/`, SameSite=Lax, 12 months, Secure on https), so the consent
+  holds on every port of the same host; the browser sends it to our host, the server ignores it and
+  logs nothing. Either copy counts; "Zustimmung widerrufen" deletes both. It counts while `version`
   equals `CONSENT_VERSION` (`frontend/src/app/i18n.ts`, bumped whenever the consent texts change, so
   everyone is asked again) and for at most 12 months; otherwise the banner shows as before.
   "Decline" stores nothing, so the next chat asks again. Blocked or corrupt storage counts as no
@@ -396,9 +399,10 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   (`756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}`, policy numbers, dates of birth) or contains a name the caller gave.
   A calendar date counts only next to a birth word (geboren, Geburtsdatum, né le, nato il, born) or when the
   caller said the same date; "ab dem 1. Januar 2027" is a fact (CSS-144, T6 handed over before).
-  A date a knowledge source states (same day, month and year) is a fact even next to a birth word: the
+  A date that a source of the turn (in the prompt or cited) states, same day, month and year, is a fact even next to a birth word: the
   maternity rule "ab dem 1. Januar 2027 ... bis acht Wochen nach der Geburt" is no birth date (CSS-176).
-  A date the caller said still counts. Dates written as digits only ("31.12.2026") still match the ID pattern,
+  A date the caller said still counts, compared by day, month and year: "1.7.2026" said and "1. Juli 2026"
+  written are the same date. Dates written as digits only ("31.12.2026") still match the ID pattern,
   so the maternity brief asks for the month as a word.
   A phone number written in a cited source (the office of a canton in `bag-ipv-kantonale-stellen`) or in a
   contact source is not personal data (CSS-164, t139/t140 handed over before); any other number still fails.
