@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from src import answer as answer_module
 from src.answer import calculation_table, calculator_inputs, parse_json, respond
 from src.guardrails import failed
 from src.safe_templates import TEMPLATES
@@ -208,6 +209,29 @@ def test_request_for_a_human_is_a_referral_without_model():
     answer = respond("Ich will mit einem Menschen reden.", "de", llm=llm(), router=fake_router)["answer"]
     assert answer["route"] == "handover" and answer["handover"]["reason"] == "caller_request"
     assert fake_router.calls == [] and failed(answer) == [], failed(answer)
+
+
+@pytest.mark.parametrize(("text", "lang"), [
+    ("Warum wurde meine Rechnung bei der Zusatzversicherung abgelehnt?", "de"),
+    ("Warum hat die CSS meine Rechnung nicht bezahlt?", "de"),
+    ("Pourquoi ma facture a-t-elle été refusée ?", "fr"),
+    ("Perché la mia fattura è stata rifiutata?", "it"),
+    ("Why was my claim rejected?", "en"),
+])
+def test_refused_own_bill_is_a_handover_without_model(text, lang):
+    """CSS-103 (A33): only the insurer can explain a decision on the caller's own bill (G9)."""
+    fake_router = router("answer")
+    answer = respond(text, lang, llm=llm(), router=fake_router)["answer"]
+    assert answer["route"] == "handover" and answer["handover"]["reason"] == "own_bill"
+    assert fake_router.calls == [] and failed(answer) == [], failed(answer)
+
+
+@pytest.mark.parametrize("text", [
+    "Was passiert, wenn eine Rechnung abgelehnt wird?",
+    "Meine Rechnung ist 800 Franken, wie viel wird nicht übernommen?",
+])
+def test_general_refusal_questions_still_reach_the_router(text):
+    assert not answer_module._OWN_DECISION.search(text)
 
 
 # --- conversation history (CSS-27) -------------------------------------------------------------
@@ -925,3 +949,38 @@ def test_router_rule_gives_the_template_in_the_callers_language(text, lang, kind
     for word in words:
         assert word in answer["answer_text"]
     assert answer["sources"]
+
+
+# --- Swiss German input-rule questions (CSS-61, T8 came back in standard German) -----------------
+@pytest.mark.parametrize("check", ["amounts", "franchise_missing", "bill_missing"])
+def test_input_rule_question_has_swiss_german_with_the_same_numbers(check):
+    import re
+
+    from src.dialect import is_swiss_german
+    from src.router.inputs import _REPLIES, _REPLY_KEY, swiss_german_reply
+
+    gsw, de = swiss_german_reply(check), _REPLIES[_REPLY_KEY[check]]["de"]
+    assert is_swiss_german(gsw)
+    assert sorted(re.findall(r"\d+", gsw)) == sorted(re.findall(r"\d+", de))
+
+
+def test_t8_input_rule_reply_follows_the_dialect():
+    from src.router.inputs import check_inputs
+
+    t8 = ("Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. "
+          "Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. "
+          "Könnt ihr mir sagen, was ich bezahlen muss?")
+    inp = check_inputs(t8)
+    assert inp is not None and inp.rule_id == "G10-R5"
+
+    def rule_router(text, history=None):
+        return SimpleNamespace(label="clarify", abstain=False, confidence=1.0,
+                               rule={"name": "inputs", "id": inp.rule_id, "check": inp.name, "reply": inp.reply,
+                                     "values": list(inp.values)})
+
+    gsw = respond(t8, "de-CH-VS", llm=llm(), router=rule_router)["answer"]
+    de = respond(t8, "de", llm=llm(), router=rule_router)["answer"]
+    assert de["answer_text"] == inp.reply
+    assert gsw["answer_text"] != inp.reply and gsw["route"] == "clarify"
+    assert [s["id"] for s in gsw["sources"]] == [s["id"] for s in de["sources"]]
+    assert failed(gsw) == [], failed(gsw)

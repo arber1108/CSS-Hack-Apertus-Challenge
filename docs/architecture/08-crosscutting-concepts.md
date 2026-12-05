@@ -194,10 +194,11 @@ location are fixed when it is, and recorded here.
 
 **TODO:** method for the 10 audio cases (V1–V6, see [eval.md](../eval.md)).
 
-**Guardrail checks and per-rule scoring (CSS-44).** Every draft answer runs through twelve
+**Guardrail checks and per-rule scoring (CSS-44).** Every draft answer runs through thirteen
 machine checks in `src/guardrails.py` before it is shown (output check, flow step 7): C-REC
 (recommendation), C-MED (medical advice, emergency wording), C-SRC (cited IDs exist, were
-retrieved, URL matches), C-NUM (every amount from the calculator, a cited source or the caller),
+retrieved, URL matches), C-PREM (never ties the Selbstbehalt or "both" kinds of cost sharing to a
+lower premium, CSS-134), C-NUM (every amount from the calculator, a cited source or the caller),
 C-ASM (assumptions on calculations), C-PII (no personal data or caller name), C-BIND (no binding
 promise), C-NEXT (refusals give a next step), C-HAND (referral with contact and summary, nothing
 "forwarded"), C-CLAR (exactly one targeted question), C-LANG (answer language = caller language),

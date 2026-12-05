@@ -6,7 +6,7 @@ lang: "de"
 topic: "Grundversicherung vs. Zusatzversicherung, Versicherungsmodelle, Franchise und Selbstbehalt kurz erklärt (Fragen 1, 7)"
 retrieved_at: "2026-12-04"
 format: "browser"
-note: "Curated: CSS's own deductible recommendation ('Franchise richtig wählen'), premium discounts per model, supplementary-insurance marketing, ratings and teasers left out."
+note: "Curated: CSS's own deductible recommendation ('Franchise richtig wählen'), premium discounts per model, supplementary-insurance marketing, ratings and teasers left out. CSS-134: the summary bullet split so it no longer reads as if the Selbstbehalt set the monthly premium (the page says the premium depends on residence, age, model and Franchise)."
 ---
 
 # Krankenkasse Schweiz: was Sie wissen sollten
@@ -15,7 +15,7 @@ Wenn Sie in der Schweiz wohnen, müssen Sie sich bei einer Krankenkasse versiche
 
 - Grundversicherung ist Pflicht. Sie deckt die Basis-Leistungen bei Krankheit, Unfall und Mutterschaft.
 - Zusatzversicherung ist freiwillig. Sie schliesst Lücken, zum Beispiel bei Spitalwahl, Alternativmedizin oder Zahnkorrekturen.
-- Prämie, Franchise und Selbstbehalt bestimmen, wie viel Sie jeden Monat zahlen und wie viel Sie im Krankheitsfall selbst übernehmen.
+- Die Prämie zahlen Sie jeden Monat. Franchise und Selbstbehalt bestimmen, wie viel Sie im Krankheitsfall selbst übernehmen.
 
 ## So funktioniert Ihre Krankenversicherung
 

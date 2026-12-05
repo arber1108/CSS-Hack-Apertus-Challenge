@@ -5,7 +5,7 @@ from src.answer_eval import official_cases, run, score, synthetic_cases, to_mark
 
 def test_sets_are_loaded():
     assert len(official_cases()) == 10
-    assert len(synthetic_cases()) == 105  # 80 + 6 English cases (CSS-77) + 13 CSS-76 + 6 CSS-108 cases
+    assert len(synthetic_cases()) == 111  # 80 + 6 English cases (CSS-77) + 13 CSS-76 + 6 CSS-108 + 6 CSS-134 cases
 
 
 def test_missing_answer_fails_case():

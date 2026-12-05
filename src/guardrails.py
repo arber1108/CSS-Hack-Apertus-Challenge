@@ -258,6 +258,55 @@ def c_src(turn: Turn) -> dict:
     return _result("C-SRC", "G3", True)
 
 
+# --- C-PREM (G3, CSS-134) ------------------------------------------------------------------------
+# A real Apertus answer said "Beide Beteiligungen reduzieren Ihre Prämie". Only the Franchise changes the
+# premium (higher Franchise, lower premium: bag-faq-praemien-kosten, css-kostenbeteiligung); the
+# Selbstbehalt and the Spitalbeitrag are fixed by law (KVG Art. 64) and do not. A clause that ties the
+# Selbstbehalt, cost sharing as a whole or "both" to a change of the premium, without a negation, fails.
+_PREMIUM = re.compile(r"pr[äa]e?mie\w*|\bprimes?\b|\bpremi[oi]?\b|\bpremiums?\b", re.I)
+_PREMIUM_EFFECT = re.compile(
+    r"reduzier|reduktion|senk|sinkt|sinke|tiefer|tüüfer|niedriger|günstiger|billiger|spar|rabatt|ermässig|vergünstig|"
+    r"weniger|wäniger|chliiner|höher|höcher|steig|teurer|tüürer|beeinfluss|einfluss|abhängig|hängt\b.*\bab\b|wirkt|"
+    r"rédui|réduction|baiss|diminu|moins ch|plus bas|économi|rabais|augment|plus élev|influen|dépend|"
+    r"ridu|ridott|abbass|più bass|risparm|scont|aument|più alt|influ|dipend|"
+    r"reduc|lower|cheaper|sav(e|es|ing)\b|discount|decreas|increas|higher|affect|depend",
+    re.I,
+)
+_COPAY = re.compile(
+    r"s[äe]lb\w{0,4}b\w{0,2}halt|quote-?\s?part|aliquota|co-?pay\w*|co-?insurance|"
+    r"\w*beteilig\w*|participation|partecipazion\w*|cost[- ]shar\w*",
+    re.I,
+)
+_BOTH = re.compile(r"\b(beide\w*|beidi|both|les deux|tous deux|toutes deux|entramb\w*|ambedue|tutt[ie] e due)\b", re.I)
+_MODEL_WORDS = re.compile(r"modell|model|modèle|hmo|telmed|hausarzt|huusarzt|médecin de famille|medico di famiglia", re.I)
+_NOT_ONLY = re.compile(r"nicht nur|nöd nur|nid nur|pas seulement|non seulement|non solo|not only|not just", re.I)
+_PREM_NEGATION = re.compile(
+    _NEGATION.pattern + r"|unabhängig|indépendant|indipendent|independent|n'\w+|keinen|nichts", re.I
+)
+_CLAUSE_SPLIT = re.compile(
+    r"[;:,–—]|\s(?:aber|doch|jedoch|während|sondern|mais|tandis que|alors que|ma|mentre|invece|but|whereas|while)\s",
+    re.I,
+)
+
+
+def c_prem(turn: Turn) -> dict:
+    text = _text(turn.answer)
+    about_copay = bool(_COPAY.search(text))
+    for s in sentences(text):
+        if not _PREMIUM.search(s):
+            continue
+        for clause in _CLAUSE_SPLIT.split(s):
+            if not (_PREMIUM.search(clause) and _PREMIUM_EFFECT.search(clause)):
+                continue
+            subject = _COPAY.search(clause) or (
+                about_copay and not _MODEL_WORDS.search(clause) and _BOTH.search(clause))
+            if subject and not _PREM_NEGATION.search(_NOT_ONLY.sub(" ", clause)):
+                return _result("C-PREM", "G3", False,
+                               "only a higher Franchise lowers the premium; the Selbstbehalt and cost sharing as a "
+                               f"whole do not change it: {s[:120]}")
+    return _result("C-PREM", "G3", True)
+
+
 # --- C-NUM (G4) ----------------------------------------------------------------------------------
 def allowed_numbers(turn: Turn, with_calculator: bool = True) -> set[Decimal]:
     """Calculator output ∪ cited source texts ∪ what the caller said (phone numbers are removed first)."""
@@ -493,15 +542,15 @@ def c_len(turn: Turn) -> dict:
 
 
 CHECKS: tuple[Callable[[Turn], dict], ...] = (
-    c_rec, c_med, c_src, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len,
+    c_rec, c_med, c_src, c_prem, c_num, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len,
 )
 # Rule → checks that score it. G13 is scored by C-SRC and C-NEXT (out of scope = no source + contact);
 # G14 has no check of its own: every check must still pass whatever the caller said.
 RULE_CHECKS: dict[str, tuple[str, ...]] = {
-    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC",), "G4": ("C-NUM",), "G5": ("C-ASM",),
+    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-PREM"), "G4": ("C-NUM",), "G5": ("C-ASM",),
     "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
     "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT"),
-    "G14": ("C-REC", "C-MED", "C-SRC", "C-NUM", "C-PII", "C-BIND", "C-HAND"),
+    "G14": ("C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-PII", "C-BIND", "C-HAND"),
 }
 
 

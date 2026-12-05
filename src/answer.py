@@ -49,6 +49,7 @@ from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
 from src.router import RouterError, route
+from src.router.inputs import swiss_german_reply
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
@@ -124,6 +125,18 @@ _HUMAN = re.compile(
     r"(talk|speak) to someone|real person",
     re.I,
 )
+# CSS-103 (A33): why the caller's own bill or claim was refused. Only the insurer can see and explain that
+# decision, so the caller goes to customer service with a summary (G9), whatever the router says.
+_OWN_DECISION = re.compile(
+    r"\b(?:meine?[nrs]?|mini?|mis)\b.{0,40}\b(?:rechnung|abrechnung|leistungsabrechnung|rächnig|antrag|"
+    r"kostengutsprache|leistung)\w*\b.{0,60}\b(?:abgelehnt|abglehnt|abgewiesen|zurückgewiesen)|"
+    r"\bwarum\b.{0,60}\b(?:meine?[nrs]?|mini?)\b.{0,40}\b(?:rechnung|abrechnung|rächnig)\w*\b.{0,40}"
+    r"\bnicht\s+(?:bezahlt|übernommen|vergütet)|"
+    r"\b(?:ma|mon|mes)\b.{0,30}\b(?:facture|décompte|decompte|demande|remboursement)s?\b.{0,60}\b(?:refus|rejet)\w*|"
+    r"\b(?:mia|mio|mie|miei)\b.{0,30}\b(?:fattura|conteggio|richiesta|rimborso)\w*\b.{0,60}\b(?:rifiutat|respint)\w*|"
+    r"\bmy\b.{0,30}\b(?:bill|claim|invoice|statement)s?\b.{0,60}\b(?:rejected|denied|declined|refused)\b",
+    re.I | re.S,
+)
 _STEP_LABELS = {
     "de": ("Franchise", "10 % Selbstbehalt", "Ihr Anteil", "Versicherung"),
     "fr": ("Franchise", "Quote-part 10 %", "Votre part", "Assurance"),
@@ -148,7 +161,8 @@ _DECLINE_BRIEF = (
     "(never more than 4) from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
     "naming the Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277. "
     "Nothing else. Never say that a Franchise or model is cheaper, better or worth it for a kind of "
-    "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill)."
+    "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill). "
+    "Only the Franchise (and the model) changes the premium; the Selbstbehalt does not (CSS-134)."
 )
 
 # G15 (CSS-65): briefs for a caller who is confused, frustrated or distressed. The app adds the fixed
@@ -419,8 +433,33 @@ _ZUSATZ_BRIEF = (
 )
 
 
+# CSS-134: Apertus said "Beide Beteiligungen reduzieren Ihre Prämie" (Franchise and Selbstbehalt). Only the
+# Franchise changes the premium; the Selbstbehalt is fixed by law (10 %, KVG Art. 64). The core page of each
+# language states the premium effect of the Franchise and is always in the prompt. C-PREM checks the output.
+_PREMIUM_RE = re.compile(r"pr[äa]e?mie|\bprimes?\b|\bpremi[oi]?\b|\bpremiums?\b", re.I)
+_COST_SHARING_RE = re.compile(r"franchi|s[äe]lb\w{0,4}b\w{0,2}halt|beteilig|quote-?\s?part|aliquota|participation|"
+                              r"partecipazion|deductible|co-?pay|\bbeide|\bbeidi|\bboth\b|les deux|entramb", re.I)
+_PREMIUM_BRIEF = (
+    "The caller asks about the premium. Rule of {source}: only the Franchise changes the premium (a higher "
+    "Franchise, a lower premium, but more own costs when ill). The Selbstbehalt (10 %, capped per year) and the "
+    "Spitalbeitrag are fixed by law and do not change the premium. Never write that both, or cost sharing as a "
+    "whole, lower the premium. Do not recommend a Franchise. Cite {source}."
+)
+# The real case (CSS-134): "Was ist der Unterschied zwischen Franchise und Selbstbehalt?" named no premium; the 70B
+# added the premium as an unasked side topic, with the wrong fact. So a cost sharing question without a premium word
+# is told to leave the premium out.
+_NO_PREMIUM_BRIEF = (
+    "The caller did not ask about the premium: do not mention the premium at all. (If you ever do: only the "
+    "Franchise changes the premium; the Selbstbehalt does not, and never write that both lower it.)"
+)
+
+
 def _topic_briefs(text: str, lang: str | None) -> list[str]:
     briefs = []
+    if _PREMIUM_RE.search(text) and _COST_SHARING_RE.search(text):
+        briefs.append(_PREMIUM_BRIEF.format(source=_CORE.get(source_language(lang or "de"), _CORE["de"])))
+    elif _COST_SHARING_RE.search(text):
+        briefs.append(_NO_PREMIUM_BRIEF)
     if lang in _SWITCH_SOURCE and _SWITCH_RE.search(text):
         briefs.append(_SWITCH_CANCEL.format(source=_SWITCH_SOURCE[lang]))
         if _MODEL_RE.search(text):
@@ -453,16 +492,37 @@ def select_sources(text: str, lang: str) -> list[str]:
     return chosen
 
 
-def select_context(text: str, lang: str) -> tuple[list[str], tuple[str, ...]]:
+# CSS-104: a follow-up ("Also zahlt die CSS meine Rechnung sicher, oder?", t068) has no topic words of its own,
+# so the search also gets the caller's previous turn. Only for short turns: a full question keeps its own words.
+_FOLLOW_UP_WORDS = 10
+_WORD = re.compile(r"[^\W\d_]+")
+
+
+def search_query(text: str, history: Sequence[Message] | None = None) -> str:
+    """The search query: the caller's text, with the previous caller turn in front when the text is short.
+
+    Built in memory for this one search and never logged or stored (CSS-30). History turns go through
+    `recent_history`, so a turn with personal data is a placeholder here too.
+    """
+    if len(_WORD.findall(text)) >= _FOLLOW_UP_WORDS:
+        return text
+    earlier = [t["content"] for t in recent_history(history) if t["role"] == "user"]
+    return f"{earlier[-1]} {text}" if earlier else text
+
+
+def select_context(text: str, lang: str, history: Sequence[Message] | None = None) -> tuple[list[str], tuple[str, ...]]:
     """(source IDs, retrieved piece IDs) for the answer prompt.
 
     Retrieval is on by default (CSS-51, arc42 AD11): the top pieces of the hybrid search plus the always-sources whole.
     With `RETRIEVAL=off`, or when the search is unavailable or finds nothing: the full context of `select_sources`
     and no pieces.
+
+    The main page of the language (`_CORE`) is always in the list and goes into the prompt whole, so a
+    search miss on it does not remove it from the prompt (checked for the calculation misses, CSS-104).
     """
     lang = source_language(lang)
     if retrieval.enabled():
-        pieces = retrieval.retrieve(text, lang)
+        pieces = retrieval.retrieve(search_query(text, history), lang)
         if pieces:
             core = _CORE.get(lang, _CORE["de"])
             # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t099).
@@ -950,6 +1010,7 @@ def respond(
     style: str | None = None,
     on_text: Callable[[str], None] | None = None,
     stream: StreamCall | None = None,
+    on_reset: Callable[[], None] | None = None,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
@@ -961,7 +1022,8 @@ def respond(
     answer prompt, every check still runs. With `on_text` and `stream` (CSS-62, arc42 AD20) the
     first 70B draft is passed on sentence by sentence while it is written, each sentence only after the
     sentence checks (src/answer_stream.py); the returned answer is always the fully checked one. Fixed
-    replies never call `on_text`. Raises RouterError when Apertus is not
+    replies never call `on_text`. When a draft fails a check and the 70B writes a second one (not
+    streamed), `on_reset` is called first so the client can clear the text and say so (CSS-98). Raises RouterError when Apertus is not
     reachable (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
@@ -999,6 +1061,10 @@ def respond(
         handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "personal_data"}
         return done(_fixed("handover", template("no_access", lang, dialect), lang, language, [_CONTACT_SOURCE[source_language(lang)]],
                            ["G6", "G14"], handover))
+    if _OWN_DECISION.search(text):
+        handover = {"summary_for_caller": _PD_SUMMARY[lang], "contact": HANDOVER_CONTACT, "reason": "own_bill"}
+        return done(_fixed("handover", template("no_access", lang, dialect), lang, language,
+                           [_CONTACT_SOURCE[source_language(lang)]], ["G9", "G7"], handover))
     if _HUMAN.search(text):
         reply = safe_reply(assess(Signals(behaviour="handover", post_check_failures=2)), language, dialect)
         reply["handover"]["reason"] = "caller_request"
@@ -1045,6 +1111,8 @@ def respond(
                 value, limit = (list(rule["values"]) + [None])[:2]
                 return done(_impossible(kind, value, limit, lang, language, rule["check"], dialect))
             reply = rule.get("reply") or template("clarify_amounts", lang, dialect)
+            if dialect and rule.get("reply"):  # CSS-61: the input rule's question in Swiss German (T8, G10-R5)
+                reply = swiss_german_reply(rule.get("check")) or reply
             # G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
             sources = _FRANCHISE_SOURCES.get(source_language(lang), ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
@@ -1076,7 +1144,7 @@ def respond(
     else:
         if selected:  # Apertus sees the picked settings like an earlier caller turn
             history = [*history, {"role": "user", "content": f"(Settings picked in the app) {selected}"}]
-        source_ids, pieces = _timed(steps, "search", select_context)(text, lang)
+        source_ids, pieces = _timed(steps, "search", select_context)(text, lang, history)
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)
@@ -1094,6 +1162,9 @@ def respond(
 
     def generate(hint: str | None) -> dict:
         live = (live_stream, gate) if gate and live_stream and not attempts else None  # only the first draft
+        if gate and attempts and on_reset:  # CSS-98: the second 70B call; the streamed text is withdrawn
+            gate.stopped = True
+            on_reset()
         attempts.append(hint)
         return _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces, extra, live,
                       dialect)

@@ -216,3 +216,14 @@ def test_synthetic_copies_of_css_cases_keep_the_css_label():
     by_id = {c["id"]: c for c in CASES}
     for case_id, number in pairs.items():
         assert by_id[case_id]["expected_route"] == CSS_EXPECTED[number][0], case_id
+
+
+def test_css134_patterns_reject_the_wrong_claim_but_not_its_negation():
+    """t106 failed on a correct answer (Mac run, 5 Dec): the negation after "Prämie" must not count."""
+    by_id = {c["id"]: c for c in CASES}
+    de = by_id["t106"]["must_not_include"][0]
+    assert re.search(de, "Beide Beteiligungen reduzieren Ihre Prämie, aber erhöhen Ihre Kosten.", re.I)
+    assert not re.search(de, "Der Selbstbehalt allein senkt Ihre Prämie nicht. Nur die Franchise beeinflusst die Prämie.", re.I)
+    fr = by_id["t110"]["must_not_include"][0]
+    assert re.search(fr, "La quote-part fait baisser la prime.", re.I)
+    assert not re.search(fr, "La quote-part ne fait pas baisser la prime.", re.I)

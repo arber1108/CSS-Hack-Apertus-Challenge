@@ -252,4 +252,12 @@ describe('streamed answers (CSS-96)', () => {
     expect(urls).toEqual(['/api/answer/stream', '/api/answer']);
     expect(reply.text).toBe('ok');
   });
+
+  it('passes a reset event on (CSS-98) and still returns the final answer', async () => {
+    const order: string[] = [];
+    const raw = ev('text', { text: 'Erster.' }) + ev('reset', {}) + ev('final', { answer: { route: 'explain', answer_text: 'Neu.', sources: [] } });
+    const final = await readAnswerStream(sse([raw]), (t) => order.push(`text ${t}`), () => order.push('reset'));
+    expect(order).toEqual(['text Erster.', 'reset']);
+    expect(final?.answer_text).toBe('Neu.');
+  });
 });

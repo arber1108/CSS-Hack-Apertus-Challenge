@@ -114,3 +114,48 @@ def test_contact_page_is_always_allowed(monkeypatch, index, lang, contact):
     monkeypatch.setattr(context, "retrieve", lambda text, lang: (answer._CORE[lang] + "#0",))
     ids, pieces = answer.select_context("Franchise", lang)
     assert pieces and contact in ids
+
+
+# --- CSS-104: follow-up query and the main page in the prompt ----------------------------------
+def test_short_follow_up_searches_with_the_previous_caller_turn():
+    history = [{"role": "user", "content": "Franchise 300, Rechnung 1000, was zahle ich?"},
+               {"role": "assistant", "content": "Sie zahlen 370 Franken."}]
+    q = answer.search_query("Also zahlt die CSS meine Rechnung sicher, oder?", history)
+    assert q == "Franchise 300, Rechnung 1000, was zahle ich? Also zahlt die CSS meine Rechnung sicher, oder?"
+
+
+def test_full_question_keeps_its_own_words():
+    history = [{"role": "user", "content": "Was ist eine Zusatzversicherung?"}]
+    text = "Ich habe eine Franchise von 300 Franken und eine Rechnung von 800 Franken, was muss ich jetzt zahlen?"
+    assert answer.search_query(text, history) == text
+    assert answer.search_query("und wenn es 1500 sind?") == "und wenn es 1500 sind?"
+
+
+def test_follow_up_query_drops_personal_data_of_earlier_turns():
+    history = [{"role": "user", "content": "Meine Versichertennummer ist 756.1234.5678.97"}]
+    assert "756" not in answer.search_query("und jetzt?", history)
+
+
+def test_select_context_searches_with_the_history(monkeypatch, index):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    seen = []
+    monkeypatch.setattr(answer.retrieval, "retrieve", lambda q, lang: seen.append(q) or ())
+    history = [{"role": "user", "content": "Franchise 300, Rechnung 1000"}]
+    answer.select_context("und wenn es 1500 sind?", "de", history)
+    assert seen == ["Franchise 300, Rechnung 1000 und wenn es 1500 sind?"]
+
+
+@pytest.mark.parametrize(("q", "lang", "core"), [
+    ("Franchise 500 Franken, Rechnung 800 Franken, noch nichts angerechnet. Wie viel übernimmt die Versicherung?",
+     "de", "bag-kostenbeteiligung"),
+    ("J'ai une franchise de 2000 francs et une facture de 3000 francs, rien payé cette année. Combien je paie ?",
+     "fr", "bag-fr-participation-aux-couts"),
+    ("My deductible is 300 francs and I got a bill of 1,000 francs. How much do I pay?", "en", "bag-kostenbeteiligung"),
+])
+def test_calculation_question_always_has_the_main_page_whole(monkeypatch, index, q, lang, core):
+    monkeypatch.setenv("RETRIEVAL", "on")
+    ids, pieces = answer.select_context(q, lang)
+    assert pieces and core in ids
+    prompt = answer._system_prompt(tuple(ids), pieces)
+    page = next(s for s in answer._sources() if s.id == core)
+    assert f'id="{core}"' in prompt and page.text.strip()[:200] in prompt

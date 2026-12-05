@@ -4,7 +4,7 @@ Run: uv run python -m manual_tests.sources
 Builds the widget if needed (npm) and opens http://127.0.0.1:<PORT>/?answer-api: the real
 <css-voicebot> widget, with typed questions sent to a FAKE /api/answer on this page. The fake
 answer text is fixed; the source list is real: `src.sources.cite(...)` on src/knowledge/index.json,
-the same function the answer stage uses. No model, no STT (voice and upload do not work here).
+the same function the answer stage uses. No model, no STT (voice does not work here).
 
 Try:
   - "Was ist die Franchise?"            -> "Quellen (2)" button; pop-up with BAG, KVG Art. 64, both clickable
