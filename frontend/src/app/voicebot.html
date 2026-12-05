@@ -1,4 +1,4 @@
-<section class="shell" [attr.lang]="activeLang()" [attr.aria-label]="t().title">
+<section #shell class="shell" [attr.lang]="activeLang()" [attr.aria-label]="t().title">
   <header class="header">
     <button class="icon-btn" type="button" (click)="back()" aria-label="Zurück / Retour / Indietro">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
@@ -12,7 +12,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
       </button>
     }
-    <div class="langs" role="group" aria-label="Sprache / Langue / Lingua">
+    <div class="langs" role="group" aria-label="Sprache / Langue / Lingua / Language">
       @for (l of LANGS; track l) {
         <button type="button" [class.active]="l === activeLang()" [attr.aria-pressed]="l === activeLang()"
                 (click)="setLang(l)">{{ l.toUpperCase() }}</button>
@@ -219,18 +219,29 @@
                 <span class="text">{{ m.text }}</span>
               }
             </div>
-            @if (!m.pending && m.reply?.speech && !m.reply?.error) {
-              <button type="button" class="listen" [class.playing]="playingId() === m.id" (click)="toggleListen(m)"
-                      [attr.aria-pressed]="playingId() === m.id"
-                      [attr.aria-label]="playingId() === m.id ? t().listenStop : t().listen">
-                @if (playingId() === m.id) {
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>
-                  {{ t().listenStop }}
-                } @else {
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7" /></svg>
-                  {{ t().listen }}
+            @if (!m.pending && ((m.reply?.speech && !m.reply?.error) || m.reply?.sources?.length)) {
+              <div class="answer-actions">
+                @if (m.reply?.speech && !m.reply?.error) {
+                  <button type="button" class="listen" [class.playing]="playingId() === m.id" (click)="toggleListen(m)"
+                          [attr.aria-pressed]="playingId() === m.id"
+                          [attr.aria-label]="playingId() === m.id ? t().listenStop : t().listen">
+                    @if (playingId() === m.id) {
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>
+                      {{ t().listenStop }}
+                    } @else {
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7" /></svg>
+                      {{ t().listen }}
+                    }
+                  </button>
                 }
-              </button>
+                @if (m.reply?.sources?.length) {
+                  <button #srcBtn type="button" class="listen sources-btn" [class.open]="sourcesFor()?.id === m.id"
+                          aria-haspopup="dialog" (click)="openSources(m, srcBtn)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 9h6M9 13h6M9 17h3" /></svg>
+                    {{ t().sources }} ({{ m.reply!.sources!.length }})
+                  </button>
+                }
+              </div>
             }
             @if (m.pending) {
               <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -281,23 +292,6 @@
                 <p class="card-label primary">{{ t().summaryTitle }}</p>
                 <p>{{ m.reply!.handover!.summary }}</p>
                 <p class="note">{{ t().summaryPrivacy }}</p>
-              </div>
-            }
-            @if (m.reply?.sources?.length) {
-              <div class="sources" role="note" [attr.aria-label]="t().sources">
-                <span class="sources-label">{{ t().sources }}</span>
-                <ol>
-                  @for (s of m.reply!.sources!; track $index) {
-                    <li>
-                      @if (link(s.url); as href) {
-                        <a class="chip-source" [href]="href" target="_blank" rel="noopener noreferrer">{{ s.title }}
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a>
-                      } @else {
-                        <span class="chip-source">{{ s.title }}</span>
-                      }
-                    </li>
-                  }
-                </ol>
               </div>
             }
             @if (m.reply && nextOptions(m.reply).length) {
@@ -465,5 +459,37 @@
       }
     </footer>
   }
+  }
+  <!-- Sources of one answer in a pop-up (CSS-78). Drawn inside the widget, so it fits the phone frame;
+       the rest of the widget is inert while it is open, so focus stays in the pop-up. -->
+  @if (sourcesFor(); as m) {
+    <div class="modal-layer" (click)="onLayerClick($event)" (keydown.escape)="closeSources()" (keydown.tab)="trapTab($event)">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="vb-sources-title">
+        <div class="modal-head">
+          <h2 id="vb-sources-title">{{ t().sources }}</h2>
+          <button type="button" class="icon-btn modal-close" (click)="closeSources()" [attr.aria-label]="t().close" [title]="t().close">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <ol class="modal-list">
+          @for (s of m.reply?.sources ?? []; track $index) {
+            <li>
+              @if (link(s.url); as href) {
+                <a class="source-row" [href]="href" target="_blank" rel="noopener noreferrer">
+                  <span class="source-num" aria-hidden="true">{{ $index + 1 }}</span>
+                  <span class="source-text"><span class="source-title">{{ s.title }}</span><span class="source-sub">{{ host(href) }}</span></span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+                </a>
+              } @else {
+                <span class="source-row plain">
+                  <span class="source-num" aria-hidden="true">{{ $index + 1 }}</span>
+                  <span class="source-text"><span class="source-title">{{ s.title }}</span><span class="source-sub">{{ t().noLink }}</span></span>
+                </span>
+              }
+            </li>
+          }
+        </ol>
+      </div>
+    </div>
   }
 </section>

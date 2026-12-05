@@ -10,7 +10,7 @@ The separate PDF button is for the two synthetic challenge samples and calls
 empty to ask for an explanation and a recalculation together. Do not select a real bill.
 Answer cards follow the Figma mockup: calculator table (screen 5), factors with priminfo / CSS buttons
 (screen 6), handover summary with contact rows (screen 7, no live transfer), "not sure" card with
-quick replies (screen 8), medical line + 144 on a medical referral, sources as chips.
+quick replies (screen 8), medical line + 144 on a medical referral, sources behind a "Quellen (n)" button next to "Anhören" that opens a pop-up with the numbered list (CSS-78).
 `?stt-only` in the page URL shows only the transcription (stage-1 test).
 Manual test of all cards without the gateway: `uv run python -m manual_tests.mvp_cards`.
 

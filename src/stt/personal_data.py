@@ -13,7 +13,10 @@ _KEYWORDS = re.compile(
     r"|vertrags-?\s?nummer|ahv[- ]?nummer|sozialversicherungsnummer|geburtsdatum|geboren am"
     r"|versichertenkarte|krankenkassenkarte"
     r"|num[ée]ro d['’ ]?assur[ée]|num[ée]ro avs|num[ée]ro de police|date de naissance|carte d['’ ]?assur"
-    r"|numero d['’ ]?assicurat|numero avs|data di nascita|tessera d['’ ]?assicura",
+    r"|numero d['’ ]?assicurat|numero avs|data di nascita|tessera d['’ ]?assicura"
+    # English (CSS-77)
+    r"|insurance (?:number|card)|insured person'?s? number|policy number|customer number|contract number"
+    r"|ahv number|social security number|date of birth|born on",
     re.IGNORECASE,
 )
 # AHV number 756.1234.5678.97 (dots or spaces optional)

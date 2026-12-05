@@ -3,7 +3,7 @@
 One look for the widget `<css-voicebot>`, the chat history `<css-voicebot-history>` and the demo page. **Every UI change follows this file.**
 It is the written summary of the Figma board, so nobody has to open Figma to follow it.
 
-- Figma, standards board: <https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd> (variables, text styles, 39 components)
+- Figma, standards board: <https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd> (variables, text styles, components; the small button, source row and pop-up were added for CSS-78)
 - Figma, screens: <https://www.figma.com/design/UENbv5HfrsezBQmFrNfgmh> ("myCSS Voicebot – Mobile Board")
 - Code: tokens are CSS custom properties in the `:host` block of `frontend/src/app/tokens.css` (shared by both elements)
 
@@ -99,6 +99,9 @@ Screen padding 16, gap between chat rows 12, padding inside cards 16.
 | Attachment card | White, radius 12, border, padding 8, gap 8. A 44 px primary-tint icon tile holds a 20 px outline document or audio icon. Filename: Body Strong/15, single line with ellipsis; full name stays in the DOM. Type and size: Caption/12. The remove control has a 44 px tap area and a visible focus ring. | PDF selected above the composer (remove enabled), PDF sent and audio sent inside the user bubble (no remove). The sent card precedes the separate question or transcription. |
 | Chat row (CSS-66) | A list row for one past chat: white, radius 12, border, min 64 px. Title Body Strong/15 on at most 2 lines, sub-line Caption/12 muted (date, or date · snippet on one line with the search word in Caption Strong). Trailing: chevron (opens the chat) or a 44 px delete button in error red | Trailing = Chevron, Trailing = Delete; hover (background), pressed (surface-alt) |
 | Search field (CSS-66) | Pill, 48 px, border-strong, 20 px search icon, Body/15, placeholder muted; a clear button (×) when filled | empty, focus / filled (focus colour, 2 px) |
+| Small button (CSS-78) | Pill, 32 px visual with an invisible 44 px tap area, 1 px border, Caption Strong/12, 16 px icon, primary text. Sits in one row under a bot answer: "Anhören" and "Quellen (n)" | default, pressed (primary border), active: Listen = playing (primary fill, "Stopp"), Sources = pop-up open (primary-tint) |
+| Source row (CSS-78) | One source in the sources pop-up. The whole row is the link: min 56 px, radius 12, 24 px number badge (primary-tint), title Body Strong/15 in accent, sub-line Caption/12 muted with the domain, 20 px external-link icon. Opens in a new tab | link, pressed (surface-alt), plain (no valid URL: text colour, no icon, not clickable) |
+| Pop-up / modal (CSS-78) | Centered white card, 358 px wide (screen minus 16 px each side), max height screen minus 32 px, radius 16, border, `--vb-shadow-floating`, over a scrim of `--vb-text` at 40 %, drawn inside the widget (never the browser window), so it fits the widget frame. Header: title Heading/17 + 44 px close button (X), fixed. Body: only the list scrolls; the chat behind does not. `role="dialog"`, `aria-modal`, labelled by the title; the rest of the widget is `inert` while open | open; closes by X, a tap on the scrim and Escape; focus returns to the button that opened it |
 | Consent banner | White sheet at the bottom, Heading/17, secondary + primary button | |
 | Header | White, 56 px: back (44 px), title + subtitle, info button, language switch | |
 
@@ -126,7 +129,8 @@ sending. Do not use a text glyph or a PDF-page preview as the icon.
 1. **Screen skeleton**, top to bottom: header, optional context bar (CSS-71), conversation (the only part
    that scrolls), composer (pinned). A new feature goes into one of these slots.
 2. **Header:** back, title, info button (opens "So arbeitet der Assistent"), language switch. At most one more icon button.
-3. **Answer order:** text bubble, then cards (calculation, factors, summary, not sure), then sources, then
+3. **Answer order:** text bubble, then the action row (small buttons "Anhören" and "Quellen (n)"; the sources
+   open in a pop-up, CSS-78), then cards (calculation, factors, summary, not sure), then
    next steps: one kind per answer, either list rows, at most 2 buttons (one primary) or at most 3 quick
    replies. A new answer type is a new card.
 4. **Composer** always visible in the chat. Only the listening panel replaces it while recording.
@@ -134,4 +138,6 @@ sending. Do not use a text glyph or a PDF-page preview as the icon.
 6. **Past chats (CSS-66)** live on the page that opens the assistant, not in the assistant: a card "Letzte Gespräche" with the
    3 newest chat rows and "Alle anzeigen". Unfolded, the card fills the screen under the start button: search field, rows grouped
    by Heute / Diese Woche / Älter (only this part scrolls), and a foot line with the device note and "Alle löschen" (second tap confirms).
-7. **Honest states:** pending, error and not sure each have their own component; facts never appear without sources.
+7. **Honest states:** pending, error and not sure each have their own component; facts never appear without sources: an answer with sources always shows the "Quellen" button.
+8. **Pop-ups (CSS-78)** only for secondary content that belongs to one element (for example the sources of one answer).
+   At most one at a time, always with a visible close button, scrim tap and Escape.

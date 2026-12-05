@@ -15,7 +15,7 @@ def test_rows_are_valid():
     for r in ROWS:
         assert r["label"] in LABELS and r["split"] in ("tune", "heldout")
         assert r["source"] in ("official", "official-stt", "synthetic", "own")
-        assert r["lang"] in ("de", "gsw", "fr", "it") and r["text"].strip()
+        assert r["lang"] in ("de", "gsw", "fr", "it", "en") and r["text"].strip()
 
 
 def test_groups_do_not_straddle_the_split():

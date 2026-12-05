@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   OnDestroy,
   ViewEncapsulation,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -105,6 +107,12 @@ export class Voicebot implements OnDestroy {
   protected readonly playingId = signal<number | null>(null);
   protected readonly chf = chf;
   protected readonly link = safeLink;
+  /** The answer whose sources are open in the pop-up (CSS-78), null when it is closed. In memory only. */
+  protected readonly sourcesFor = signal<ChatMessage | null>(null);
+  private readonly shell = viewChild<ElementRef<HTMLElement>>('shell');
+  private readonly injector = inject(Injector);
+  /** The "Quellen" button that opened the pop-up; gets the focus back on close. */
+  private sourcesOpener: HTMLElement | null = null;
 
   /**
    * Context bar (CSS-71): Franchise and amount already paid, sent with every question as `profile`.
@@ -175,6 +183,77 @@ export class Voicebot implements OnDestroy {
       // Nothing came back (no voice on the server): show the button as idle again.
       if (this.playingId() === m.id && !this.player.active) this.playingId.set(null);
     });
+  }
+
+  /**
+   * "Quellen (n)" under an answer: opens its sources in a pop-up (CSS-78). The pop-up is drawn inside
+   * the widget (not in the browser's top layer), so it fits the widget's frame on any page. While it is
+   * open, the rest of the widget is inert (no focus, no clicks) and the chat does not scroll.
+   * No request: the sources are already in the reply.
+   */
+  protected openSources(m: ChatMessage, opener: HTMLElement): void {
+    if (!m.reply?.sources?.length) return;
+    this.sourcesOpener = opener;
+    this.sourcesFor.set(m);
+    this.setBackgroundInert(true);
+    afterNextRender(() => this.shell()?.nativeElement.querySelector<HTMLElement>('.modal-close')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Closes the pop-up (X, tap outside the card, Escape); the focus goes back to the button. */
+  protected closeSources(): void {
+    if (!this.sourcesFor()) return;
+    this.sourcesFor.set(null);
+    this.setBackgroundInert(false);
+    const opener = this.sourcesOpener;
+    this.sourcesOpener = null;
+    opener?.focus();
+  }
+
+  /** A click on the dark layer itself (not on the card) is a tap outside. */
+  protected onLayerClick(e: MouseEvent): void {
+    if (e.target === e.currentTarget) this.closeSources();
+  }
+
+  /** Keeps Tab inside the pop-up: from the last element back to the first and the other way round. */
+  protected trapTab(e: Event): void {
+    const ev = e as KeyboardEvent;
+    const box = (ev.currentTarget as HTMLElement | null)?.querySelector('.modal');
+    if (!box) return;
+    const items = [...box.querySelectorAll<HTMLElement>('button, a[href]')];
+    if (!items.length) return;
+    const root = box.getRootNode() as ShadowRoot | Document;
+    const active = root.activeElement;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (ev.shiftKey && active === first) {
+      ev.preventDefault();
+      last.focus();
+    } else if (!ev.shiftKey && active === last) {
+      ev.preventDefault();
+      first.focus();
+    }
+  }
+
+  private setBackgroundInert(on: boolean): void {
+    const shell = this.shell()?.nativeElement;
+    if (!shell) return;
+    for (const child of Array.from(shell.children)) {
+      if (child.classList.contains('modal-layer')) continue;
+      (child as HTMLElement).inert = on;
+    }
+    const el = this.scroller()?.nativeElement;
+    if (el) el.style.overflowY = on ? 'hidden' : '';
+  }
+
+  /** Domain of a source link for the sub-line, e.g. "bag.admin.ch". */
+  protected host(url: string): string {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
   }
 
   /**
@@ -505,6 +584,8 @@ export class Voicebot implements OnDestroy {
       }),
     );
     if (!reply.error) this.learnFrom(reply.transcript ?? (input.kind === 'text' ? input.text : ''));
+    // CSS-77: an English caller gets an English answer; the labels around it follow.
+    if (!reply.error && toLang(reply.lang) === 'en') this.activeLang.set('en');
     this.mode.set('idle');
     this.persist();
     // Read the answer aloud as soon as it is on screen (Samuel, 4 Dec); "Stopp" under it ends it.

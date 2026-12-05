@@ -9,7 +9,8 @@ describe('i18n', () => {
 
   it('falls back to German', () => {
     expect(toLang('fr-CH')).toBe('fr');
-    expect(toLang('en')).toBe('de');
+    expect(toLang('en')).toBe('en'); // CSS-77
+    expect(toLang('es')).toBe('de');
     expect(toLang(null)).toBe('de');
   });
 });

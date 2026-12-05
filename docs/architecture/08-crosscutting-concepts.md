@@ -77,7 +77,7 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
 - The summary to take along is shown on screen and may be saved in a browser chat after consent
   (AD16); it is never saved on the server. CSS-57 demonstrates the two synthetic challenge PDFs.
   The server checks their synthetic header and layout, parses them in memory and logs no file
-  content. Real bills, photos, scans and other uploads remain prohibited (AD17).
+  content. Real bills, photos, scans and other uploads remain prohibited (AD18).
 - Everything sent leaves the machine only to Apertus on the Keera Gateway (Switzerland).
 
 ## 8.5 Multilingualism and dialect
@@ -96,9 +96,9 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
 | Asset | Version | Role (dev / runtime) | Licence | Where it runs |
 | --- | --- | --- | --- | --- |
 | Apertus | v1.5: `apertus-v1-5-70b` (default), `apertus-v1-5-8b` (fast) | runtime: 70B answer generation (default), 8B router (AD4), 8B calculator-input extraction (`src/answer.py`) and fast option; eval only: fact-check judge, 70B or 8B (`src/fact_check.py`, AD9) | Apache-2.0 plus the Apertus Acceptable Use Policy (gated on Hugging Face) | CSCS, through the Keera Gateway |
-| `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
+| `gcoli/whisper-large-v3-swiss-german-mit` (fine-tune of `openai/whisper-large-v3`) | HF rev `c27284d` | runtime, speech to text (AD3); language detection limited to de/fr/it/en (English since CSS-77, AD17) | MIT | `ct2/` copy via faster-whisper in the container (CPU int8 or CUDA float16) |
 | `gcoli/whisper-large-v3-swiss-german-mit-mlx-q8` (8-bit MLX build of the same weights) | HF repo as of 2026-12-04 | dev and Mac demo runtime, speech to text; CSS-9 test | MIT | local, Apple Silicon via mlx-whisper |
-| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF rev `85e237c` | runtime, text to speech in Docker / Linux (AD12, CSS-70): reads the checked answer aloud in Standard German, French, Italian; preset voice `serena` (all languages, Samuel 4 Dec) | Apache-2.0 | local, `qwen-tts` on PyTorch (CPU float32 or CUDA bfloat16) in the container |
+| `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` | HF rev `85e237c` | runtime, text to speech in Docker / Linux (AD12, CSS-70): reads the checked answer aloud in Standard German, French, Italian, English (CSS-77); preset voice `serena` (all languages, Samuel 4 Dec) | Apache-2.0 | local, `qwen-tts` on PyTorch (CPU float32 or CUDA bfloat16) in the container |
 | `mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16` (MLX conversion of the same weights) | HF rev `6415d95` | runtime (Mac demo) and development: text to speech; bake-off and round-trip test (CSS-70) | Apache-2.0 | local, Apple Silicon via mlx-audio |
 | `BAAI/bge-m3` | HF `BAAI/bge-m3` (dense embeddings, 1024 dim) | runtime, embeddings for the hybrid search (CSS-50, `src/retrieval/`); open weights, no external API | MIT | local, `sentence-transformers` on CPU/GPU in our own process; in Docker a copy in `/models/embed` (stage `embed-weights`), index built at image build time |
 | Nunito Sans (font, not a model) | variable woff2, latin subset, from `@fontsource-variable/nunito-sans` 5.3.0 | runtime: UI font of the widget and demo page, inlined in the bundle, no CDN (AD15, `docs/design-standards.md`) | SIL Open Font License 1.1 (`frontend/src/assets/fonts/OFL.txt`) | in the browser, from our own bundle |

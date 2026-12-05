@@ -23,7 +23,8 @@
 | Q5 | Scalability | 10 callers send a voice question at the same time → every one gets a transcript, none fails | 0 errors (measured 4 Dec: 0 of 16). Throughput of one CPU container is fixed at ~5 transcriptions per minute, the 10th caller waits 129 s; scale by adding containers ([§7.5](07-deployment-view.md#75-scaling-plan-css-39)) |
 | Q6 | Performance | 10 callers send a text question at the same time → each gets an answer | 0 errors and median ≤ 20 s (measured 4 Dec: 0 of 16 errors, median 12.8 s, max 42.9 s at 10 callers, Apertus 70B via Keera) |
 | Q7 | Correctness, performance | The bot reads an answer with amounts aloud (CSS-70) → the caller hears the same amounts, and the voice starts quickly | Round trip TTS -> STT on 21 test answers (`data/synthetic_tts/`, all 10 CSS cases, DE/FR/IT): every expected amount heard in 20 of 21 (measured 4 Dec on an M2 Pro; the miss is the French homophone "de cent" / "deux cents"); first audio median 0.33 s, max 0.63 s (target < 1 s); synthesis about 2x faster than real time. `docs/tts/roundtrip-latest.json` |
-| Q8 | **TODO** | | |
+| Q8 | Correctness | An English caller speaks a question (CSS-77) → the transcript keeps the words and amounts, and the answer is English | 6 synthetic English clips through the Swiss German Whisper: 6/6 detected as `en`, every word and amount kept (numbers sometimes as words, still parsed); a spoken insurance number is flagged as personal data. Round trip of an English answer: 5/5 amounts. Real English speakers not yet tested (`docs/eval.md`) |
+| Q9 | **TODO** | | |
 
 ---
 

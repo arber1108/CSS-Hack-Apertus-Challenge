@@ -43,8 +43,13 @@ def test_low_confidence_asks_to_repeat(client):
 
 
 def test_unsupported_language_is_other(client):
-    r = post(client(FakeBackend(language="en")), wav_bytes(2.0))
+    r = post(client(FakeBackend(language="es")), wav_bytes(2.0))
     assert r.json()["language"] == "other"
+
+
+def test_english_is_supported(client):  # CSS-77
+    r = post(client(FakeBackend(language="en")), wav_bytes(2.0))
+    assert r.json()["language"] == "en"
 
 
 def test_silence_gets_user_message(client):

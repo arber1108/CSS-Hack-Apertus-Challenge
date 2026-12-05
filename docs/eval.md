@@ -407,3 +407,14 @@ synthetic text cases in DE/FR/IT and both synthetic bills) are read by Qwen3-TTS
 | Date/time | Commit | TTS | STT | Amounts kept | First audio (median / max) | Note |
 |---|---|---|---|---|---|---|
 | 2026-12-04 ~22:00 | branch css-70 | Qwen3-TTS 0.6B CustomVoice, MLX bf16, voice vivian, M2 Pro | whisper-sg-mit MLX q8 | 20/21 | 0.33 s / 0.63 s | t023 (FR): "une quote-part de cent francs" heard as "deux cents"; homophone, kept as a known xfail. Synthesis about 2x faster than real time |
+
+## English callers: STT and round trip (CSS-77)
+
+The STT model is a Swiss German fine-tune; these runs check that English speech still comes through. The clips are
+synthetic (macOS `say` voice, plus one Qwen3-TTS clip), not real speakers, so treat them as a smoke test.
+Sent through `POST /api/stt` of the running backend (search and TTS loaded).
+
+| Date/time | Commit | STT | Clips | Language | Words | Amounts kept | Personal data | Note |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-05 ~01:00 | ead2dea (branch css-77) | whisper-sg-mit MLX q8 | 6 English questions | 6/6 `en` | all words right; raw WER 34 % only from number format ("two hundred" for "200", "copayment") | 6/6 (300, 1'000, 200, 1'500, 400, 2'000) | AHV number spoken as words: caught by the keyword "insurance number" (added in this branch) | Round trip TTS -> STT of the English answer t082: 5/5 amounts kept (300, 700, 70, 370, 630) |
+

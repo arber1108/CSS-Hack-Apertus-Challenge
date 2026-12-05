@@ -85,6 +85,24 @@ const CARDS: Record<Lang, InfoCard[]> = {
       source: PRIMINFO.it,
     },
   ],
+  // CSS-77: no English sources exist, so the cards cite the German pages.
+  en: [
+    {
+      title: 'Deductible (Franchise)',
+      text: 'The fixed amount per calendar year that you pay yourself before the health insurer pays. For adults CHF 300 to CHF 2’500.',
+      source: BAG_DE,
+    },
+    {
+      title: 'Co-payment (Selbstbehalt)',
+      text: '10 % of the costs above the deductible, at most CHF 700 per year for adults and CHF 350 for children.',
+      source: BAG_DE,
+    },
+    {
+      title: 'Which year counts?',
+      text: 'The date of treatment decides, not the date of the bill.',
+      source: PRIMINFO.de,
+    },
+  ],
 };
 
 const CONTACTS: Record<Lang, Contact[]> = {
@@ -108,6 +126,13 @@ const CONTACTS: Record<Lang, Contact[]> = {
     { label: 'Emergenza', value: '144', href: 'tel:144', note: 'gratuito, 24 ore su 24' },
     { label: 'I suoi conteggi', value: 'my.css.ch', href: 'https://my.css.ch', note: 'app / portale myCSS' },
     { label: 'Calcolatore franchigia', value: 'priminfo.admin.ch', href: 'https://www.priminfo.admin.ch/it/', note: 'confronto ufficiale (UFSP)' },
+  ],
+  en: [
+    { label: 'CSS customer service', value: '0844 277 277', href: 'tel:+41844277277', note: 'Mon–Fri 8 am–6 pm' },
+    { label: 'Medical advice', value: '+41 58 277 77 77', href: 'tel:+41582777777', note: '24/7, first advice free of charge' },
+    { label: 'Emergency', value: '144', href: 'tel:144', note: 'free, 24/7' },
+    { label: 'Your statements', value: 'my.css.ch', href: 'https://my.css.ch', note: 'myCSS app / portal' },
+    { label: 'Deductible calculator', value: 'priminfo.admin.ch', href: 'https://www.priminfo.admin.ch/de/', note: 'official comparison (FOPH)' },
   ],
 };
 

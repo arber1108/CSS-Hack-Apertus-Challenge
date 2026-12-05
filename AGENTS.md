@@ -27,8 +27,9 @@ and hands over to a human when it cannot answer reliably.
 8. **Every model used** (development and runtime) is listed in arc42 §8.6.
 9. **Answer in the caller's own dialect** ("talking the customer language", decided 4 Dec):
    Valais German in, Valais German out; not Bernese German, not standard German. Applies to the text answer.
+   English in, English out (CSS-77, Samuel 5 Dec, arc42 AD17), citing the German sources.
    **Spoken answers** (CSS-70, Samuel 4 Dec): read aloud with the open-weights Qwen3-TTS, in Standard German,
-   French or Italian only; no dialect voice (no open dialect TTS with a usable licence). Text stays the answer;
+   French, Italian or English (CSS-77); no dialect voice (no open dialect TTS with a usable licence). Text stays the answer;
    the voice is an add-on that may be off. No ElevenLabs at runtime (only for synthetic test audio).
 10. **The 10 CSS cases in `data/data_description.md` are the ground truth** (Samuel, 4 Dec): never edit
    that file, and every change must keep all 10 correct. `uv run python -m src.testset_router` runs them
@@ -152,6 +153,10 @@ three steps strictly in this order. Do not start a step before the one before is
    Mobile Board" (<https://www.figma.com/design/UENbv5HfrsezBQmFrNfgmh>), built from the standards'
    variables, text styles and components. Add to the file; do not delete or copy existing frames.
 3. **Only then implement** the change in `frontend/`, matching those frames.
+
+No approval is needed between the steps (Alperen, 5 Dec): an agent does the Figma frames and then
+goes straight on to the code without waiting for a person's OK on the design. Show the frames in the
+result so the team can still comment. The manual test by hand below still applies.
 
 No Figma access (the tool or the login is missing): stop and tell the user. Do not skip step 2 and
 do not write frontend code first. A pure bug fix that changes no layout, component or visual value

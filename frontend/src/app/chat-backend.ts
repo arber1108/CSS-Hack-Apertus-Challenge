@@ -11,7 +11,7 @@ export type ChatInput =
 /** Stage-1 contract (docs/stage-1-speech-to-text.md section 3). */
 export interface SttResult {
   request_id: string;
-  language: 'gsw' | 'de' | 'fr' | 'it' | 'other';
+  language: 'gsw' | 'de' | 'fr' | 'it' | 'en' | 'other';
   transcript_raw: string;
   transcript_de: string;
   amounts_chf: number[];

@@ -101,6 +101,14 @@ def test_franchise_missing_passes_through(text):
     assert check_inputs(text) is None
 
 
+def test_english_thousands_comma_is_one_amount():
+    """CSS-77: "CHF 1,000" is a thousand, not CHF 1 (which would be an invalid deductible)."""
+    text = "My deductible is CHF 1,000 and I have already paid 300 francs of it. How much of a 1,000 franc bill do I pay?"
+    assert check_inputs(text) is None
+    hit = check_inputs("My deductible is CHF 1,000 and I have already paid 1,200 francs of it.")
+    assert hit and hit.name == "contradiction"
+
+
 # --- G10-R5: own bill, no amount at all (CSS case T8 and its rewordings) ---------------------------
 T8_VOICE = ("Ich habe gerade eine Rechnung bekommen und will wissen, wie viel ich davon selber bezahlen muss. "
             "Ich kenne aber die Unterschiede zwischen Franchise und Selbstbehalten nicht so gut. "
@@ -118,6 +126,7 @@ T8_VOICE = ("Ich habe gerade eine Rechnung bekommen und will wissen, wie viel ic
         ("I han e Rächnig übercho und wett wüsse, wie viel ich säuber muess zahle.", "de"),
         ("Je viens de recevoir une facture et je voudrais savoir combien je dois payer.", "fr"),
         ("Ho ricevuto una fattura, quanto devo pagare io?", "it"),
+        ("I just got a bill. How much do I have to pay myself?", "en"),  # CSS-77
     ],
 )
 def test_amounts_missing_hits(text, lang):
@@ -136,6 +145,8 @@ def test_amounts_missing_hits(text, lang):
         "Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen, oder kommt trotzdem "
         "noch ein Selbstbehalt dazu?",  # T5
         "Ich habe eine Rechnung, meine Franchise ist dreihundert. Was zahle ich?",  # spelled-out Franchise
+        "I got a bill and my deductible is three hundred. How much do I pay?",  # CSS-77, spelled out
+        "What is the difference between the deductible and the co-payment?",  # CSS-77, general
     ],
 )
 def test_amounts_missing_passes_through(text):

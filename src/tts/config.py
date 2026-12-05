@@ -6,7 +6,7 @@
 | TTS_BACKEND | auto | auto, mlx or transformers. auto = mlx on Apple Silicon, else transformers (PyTorch) |
 | TTS_MODEL | per backend | Hugging Face repo id or local path of the weights |
 | TTS_DEVICE | auto | transformers only: auto, cpu or cuda |
-| TTS_VOICE_DE / _FR / _IT | serena | preset speaker of the CustomVoice model (female: vivian, serena; male: ryan, aiden, eric, dylan) |
+| TTS_VOICE_DE / _FR / _IT / _EN | serena | preset speaker of the CustomVoice model (female: vivian, serena; male: ryan, aiden, eric, dylan) |
 | TTS_MAX_CHARS | 3000 | longer texts are rejected |
 | TTS_TEMPERATURE | 0.3 | sampling temperature; the model default 0.9 makes each play sound like another voice |
 | TTS_SEED | 42 | fixed seed per sentence, so the same text always sounds the same; empty = random |
@@ -28,7 +28,7 @@ MLX_REVISION = "6415d95f88be018ff9e46813119dc3bc12261328"
 TORCH_MODEL = "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
 TORCH_REVISION = "85e237c12c027371202489a0ec509ded67b5e4b5"
 
-# Serena: warm and calm, picked by Samuel (4 Dec) for all three languages.
+# Serena: warm and calm, picked by Samuel (4 Dec) for all languages; English too (CSS-77, native in Qwen3-TTS).
 DEFAULT_VOICE = "serena"
 
 
@@ -62,7 +62,7 @@ class TtsSettings:
             model=os.path.expanduser(model),
             revision=default_rev if model == default_model else None,
             device=env("TTS_DEVICE", "auto"),
-            voices={lang: env(f"TTS_VOICE_{lang.upper()}", DEFAULT_VOICE).lower() for lang in ("de", "fr", "it")},
+            voices={lang: env(f"TTS_VOICE_{lang.upper()}", DEFAULT_VOICE).lower() for lang in ("de", "fr", "it", "en")},
             max_chars=int(env("TTS_MAX_CHARS", "3000")),
             temperature=float(env("TTS_TEMPERATURE", "0.3")),
             seed=int(env("TTS_SEED", "42")) if env("TTS_SEED", "42").strip() else None,
