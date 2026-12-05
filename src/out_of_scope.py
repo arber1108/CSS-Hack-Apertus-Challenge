@@ -181,6 +181,51 @@ def is_mixed_bill(text: str) -> bool:
     return bool(_BASIC.search(text) and _IN_SCOPE.search(text) and _TOPIC_RE["supplementary"].search(text))
 
 
+# --- unrelated topics (5 Dec) --------------------------------------------------------------------
+# Questions with nothing to do with health insurance ("Wie funktioniert ein for loop in Java?",
+# weather, recipes) got no fixed reply before: the router sent them to `decline` or `answer` and the
+# 70B wrote the no-recommendation text. Now they get one fixed sentence (template "unrelated") before
+# the router, no model call. Fires only when no insurance or cost word is in the text, so a cost
+# question is never refused. "Rezept" / "ricetta" alone is a prescription, so recipes need a food word.
+_UNRELATED = re.compile(
+    r"\b(?:"
+    # programming
+    r"java|javascript|python|typescript|c\+\+|c#|html|css-code|sql|php|kotlin|rust-code|"
+    r"programmier\w*|programmieren|coding|source ?code|quellcode|compiler\w*|algorithm\w*|algorithmus|"
+    r"for[- ]?loop|for[- ]?schleife|while[- ]?loop|schleife\w* (?:in|im)|boucle for|ciclo for|"
+    r"variable\w* (?:in|im) (?:java|python)|funktion\w* in (?:java|python)|"
+    # weather
+    r"wetter\w*|wätter|weather|m[ée]t[ée]o|previsioni del tempo|regnet es|schneit es|"
+    r"wird es (?:morgen|heute) (?:regnen|schneien|sonnig)|will it rain|il pleut|piove|"
+    # recipes and cooking
+    r"koch\s?rezept\w*|rezept\w* (?:für|fürs|zum) (?:\w+ ){0,2}(?:lasagne|pizza|pasta|kuchen|torte|suppe|"
+    r"spaghetti|risotto|fondue|raclette|brot|cookies|guetzli|zopf|rösti|curry)|"
+    r"recipe\w*|recette\w*|ricetta (?:per|della|di) (?:la |il |lo |una |un )?(?:lasagn|pizz|past|torta|risott|zupp)\w*|"
+    r"(?:wie|how) (?:koche|backe|mache|cook|bake|make) (?:ich|i|man)? ?(?:\w+ ){0,2}"
+    r"(?:lasagne|pizza|pasta|kuchen|cake|spaghetti|risotto|fondue|rösti|zopf)|"
+    # other everyday topics
+    r"fussball\w*|fußball\w*|football|soccer|eishockey|hauptstadt|capital of|witz erzählen|"
+    r"erzähl (?:mir )?(?:einen|e) witz|tell me a joke|gedicht|poem|hausaufgabe\w*|homework"
+    r")",
+    re.IGNORECASE,
+)
+# Words of the bot's domain: with one of these the question goes the usual way (router, out of scope).
+_DOMAIN = re.compile(
+    r"versicher\w*|versichrig|kasse\w*|chrankekass\w*|prämie\w*|praemie\w*|rechnung\w*|rächnig\w*|"
+    r"arzt\w*|ärzt\w*|dokter|spital\w*|kosten\w*|choscht\w*|zahl\w*|bezahl\w*|chf|franken|"
+    r"assuran\w*|caisse|prime|primes|facture\w*|m[ée]decin|h[ôo]pital|co[ûu]ts?|pa[iy]\w*|"
+    r"assicura\w*|cassa|premi[oi]?|fattur\w*|medic[oi]|ospedal\w*|costi?|"
+    r"insur\w*|premium\w*|bill\w*|invoice\w*|doctor\w*|hospital\w*|costs?\b|"
+    r"css|mycss|okp|kvg|lamal",
+    re.IGNORECASE,
+)
+
+
+def is_unrelated(text: str) -> bool:
+    """True for a question about a topic that has nothing to do with health insurance (5 Dec)."""
+    return bool(_UNRELATED.search(text)) and not _IN_SCOPE.search(text) and not _DOMAIN.search(text)
+
+
 # --- wording -------------------------------------------------------------------------------------
 # First sentence (what the bot covers) and last sentence (summary below), per language.
 _INTRO = {

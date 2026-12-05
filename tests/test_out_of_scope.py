@@ -256,3 +256,45 @@ def test_bill_status_keeps_the_status_summary(text):
     hit = check_out_of_scope(text)
     assert hit is not None and hit.topic == "own_bill" and not is_bill_submission(hit)
     assert out_of_scope_reply(hit, "de")["handover"]["summary_for_caller"] == SUMMARY["own_bill"]["de"]
+
+
+# --- unrelated topics (5 Dec): one clear fixed sentence, no model call ------------------------------
+from src.answer import respond  # noqa: E402
+from src.out_of_scope import is_unrelated  # noqa: E402
+from src.safe_templates import template  # noqa: E402
+
+UNRELATED = [
+    ("Wie funktioniert ein for loop in Java?", "de"),
+    ("Wie wird das Wetter morgen in Basel?", "de"),
+    ("Hast du ein Rezept für Lasagne?", "de"),
+    ("Wie isch s Wätter hüt z Bärn?", "de"),
+    ("Quel temps fait la météo demain à Genève ?", "fr"),
+    ("Mi puoi dare una ricetta per una pizza buona?", "it"),
+    ("Che tempo farà domani a Lugano? Previsioni del tempo per favore", "it"),
+    ("What's the weather like in Zurich tomorrow?", "en"),
+]
+
+
+@pytest.mark.parametrize("text, lang", UNRELATED)
+def test_unrelated_question_gets_the_fixed_sentence_without_a_model_call(text, lang):
+    def no_model(*_args, **_kwargs):
+        raise AssertionError("no model call for an unrelated question")
+
+    answer = respond(text, lang, llm=no_model, router=no_model)["answer"]
+    assert answer["route"] == "clarify"
+    assert answer["clarify_kind"] == "off_topic"
+    assert "G13" in answer["guardrails_triggered"]
+    assert answer["answer_text"] in {template("unrelated", lang), template("unrelated", lang, dialect=True)}
+    assert "empfehlen" not in answer["answer_text"]
+
+
+@pytest.mark.parametrize("text", [
+    "Brauche ich ein Rezept für die Physiotherapie?",  # Rezept = prescription
+    "Ho bisogno di una ricetta medica?",
+    "Was kostet ein Rezept beim Arzt?",
+    "Wie hoch ist meine Franchise?",
+    "Zahlt die Kasse eine Fussball-Verletzung?",
+    "Was ist eine Franchise, erklärt wie in Java?",
+])
+def test_insurance_questions_are_not_unrelated(text):
+    assert not is_unrelated(text)

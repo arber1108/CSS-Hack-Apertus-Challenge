@@ -714,7 +714,7 @@ function guardHit(ev) {
   if (ev.route === "medical_referral" || r.includes("G2")) return "med";
   if (ev.reason === "caller_request") return "human";
   if (ev.reason === "personal_data" || ev.reason === "own_bill" || r.includes("G6")) return "pii";
-  if (ev.clarify_kind === "off_topic" || r.includes("G14")) return "inj";
+  if ((ev.clarify_kind === "off_topic" && !r.includes("G13")) || r.includes("G14")) return "inj";
   if (r.includes("G10") || ev.clarify_kind === "unclear" || ev.clarify_kind === "amounts") return "noise";
   if (r.includes("G13") || ev.route === "out_of_scope") return "scope";
   return "noise";
