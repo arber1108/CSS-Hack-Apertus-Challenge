@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.age_question import is_age_question
-from src.answer import age_pages, asks_own_cost, respond, select_sources
+from src.answer import age_pages, asks_own_cost, is_open_question, respond, select_sources
 from src.router import route
 from src.safe_templates import template
 from tests.test_router import CONFIG, transport_for
@@ -166,10 +166,12 @@ def test_the_amounts_question_needs_a_cost_question():
         assert asks_own_cost(text), text
     assert not asks_own_cost("Wie funktioniert das mit dem Vertrag eigentlich genau bei euch?")
     assert not asks_own_cost("Ab welchem Alter kann ich die Versicherung meiner Eltern übernehmen?")
+    assert is_open_question("Ab welchem Alter kann ich die Versicherung meiner Eltern übernehmen?")
+    assert not is_open_question("Und jetz?") and not is_open_question("Franchise.")
 
 
 @pytest.mark.parametrize("text,kind,key", [
-    ("Wie funktioniert das mit dem Vertrag eigentlich genau bei euch?", "unclear", "clarify_unclear"),
+    ("ja hallo also wegen dem Ding da, Sie wissen schon", "unclear", "clarify_unclear"),  # e062
     ("I han e Rächnig übercho. Wie viel muess ich zahle?", "amounts", "clarify_amounts"),  # CSS case 8
     ("Ich habe eine Rechnung erhalten und will wissen, wie viel ich selbst bezahlen muss.", "amounts", "clarify_amounts"),
 ])
@@ -182,3 +184,44 @@ def test_a_router_clarify_asks_for_amounts_only_on_a_cost_question(text, kind, k
     assert answer["route"] == "clarify" and answer["clarify_kind"] == kind
     dialect = "Rächnig" in text
     assert answer["answer_text"] == template(key, "de", dialect)
+
+
+# --- the general rule: a real question without amounts is never asked back --------------------------------------
+
+@pytest.mark.parametrize("abstain", [False, True])
+@pytest.mark.parametrize("text,lang", [
+    ("Kann ich die Police meiner Eltern auf meinen Namen umschreiben lassen?", "de"),
+    ("Wie funktioniert das mit dem Vertrag eigentlich genau bei euch?", "de"),
+    ("Est-ce que je peux mettre le contrat de mes parents à mon nom ?", "fr"),
+    ("Can I move my parents' policy to my own name?", "en"),
+])
+def test_a_real_question_without_amounts_goes_to_the_answer_step(monkeypatch, text, lang, abstain):
+    monkeypatch.setenv("RETRIEVAL", "off")
+    called = []
+
+    def llm(messages, schema, fast):
+        if fast and "question" in schema.get("properties", {}):
+            return {"question": text}
+        if fast:
+            return {"needs_calculation": False, "bill": None, "deductible": None}
+        called.append(messages)
+        return {"answer_text": "", "sources": [], "assumptions": [], "not_covered": True}  # no source: hand over
+
+    router = lambda t, h=None: SimpleNamespace(label="clarify", abstain=abstain, confidence=0.9, rule=None)  # noqa: E731
+    record = respond(text, lang, [], llm=llm, router=router)
+    assert called, "the answer step must decide with the sources"
+    assert record["router"]["overridden"] == "question_without_amounts"
+    assert record["answer"]["route"] == "handover"  # honest: no source, the customer service takes over
+    assert template("clarify_amounts", lang) not in record["answer"]["answer_text"]
+
+
+@pytest.mark.parametrize("text", ["Und jetz?", "Franchise.", "ja hallo also wegen dem Ding da, Sie wissen schon",
+                                  "Äh ja also d Franchise... zwöi... und denn het dä gseit... wie vill isch das jetz?"])
+def test_fragments_and_cost_questions_are_still_asked_back(text):
+    def llm(messages, schema, fast):  # pragma: no cover - a clarifying question calls no 70B
+        if fast:
+            return {"question": text} if "question" in schema.get("properties", {}) else {"needs_calculation": False}
+        raise AssertionError("no answer call expected")
+
+    router = lambda t, h=None: SimpleNamespace(label="clarify", abstain=False, confidence=0.9, rule=None)  # noqa: E731
+    assert respond(text, "de", [], llm=llm, router=router)["answer"]["route"] == "clarify"

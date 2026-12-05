@@ -981,6 +981,25 @@ _OWN_COST_CUE = re.compile(
 )
 
 
+# A real question: a question mark or a question word first, and enough words to stand on its own.
+_QUESTION_START = re.compile(
+    r"^\W*(?:wie|was|wann|wo|warum|wieso|weshalb|wer|welche\w*|ab\s+wann|bis\s+wann|kann|könnte|muss|darf|gilt|ist|"
+    r"sind|gibt|zahlt|übernimmt|bekomme|habe|hat|wird|werden|"
+    r"wi|wenn|wär|weli\w*|cha|chan|mues|muess|isch|git|"
+    r"quel\w*|comment|quand|où|pourquoi|est-ce|qui|puis-je|dois-je|combien|"
+    r"come|quando|dove|perch[ée]|qual\w*|chi|posso|devo|"
+    r"how|what|when|where|why|who|which|can|do|does|is|are|should)\b",
+    re.I,
+)
+_QUESTION_WORDS = 5
+
+
+def is_open_question(text: str) -> bool:
+    """A turn that asks something on its own ("Kann ich die Police meiner Eltern übernehmen?"), not a fragment
+    ("Und jetz?", "Franchise.") or noise."""
+    return len(text.split()) >= _QUESTION_WORDS and bool(text.rstrip().endswith("?") or _QUESTION_START.search(text))
+
+
 def asks_own_cost(text: str, history: Sequence[Message] | None = None) -> bool:
     """Is a turn the router wants to ask back about the caller's own costs? Only then the clarifying question asks
     for the Franchise and what was already credited (`clarify_amounts`); otherwise it asks to rephrase. A short turn
@@ -1641,6 +1660,14 @@ def respond(
                 # Only the bill is missing: ask for it, not for the Franchise the caller already gave.
                 reply = (swiss_german_reply("bill_missing") if dialect else None) or bill_missing_reply(lang)
                 return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "bill_missing"))
+        if ((result.abstain or result.label == "clarify") and not (getattr(result, "rule", None) or {})
+                and is_open_question(question) and not asks_own_cost(question, history)):
+            # 5 Dec: the router only knows one reason to ask back, missing amounts. A real question with no amounts
+            # in it ("Wie alt muss ich sein, um die Versicherung meiner Eltern zu übernehmen?") has nothing to ask
+            # back: the answer step decides with the sources, and hands over when they do not cover it.
+            result = SimpleNamespace(label="answer", abstain=False, rule=None)
+            record["router"]["overridden"] = "question_without_amounts"
+            trace.emit("router", label="answer", abstain=False, confidence=None, rule="question_without_amounts")
         if result.abstain:
             return done(_clarify(_not_sure(Reason.ROUTER_UNSURE, "clarify", language, dialect), "unclear"))
         if result.label == "clarify":
