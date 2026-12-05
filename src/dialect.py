@@ -38,7 +38,7 @@ SWISS_GERMAN_MARKERS: frozenset[str] = frozenset(
     # Pronouns and articles ("i ha", "mini Franchise", "d Rächnig", "e Rächnig", "dr Franchise").
     "i mi mini mis dini sini d s e dr em dä de "
     # Small words ("au" = auch, "uf" = auf, "vo" = von, "bi" = bei/bin, "vill"/"viu" = viel).
-    "au scho fasch jetz jez eifach nüme meh vill viu wieviu wiviu uf vo bi no nonig offe welli weli "
+    "au scho fasch jetz jez eifach eifacher kei verstah churz nüme meh vill viu wieviu wiviu uf vo bi no nonig offe welli weli "
     "höchi tüüfi tüfi "
     "säuber sälber sälbscht "
     # Nouns as people write them in Swiss German.
