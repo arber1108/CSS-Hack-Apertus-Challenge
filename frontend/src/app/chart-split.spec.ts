@@ -4,6 +4,7 @@ import { toAnswerReply } from './answer-backend';
 import { SplitBar, billMax, splitAt, splitSegments } from './chart-split';
 import { BotReply, CHAT_BACKEND, ChatBackend, SplitChart } from './chat-backend';
 import { CHAT_STORE, LocalChatStore } from './chat-store';
+import { CONSENT_STORE, LocalConsentStore } from './consent-store';
 import { MemoryStorage } from './memory-storage.testing';
 import { Voicebot } from './voicebot';
 
@@ -157,6 +158,7 @@ describe('Voicebot with a split chart', () => {
       providers: [
         { provide: CHAT_BACKEND, useValue: backend },
         { provide: CHAT_STORE, useValue: new LocalChatStore(new MemoryStorage()) },
+        { provide: CONSENT_STORE, useValue: new LocalConsentStore(new MemoryStorage()) },
       ],
     });
     const f = TestBed.createComponent(Voicebot);

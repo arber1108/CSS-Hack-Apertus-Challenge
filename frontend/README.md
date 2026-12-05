@@ -51,8 +51,13 @@ The backend serves the built widget at `http://localhost:8000/widget/`
 The element fills its parent's height, so give the container a height (e.g. a full-screen Ionic page).
 On open, a consent banner asks the user to accept the terms of use and privacy policy (CSS-38);
 nothing can be sent before "Accept". "Decline" keeps the chat locked and shows contact channels
-and three static facts with sources instead (`src/app/offline-info.ts`, nothing is sent). Acceptance is kept in memory only (no cookie, no localStorage),
-so it is asked again every time the widget opens.
+and three static facts with sources instead (`src/app/offline-info.ts`, nothing is sent). "Accept" is
+remembered in this browser only (CSS-165, `src/app/consent-store.ts`): one `localStorage` record
+`css-voicebot:consent:v1` = `{version, acceptedAt}`, no cookie, never sent to the server. It counts while
+`version` equals `CONSENT_VERSION` in `src/app/i18n.ts` (bump it whenever the consent texts change) and for
+at most 12 months; then the banner asks again. "Decline" is not stored, so the next open asks again.
+Blocked storage: no consent is stored and every open asks. "Zustimmung widerrufen" on the transparency
+screen deletes the record and all saved chats and shows the banner again.
 
 "So arbeitet der Assistent" (in the consent banner and under the input) opens the transparency screen
 (Figma screen 9, CSS-59): how speech recognition, Apertus answers with sources, the calculator and the
@@ -75,8 +80,8 @@ blocks storage.
 
 **Demo page** (`src/index.html`, Figma screens 1 to 1d, CSS-59 / CSS-66): `/widget/` first shows a mock of a
 myCSS "Support" page with the start card and the past chats. "Neues Gespräch starten" opens a fresh widget,
-a chat from the list opens the widget with that chat; its back arrow closes it. Every open shows the
-consent banner. `/widget/#assistant` opens the widget directly (e.g. for the live demo).
+a chat from the list opens the widget with that chat; its back arrow closes it. The consent banner shows
+until "Accept" (remembered for 12 months, CSS-165). `/widget/#assistant` opens the widget directly (e.g. for the live demo).
 
 Theme via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`; all tokens
 (colours, spacing, radii, shadows, `--vb-font`) are listed in `docs/design-standards.md` and at the top of
@@ -96,6 +101,7 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 | `src/main.ts` | Registers `<css-voicebot>` and `<css-voicebot-history>`, picks the backend (`CHAT_BACKEND`) |
 | `src/app/tokens.css` | Design tokens (`--vb-*`) and base rules, shared by both elements |
 | `src/app/chat-store.ts` | `ChatStore`: past chats in `localStorage` (CSS-66) |
+| `src/app/consent-store.ts` | `ConsentStore`: remembered "Accept" of the consent banner in `localStorage`, versioned, 12 months, withdraw (CSS-165) |
 | `src/app/chat-history.*` | The chat history element: recent chats, unfolded list, search, delete |
 | `src/app/chat-search.ts` | Search in the saved chats, in the browser only |
 | `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, sample PDF, text input |
