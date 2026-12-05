@@ -79,6 +79,10 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
   12 months and only for the current `CONSENT_VERSION` of the consent texts; a new version asks
   everyone again. "Decline" is not stored. "Zustimmung widerrufen" on the transparency screen deletes
   the record and the saved chats.
+- Swiss law (CSS-18, [data-protection.md](../data-protection.md)): browser-only storage with consent
+  fits the DSG and FMG Art. 45c. Server-side memory for a product would mean sensitive (health) data
+  processed by a federal organ (KVG basic insurance): explicit opt-in, impact assessment, Swiss
+  hosting, encryption, access logs, 30-day retention and self-service deletion.
 - Logs: one line per turn with route, router label and confidence, triggered rules, check
   results, cited source IDs, latency and the seconds per step (`steps`: router, 8b, search, 70b;
   CSS-100) (`turn_log()` in `src/api/main.py`, tested in `tests/test_api.py`). Step names come from
