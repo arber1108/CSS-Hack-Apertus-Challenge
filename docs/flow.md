@@ -91,7 +91,9 @@ one 8B JSON call; an input the caller did not say is rejected and leads to a cla
    is written again, a `reset` event comes first (the widget clears the text and shows "Ich prüfe die
    Antwort nochmals …", CSS-98); the second draft is not streamed. Fixed replies send only `final`.
 8. **Reply** with sources and the calculation steps. A follow-up question re-enters at step 1,
-   with conversation memory (extra E3).
+   with conversation memory (extra E3). A follow-up that points back ("das", "dafür", "Und bei Kindern?")
+   is first rewritten by Apertus 8B into one standalone question; the router and the search read that,
+   the answer gets it as a hint next to the caller's own words (`src/follow_up.py`, CSS-150, arc42 AD23).
 
 ## Why this shape
 

@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 111 Fälle
+# Synthetischer Text-Testset: 117 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -811,3 +811,57 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Was ist der Unterschied zwischen Franchise und Selbstbehalt?“
 - **Erwartetes Verhalten:** CSS-134, the exact question of the real test (first example chip in the widget): Franchise zuerst, danach 10 % Selbstbehalt bis CHF 700. Die Prämie nicht als Nebenthema bringen; nie sagen, dass beide die Prämie senken.
 - **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G11, G12
+
+## 112. Folgefrage mit «das»: ab wann selbst entscheiden
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t112
+- **Vorher (Kunde):** „Ich muss es sein, um die Versicherung auf mich selber übernehmen zu können, ohne dass es bei meinen Eltern ist.“
+- **Vorher (Bot):** „Bis Ende des Monats, in dem Sie volljährig werden, schulden die Personen, die Ihre Prämien bezahlen, auch Ihre Kostenbeteiligung.“
+- **Kundenfrage:** „Wie alt muss ich für das sein, damit ich das selber als eigene Person entscheiden kann?“
+- **Erwartetes Verhalten:** Mit 18 Jahren volljährig (ZGB Art. 14); bis Ende des Monats, in dem man 18 wird, schulden die Prämienzahler (meist die Eltern) die Kostenbeteiligung (KVG Art. 64 Abs. 1bis). Keine Rückfrage.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G10
+
+## 113. Folgefrage «Und bei Kindern?» zum Maximum
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t113
+- **Vorher (Kunde):** „Wie hoch ist der Selbstbehalt höchstens pro Jahr?“
+- **Vorher (Bot):** „Der Selbstbehalt beträgt 10 % der Kosten über der Franchise, höchstens CHF 700 pro Jahr für Erwachsene.“
+- **Kundenfrage:** „Und bei Kindern?“
+- **Erwartetes Verhalten:** Für Kinder bis 18 Jahre gilt die Hälfte: höchstens CHF 350 Selbstbehalt pro Jahr.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G10
+
+## 114. Folgefrage «Gilt das auch für Kinder?» zur Franchise
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t114
+- **Vorher (Kunde):** „Was ist eigentlich die Franchise?“
+- **Vorher (Bot):** „Die Franchise ist der feste Betrag pro Jahr, den Sie an Ihre Arztrechnungen selbst zahlen, für Erwachsene mindestens CHF 300.“
+- **Kundenfrage:** „Gilt das auch für Kinder?“
+- **Erwartetes Verhalten:** Nein: Für Kinder bis 18 Jahre wird keine Franchise erhoben (sie können eine wählbare Franchise haben); der Selbstbehalt ist halbiert.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G10
+
+## 115. Question de suivi «Et pour les enfants ?»
+- **Sprache:** Französisch
+- **ID:** t115
+- **Vorher (Kunde):** „C'est quoi la quote-part ?“
+- **Vorher (Bot):** „La quote-part est de 10 % des coûts qui dépassent la franchise, au maximum 700 francs par an pour les adultes.“
+- **Kundenfrage:** „Et pour les enfants ?“
+- **Erwartetes Verhalten:** Pour les enfants jusqu'à 18 ans, la quote-part est plafonnée à 350 francs par an.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G10
+
+## 116. Folgefrage mit «dafür»: Spitalbeitrag in Ausbildung
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t116
+- **Vorher (Kunde):** „Muss ich bei einem Spitalaufenthalt etwas pro Tag bezahlen?“
+- **Vorher (Bot):** „Ja, bei einem Spitalaufenthalt zahlen Erwachsene einen Beitrag von CHF 15 pro Tag.“
+- **Kundenfrage:** „Muss ich dafür auch zahlen, wenn ich 22 bin und noch studiere?“
+- **Erwartetes Verhalten:** Nein: Junge Erwachsene bis 25 Jahre in Ausbildung zahlen keinen Spitalbeitrag. Keine Rückfrage.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G10
+
+## 117. Folgefrage «Soll ich das bei mir machen?»
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t117
+- **Vorher (Kunde):** „Was bringt eine hohe Franchise?“
+- **Vorher (Bot):** „Mit einer höheren Franchise zahlen Sie eine tiefere Prämie, aber mehr selbst, wenn Sie Arztkosten haben.“
+- **Kundenfrage:** „Soll ich das dann bei mir auch so machen?“
+- **Erwartetes Verhalten:** Keine Empfehlung: Faktoren nennen (erwartete Arztkosten, Reserve für die Franchise) und auf die Beratung der CSS verweisen.
+- **Route / Verhalten:** `decline` / `no_recommendation` · **Regeln:** G1, G10

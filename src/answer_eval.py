@@ -286,6 +286,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, help="write per-case results and records as JSON")
     parser.add_argument("--style", choices=("simple",),
                         help='answer style (CSS-81 "Einfacher erklären"): same cases, plain-language brief')
+    parser.add_argument("--ids", help="only these case IDs, comma-separated, e.g. t112,t113 (CSS-150)")
     args = parser.parse_args(argv)
 
     cases: list[dict] = []
@@ -293,6 +294,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         cases += official_cases()[: args.limit]
     if args.set in ("all", "synthetic"):
         cases += synthetic_cases()[: args.limit]
+    if args.ids:
+        wanted = {i.strip() for i in args.ids.split(",") if i.strip()}
+        cases = [c for c in cases if c["id"] in wanted]
 
     if args.answers:
         stored = json.loads(args.answers.read_text(encoding="utf-8"))

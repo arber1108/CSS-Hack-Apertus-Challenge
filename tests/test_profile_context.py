@@ -53,6 +53,8 @@ def fake_llm(bill: int | None = None):
     calls = {"extract": 0, "answer": 0}
 
     def llm(messages, schema, fast):
+        if fast and "question" in schema.get("properties", {}):
+            return {}  # CSS-150: the follow-up rewrite, not the extractor
         if fast:
             calls["extract"] += 1
             caller = messages[-1]["content"].rsplit("<caller>", 1)[-1]

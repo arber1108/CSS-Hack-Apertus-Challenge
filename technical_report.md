@@ -210,7 +210,7 @@ No human-subject data was collected and no real customer data was used.
 
 ## 9. Key decisions and evaluation (arc42 §9, §10)
 
-The decisions (AD1 to AD22) are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
+The decisions (AD1 to AD23) are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
 that shape the system: 70B answers, 8B routes (AD1, AD6); a deterministic flow around one router call
 (AD4); text answers in the caller's dialect, no closed TTS (AD2); Swiss German Whisper (AD3); nothing
 stored on the server (AD10); spoken answers with the open-weights Qwen3-TTS in Standard German, French

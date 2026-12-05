@@ -33,7 +33,7 @@
 - **Language:** code, comments and docs in English; the team talks German. Fixed bot replies are DE / FR / IT / EN.
 - **Commits:** Conventional Commits, trunk-based on `main` (`AGENTS.md`, "Git workflow").
 - **Diagrams:** plain boxes and arrows in Mermaid, as text in the Markdown (`overview.md`, `§6.0`, `flow.md`; source `../diagrams/06-runtime-flow.mmd`). No C4 or UML.
-- **Naming:** rules G1 to G15, post-checks C-xx, decisions AD1 to AD22, Linear issues CSS-n; source IDs are the file names in `src/knowledge/`.
+- **Naming:** rules G1 to G15, post-checks C-xx, decisions AD1 to AD23, Linear issues CSS-n; source IDs are the file names in `src/knowledge/`.
 
 ---
 

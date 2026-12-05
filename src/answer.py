@@ -46,6 +46,7 @@ from src.allowlist import violations as allowlist_violations
 from src.chart import chart_for
 from src.certainty import Reason, Signals, assess, correctness_prompt, safe_reply
 from src.dialect import is_swiss_german
+from src.follow_up import reading_hint, standalone_question
 from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, caller_turns, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
 from src.knowledge_base import build_context, load_sources
@@ -419,13 +420,17 @@ _ON_TOPIC.update({
     "bag-leistungen-tarife": re.compile(_TOPIC_BENEFITS, re.I),
     "bag-fr-prestations-tarifs": re.compile(_TOPIC_BENEFITS, re.I),
 })
+# CSS-150: from what age a caller decides about their own insurance (age of majority, ZGB Art. 14).
+_TOPIC_AGE = (r"volljährig|vollj[aä]hrig|mündig|18\.? (?:jahre|lebensjahr)|wie alt|welche[mn]? alter|ab wann.*(?:selb|eigen)|"
+              r"eltern|elter\b|majeur|majorit|parents|maggiorenn|genitori|of age|adult|how old")
+_ON_TOPIC["law-zgb-art-12-14"] = re.compile(_TOPIC_AGE, re.I)
 # With retrieval on, the search missed some of these pages (t088: no "keine Aufnahmepflicht", t099). A page
 # whose topic words match goes in whole, in the caller's language, whatever the search found.
 _TOPIC_PAGES = frozenset({
     "bag-zusatzversicherungen", "bag-fr-assurances-complementaires", "bag-praemienverbilligung",
     "bag-fr-reduction-des-primes", "bag-versicherungsmodelle", "bag-fr-modeles-assurance",
     "bag-versichererwechsel-2027", "bag-fr-changement-assureur-2027", "bag-leistungen-tarife",
-    "bag-fr-prestations-tarifs",
+    "bag-fr-prestations-tarifs", "law-zgb-art-12-14",
 })
 _SWITCH_SOURCE = {"de": "bag-versichererwechsel-2027", "fr": "bag-fr-changement-assureur-2027"}
 _SWITCH_RE = re.compile(_TOPIC_SWITCH, re.I)
@@ -1216,7 +1221,13 @@ def respond(
     # "Rechnung 800, was zahle ich?" is calculated instead of asking for the Franchise (G10-R4).
     # When the caller names a Franchise in this turn, their words win and the bar is left out.
     selected = profile.sentence() if profile else ""
-    route_text = f"{text}\n{selected}" if selected and latest_franchise([text]) is None else text
+    # CSS-150: a follow-up that points back ("Wie alt muss ich für das sein?") is rewritten into one standalone
+    # question by the 8B; the router and the search read that, the answer gets it as a reading hint.
+    standalone = standalone_question(text, history, call) if behaviour is None and not reexplain else None
+    if standalone:
+        record["follow_up"] = True  # only that a rewrite happened, never its text (CSS-30)
+    question = standalone or text
+    route_text = f"{question}\n{selected}" if selected and latest_franchise([text]) is None else question
     if behaviour is None:
         result = router(route_text, history)
         record["router"] = {"label": result.label, "abstain": result.abstain, "confidence": result.confidence}
@@ -1297,11 +1308,12 @@ def respond(
     else:
         if selected:  # Apertus sees the picked settings like an earlier caller turn
             history = [*history, {"role": "user", "content": f"(Settings picked in the app) {selected}"}]
-        source_ids, pieces = _timed(steps, "search", select_context)(text, lang, history)
+        source_ids, pieces = _timed(steps, "search", select_context)(question, lang, history)
     record["retrieved_sources"] = source_ids
     if pieces:
         record["retrieved_pieces"] = list(pieces)
-    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, _mood_brief(mood),
+    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None,
+                                     reading_hint(standalone) if standalone else None, _mood_brief(mood),
                                      _STYLE_BRIEF.get(style or "")) if b) or None
     gate = live_stream = None
     if on_text and stream:
