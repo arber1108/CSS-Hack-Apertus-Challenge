@@ -415,6 +415,10 @@ export class Voicebot implements OnDestroy {
     const q = text.trim() || (bill ? this.t().sampleDefaultQuestion : '');
     if (!q || this.mode() !== 'idle' || !this.consented()) return;
     this.draft.set('');
+    // Typed and sent within one frame, the binding never saw the typed text: '' to '' is no change, so
+    // [value] would leave the sent text in the field. Empty it here.
+    const field = this.textInput()?.nativeElement;
+    if (field) field.value = '';
     this.selectedBill.set(null);
     if (bill) await this.send({ kind: 'bill', pdf: bill, text: q }, q, 'bill', { name: bill.name, kind: 'pdf', size: bill.size });
     else await this.send({ kind: 'text', text: q }, q, 'text');
