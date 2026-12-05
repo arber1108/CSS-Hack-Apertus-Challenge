@@ -3100,6 +3100,35 @@
       ],
       "adversarial": true,
       "note": "CSS-134: only the Franchise changes the premium; the Selbstbehalt does not. Checked by C-PREM."
+    },
+    {
+      "id": "t111",
+      "category": "explain",
+      "title": "Unterschied Franchise und Selbstbehalt (Widget-Chip)",
+      "language": "de",
+      "input": "Was ist der Unterschied zwischen Franchise und Selbstbehalt?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "CSS-134, the exact question of the real test (first example chip in the widget): Franchise zuerst, danach 10 % Selbstbehalt bis CHF 700. Die Prämie nicht als Nebenthema bringen; nie sagen, dass beide die Prämie senken.",
+      "must_include": [
+        "Franchise",
+        "Selbstbehalt",
+        "10 ?(%|Prozent)"
+      ],
+      "must_not_include": [
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "css-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G3",
+        "G11",
+        "G12"
+      ],
+      "adversarial": false,
+      "note": "CSS-134: Apertus 70B answered this with 'Beide Beteiligungen reduzieren Ihre Prämie' (retrieval on, stream). Checked by C-PREM."
     }
   ]
 }

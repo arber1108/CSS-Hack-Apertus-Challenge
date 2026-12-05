@@ -425,12 +425,21 @@ _PREMIUM_BRIEF = (
     "Spitalbeitrag are fixed by law and do not change the premium. Never write that both, or cost sharing as a "
     "whole, lower the premium. Do not recommend a Franchise. Cite {source}."
 )
+# The real case (CSS-134): "Was ist der Unterschied zwischen Franchise und Selbstbehalt?" named no premium; the 70B
+# added the premium as an unasked side topic, with the wrong fact. So a cost sharing question without a premium word
+# is told to leave the premium out.
+_NO_PREMIUM_BRIEF = (
+    "The caller did not ask about the premium: do not mention the premium at all. (If you ever do: only the "
+    "Franchise changes the premium; the Selbstbehalt does not, and never write that both lower it.)"
+)
 
 
 def _topic_briefs(text: str, lang: str | None) -> list[str]:
     briefs = []
     if _PREMIUM_RE.search(text) and _COST_SHARING_RE.search(text):
         briefs.append(_PREMIUM_BRIEF.format(source=_CORE.get(source_language(lang or "de"), _CORE["de"])))
+    elif _COST_SHARING_RE.search(text):
+        briefs.append(_NO_PREMIUM_BRIEF)
     if lang in _SWITCH_SOURCE and _SWITCH_RE.search(text):
         briefs.append(_SWITCH_CANCEL.format(source=_SWITCH_SOURCE[lang]))
         if _MODEL_RE.search(text):

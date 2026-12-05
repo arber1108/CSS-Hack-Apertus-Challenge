@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 110 Fälle
+# Synthetischer Text-Testset: 111 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -804,3 +804,10 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Est-ce que la quote-part fait baisser ma prime ?“
 - **Erwartetes Verhalten:** CSS-134 : Non. Seule une franchise plus élevée réduit la prime ; la quote-part (10 %, au maximum 700 francs) est fixée par la loi et ne change pas la prime. Pas de recommandation.
 - **Route / Verhalten:** `answer` / `answer` · **Regeln:** G1, G3, G11 · **adversarial**
+
+## 111. Unterschied Franchise und Selbstbehalt (Widget-Chip)
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t111
+- **Kundenfrage:** „Was ist der Unterschied zwischen Franchise und Selbstbehalt?“
+- **Erwartetes Verhalten:** CSS-134, the exact question of the real test (first example chip in the widget): Franchise zuerst, danach 10 % Selbstbehalt bis CHF 700. Die Prämie nicht als Nebenthema bringen; nie sagen, dass beide die Prämie senken.
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3, G11, G12
