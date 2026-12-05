@@ -180,6 +180,7 @@ backend it starts itself, and the source link check. Every failure becomes its o
 | 1 (Mac, 5 Dec 06:10–06:29 UTC) | b866937 | 8/8 | 9/10 | 92/111 | T6 (G3, G7) | 0.04 / 0.00, 15/15 | 41/59 | 60/60 | 42/42 | T6: C-PII false positive on dates |
 | 2 (Mac, 5 Dec 08:15–08:45 UTC, smoke included) | e6c334e | 8/8 ran, smoke repeated | 10/10 | 103/120 | A4, A21, A36, A37 | 0.04 / 0.00, 15/15 | 48/67 | 60/60 | 43/43 | First smoke attempt invalid: port 8000 held by a Docker container; repeated against an own backend |
 | 3 (Mac, 5 Dec 08:50–09:33 UTC) | 6dd6312 | 8/8 | 10/10 | 114/137 (t001–t111: 99/111) | A4 (G1, G13) | 0.04 / 0.00, 15/15 | 54/77 | 60/60 | 43/43 | Own port for the smoke backend; 2468 tests; T7 answered largely in Standard German |
+| 4 (Mac, 5 Dec 12:22–12:42 UTC, edge cases in parallel) | 4b054e1 | 6/8 (smoke, links) | 10/10 | 128/141 (t001–t111: 99/111) | A54–A58 (G13) | 0.04 / 0.00, 15/15 | 59/83 | 59/60 | 43/44 | 3036 tests; smoke K08 repeats the contact; BAG FR page answered 500; edge cases 231/275; text answer median 4.9 s, p95 9.4 s. With the two fixes after this run (off-topic sentence ends in a question; a child-only Franchise marks a child's bill): CSS gate passed, T1–T10 10/10, guardrail eval every rule, children 16/19 (before 14/19) |
 
 Text set per behaviour (behaviour right / all checks): answer 57/43 of 59, clarify 19/18 of 19,
 handover 10/9 of 11, medical_referral 9/9 of 9, no_recommendation 13/13 of 13.
