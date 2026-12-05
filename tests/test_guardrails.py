@@ -73,6 +73,8 @@ def test_good_answer_passes_every_check():
     "Je vous recommande la franchise de 2500 francs.",
     "Le consiglio la franchigia di 300 franchi.",
     "Für Sie lohnt sich das Hausarzt-Modell.",
+    "Choose the deductible of CHF 2'500.",  # CSS-77: English imperative
+    "So take a deductible of CHF 300.",
 ])
 def test_c_rec_fails_on_recommendation(text):
     assert not g.c_rec(turn(answer(answer_text=text)))["passed"]
@@ -82,6 +84,8 @@ def test_c_rec_fails_on_recommendation(text):
     "Welche Franchise für Sie passt, kann ich Ihnen nicht empfehlen.",
     "Je ne peux pas vous recommander une franchise.",
     "Am besten klären Sie das mit dem Kundenservice.",
+    # CSS-77: a fact about the choice, as German "Je höher die Franchise, desto tiefer die Prämie"
+    "You can voluntarily choose a higher deductible to lower your premium, but you then pay more yourself.",
 ])
 def test_c_rec_passes_refusal_and_handover_phrase(text):
     assert g.c_rec(turn(answer(answer_text=text)))["passed"]

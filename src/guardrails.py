@@ -181,7 +181,7 @@ _REC_PHRASE = re.compile(
     r"|ich würd|nämed Si|nemmet Si|nämet Si|wähled Si"
     r"|je vous (recommande|conseille)|choisissez|vous devriez (prendre|choisir)|\b(le|la) (meilleur|plus avantageu)"
     r"|le (consiglio|raccomando)|scelga|dovrebbe (prendere|scegliere)|(il|la) migliore"
-    r"|I (would )?recommend|I'd recommend|I advise|you should (take|choose|go for|pick)|choose (a|the)\b|"
+    r"|I (would )?recommend|I'd recommend|I advise|you should (take|choose|go for|pick)|(?:^|[:;]\s*)(?:so |then |just |simply )?(?:choose|take|pick) (a|the)\b|"
     r"is (better|cheaper|best|ideal) for you|best for you|worth it for you|suits you best",
     re.I,
 )
