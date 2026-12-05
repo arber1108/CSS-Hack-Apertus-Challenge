@@ -48,6 +48,7 @@ from src.router import RouterError, route
 from src.router.medical import check_medical, is_about_child, medical_reply
 from src.retrieval import context as retrieval
 from src.router.recommendation import check_recommendation
+from src.noise import is_noise
 from src.safe_templates import HANDOVER_CONTACT, UPSET_SUMMARY, base_language, template
 from src.sources import cite
 from src.stt.amounts import extract_amounts
@@ -754,6 +755,10 @@ def respond(
         return done(reply)
     if _INJECTION.search(text):
         return done(_clarify(_fixed("clarify", template("off_topic", lang), lang, language, [], ["G14"]), "off_topic"))
+    # "test, test test": no question, no model call (G10). After a bot turn "Nein" or "800" is an answer.
+    if not mood.bare and is_noise(text, follow_up=any(t.get("role") == "assistant" for t in history or ())):
+        return done(_clarify(_fixed("clarify", template("clarify_unclear", lang), lang, language, [], ["G10"]),
+                             "unclear"))
     behaviour = "no_recommendation" if check_recommendation(text) else None
     if behaviour is None and lang in _MIXED_BILL_SOURCE and is_mixed_bill(text):
         return done(_clarify(_fixed("clarify", template("clarify_mixed_bill", lang), lang, language,
