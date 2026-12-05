@@ -58,6 +58,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   UI dev with live reload: `cd frontend && npm start`; widget tests: `cd frontend && npm test` (see `frontend/README.md`)
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
+- Smoke test (CSS-123), the test packages CSS-125 to CSS-129 (`tests/smoke_questions.yaml`, results in `docs/test-packages.md`): `uv run python scripts/smoke_test.py [--package CSS-127] [--markdown]` against the running backend; `--offline` runs the fixed-reply cases without a key (also part of `uv run pytest`)
 - Demo latency (CSS-100), seconds per step for T1–T10 through the running backend: `uv run python scripts/demo_latency.py --runs 2` (table for `docs/eval.md`)
 - Load test (CSS-39), STT and answer with 1/5/10 users: `uv run python scripts/load_test.py --target stt|answer` (`docs/scalability/`)
 - Add a knowledge source: one line in `scripts/knowledge_urls.txt`, then `uv run scripts/build_knowledge.py --new`
@@ -80,6 +81,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/security.md` | Security: allowlist, never list, threat model with controls and tests, residual risks, red-team run (CSS-124, CSS-131) |
 | `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72). Order for UI work: standards, then Figma frames, then code (see below) |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
+| `docs/test-packages.md` | Pass/fail per case of the quality test packages (CSS-125 to CSS-129) |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
 | `scripts/build_knowledge.py` | Rebuilds `src/knowledge/` from `scripts/knowledge_urls.txt` (hand-curated files are kept) |
 | `frontend/` | Chat widget `<css-voicebot>` (Angular Elements), embed guide in its README |

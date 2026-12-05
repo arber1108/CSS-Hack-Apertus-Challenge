@@ -1195,7 +1195,11 @@ def respond(
     child = is_about_child(text) or _child_from_history(text, history) or bool(profile and profile.is_child)
     if hit := check_medical(text):
         # The reply is in the caller's language; the matched words may be another one ("Ibuprofen").
-        reply_lang = lang if lang == "en" or hit.lang not in _MEDICAL_SOURCES else hit.lang
+        # A text whose language is clear keeps it; a short one ("J'ai mal à la poitrine") takes the language of
+        # the matched words, and the answer says so, so the check and the voice use it too (CSS-127).
+        reply_lang = lang if detected or lang == "en" or hit.lang not in _MEDICAL_SOURCES else hit.lang
+        if reply_lang != lang:
+            language, lang, dialect = reply_lang, reply_lang, dialect and reply_lang == "de"
         return done(_medical(hit.severity, reply_lang, language, hit.child or child, dialect))
     if detect_personal_data(text):
         return done(_personal_data(lang, language, dialect))
