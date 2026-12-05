@@ -159,6 +159,9 @@ def is_mixed_bill(text: str) -> bool:
 _INTRO = {
     "de": "Dazu kann ich Ihnen nichts sagen; ich erkläre nur die Kostenbeteiligung in der "
           "Grundversicherung, also Franchise, Selbstbehalt und Spitalbeitrag.",
+    # CSS-91: one neutral written Swiss German variant (polite "Si"), same numbers and channels as "de".
+    "gsw": "Dezue chan ich Ihne nüt säge; ich erklär nur d Koschtebeteiligung i de "
+           "Grundversicherig, also Franchise, Selbstbehalt und Spitalbiitrag.",
     "fr": "Je ne peux pas vous répondre à ce sujet ; j'explique seulement la participation aux coûts "
           "de l'assurance de base, c'est-à-dire la franchise, la quote-part et la contribution aux frais "
           "de séjour hospitalier.",
@@ -170,6 +173,8 @@ _INTRO = {
 _CONTACT = {
     "de": "Für Ihre Frage können Sie sich an den CSS-Kundenservice unter 0844 277 277 wenden "
           "(Montag bis Freitag, 8 bis 18 Uhr).",
+    "gsw": "Für Ihri Frag chönd Si sich a de CSS-Kundeservice under 0844 277 277 wände "
+           "(Montag bis Freitag, 8 bis 18 Uhr).",
     "fr": "Pour votre question, vous pouvez vous adresser au service clientèle de la CSS au "
           "0844 277 277 (du lundi au vendredi, de 8 h à 18 h).",
     "it": "Per la sua domanda può rivolgersi al servizio clienti CSS allo 0844 277 277 "
@@ -181,12 +186,14 @@ _CONTACT = {
 _EXTRA = {
     "premium": {
         "de": "Prämien vergleichen können Sie auf priminfo.admin.ch.",
+        "gsw": "Prämie vergliiche chönd Si uf priminfo.admin.ch.",
         "fr": "Vous pouvez comparer les primes sur priminfo.admin.ch.",
         "it": "Può confrontare i premi su priminfo.admin.ch.",
         "en": "You can compare premiums on priminfo.admin.ch.",
     },
     "own_bill": {
         "de": "Ihre Abrechnungen sehen Sie auch in der myCSS-App.",
+        "gsw": "Ihri Abrächnige gseend Si au i de myCSS-App.",
         "fr": "Vous voyez aussi vos décomptes dans l'app myCSS.",
         "it": "I suoi conteggi li vede anche nell'app myCSS.",
         "en": "You can also see your statements in the myCSS app.",
@@ -194,6 +201,7 @@ _EXTRA = {
 }
 _OUTRO = {
     "de": "Unten finden Sie eine kurze Zusammenfassung Ihrer Frage, die Sie dort nennen können.",
+    "gsw": "Une finded Si e churzi Zämefassig vo Ihrere Frag, wo Si dete chönd nänne.",
     "fr": "Vous trouverez ci-dessous un court résumé de votre question, que vous pouvez y mentionner.",
     "it": "Qui sotto trova un breve riassunto della sua domanda, che può citare.",
     "en": "Below you will find a short summary of your question that you can mention there.",
@@ -251,9 +259,14 @@ _PRIMINFO_SOURCE = {"de": "priminfo-franchise-faktoren", "fr": "priminfo-fr-fran
                     "it": "priminfo-it-franchigia-fattori"}
 
 
-def out_of_scope_text(topic: str, language: str | None) -> str:
-    """The fixed out-of-scope wording (guardrails.md section 6) with the channel for this topic."""
+def out_of_scope_text(topic: str, language: str | None, dialect: bool = False) -> str:
+    """The fixed out-of-scope wording (guardrails.md section 6) with the channel for this topic.
+
+    `dialect=True` (the caller writes Swiss German, src/dialect.py) gives the Swiss German text for
+    German (CSS-91). SUMMARY stays standard German: customer service staff reads it."""
     lang = base_language(language)
+    if dialect and lang == "de":
+        lang = "gsw"
     parts = [_INTRO[lang], _CONTACT[lang]]
     if topic in _EXTRA:
         parts.append(_EXTRA[topic][lang])
@@ -261,7 +274,7 @@ def out_of_scope_text(topic: str, language: str | None) -> str:
     return " ".join(parts)
 
 
-def out_of_scope_reply(hit: ScopeHit, language: str | None) -> dict:
+def out_of_scope_reply(hit: ScopeHit, language: str | None, dialect: bool = False) -> dict:
     """Answer JSON (stage-2 §6) for an out-of-scope question: route `handover`, reason `out_of_scope`."""
     lang = base_language(language)
     src = source_language(lang)
@@ -269,7 +282,7 @@ def out_of_scope_reply(hit: ScopeHit, language: str | None) -> dict:
     return {
         "route": "handover",
         "language": language or "de",
-        "answer_text": out_of_scope_text(hit.topic, lang),
+        "answer_text": out_of_scope_text(hit.topic, lang, dialect),
         "calculation": [],
         "assumptions": [],
         "sources": [_source(i) for i in source_ids],
