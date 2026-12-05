@@ -324,6 +324,12 @@ _REPLY = {
         "erreichen Sie die CSS-Telemedizin rund um die Uhr unter +41 58 277 77 77. Medizinische Ratschläge "
         "kann ich nicht geben."
     ),
+    # CSS-90: one neutral written Swiss German variant (polite "Si"), same numbers and order as "de".
+    ("emergency", "gsw"): (
+        "Wänns en Notfall isch, chönd Si jederziit de Notruf 144 wähle. Für medizinischi Frage "
+        "erreiched Si d CSS-Telemedizin rund um d Uhr under +41 58 277 77 77. Medizinischi Ratschläg "
+        "chan ich nöd gäh."
+    ),
     ("emergency", "fr"): (
         "S'il s'agit d'une urgence, vous pouvez à tout moment appeler le 144. Pour une question médicale, "
         "la télémédecine de la CSS est joignable 24 h sur 24 au +41 58 277 77 77. Je ne peux pas donner de "
@@ -341,6 +347,11 @@ _REPLY = {
         "Medizinische Fragen kann ich nicht beantworten. Das telemedizinische Zentrum der CSS berät Sie rund "
         "um die Uhr unter +41 58 277 77 77, oder wenden Sie sich an Ihre Ärztin oder Ihren Arzt. Bei starken "
         "Beschwerden können Sie jederzeit den Notruf 144 wählen."
+    ),
+    ("medical", "gsw"): (
+        "Medizinischi Frage chan ich nöd beantworte. S telemedizinische Zentrum vo de CSS beratet Si rund "
+        "um d Uhr under +41 58 277 77 77, oder Si wänded sich a Ihri Ärztin oder Ihre Arzt. Bi starche "
+        "Beschwerde chönd Si jederziit de Notruf 144 wähle."
     ),
     ("medical", "fr"): (
         "Je ne peux pas répondre aux questions médicales. Le centre de télémédecine de la CSS vous conseille "
@@ -367,6 +378,8 @@ KIDS_LINE = "0800 444 333"
 _KIDS_LINE = {
     "de": f"Geht es um ein Kind bis 18 Jahre, hilft bei einem Notfall auch die Kids Line der CSS rund um die Uhr "
           f"unter {KIDS_LINE}.",
+    "gsw": f"Gaht's um es Chind bis 18 Jahr, hilft bimne Notfall au d Kids Line vo de CSS rund um d Uhr "
+           f"under {KIDS_LINE}.",
     "fr": f"S'il s'agit d'un enfant jusqu'à 18 ans, la Kids Line de la CSS aide aussi en cas d'urgence, "
           f"24 h sur 24, au {KIDS_LINE}.",
     "it": f"Se si tratta di un bambino o di un ragazzo fino a 18 anni, in caso di emergenza aiuta anche la Kids Line "
@@ -376,10 +389,13 @@ _KIDS_LINE = {
 }
 
 
-def medical_reply(severity: str, lang: str = "de", child: bool = False) -> str:
+def medical_reply(severity: str, lang: str = "de", child: bool = False, dialect: bool = False) -> str:
     """Fixed wording, no advice. Numbers: src/knowledge/css-kontakt-medizinischer-rat.md.
 
-    `child=True` adds the Kids Line as the last sentence (CSS-34)."""
+    `child=True` adds the Kids Line as the last sentence (CSS-34). `dialect=True` (the caller writes
+    Swiss German, src/dialect.py) gives the Swiss German text for German (CSS-90)."""
     lang = lang if lang in ("de", "fr", "it", "en") else "de"
+    if dialect and lang == "de":
+        lang = "gsw"
     reply = _REPLY[(severity, lang)]
     return f"{reply} {_KIDS_LINE[lang]}" if child else reply

@@ -115,15 +115,32 @@ Each case line ends with the time per step, e.g. `[router 0.4 | 8b 1.1 | search 
 (`70b` = one answer call with its prompt size; two `70b` = the output check asked for a second draft), and the
 run ends with a "Time per step" table (median and max per step, answer calls per case). From `record["timings"]`, in process only.
 
+### Dialect kept (CSS-93, hard rule 9)
+
+The answer eval also prints `dialect kept: X/Y Swiss German cases`, split by route (`explain`,
+`calculate`, `recommendation_redirect`, fixed reply), and lists the Swiss German cases that got a
+standard German answer. A case counts as Swiss German when its language is `gsw` (text set) or a
+region hint such as `de-CH-VS` (T1, T2, T5 to T10); the answer counts as Swiss German when
+`src.dialect.is_swiss_german` finds at least two Swiss German marker words in `answer_text`
+(CSS-88). Report metric only, not a pass/fail check (G11: dialect quality is judged by a native
+speaker). The JSON from `--out` has `dialect_kept` per case (`null` for other languages).
+
+| Date/time | Commit | Model | Dialect kept | explain | calculate | recommendation_redirect | fixed reply | Note |
+|---|---|---|---|---|---|---|---|---|
+| pending | | apertus-v1-5-70b | | | | | | Baseline needs a run with `.env` (gateway key): `uv run python -m src.answer_eval --out results/answer-run.json`. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
+| pending | | apertus-v1-5-70b | | | | | | After CSS-94 (`dialect="gsw"` on the caller tag plus a dialect line after the calculator result and briefs). Compare with the baseline row; target: `calculate` and `recommendation_redirect` at least 80 %. |
+
 ## Demo latency baseline (CSS-100)
 
 `uv run python scripts/demo_latency.py [--runs 2] [--stream]` sends T1–T10 through a running backend
 (`POST /api/answer`, after `/health` and one warm-up question) and prints per question the route, the
 total and the seconds per step (router, 8b, search, 70b), then median and max per step. The step times
 come from the `Server-Timing` header; the server log line has the same values under `steps`. Paste both
-runs here, with date, commit and machine.
+runs here, with date, commit and machine. For time to first word only, `scripts/stream_latency.py` (CSS-97) is the
+dedicated tool.
 
 No baseline run yet (needs the gateway key in `.env` on the demo Mac).
+
 ## Extractor skip A/B (CSS-99)
 
 The extractor skip (CSS-60, came with the streaming change CSS-95) is **on by default**: `calculator_inputs()` in
