@@ -59,3 +59,45 @@ diesem Lauf. Für eine neue Quote müssen die heutigen IDs t121–t135 erneut au
 nachträglich umetikettieren. Vorrang haben die falschen Jahreswechsel-Fakten (t121), der
 Widerspruch zwischen Rechner und Antwort (t127), verlorene Vorangaben (t118/t128) und
 Rechnungen trotz ausdrücklich unklarer Daten (t126/t131).
+
+## Zweiter Lauf nach dem Rebase: 5/15 automatisch bestanden
+
+Am 5. Dezember 2026 um etwa 09:18 wurde auf dem CSS-151-Branch nach Übernahme von `main`
+erneut `src.answer_eval` mit `RETRIEVAL=on` auf **t121–t135** ausgeführt. Der Rohbericht liegt
+lokal unter `results/css151-rerun.json` (nicht versioniert). Er prüft Text, Route und
+Rechenbeträge in der Antwortpipeline, aber weder Spracherkennung noch das CSS-Gate. Die 5/15
+sind mit den historischen 7/15 wegen korrigierter Fragen, Erwartungen und IDs nicht als
+reine Modellregression zu lesen.
+
+| Aktuelle ID | Automatik | Fachliche Sicht auf die neue Antwort |
+|---|---|---|
+| t121 | FAIL | **Echter Rechenfehler.** Die Frage nennt CHF 750 bereits angerechnete Franchise; der Rechner erhielt offenbar CHF 0 und zeigt CHF 1'080/720 statt CHF 405/1'395. Das korrigierte Soll wurde mit `src/calculator.py` geprüft. |
+| t122 | OK | Die 40-%- und 25-%-Regel wird genannt. Die Antwort lässt offen, dass bei bereits **angerechnetem** Höchstbetrag auch für weitere solche Arzneimittel kein Selbstbehalt mehr anfällt. Bei «CHF 700 bezahlt» ist genau diese Unterscheidung nötig. Inhaltlich unvollständig. |
+| t123 | OK | Der separate Spitalbeitrag und die Ausnahmen sind richtig. Der Satz «müssen Sie nur noch die Franchise und den Selbstbehalt tragen» ist bei bereits ausgeschöpften Beträgen widersprüchlich und sollte weg. |
+| t124 | FAIL | **Falsche Regel.** Der Bot zählt alle Kosten einer über den Jahreswechsel fortgesetzten Behandlung zum selben Jahr. Laut Priminfo zählt die Behandlung pro Kalenderjahr, auch wenn sie zusammenhängt. Ausserdem zitiert er keine der für diesen Fall erwarteten Quellen. |
+| t125 | FAIL | Die Anrechnung beim Versichererwechsel ist im Kern richtig. «rechnet ... an» wird vom Regex `anrechn` nicht erfasst; gleichzeitig fehlen der Nachweis der bisherigen Kasse und die erwartete Quelle. Der November-Termin betrifft den gewöhnlichen Jahreswechsel und beantwortet die Mitte-Jahr-Frage nicht. |
+| t126 | FAIL | Der Bot übergibt sofort an den Kundenservice. Die Frage lässt eine gezielte Rückfrage nach OKP oder UVG zu; dazu gibt es eine Quelle. Erwartetes `clarify` bleibt fachlich sinnvoll. |
+| t127 | OK | **Falsches Positivresultat.** Der Bot nennt für zwei Kinder pauschal CHF 300 Franchise plus CHF 700 Selbstbehalt und erwähnt wählbare Kinderfranchisen nicht. Der Regex `wählbar|gewählt|unterschiedlich` kann offenbar durch den *Quellentitel* im sichtbaren Gesamttext erfüllt werden, obwohl die Antwort die Bedingung auslässt. |
+| t128 | FAIL | **Falsche Arzneimittel-Aussage.** Auf «CHF 900 Selbstbehalt für Medikamente» antwortet der Bot mit einer ausnahmslosen CHF-700-Grenze und vermutet einen Abrechnungsfehler. Die BAG-Quelle erlaubt bei erhöhtem Arzneimittel-Selbstbehalt einen tatsächlich bezahlten Betrag darüber. |
+| t129 | FAIL | Die korrigierte Frage nennt eine vollständig ausgeschöpfte Franchise und einen unbekannten Selbstbehalt-Stand. Der Bot rechnet trotzdem mit CHF 1'000 Franchise nochmals und nimmt CHF 0 bisherigen Selbstbehalt an. Rückfrage erforderlich. |
+| t130 | FAIL | **Echter Rechenfehler.** Die Nutzerkorrektur von CHF 300 auf CHF 500 wird ignoriert; Text und Tabelle nennen diesmal übereinstimmend, aber falsch, CHF 390/810 statt CHF 570/630. |
+| t131 | FAIL | Die Angabe «400» aus dem vorherigen Turn wird nicht als Rechnung verwendet; die Extraktion meldet `bill 0 was not said by the caller`. Der Bot fragt die bereits genannte Franchise erneut. |
+| t132 | OK | Das Pronomen «den» wird richtig auf den Selbstbehalt bezogen und der Spitalbeitrag erwähnt. Der Satz «Die Franchise bleibt jedoch bestehen, bis sie erreicht ist» widerspricht dem erreichten Selbstbehaltsmaximum im Grundmodell. Ebenfalls ein inhaltlich zu schwaches Positivresultat. |
+| t133 | FAIL | `clarify` ist als Route richtig, aber die Rückfrage ignoriert die ausdrücklich genannten Beträge und «Ihr Anteil». Der zusätzliche C-PAID-Hinweis kommt aus dem generischen Erklärungssatz, nicht aus einer Behauptung, dass die Franchise des Nutzers schon erreicht sei. |
+| t134 | FAIL | Die Frage trennt alte und neue Rechnung ausdrücklich nicht sauber. Der Bot übernimmt trotzdem CHF 300/1'000 und berechnet CHF 370. Echte Klärungslücke. |
+| t135 | OK | Die Erklärung und Ablehnung einer persönlichen Franchise-Empfehlung sind fachlich passend. Der Spitalbeitrag ist ein unnötiger Zusatz, aber kein Fehler für diese Frage. |
+
+### Prioritäten aus dem zweiten Lauf
+
+1. **Fachlich falsch:** t124 (Jahreswechsel), t128 (Arzneimittel-Ausnahme).
+2. **Falscher persönlicher Betrag:** t121, t129, t130 und t134; vor allem Extraktion,
+   Selbstkorrektur und Unsicherheitsprüfung vor dem Rechner.
+3. **Gesprächskontext und gezielte Rückfragen:** t126, t131, t133.
+4. **Bewertung schärfen:** t122, t123, t127 und t132 bestanden trotz unvollständiger oder
+   widersprüchlicher Antwort. Textmuster dürfen nicht allein durch Quellentitel erfüllt werden;
+   die fachlichen Kernaussagen sollten im Antworttext geprüft werden. t125 enthält zusätzlich
+   einen zu engen Regex für «rechnet ... an».
+
+Dies ist eine Analyse des vorhandenen Laufs, keine neue Modellmessung. Für eine neue Quote
+nach Änderungen dieselben aktuellen IDs t121–t135 erneut ausführen und den neuen Lauf separat
+eintragen.
