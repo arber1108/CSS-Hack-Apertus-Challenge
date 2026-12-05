@@ -29,7 +29,7 @@ from src.router.config import RouterConfig
 from src.router.errors import RouterError
 from src.router.inputs import check_inputs
 from src.router.medical import check_medical, is_cost_only
-from src.router.recommendation import check_recommendation
+from src.router.recommendation import check_recommendation, is_premium_question
 
 LABELS: tuple[str, ...] = ("answer", "clarify", "decline", "emergency", "smalltalk")  # smalltalk: CSS-156
 FALLBACK_LABEL = "clarify"
@@ -331,6 +331,10 @@ def route(
         others = {k: v for k, v in probs.items() if k != "emergency"}
         label = max(others, key=others.get) if any(others.values()) else "clarify"
         abstain, reason = False, "cost_question_not_medical"
+    if label == "decline" and is_premium_question(text):
+        # CSS-166 (A37): "Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?" asks
+        # how the premium works, not what to choose: the answer step explains it with its sources.
+        label, abstain, reason = "answer", False, "premium_question_not_recommendation"
     if label == "smalltalk" and _SMALLTALK_TOPIC.search(text):
         label, reason = not_smalltalk(probs), "smalltalk_topic_rule"
     explanation = None
