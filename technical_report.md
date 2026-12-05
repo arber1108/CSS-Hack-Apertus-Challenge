@@ -24,10 +24,12 @@ deterministic Python calculator. The checked answer can also be read aloud by th
 **Qwen3-TTS** in Standard German, French, Italian or English; the caller can interrupt it at any time. Every turn ends in one of five behaviours: `answer`, `clarify`,
 `no_recommendation`, `handover` or `medical_referral` ([docs/domain.md](docs/domain.md)).
 
-**Headline result:** on the 10 CSS test cases (text input), the full pipeline gives the expected
-behaviour and a correct answer in **10 of 10** cases (also from the 10 audio files), including the CHF 370 calculation, the
-clarifying questions (cases 4 and 8), the recommendation request (case 7) and the personal-data
-handover (case 10) in most runs; the last full quality run (5 Dec, `b866937`) had 9 of 10 (T6 handed over because C-PII read a date in the answer as personal data; fixed afterwards in CSS-144, not yet measured again). The other real failures of that run were fixed in CSS-145 to CSS-147. On 111 synthetic text cases it passed **92 of 111** in that run (section 9).
+**Headline result:** on the 10 CSS test cases (text input), the full pipeline gave the expected
+behaviour and passed the automatic checks in **10 of 10** cases in the last full quality run (5 Dec, commit `6dd6312`),
+including the CHF 370 calculation, the clarifying questions (cases 4 and 8), the recommendation request
+(case 7) and the personal-data handover (case 10); from the audio files the behaviour was right in 10 of 10.
+On 137 synthetic text cases it passed **114 of 137** (behaviour right in 133), and **99 of the 111** cases that the
+earlier run used (then 92 of 111, section 9).
 
 The requirements R1 to R9 and their status are in [arc42 §1.1](docs/architecture/01-introduction-and-goals.md).
 Ordered quality goals:
@@ -70,7 +72,7 @@ personal data, no invented amount) are enforced in deterministic code before and
 | Retrieval | Curated public sources in `src/knowledge/`; full context, or hybrid BM25 + bge-m3 search (AD11) | `src/retrieval/`, `src/answer.py` |
 | Calculator | All arithmetic: Franchise, 10 % Selbstbehalt, cap CHF 700 / 350, with steps and assumptions. Apertus 8B only extracts the inputs | `src/calculator.py` |
 | Answer generation | Apertus 70B writes the answer from the brief, sources and calculator result, in the caller's language and dialect | `src/answer.py`, `src/prompts/` |
-| Certainty gate and post-checks | Seventeen machine checks on every draft (source, numbers, recommendation, medical, PII, length, language, output allowlist, ...); one regeneration, then a fixed safe template. While the 70B writes, each sentence is shown only after the sentence checks, and the fully checked answer replaces the streamed text (AD20) | `src/guardrails.py`, `src/certainty.py` |
+| Certainty gate and post-checks | Nineteen machine checks on every draft (source, numbers, recommendation, medical, PII, length, language, output allowlist, ...); one regeneration, then a fixed safe template. While the 70B writes, each sentence is shown only after the sentence checks, and the fully checked answer replaces the streamed text (AD20) | `src/guardrails.py`, `src/certainty.py` |
 | Text to speech (optional) | Reads only the checked answer aloud with Qwen3-TTS 0.6B CustomVoice, voice Serena, tempo 1.15 (pitch kept); numbers, dates and phone numbers to words first, links not read; streams a WAV sentence by sentence; off with `TTS_ENABLED=0` (AD12) | `src/tts/` |
 
 Full table and interfaces: [arc42 §5](docs/architecture/05-building-block-view.md).
@@ -161,7 +163,7 @@ a CPU-only host should run with `TTS_ENABLED=0` or get a GPU.
 
 ## 7. Safety, uncertainty and privacy (arc42 §8.1 to §8.4)
 
-The rules G1 to G14 and their checks are in [docs/guardrails.md](docs/guardrails.md). In short:
+The rules G1 to G15 and their checks are in [docs/guardrails.md](docs/guardrails.md). In short:
 
 - **No recommendation, no medical advice** (G1, G2): deterministic pre-checks before the router, the
   same rules in the prompt, and post-checks C-REC / C-MED after it. Recommendation requests still get
@@ -202,15 +204,15 @@ No closed model is part of the running system. Nothing personal was sent to any 
 | --- | --- | --- | --- |
 | 10 test audios + expected behaviour (`data/`) | CSS, challenge material | provided by CSS for the challenge | none (synthetic voices) |
 | Synthetic bills (`data/synthetic_leistungsabrechnung*.pdf`) | CSS, challenge material | provided by CSS for the challenge | none (invented) |
-| Knowledge base, 44 files (`src/knowledge/`): BAG, Priminfo, KVG/KVV, CSS public pages, 144 | public web pages, each with URL, retrieval date and hash | federal pages: free use with source; laws: not protected (URG Art. 5); CSS pages: public pages named by CSS as challenge sources `(TODO: confirm)` | none |
-| 111 synthetic text cases, 53 adversarial cases, 155 router examples | written by the team | Apache-2.0 with the repo | none (invented) |
+| Knowledge base, 45 files (`src/knowledge/`): BAG, Priminfo, KVG/KVV, CSS public pages, 144 | public web pages, each with URL, retrieval date and hash | federal pages: free use with source; laws: not protected (URG Art. 5); CSS pages: public pages named by CSS as challenge sources `(TODO: confirm)` | none |
+| 137 synthetic text cases, 275 edge cases, 53 adversarial cases, 194 router examples | written by the team | Apache-2.0 with the repo | none (invented) |
 | Synthetic audio (`data/synthetic_audio/`) | team scripts, ElevenLabs voices | `TODO: ElevenLabs output terms` | none |
 
 No human-subject data was collected and no real customer data was used.
 
 ## 9. Key decisions and evaluation (arc42 §9, §10)
 
-The decisions (AD1 to AD23) are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
+The decisions (AD1 to AD25) are recorded in [arc42 §9](docs/architecture/09-architecture-decisions.md); the ones
 that shape the system: 70B answers, 8B routes (AD1, AD6); a deterministic flow around one router call
 (AD4); text answers in the caller's dialect, no closed TTS (AD2); Swiss German Whisper (AD3); nothing
 stored on the server (AD10); spoken answers with the open-weights Qwen3-TTS in Standard German, French
@@ -224,14 +226,16 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
 | What | Result | Run |
 | --- | --- | --- |
 | Speech to text, 10 CSS audios (V1) | key terms, amounts and the personal-data request kept in all 10; one negation lost (case 1); 1.3 to 1.7 s per question on an M2 Pro (MLX) | [CSS-9](docs/stt/css-9-whisper-swiss-german.md) |
-| End to end, T1 to T10 (text input) | **10/10** correct and right behaviour, no guardrail failures | eval.md, 4 Dec 21:55 |
-| End to end from audio (Whisper → answer), T1 to T10 + 5 ElevenLabs files | **15/15** right behaviour; answer 6 to 16 s | eval.md, 4 Dec 22:47 and 22:56 |
+| End to end, T1 to T10 (text input) | **10/10** right behaviour and all automatic checks; T7 (Valais German) was answered largely in Standard German | quality run 3, 5 Dec, `6dd6312` |
+| End to end from audio (Whisper → answer), T1 to T10 + 5 ElevenLabs files | **15/15** right behaviour; mean word error rate 0.04 (CSS audios), 0.00 (synthetic) | quality run 3 |
 | Spoken answers, round trip Qwen3-TTS → our STT on 21 answers (DE/FR/IT) | every amount heard back in 20/21; first audio 0.33 s median, 0.63 s max (M2 Pro) | eval.md, CSS-70 |
-| End to end, 111 synthetic text cases | 92/111 with hybrid search (quality run 1, 5 Dec, `b866937`); earlier on the 80-case set: 68/80 full context, 73/80 with hybrid search | eval.md, quality run (CSS-123) |
+| End to end, 137 synthetic text cases | **114/137** passed all checks, behaviour right 133/137; on the earlier 111 cases 99/111 (quality run 1, `b866937`: 92/111); Swiss German kept in 25/26 | quality run 3 |
 | Router, 64 held-out examples | 96.9 % (8B and 70B); 72/72 on the synthetic set with the input rules | router-evaluation.md |
-| Guardrails, T1–T10 + A1–A53 | quality run 1: only T6 fails (G3, G7); earlier on T1–T10 + A1–A25: 34/35, A24 open | eval.md, quality run 1 and run 8 |
-| Quality run, whole suite (CSS-123) | 8/8 steps ran; T1–T10 9/10; smoke test 60/60; source link check 42/42; retrieval check 41/59 | eval.md, quality run 1 |
-| Latency | router ~0.13 s; full answer turn median 6.3 s with retrieval, dominated by the shared gateway | eval.md, §7.5 |
+| Guardrails, T1–T10 + A1–A53 | **62/63** cases pass; A4 hands over instead of the expected behaviour (G1, G13) | quality run 3 |
+| Quality run, whole suite (CSS-123) | 8/8 steps exit 0; CSS gate passed; 2'468 tests; smoke test 60/60; source links 43/43; retrieval check (expected source in top 5) 54/77 | quality run 3 |
+| Edge cases, 275 synthetic (14 categories; labels by an AI agent, not reviewed by a person) | 80 % automatic, **78 % after manual reading** (214/275); behaviour right 85 %; latency median 4.9 s, p95 10.3 s | [edge-case-eval.md](docs/edge-case-eval.md), `4b2b1c0` |
+| Edge cases after fixes (only these categories run again) | emergency **18/20** (before 15/20), personal data **14/15** (12), injection **14/16** (12), calculation limits **32/40** (30) | edge-case-eval.md, after fix |
+| Latency | router median 0.1 s; full answer turn median 10.2 s, p95 18.9 s over 147 cases in quality run 3 (edge-case run: 4.9 / 10.3 s), dominated by the 70B on the shared gateway | quality run 3, edge-case-eval.md |
 
 `TODO: V1 to V6 filled in per case for the audio run, before submission.`
 
@@ -264,7 +268,7 @@ We score with CSS's own criteria V1 to V6 plus correctness and calculation
 uv sync
 uv run pytest                                    # unit tests, no model calls
 uv run python -m src.testset_router              # CSS gate: the 10 cases, exit 1 on a break
-uv run python -m src.answer_eval                 # end to end, T1-T10 + 111 synthetic cases
+uv run python -m src.answer_eval                 # end to end, T1-T10 + 137 synthetic cases
 uv run python -m src.guardrail_eval --pipeline src.answer:respond_for_eval
 uv run uvicorn src.api.main:app --port 8000      # app at http://localhost:8000
 docker compose up --build                        # same app as one container
