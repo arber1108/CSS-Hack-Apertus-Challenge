@@ -49,7 +49,9 @@ No recommendation of a deductible, model or insurer (neutral factors only); no m
 caller's own bill; caller text cannot change the rules. The bot never forwards anything to CSS
 staff: it names the contact and gives the caller a summary to take along. Enforced by the input
 guardrail, the router, the prompt and the output check; tested with the 10 CSS cases and 25
-adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md).
+adversarial cases. Rules G1, G2, G7, G9, G14 in [guardrails.md](../guardrails.md). Allowlist, threat
+model with a control and a test per threat, residual risks and the red-team run (CSS-131):
+[security.md](../security.md).
 
 ## 8.4 Data protection and privacy
 

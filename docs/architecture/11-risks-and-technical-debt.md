@@ -43,3 +43,5 @@
 ---
 
 [← 10. Quality Requirements](10-quality-requirements.md) · [Overview](README.md) · [12. Glossary →](12-glossary.md)
+
+Security threats and their residual risks in one table: [security.md](../security.md) (CSS-124).
