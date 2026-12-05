@@ -13,6 +13,8 @@ ask or hand over.
 > proposals the team has not agreed yet. Items marked **[gap]** need a source or code before the demo. See
 > [section 8](#8-open-points-and-assumptions).
 
+
+Security view of these rules (allowlist, threat model, residual risks): [security.md](security.md).
 ## 1. How the rules are enforced
 
 The runtime flow these layers sit in is [flow.md](flow.md) (input guardrail, router, retrieval,
