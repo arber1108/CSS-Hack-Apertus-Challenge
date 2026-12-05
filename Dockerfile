@@ -104,12 +104,14 @@ COPY --from=tts-weights /models/tts /models/tts
 COPY --from=embed-weights /models/embed /models/embed
 COPY --from=deps /app/.venv /app/.venv
 WORKDIR /app
-COPY src ./src
+# --chmod: a file that is 0600 in a checkout (umask 077) stays unreadable for UID 10001 and every answer
+# fails with PermissionError. Directories and files get 755/644 whatever the build context says.
+COPY --chmod=u=rwX,go=rX src ./src
 # The search index (AD11) is built from src/knowledge/ at image build time, offline, with the bge-m3
 # copy above. The caller's text never reaches it (CSS-52); a rebuild comes with every knowledge change.
 RUN EMBED_MODEL=/models/embed SEARCH_INDEX_DIR=/app/.search_index HF_HUB_OFFLINE=1 HF_HOME=/tmp/huggingface \
     /app/.venv/bin/python -m src.retrieval build && rm -rf /tmp/huggingface
-COPY --from=widget /frontend/dist/voicebot-widget ./frontend/dist/voicebot-widget
+COPY --chmod=u=rwX,go=rX --from=widget /frontend/dist/voicebot-widget ./frontend/dist/voicebot-widget
 
 ENV STT_BACKEND=faster-whisper \
     STT_MODEL=/models/stt \
