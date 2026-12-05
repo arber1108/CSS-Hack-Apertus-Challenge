@@ -165,8 +165,30 @@ main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr
 .empty.hide { opacity: 0; }
 @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
-  header { flex-wrap: wrap; } #stage { overflow-x: auto; } svg#graph { min-width: 1100px; }
-  #question-banner { position: static; flex-wrap: wrap; padding: 12px 16px 0; } #question-banner .q { white-space: normal; }
+  header { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+  #question-banner { position: static; flex-wrap: wrap; padding: 12px 16px 0; }
+  #question-banner .q { white-space: normal; flex-basis: 100%; font-size: 16px; }
+  #qtags { max-width: none; justify-content: flex-start; }
+}
+body.vertical #stage { max-width: 620px; margin: 0 auto; }
+body.vertical .node .title { font-size: 17px; }
+body.vertical .node .sub, body.vertical .node .stat { font-size: 14px; }
+body.vertical .chiprow text { font-size: 12px; }
+@media (max-width: 680px) {
+  body.vertical #stage { margin: 0 8px; }
+  header h1 { font-size: 16px; }
+  #speed-label { display: none; }
+  header .status#status { order: 5; flex-basis: 100%; }
+  main { padding: 10px 8px; gap: 10px; }
+  .panel { padding: 12px; }
+  .row { gap: 6px; }
+  .label { min-width: 0; flex-basis: 100%; }
+  .bar { min-width: 0; flex-basis: 60%; }
+  #answer { font-size: 15px; }
+  #calc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wf { grid-template-columns: 60px 1fr 50px; }
+  #composer textarea { font-size: 16px; } /* no zoom on iOS */
+  button, select { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 </style>
@@ -177,7 +199,7 @@ main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr
   <h1>RemontadAI · <span>Pipeline live</span></h1>
   <span class="status" id="status">verbinde …</span>
   <div class="spacer"></div>
-  <label class="status" for="speed">Tempo</label>
+  <label class="status" id="speed-label" for="speed">Tempo</label>
   <select id="speed" aria-label="Wiedergabetempo">
     <option value="0.5">langsam</option>
     <option value="1" selected>normal</option>
@@ -197,8 +219,8 @@ main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr
       <filter id="bigGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
     <g class="lanes">
-      <text x="24" y="98">Hauptweg</text>
-      <text x="24" y="448">feste Antwort ohne 70B</text>
+      <text id="lane1" x="24" y="98">Hauptweg</text>
+      <text id="lane2" x="24" y="448">feste Antwort ohne 70B</text>
     </g>
     <g id="edges"></g>
     <g id="nodes"></g>
@@ -230,7 +252,7 @@ main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr
     <section class="panel" aria-label="Frage senden">
       <h2>Selbst fragen</h2>
       <form id="composer">
-        <textarea id="ask" rows="1" placeholder="z. B. Ich ha e Rechnig vo 800 Franke und 300 Franchise, was zahl ich?"></textarea>
+        <textarea id="ask" rows="1" placeholder="z. B. Rechnig 800, Franchise 300, was zahl ich?"></textarea>
         <button class="primary" type="submit">Senden</button>
       </form>
       <p class="hint">Geht an <code>/api/answer/stream</code> wie aus dem Widget. Anfragen aus der echten App erscheinen hier automatisch.</p>
@@ -306,6 +328,73 @@ GUARD_CHIPS.forEach(([k, label], i) => {
   const t = el("text", {}, g); t.textContent = label;
   CHIP[k] = g;
 });
+
+// ---------------------------------------------------------------- responsive layout
+// Wide screens: the pipeline runs left to right. Narrow screens (phone, portrait tablet): top to bottom,
+// labels to the right of each node, fixed replies in a lane on the right. Same elements, only moved, so a
+// turn that is playing keeps its state when the window is resized or the phone is turned.
+const H_POS = Object.fromEntries(Object.entries(NODES).map(([k, n]) => [k, { x: n.x, y: n.y }]));
+const VX = 110, VX2 = 440, VY0 = 70, VSTEP = 128, VW = 570;
+const V_POS = Object.fromEntries(MAIN.map((k, i) => [k, { x: VX, y: VY0 + i * VSTEP }]));
+V_POS.fixed1 = { x: VX2, y: V_POS.follow.y + 30 };
+V_POS.fixed2 = { x: VX2, y: V_POS.calc.y };
+let mode = null;
+
+function edgePath(a, b, P, vertical) {
+  const A = P[a], B = P[b];
+  const main = MAIN.indexOf(a) >= 0 && MAIN.indexOf(b) === MAIN.indexOf(a) + 1;
+  if (main) return vertical ? `M${A.x},${A.y + R} L${B.x},${B.y - R}` : `M${A.x + R},${A.y} L${B.x - R},${B.y}`;
+  const key = a + ">" + b;
+  if (!vertical) {
+    if (key === "guard>fixed1" || key === "router>fixed2") return `M${A.x},${A.y + R} C${A.x},${A.y + 150} ${B.x - 90},${B.y} ${B.x - R},${B.y}`;
+    if (key === "calc>fixed2") return `M${A.x},${A.y + R + 26} L${B.x},${B.y - R}`;
+    if (key === "fixed1>fixed2") return `M${A.x + R},${A.y} L${B.x - R},${B.y}`;
+    if (key === "fixed2>out") return `M${A.x + R},${A.y} L${B.x - 90},${A.y} C${B.x},${A.y} ${B.x},${A.y - 60} ${B.x},${B.y + R + 30}`;
+    if (key === "check>llm") return `M${A.x - 20},${A.y - R} C${A.x - 30},${A.y - 140} ${B.x + 30},${B.y - 140} ${B.x + 20},${B.y - R}`;
+  } else {
+    if (key === "guard>fixed1" || key === "router>fixed2") return `M${A.x + R},${A.y} C${A.x + 150},${A.y} ${B.x},${B.y - 120} ${B.x},${B.y - R}`;
+    if (key === "calc>fixed2") return `M${A.x + R + 120},${A.y} L${B.x - R},${B.y}`;
+    if (key === "fixed1>fixed2") return `M${A.x},${A.y + R} L${B.x},${B.y - R}`;
+    if (key === "fixed2>out") return `M${A.x},${A.y + R} L${A.x},${B.y - 70} C${A.x},${B.y} ${A.x - 60},${B.y} ${B.x + R + 120},${B.y}`;
+    if (key === "check>llm") return `M${A.x - R},${A.y - 10} C${A.x - 120},${A.y - 20} ${B.x - 120},${B.y + 20} ${B.x - R},${B.y + 10}`;
+  }
+  return "";
+}
+
+function layout() {
+  const w = $("stage").clientWidth || window.innerWidth;
+  const next = w < 820 ? "v" : "h";
+  if (next === mode) return;
+  mode = next;
+  const vertical = mode === "v", P = vertical ? V_POS : H_POS;
+  for (const [k, p] of Object.entries(P)) { NODES[k].x = p.x; NODES[k].y = p.y; }
+  const svg = $("graph");
+  svg.setAttribute("viewBox", vertical ? `0 0 ${VW} ${VY0 + (MAIN.length - 1) * VSTEP + 80}` : "0 0 1600 560");
+  document.body.classList.toggle("vertical", vertical);
+  for (const [key, path] of Object.entries(EDGES)) { const [a, b] = key.split(">"); path.setAttribute("d", edgePath(a, b, P, vertical)); }
+  for (const [id, n] of Object.entries(NODE_EL)) {
+    n.g.setAttribute("transform", `translate(${P[id].x},${P[id].y})`);
+    const side = vertical && MAIN.includes(id);
+    const anchor = side ? "start" : "middle";
+    for (const t of [n.title, n.sub, n.stat]) t.style.textAnchor = anchor;
+    if (side) {
+      n.title.setAttribute("x", R + 18); n.title.setAttribute("y", -6);
+      n.sub.setAttribute("x", R + 18); n.sub.setAttribute("y", 12);
+      n.stat.setAttribute("x", R + 18); n.stat.setAttribute("y", 32);
+    } else {
+      n.title.setAttribute("x", 0); n.title.setAttribute("y", R + 24);
+      n.sub.setAttribute("x", 0); n.sub.setAttribute("y", R + 41);
+      n.stat.setAttribute("x", 0); n.stat.setAttribute("y", -R - 16);
+    }
+  }
+  // rule chips: under the guard (wide), right of the guard below its labels (narrow)
+  chipRow.setAttribute("transform", vertical ? `translate(${VX + R + 14 + 45 + 1.5 * 94},${V_POS.guard.y + 58})` : `translate(${H_POS.guard.x},${H_POS.guard.y + R + 62})`);
+  $("lane1").setAttribute("x", vertical ? VX - 36 : 24); $("lane1").setAttribute("y", vertical ? 18 : 98);
+  $("lane2").setAttribute("x", vertical ? VX2 - 58 : 24); $("lane2").setAttribute("y", vertical ? V_POS.fixed1.y - R - 14 : 448);
+  $("lane2").textContent = vertical ? "feste Antwort" : "feste Antwort ohne 70B";
+  const n = NODES[pos] || NODES.in; placePacket(n.x, n.y, packet.getAttribute("opacity") || 0);  // runs after start-up (ResizeObserver)
+}
+new ResizeObserver(() => layout()).observe($("stage"));
 
 // ---------------------------------------------------------------- stage state helpers
 let speed = 1;
