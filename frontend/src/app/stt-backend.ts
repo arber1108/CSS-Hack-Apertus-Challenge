@@ -37,7 +37,7 @@ export function toReply(r: SttResult, ctx: ChatContext): BotReply {
   const transcript = r.transcript_raw.trim();
   const understood = !r.needs_repeat && transcript;
   return {
-    // The personal-data warning is shown as its own note under the bubble (personalDataDetected).
+    // personalDataDetected: no extra note since CSS-187 (the answer says it); the chat history saves a placeholder.
     // Placeholder until the answer stage (Apertus) is connected.
     text: understood ? t.answerPending : t.repeat,
     // Shown as the user's own message, replacing the "voice message" label.

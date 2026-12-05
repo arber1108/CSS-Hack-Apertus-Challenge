@@ -39,7 +39,7 @@ Light mode only. Token name in Figma is `color/<name>`, in CSS `--vb-<name>`.
 | `--vb-border-strong` | `#7D8FAD` | Input outline | 3.3:1 |
 | `--vb-focus` | `#006BA8` | Focus ring | |
 | `--vb-error` / `--vb-error-tint` | `#B3261E` / `#FBEAE8` | Errors, recording | 6.5:1 |
-| `--vb-warning` / `--vb-warning-tint` | `#8A5A00` / `#FFF4E0` | "Not sure" card, personal-data hint | 5.9:1 |
+| `--vb-warning` / `--vb-warning-tint` | `#8A5A00` / `#FFF4E0` | "Not sure" card (no personal-data note under answers since CSS-187: the answer says it) | 5.9:1 |
 | `--vb-success` / `--vb-success-tint` | `#1E7A3D` / `#E7F4EC` | Positive feedback | 5.4:1 |
 
 Navy, the muted blue and the warm whites are read from the public css.ch pages. CSS shows no state

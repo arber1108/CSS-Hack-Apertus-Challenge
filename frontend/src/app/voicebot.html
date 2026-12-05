@@ -264,12 +264,6 @@
                   </div>
                 }
               </div>
-              @if (m.reply?.personalDataDetected) {
-                <div class="flag" role="note">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17v.5" /></svg>
-                  {{ t().personalData }}
-                </div>
-              }
             } @else {
             @if (m.simpler && !m.pending && !m.reply?.error) {
               <span class="simpler-badge">
@@ -448,12 +442,6 @@
               <div class="quick-replies">
                 <button type="button" class="quick" (click)="rephrase()">{{ t().rephrase }}</button>
                 <button type="button" class="quick" (click)="submitText(t().backToTopicQuestion)" [disabled]="mode() !== 'idle'">{{ t().backToTopic }}</button>
-              </div>
-            }
-            @if (m.reply?.personalDataDetected) {
-              <div class="flag" role="note">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17v.5" /></svg>
-                {{ t().personalData }}
               </div>
             }
             @if (canRate(m) && $last) {
