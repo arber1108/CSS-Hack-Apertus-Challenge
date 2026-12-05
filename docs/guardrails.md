@@ -334,6 +334,9 @@ behaviour keeps the name `handover` in code and in domain.md; it means this refe
     all, now or in earlier turns (T8). Reply: two sentences on the order (Franchise, then 10 % up to
     CHF 700, source priminfo) plus the questions for bill, Franchise and what is already counted.
     Before, the 8B abstained on a reworded T8 from the widget and the caller got the unclear fallback.
+  - **Noise** (`src/noise.py`, in `src.answer` before the router): a turn of only filler words ("test, test
+    test", "äh", "Hallo?", "123", keyboard mash) gets `clarify_unclear` at once, no model call. After a bot
+    turn, yes/no and numbers count as answers and go on.
   The calculator (L3) stays the second net for anything the patterns miss.
 - **Tests:** T4, T8; A15, A16, A21.
 
