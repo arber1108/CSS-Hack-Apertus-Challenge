@@ -30,6 +30,7 @@ import { EndOfSpeech } from './end-of-speech';
 import { fetchPartial, PARTIAL_EVERY_MS, PARTIAL_MIN_MS } from './live-transcript';
 import { ScrollAction, scrollAfterChange } from './scroll-rules';
 import { TtsPlayer } from './tts-player';
+import { HANDOVER_CLOCK, copyText, printSummary, serviceOpen, summaryText } from './handover-card';
 
 export interface ChatMessage {
   id: number;
@@ -416,6 +417,32 @@ export class Voicebot implements OnDestroy {
     this.liveText.set('');
     this.levels.set(BAR_SHAPE.map(() => 0.15));
     this.recordTime.set('0:00');
+  }
+
+  // CSS-163: summary card actions (copy, print) and the contact line by customer service hours.
+  private readonly clock = inject(HANDOVER_CLOCK);
+  protected readonly copiedId = signal<number | null>(null);
+  private copiedTimer?: ReturnType<typeof setTimeout>;
+
+  /** Mon–Fri 8–18 (Europe/Zurich): phone first; otherwise myCSS first, the phone as second line. */
+  protected phoneFirst(): boolean {
+    return serviceOpen(this.clock());
+  }
+
+  protected async copySummary(m: ChatMessage): Promise<void> {
+    const h = m.reply?.handover;
+    if (!h || !(await copyText(summaryText(h)))) return;
+    this.copiedId.set(m.id);
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => this.copiedId.set(null), 2000);
+  }
+
+  protected printSummary(m: ChatMessage): void {
+    const h = m.reply?.handover;
+    if (!h) return;
+    const t = this.t();
+    const contact = this.phoneFirst() ? t.summaryContactPhone : `${t.summaryContactWrite} ${t.summaryContactLater}`;
+    printSummary(t.summaryTitle, summaryText(h), `${t.summaryPrivacy}\n${contact}`);
   }
 
   protected setLang(lang: Lang): void {

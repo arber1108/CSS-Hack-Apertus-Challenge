@@ -384,7 +384,36 @@
               <div class="card summary">
                 <p class="card-label primary">{{ t().summaryTitle }}</p>
                 <p>{{ m.reply!.handover!.summary }}</p>
+                @if (m.reply!.handover!.facts?.length) {
+                  <ul class="summary-facts">
+                    @for (f of m.reply!.handover!.facts!; track $index) {
+                      <li>{{ f }}</li>
+                    }
+                  </ul>
+                }
                 <p class="note">{{ t().summaryPrivacy }}</p>
+                <div class="answer-actions">
+                  <button type="button" class="listen summary-copy" [class.copied]="copiedId() === m.id" aria-live="polite"
+                          (click)="copySummary(m)">
+                    @if (copiedId() === m.id) {
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                      {{ t().summaryCopied }}
+                    } @else {
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+                      {{ t().summaryCopy }}
+                    }
+                  </button>
+                  <button type="button" class="listen summary-print" (click)="printSummary(m)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z" /></svg>
+                    {{ t().summaryPrint }}
+                  </button>
+                </div>
+                @if (phoneFirst()) {
+                  <p class="summary-contact">{{ t().summaryContactPhone }}</p>
+                } @else {
+                  <p class="summary-contact">{{ t().summaryContactWrite }}</p>
+                  <p class="note summary-later">{{ t().summaryContactLater }}</p>
+                }
               </div>
             }
             @if (m.reply && nextOptions(m.reply).length) {

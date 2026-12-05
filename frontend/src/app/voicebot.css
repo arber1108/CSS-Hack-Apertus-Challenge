@@ -151,6 +151,10 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .factor-title { font-weight: 600; }
 .factor-text { font-size: 13px; line-height: 18px; color: var(--vb-text-muted); }
 .summary { background: var(--vb-primary-tint); border-color: var(--vb-primary); box-shadow: none; }
+/* CSS-163: case facts, copy and print, contact line (Figma «CSS-163 Handover-Zusammenfassung»). */
+.summary-facts { margin: 0; padding-left: 20px; font-size: 13px; line-height: 18px; }
+.listen.copied { background: var(--vb-primary-tint); border-color: var(--vb-primary); }
+.summary-contact { font-weight: 600; }
 .uncertain { background: var(--vb-warning-tint); border-color: var(--vb-warning); box-shadow: none; gap: var(--vb-space-8); }
 .uncertain-title { display: flex; align-items: center; gap: var(--vb-space-8); font-weight: 600; color: var(--vb-warning); }
 .uncertain-title svg { width: 20px; height: 20px; }

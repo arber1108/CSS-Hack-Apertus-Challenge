@@ -353,7 +353,8 @@
 - **Context:** users want to see their past chats, reopen one and continue it, like the chat list
   in Claude Desktop (CSS-66, asked by Alperen). AD10 keeps the chat only in browser memory, so it is
   gone when the page closes. The server must still store and see no conversation (AD10, hard
-  rule 4). CSS-18 (Swiss law on storing conversations) is still open.
+  rule 4). CSS-18 (Swiss law on storing conversations, `docs/data-protection.md`) found that
+  browser-only storage with consent fits the DSG and FMG Art. 45c.
 - **Options considered:**
   - *Cookies (first idea):* the browser sends every cookie to our server with each request, so
     saved chats would reach the backend and any proxy log on every call, which breaks AD10. A
@@ -403,8 +404,9 @@
   unchanged. The summary to take along (G9) is now saved in the browser as part of the chat
   (it holds no personal data, C-PII). The chats are plain text on the device: anyone with access to
   that browser profile can read them until they are deleted or expire. That is the reason for the
-  consent text, the 30-day limit and the delete buttons. To be revisited when CSS-18 reports on the
-  law, and for myCSS (logged-in users on shared devices may need it off: `save-chats="off"`).
+  consent text, the 30-day limit and the delete buttons. CSS-18 (`docs/data-protection.md`) found
+  no further legal step for browser-only storage; for myCSS, logged-in users on shared devices may
+  need it off (`save-chats="off"`), and server-side memory would be a new decision.
 
 ## AD17 — English callers get English answers
 
