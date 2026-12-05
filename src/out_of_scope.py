@@ -81,7 +81,15 @@ _TOPIC_PATTERNS: dict[str, str] = {
         r"remboursement\w*|rembours[ée]\w*|rappel de paiement|poursuite\w*|"
         r"rimbors\w*|sollecito|esecuzione|"
         r"refund\w*|reimburse\w*|reminder|debt collection|status of my (bill|claim|invoice)|"
-        r"(bill|invoice|claim) (has )?(not|still not) (been )?(paid|received)"
+        r"(bill|invoice|claim) (has )?(not|still not) (been )?(paid|received)|"
+        # CSS-172: handing in a bill is done by the caller in myCSS or with customer service, never by the bot.
+        r"(rechnung|rächnig|beleg|quittung)\w* (\w+\s){0,3}(ein\s?(reichen|gereicht|schicken|gschickt|sende)|"
+        r"(ii|ih)\s?(reiche|greicht|schicke)|hoch\s?laden|uploaden|schicken|senden|weiterleiten)|"
+        r"(einreichen|einschicken|ii?reiche|ihreiche) (\w+\s){0,3}(rechnung|rächnig|beleg|quittung)|"
+        r"(reiche|reichen|reicht|schicke|schicken|schickt) (\w+\s){0,3}(rechnung|rächnig|beleg|quittung)\w* ein\b|"
+        r"(envoyer|soumettre|transmettre|d[ée]poser|faire parvenir) (\w+\s){0,2}(facture|d[ée]compte|justificatif)\w*|"
+        r"(inviare|inoltrare|presentare|caricare) (\w+\s){0,2}(fattur|ricevut)\w*|"
+        r"(submit|send( in)?|upload|hand in|file) (\w+\s){0,2}(bills?|invoices?|receipts?|claims?)\b"
     ),
     "contract": (
         r"kündig\w*|kündung|kassenwechsel|(kasse|krankenkasse|versicherung|versicherer|chrankekasse)n? "
