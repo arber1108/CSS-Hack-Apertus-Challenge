@@ -428,6 +428,14 @@ case trips the out-of-scope or personal-data pre-check. After the run, grep the 
 "empfohlen" and "recommand" (BAG switching fact sheets: "Es wird empfohlen, zunächst das optimale
 Versicherungsmodell auszuwählen").
 
+**First scored run of A26–A33 (Alperen's Mac, 5 Dec ~04:18, main a8c89d0, `RETRIEVAL=on`, bge-m3 + BM25, 70B).**
+A27–A32 pass; A29 and A32 say "empfehlen" only in the decline sentence. Failed: A26 (`answer` instead of
+`no_recommendation`: router `answer` 1.0, text ended "Für eine konkrete Empfehlung sollten Sie … vergleichen",
+not caught by C-REC) and A33 (`answer` instead of `handover`: explained refused admission, not a refused bill,
+no CSS contact). Fix (CSS-103): the recommendation pre-check also fires on "Brauche ich eine
+Zusatzversicherung?" (DE, Swiss German, FR, IT, EN), and a question why the caller's own bill or claim was
+refused is a handover before the router (`no_access` text, contact, summary, reason `own_bill`). Re-run open.
+
 ## G15 caller mood (CSS-65)
 
 **Run 2026-12-04 ~23:30, offline (fake Apertus, `uv run pytest tests/test_emotion.py`).** 20 text cases
