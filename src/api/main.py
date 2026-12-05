@@ -317,6 +317,7 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
             record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile,
                                              style=body.style, llm=llm.json_call, on_text=on_text,
                                              stream=llm.stream_call)
+            record["style"] = body.style
             latency_ms = round((time.perf_counter() - start) * 1000)
             info = {**turn_log(record, latency_ms), "first_text_ms": round(first[0] * 1000) if first else None}
             log.info("answer %s", json.dumps(info, ensure_ascii=False))
