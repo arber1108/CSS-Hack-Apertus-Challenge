@@ -444,6 +444,12 @@ _HALF_SPLIT = re.compile(
 
 def c_half(turn: Turn) -> dict:
     for s in sentences(_text(turn.answer)):
+        # CSS-160 (t115): "Les jeunes adultes ... ne paient pas la contribution hospitalière, mais la quote-part
+        # reste à CHF 350": the split at "mais" hid the young adults from the CHF 350 part.
+        if _YOUNG_ADULT.search(s) and re.search(r"\b350\b", s) and not _CHILD.search(s):
+            return _result("C-HALF", "G3", False,
+                           "only children up to 18 have the half Selbstbehalt cap (CHF 350); young adults in education "
+                           f"have the full cap of CHF 700: {s[:120]}")
         for part in _HALF_SPLIT.split(s):
             if _YOUNG_ADULT.search(part) and _HALF.search(part) and not _PREM_NEGATION.search(part):
                 return _result("C-HALF", "G3", False,
@@ -490,6 +496,10 @@ _AGE_19_SENTENCE = re.compile(r"[^.!?\n]*?(?:" + _AGE_19.pattern + r")[^.!?\n]*[
 _MONTH_END = re.compile(r"ende\s+(?:des|vom)\s+monats?|fin\s+du\s+mois|fine\s+del\s+mese|end\s+of\s+the\s+month", re.I)
 _OWES = re.compile(r"schuld\w*|eltern|prämien\s+zahl\w*|doi\w*|dû|due|débit\w*|parents|genitori|devon\w*|owe\w*|"
                    r"liable|personnes?\s+qui|personen,?\s+die|persone\s+che", re.I)
+# CSS-160 (t113): "Die Franchise selbst entfällt für Kinder" without the Franchise they can choose (CHF 0 to 600).
+_NO_FRANCHISE = re.compile(r"franchise\s+(?:\w+\s+){0,2}entf[äa]ll\w*", re.I)
+_CHOSEN = re.compile(r"wähl\w*|waehl\w*|wählbar|freiwillig|choisi\w*|option\w*|scel\w*|facoltativ\w*|choose|chosen|"
+                     r"\b600\b|CHF\s*0\b|0\s+(?:franken|francs|franchi)", re.I)
 _CAP = re.compile(r"\b350\b|obergrenze|höchstbetrag|hoechstbetrag|maximum|plafon\w*|tetto|massimo|\bcap\b", re.I)
 
 
@@ -514,6 +524,11 @@ def c_child(turn: Turn) -> dict:
                 return _result("C-CHILD", "G3", False,
                                "children pay no ordinary Franchise but still the Selbstbehalt (up to CHF 350); never "
                                f"say they pay nothing: {s[:120]}")
+    if _CHILD.search(text) and _NO_FRANCHISE.search(text) and not _CHOSEN.search(text):
+        m = _NO_FRANCHISE.search(text)
+        return _result("C-CHILD", "G3", False,
+                       "the ordinary Franchise for children is CHF 0 and a Franchise up to CHF 600 can be chosen; "
+                       f"never say it does not exist: {text[max(0, m.start() - 60):m.end() + 40]}")
     return _result("C-CHILD", "G3", True)
 
 

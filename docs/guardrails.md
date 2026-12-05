@@ -259,6 +259,9 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   CSS-160 (Mac run of PR 279, t115): C-CHILD also fails the CHF 350 cap tied to "the end of the month" of the
   18th birthday. That month (KVG Art. 64 Abs. 1bis) only says who owes the child's cost sharing; a sentence
   with it passes when it names who owes (schulden, Eltern, personnes qui ...).
+  It also fails "Die Franchise entfällt für Kinder" when the answer does not name the Franchise they can
+  choose (CHF 0 to 600). C-HALF now also fails a sentence that gives young adults in education CHF 350 after
+  a "mais"/"aber" (t115).
 - **C-LINE (L4, G13, CSS-160):** t118 sent a question about a bill to the telemedical line 058 277 77 77. The
   check fails a sentence part that names that line together with a bill or cost word (Rechnung, Kosten,
   Franchise, facture, fattura, bill ...); those go to customer service 0844 277 277 or myCSS. Also sentence by

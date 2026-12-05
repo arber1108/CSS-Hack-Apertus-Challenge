@@ -787,3 +787,16 @@ def test_c_child_passes_the_month_rule_for_who_owes_the_cost_sharing():
     text = ("Für Kinder liegt die Obergrenze bei CHF 350 pro Jahr. Bis Ende des Monats, in dem Sie volljährig werden, "
             "schulden die Personen, die Ihre Prämien zahlen, Ihre Kostenbeteiligung.")
     assert g.c_child(turn(answer(answer_text=text)))["passed"]
+
+
+def test_c_half_fails_young_adults_with_the_child_cap_after_mais():
+    text = ("Les jeunes adultes de moins de 25 ans en formation ne paient pas la contribution hospitalière de CHF 15 "
+            "par jour, mais la quote-part reste à CHF 350 par an.")
+    assert not g.c_half(turn(answer(answer_text=text)))["passed"]
+
+
+def test_c_child_fails_no_franchise_for_children_without_the_chosen_one():
+    text = "Für Kinder beträgt der Selbstbehalt höchstens CHF 350. Die Franchise selbst entfällt für Kinder."
+    assert not g.c_child(turn(answer(answer_text=text)))["passed"]
+    ok = text + " Eltern können für Kinder aber eine Franchise bis CHF 600 wählen."
+    assert g.c_child(turn(answer(answer_text=ok)))["passed"]
