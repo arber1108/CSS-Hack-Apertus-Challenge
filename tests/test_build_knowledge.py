@@ -294,3 +294,57 @@ def test_inline_tags_are_removed_before_hashing(sandbox, monkeypatch):
     fields, text = bk.read_page(out / "page-one.md")
     assert "Le 1er janvier, Art. 64bis." in text and "<sup>" not in text
     assert fields["sha256"] == bk.text_hash(text)
+
+
+def test_footnote_number_keeps_its_tags_so_it_never_joins_an_amount(sandbox, monkeypatch):
+    """Joined, "CHF 300<sup>1</sup>" would read as CHF 3001; the raw tag fails the checksum test instead."""
+    out, _, _, fake = sandbox
+    fake.page = HTML.replace("<p>", "<p>Franchise CHF 300<sup>1</sup> pro Jahr, Art. 42<sub>3</sub>. ", 1)
+    assert run(monkeypatch, "--new") == 0
+    fields, text = bk.read_page(out / "page-one.md")
+    assert "CHF 3001" not in text and "CHF 300<sup>1</sup>" in text and "Art. 42<sub>3</sub>" in text
+    assert fields["sha256"] == bk.text_hash(text)
+
+
+def test_page_made_by_hand_but_still_in_the_url_list_is_not_overwritten(sandbox, monkeypatch, capsys):
+    """Half way through moving a page to CURATED: format manual, sha256 renamed, id still in the list."""
+    out, _, _, fake = sandbox
+    assert run(monkeypatch, "--new") == 0
+    page = out / "page-one.md"
+    edited = (page.read_text(encoding="utf-8").replace('format: "html"', 'format: "manual"')
+              .replace("sha256:", "pdf_sha256:").replace("zehn Prozent", "10 Prozent", 1))
+    page.write_text(edited, encoding="utf-8")
+
+    assert run(monkeypatch, "--only", "page-one") == 1
+    assert "made by hand" in capsys.readouterr().err
+    assert page.read_text(encoding="utf-8") == edited and len(fake.urls) == 1
+
+    assert run(monkeypatch, "--only", "page-one", "--force") == 0
+    assert 'format: "html"' in page.read_text(encoding="utf-8")
+
+
+def test_unreadable_front_matter_fails_and_force_repairs_it(sandbox, monkeypatch, capsys):
+    out, _, _, _ = sandbox
+    assert run(monkeypatch, "--new") == 0
+    page = out / "page-one.md"
+    broken = page.read_text(encoding="utf-8").replace("---\n", "---\n<<<<<<< HEAD\n", 1)
+    page.write_text(broken, encoding="utf-8")
+
+    assert run(monkeypatch, "--only", "page-one") == 1
+    assert "front matter unreadable" in capsys.readouterr().err
+    assert page.read_text(encoding="utf-8") == broken
+
+    assert run(monkeypatch, "--only", "page-one", "--force") == 0
+    fields, text = bk.read_page(page)
+    assert fields["sha256"] == bk.text_hash(text)
+
+
+def test_title_given_by_hand_that_the_page_replaces_is_reported(sandbox, monkeypatch, capsys):
+    out, _, _, _ = sandbox
+    assert run(monkeypatch, "--new") == 0
+    page = out / "page-one.md"
+    page.write_text(page.read_text(encoding="utf-8").replace('title: "Testseite Franchise"', 'title: "Mein Titel"'),
+                    encoding="utf-8")
+    capsys.readouterr()
+    assert run(monkeypatch, "--only", "page-one") == 0
+    assert "title changes from 'Mein Titel' to 'Testseite Franchise'" in capsys.readouterr().err

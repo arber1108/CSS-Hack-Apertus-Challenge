@@ -278,13 +278,16 @@ CURATED: list[dict[str, str]] = [
 
 
 # Inline HTML that trafilatura leaves in the Markdown ("1<sup>er</sup> janvier", "Art. 64<sup>bis</sup>", CSS-179).
-_INLINE_TAGS = re.compile(r"</?(?:sup|sub)>", re.IGNORECASE)
+# Only a short suffix of letters loses its tags and joins the word before it. Anything else, such as a
+# footnote number ("CHF 300<sup>1</sup>"), keeps its tags: joined it would read as "CHF 3001", a wrong
+# amount. tests/test_knowledge_checksums.py then fails on the raw tag, so a person decides.
+_INLINE_SUFFIX = re.compile(r"<(sup|sub)>([^\W\d_]{1,6})</\1>", re.IGNORECASE)
 
 
 def clean_text(text: str) -> str:
-    """Same text on every OS and without inline HTML tags; this is the text that is hashed and written."""
+    """Same text on every OS and without inline suffix tags; this is the text that is hashed and written."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")  # same hash on every OS
-    return _INLINE_TAGS.sub("", text)
+    return _INLINE_SUFFIX.sub(r"\2", text)
 
 
 def text_hash(text: str) -> str:
@@ -433,16 +436,30 @@ def build(
     source: dict[str, str], http: httpx.Client, today: str, strict: bool = False, force: bool = False
 ) -> dict[str, str]:
     path = OUT_DIR / f"{source['id']}.md"
-    previous, old_text = read_page(path) if path.exists() else ({}, "")
-    if previous.get("sha256") and text_hash(old_text) != previous["sha256"] and not force:
-        # CSS-179: the page was edited by hand after the last build; overwriting it would drop the edit unseen.
+    try:
+        previous, old_text = read_page(path) if path.exists() else ({}, "")
+    except ValueError as error:  # broken front matter, e.g. merge conflict markers
+        if not force:
+            raise ValueError(f"front matter unreadable ({error}): fix it, or overwrite with --only <id> --force") from error
+        previous, old_text = {}, ""
+    # CSS-179: a page edited by hand after the last build is not overwritten unseen. Its text no longer
+    # matches its sha256, or it was already turned into a hand-made page but is still in knowledge_urls.txt.
+    if not force and previous.get("sha256") and text_hash(old_text) != previous["sha256"]:
         raise ValueError(
             "edited by hand since the last build (its text no longer matches its sha256): keep the edit "
             "by moving the page to CURATED (format manual, with a note), or drop it with --only <id> --force"
         )
+    if not force and previous and previous.get("format") not in ("html", "pdf"):
+        raise ValueError(
+            f"the page is format {previous.get('format')!r} (made by hand), not a scraped page: move its id from "
+            "knowledge_urls.txt to CURATED, or drop the hand-made page with --only <id> --force"
+        )
     entry, text = extract(source, http, today)
     if entry["title"] == source["id"] and previous.get("title"):
         entry["title"] = previous["title"]  # a PDF without a title keeps the one given by hand (CSS-179)
+    elif previous.get("title") and entry["title"] != previous["title"]:
+        # The guard above only covers the text; a title given by hand is replaced by the page's own title.
+        print(f"WARN  {source['id']}: title changes from {previous['title']!r} to {entry['title']!r}", file=sys.stderr)
     findings = scan(text, source["id"])
     for finding in findings:
         print(f"WARN  {finding}", file=sys.stderr)

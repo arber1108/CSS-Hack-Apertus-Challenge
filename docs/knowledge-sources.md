@@ -68,13 +68,18 @@ Regeln für den Kopf jeder Datei, geprüft in `tests/test_knowledge_checksums.py
   geändert. `sha256` ist der Hash des Textes, den das Skript herausgelöst hat; `chars` in `index.json` seine
   Länge. Ein Test rechnet beides nach. Muss eine solche Seite von Hand bereinigt werden, kommt sie nach
   `CURATED` (Format `manual`, mit `note`). Wurde sie trotzdem von Hand geändert, überschreibt das Skript sie
-  nicht (FAIL), ausser mit `--only <id> --force`.
+  nicht (FAIL), ausser mit `--only <id> --force`. Dasselbe gilt, wenn eine Seite schon das Format `manual`
+  oder `browser` hat, ihre ID aber noch in `scripts/knowledge_urls.txt` steht, und wenn ihr Kopf nicht lesbar
+  ist (z. B. Konfliktmarker nach einem Merge). Ersetzt der Titel der Webseite einen von Hand gesetzten Titel,
+  meldet das Skript es als WARN.
 - **Von Hand** (Format `browser` oder `manual`, Eintrag in `CURATED`): kein `sha256`. Wer den Hash der
   Originaldatei festhält, nennt ihn `pdf_sha256` (`bag-ipv-kantonale-stellen`).
 - `index.json` sagt dasselbe wie der Kopf jeder Datei (ein Build ändert es also nicht).
 - `url` ist https. Ausnahme: Seiten aus Dateien in diesem Repo (`challenge-sample-bills`,
   `challenge-upload-amounts`) nennen den Repo-Pfad; `sources.cite` gibt für sie keinen Link aus.
-- Kein rohes HTML im Text (das Skript entfernt `<sup>`/`<sub>`), keine nackte ID als Titelzeile.
+- Kein rohes HTML im Text, keine nackte ID als Titelzeile. Das Skript entfernt `<sup>`/`<sub>` nur um eine
+  kurze Endung aus Buchstaben (`1<sup>er</sup>`, `64<sup>bis</sup>`). Eine Fussnotenzahl (`CHF 300<sup>1</sup>`)
+  behält ihre Tags, sonst stünde `CHF 3001` im Text; der Test schlägt dann an und ein Mensch entscheidet.
 
 Befund zu den vier Seiten, die laut Audit (CSS-24) nach dem Holen von Hand geändert wurden
 (`bag-mutterschaft`, `bag-fr-maternite`, `bag-fr-quote-part-medicaments`, `bag-it-aliquota-medicamenti`):
