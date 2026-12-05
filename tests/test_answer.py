@@ -1151,3 +1151,37 @@ def test_bare_amount_without_an_earlier_bill_still_asks():
     answer = respond("Ich habe eigentlich 1500", "de", profile=Profile(deductible=1500), llm=llm(),
                      router=router("clarify", abstain=True))["answer"]
     assert answer["route"] == "clarify"
+
+
+# CSS-149: the Franchise is named in one turn, the bill in the next turn without the word "Franchise".
+_FRANCHISE_EARLIER = [{"role": "user", "content": "Meine Franchise ist 1500 Franken. Wie funktioniert das?"},
+                      {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen."}]
+_FOLLOW_UP_BILL = "Und wenn ich eine Rechnung von 3000 Franken habe, was muss ich zahlen?"
+
+
+def test_follow_up_bill_uses_the_franchise_of_an_earlier_turn():
+    calc = {"needs_calculation": True, "bill": 3000, "deductible": 1500, "deductible_used": None,
+            "copay_used": None, "is_child": False}
+    good = {**GOOD_T2, "answer_text": "Sie zahlen die Franchise von CHF 1500 und 10 % von CHF 1500, das sind CHF 150. "
+                                      "Zusammen CHF 1650, die Versicherung CHF 1350.",
+            "sources": ["bag-kostenbeteiligung"]}
+    fake = router("clarify")
+    record = respond(_FOLLOW_UP_BILL, "de", _FRANCHISE_EARLIER, llm=llm(calc, good), router=fake)
+    assert fake.calls, "the router is asked, no fixed rule asks for the Franchise again"
+    assert record["router"]["overridden"] == "amounts_known"
+    assert record["calculator_output"]["insured_pays"] == "1650.00"
+    assert "Wie hoch ist Ihre Franchise" not in record["answer"]["answer_text"]
+
+
+def test_follow_up_bill_with_the_real_input_rules_reaches_the_model():
+    """The deterministic input rules of the real router no longer ask for a Franchise given earlier."""
+    from src.router.inputs import check_inputs
+    assert check_inputs(_FOLLOW_UP_BILL, _FRANCHISE_EARLIER) is None
+    assert check_inputs(_FOLLOW_UP_BILL).rule_id == "G10-R4"  # without history it still asks
+
+
+def test_follow_up_bill_without_an_earlier_franchise_still_asks():
+    earlier = [{"role": "user", "content": "Was ist eine Franchise?"},
+               {"role": "assistant", "content": "Die Franchise ist der Betrag, den Sie pro Jahr selbst zahlen."}]
+    answer = respond(_FOLLOW_UP_BILL, "de", earlier, llm=llm(), router=router("clarify"))["answer"]
+    assert answer["route"] == "clarify"

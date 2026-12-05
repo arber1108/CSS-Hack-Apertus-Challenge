@@ -101,6 +101,33 @@ def test_franchise_missing_passes_through(text):
     assert check_inputs(text) is None
 
 
+@pytest.mark.parametrize(
+    ("history", "text"),
+    [
+        ("Meine Franchise ist 1500 Franken. Wie funktioniert das?",
+         "Und wenn ich eine Rechnung von 3000 Franken habe, was muss ich zahlen?"),
+        ("Mini Franchise isch 2500.", "I ha e Rächnig vo 500 Stutz übercho. Was muess i da zahle?"),
+        ("Ma franchise est de 300 francs.", "J'ai une facture de 800 francs. Combien je dois payer ?"),
+    ],
+)
+def test_franchise_from_an_earlier_turn_is_not_missing(history, text):
+    """CSS-149: G10-R4 reads the earlier caller turns; a bot turn or an invalid amount does not count."""
+    assert check_inputs(text, [{"role": "user", "content": history}, {"role": "assistant", "content": "…"}]) is None
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        [{"role": "assistant", "content": "Bei einer Franchise 1500 zahlen Sie zuerst die Franchise."}],
+        [{"role": "user", "content": "Meine Franchise ist 1600 Franken."}],  # not a valid Franchise
+        [{"role": "user", "content": "Was ist eine Franchise?"}],
+    ],
+)
+def test_franchise_missing_still_hits_without_an_earlier_franchise(history):
+    hit = check_inputs("J'ai une facture de 800 francs. Combien je dois payer ?", history)
+    assert hit and hit.rule_id == "G10-R4"
+
+
 def test_english_thousands_comma_is_one_amount():
     """CSS-77: "CHF 1,000" is a thousand, not CHF 1 (which would be an invalid deductible)."""
     text = "My deductible is CHF 1,000 and I have already paid 300 francs of it. How much of a 1,000 franc bill do I pay?"

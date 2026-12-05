@@ -1233,6 +1233,10 @@ def respond(
             known = latest_franchise([text])
             if known is None and profile and profile.deductible is not None:
                 known = profile.deductible
+            if known is None and extract_amounts(text):
+                # CSS-149: "Und bei einer Rechnung von 3000?" after "Meine Franchise ist 1500": the Franchise
+                # of an earlier caller turn counts; the calculator reads those turns too.
+                known = latest_franchise(caller_turns(history))
             bills = [a for a in extract_amounts(text) if known is None or Decimal(str(a)) != Decimal(known)]
             if known is not None and not bills and Decimal(known) in all_numbers(text):
                 # CSS-142: "Ich habe eigentlich 1500" corrects the Franchise after "Rechnung 1000?" in an

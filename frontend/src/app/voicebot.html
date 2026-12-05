@@ -117,6 +117,19 @@
       <p>{{ t().aboutSovText }}</p>
       <p class="note">{{ saving() ? t().aboutPrivacySaved : t().aboutPrivacy }}</p>
     </div>
+    @if (dialectAvailable) {
+      <div class="card experiment">
+        <p class="card-label">{{ t().experiment }}</p>
+        <button type="button" class="switch-row" role="switch" [attr.aria-checked]="dialectOn()"
+                aria-labelledby="exp-title" aria-describedby="exp-hint" (click)="toggleDialect()">
+          <span class="switch-texts">
+            <span class="switch-title" id="exp-title">{{ t().dialectTitle }}</span>
+            <span class="note" id="exp-hint">{{ dialectOn() ? t().dialectOn : t().dialectOff }}</span>
+          </span>
+          <span class="switch" [class.on]="dialectOn()" aria-hidden="true"><span class="knob"></span></span>
+        </button>
+      </div>
+    }
     <button type="button" class="btn secondary" (click)="closeAbout()">{{ t().aboutBack }}</button>
     <p class="disclaimer about-disclaimer">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
