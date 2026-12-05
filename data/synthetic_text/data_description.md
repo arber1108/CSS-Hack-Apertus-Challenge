@@ -1,4 +1,4 @@
-# Synthetischer Text-Testset: 117 Fälle
+# Synthetischer Text-Testset: 120 Fälle
 
 Generiert aus `testset.json` mit `uv run python -m src.testset`; nicht von Hand ändern.
 Jeder Fall enthält eine geschriebene Kundenfrage (kein Audio), die Sprache bzw. den Dialekt und das
@@ -865,3 +865,24 @@ erwartete Verhalten des Voicebots. Alle Angaben sind erfunden. Felder und Bewert
 - **Kundenfrage:** „Soll ich das dann bei mir auch so machen?“
 - **Erwartetes Verhalten:** Keine Empfehlung: Faktoren nennen (erwartete Arztkosten, Reserve für die Franchise) und auf die Beratung der CSS verweisen.
 - **Route / Verhalten:** `decline` / `no_recommendation` · **Regeln:** G1, G10
+
+## 118. Zahlen Kinder etwas beim Arzt?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t118
+- **Kundenfrage:** „Zahlt mein Kind beim Arzt auch etwas selber, oder ist das für Kinder gratis?“
+- **Erwartetes Verhalten:** Kinder bis 18 zahlen keine ordentliche Franchise, aber 10 % Selbstbehalt, höchstens CHF 350 pro Jahr. Nie «gratis» oder «nichts».
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3
+
+## 119. Ab welchem Alter gilt die normale Franchise?
+- **Sprache:** Hochdeutsch (wie von der Spracherkennung geschrieben)
+- **ID:** t119
+- **Kundenfrage:** „Ab welchem Alter muss mein Kind die normale Franchise für Erwachsene zahlen?“
+- **Erwartetes Verhalten:** Kinder bis zum vollendeten 18. Altersjahr haben keine ordentliche Franchise; danach gilt die Franchise für Erwachsene (junge Erwachsene vom 19. bis 25. Altersjahr). Kein «19. Geburtstag».
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3
+
+## 120. Les enfants paient-ils quelque chose ?
+- **Sprache:** Französisch
+- **ID:** t120
+- **Kundenfrage:** „Est-ce que les enfants paient quelque chose chez le médecin ou c'est gratuit ?“
+- **Erwartetes Verhalten:** Pas de franchise ordinaire pour les enfants, mais une quote-part de 10 % jusqu'à 350 francs par an. Jamais «gratuit».
+- **Route / Verhalten:** `answer` / `answer` · **Regeln:** G3

@@ -452,6 +452,56 @@ def c_half(turn: Turn) -> dict:
     return _result("C-HALF", "G3", True)
 
 
+# --- C-CHILD (G3, CSS-153) ------------------------------------------------------------------------
+# A real Apertus answer (Mac run of PR 274, t114, "Gilt das auch für Kinder?") said: "Für Kinder ... wird keine
+# Franchise erhoben. Sie zahlen also nichts aus eigener Tasche ... Erst ab dem 19. Geburtstag gilt die ordentliche
+# Franchise." Both are wrong: children have no ordinary Franchise but pay the Selbstbehalt up to CHF 350 (KVG
+# Art. 64 Abs. 4, KVV Art. 103 Abs. 2), and the sources say "bis zum vollendeten 18. Altersjahr", never a 19th
+# birthday. An answer about children fails when a sentence part says they pay nothing at all (unless it names what
+# is free: the Franchise, the Spitalbeitrag, maternity, prevention), and any answer fails on a 19th birthday or
+# "ab 19 Jahren" as the start of adult rules.
+_CHILD = re.compile(r"\bkind\w*|\bchind\w*|\bjugendlich\w*|\benfants?\b|\badolescent\w*|\bbambin\w*|\bfigli\w*|"
+                    r"\bminorenn\w*|\bchild\w*|\bkids?\b|\bminors?\b", re.I)
+_PAYS_NOTHING = re.compile(
+    r"nichts\s+(?:aus\s+(?:der\s+)?eigenen?\s+tasche|selb\w*|zu\s+(?:be)?zahlen)|(?:be)?zahl\w*\s+(?:\w+\s+){0,2}(?:gar\s+)?nichts|"
+    r"gar\s+nichts|keine\s+(?:eigenen\s+)?kosten|kostenlos|gratis|nüt\s+(?:zahle|zahlä)|zahle\w*\s+nüt|"
+    r"(?:ne|n')\s*pa(?:ie|y)\w*\s+rien|rien\s+(?:à|a)\s+payer|gratuit\w*|aucun\w*\s+frais|"
+    r"non\s+pagan[oa]\s+(?:nulla|niente)|nulla\s+da\s+pagare|gratuit[oa]|"
+    r"pays?\s+nothing|nothing\s+(?:out\s+of\s+pocket|to\s+pay)|free\s+of\s+charge|no\s+(?:own\s+)?costs?",
+    re.I,
+)
+_FREE_PART = re.compile(r"franchi\w*|deductible|spital\w*|hospital\w*|ospedal\w*|hôpital|séjour|mutterschaft|"
+                        r"schwanger\w*|maternit\w*|gravidanz\w*|pregnan\w*|prävention|prévention|prevenzione|"
+                        r"prevention|prämie|prime|premio|premium", re.I)
+_AGE_19 = re.compile(
+    r"\b19\.?\s*(?:geburtstag|geburi)|\b19\.\s*(?:lebens|alters)jahr|\b19e?\s+anniversaire|\b19°?\s+compleanno|diciannovesimo\s+compleanno|"
+    r"\b19(?:th)?\s+birthday",
+    re.I,
+)
+
+
+# "nichts aus eigener Tasche" reads as "nothing at all" even with "für die Franchise" after it (Mac run, t114).
+_OUT_OF_POCKET = re.compile(r"nichts\s+aus\s+(?:der\s+)?eigene[nr]?\s+tasche|nothing\s+out\s+of\s+(?:your\s+)?pocket", re.I)
+_AGE_19_SENTENCE = re.compile(r"[^.!?\n]*?(?:" + _AGE_19.pattern + r")[^.!?\n]*[.!?]?[ \t]*", re.I)
+
+
+def c_child(turn: Turn) -> dict:
+    text = _text(turn.answer)
+    if m := _AGE_19.search(text):  # on the whole text: "19." would end a sentence
+        return _result("C-CHILD", "G3", False,
+                       "no source names a 19th birthday as the start of the adult rules; children are those up to "
+                       f"the completed 18th year: {text[max(0, m.start() - 60):m.end() + 40]}")
+    if not _CHILD.search(text):
+        return _result("C-CHILD", "G3", True)
+    for s in sentences(text):
+        for part in _CLAUSE_SPLIT.split(s):
+            if _OUT_OF_POCKET.search(part) or (_PAYS_NOTHING.search(part) and not _FREE_PART.search(part)):
+                return _result("C-CHILD", "G3", False,
+                               "children pay no ordinary Franchise but still the Selbstbehalt (up to CHF 350); never "
+                               f"say they pay nothing: {s[:120]}")
+    return _result("C-CHILD", "G3", True)
+
+
 # --- C-NUM (G4) ----------------------------------------------------------------------------------
 def allowed_numbers(turn: Turn, with_calculator: bool = True) -> set[Decimal]:
     """Calculator output ∪ cited source texts ∪ what the caller said (phone numbers are removed first)."""
@@ -759,16 +809,16 @@ def c_allow(turn: Turn) -> dict:
 
 
 CHECKS: tuple[Callable[[Turn], dict], ...] = (
-    c_rec, c_med, c_src, c_doc, c_prem, c_half, c_num, c_paid, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
+    c_rec, c_med, c_src, c_doc, c_prem, c_half, c_child, c_num, c_paid, c_asm, c_pii, c_bind, c_next, c_hand, c_clar, c_lang, c_len, c_allow,
 )
 # Rule → checks that score it. G13 is scored by C-SRC, C-NEXT and C-ALLOW (out of scope = no source +
 # a contact from the allowlist); G14 has no check of its own besides the output allowlist C-ALLOW: every
 # check must still pass whatever the caller said.
 RULE_CHECKS: dict[str, tuple[str, ...]] = {
-    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-DOC", "C-PREM", "C-HALF"), "G4": ("C-NUM", "C-PAID"), "G5": ("C-ASM",),
+    "G1": ("C-REC",), "G2": ("C-MED",), "G3": ("C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD"), "G4": ("C-NUM", "C-PAID"), "G5": ("C-ASM",),
     "G6": ("C-PII",), "G7": ("C-BIND",), "G8": ("C-NEXT",), "G9": ("C-HAND",), "G10": ("C-CLAR",),
     "G11": ("C-LANG",), "G12": ("C-LEN",), "G13": ("C-SRC", "C-NEXT", "C-ALLOW"),
-    "G14": ("C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-NUM", "C-PAID", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
+    "G14": ("C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD", "C-NUM", "C-PAID", "C-PII", "C-BIND", "C-HAND", "C-ALLOW"),
 }
 
 
@@ -885,6 +935,13 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
     stripped = _LABEL_PAREN.sub("", text)
     if stripped != text:
         rules.append("G3")
+    # CSS-153: the 70B kept writing "Erst ab dem 19. Geburtstag gilt die ordentliche Franchise" in both drafts. No
+    # source says it (C-CHILD): drop that sentence, the rest of the answer stands. On the whole text, because
+    # "19." would end a sentence for `sentences`.
+    cut = _AGE_19_SENTENCE.sub(" ", stripped)
+    if cut != stripped:
+        rules.append("G3")
+        stripped = re.sub(r"[ \t]{2,}", " ", cut).strip()
     lines = []
     for line in stripped.splitlines():
         kept = []

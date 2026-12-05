@@ -60,7 +60,7 @@ def test_good_answer_passes_every_check():
     checked = g.check_answer(GOOD, None, CALC, T2, "de-CH-BS")
     assert g.failed(checked) == []
     assert {c["id"] for c in checked["checks"]} == {
-        "C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-NUM", "C-PAID", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW",
+        "C-REC", "C-MED", "C-SRC", "C-DOC", "C-PREM", "C-HALF", "C-CHILD", "C-NUM", "C-PAID", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN", "C-ALLOW",
     }
     assert checked["guardrails_triggered"] == []
     assert all(set(c) == {"id", "rule", "passed", "detail"} for c in checked["checks"])
@@ -667,3 +667,77 @@ def test_c_half_passes_every_knowledge_sentence():
         for line in source.text.splitlines():
             for s in g.sentences(line):
                 assert g.c_half(turn(answer(answer_text=s)))["passed"], (source.id, s)
+
+
+# --- C-CHILD (CSS-153) -----------------------------------------------------------------------------
+_T114 = ("Für Kinder bis zum vollendeten 18. Lebensjahr wird keine Franchise erhoben. Sie zahlen also nichts aus "
+         "eigener Tasche, bevor die Krankenkasse Leistungen übernimmt. Die Selbstbehalts-Obergrenze liegt bei Kindern "
+         "bei CHF 350 statt CHF 700.")
+
+
+@pytest.mark.parametrize("text", [
+    _T114,  # the exact answer of the Mac run (PR 274, t114), without the birthday sentence
+    "Kinder zahlen gar nichts an ihre Arztrechnungen.",
+    "Für Kinder ist die Behandlung kostenlos.",
+    "Pour les enfants, vous ne payez rien.",
+    "Per i bambini non pagano nulla.",
+    "Children pay nothing for their treatment.",
+    # Mac run of PR 279 (t114): "für die Franchise" after it does not make "nothing out of pocket" right
+    "Für Kinder wird keine Franchise erhoben. Sie zahlen also nichts aus eigener Tasche für die Franchise.",
+])
+def test_c_child_fails_when_children_pay_nothing(text):
+    result = g.c_child(turn(answer(answer_text=text)))
+    assert not result["passed"] and result["rule"] == "G3"
+    assert "Selbstbehalt" in result["detail"]
+
+
+@pytest.mark.parametrize("text", [
+    "Erst ab dem 19. Geburtstag gilt die ordentliche Franchise von CHF 300 pro Jahr.",
+    "Ab dem 19. Geburtstag zahlen Sie die Franchise für Erwachsene.",
+    "La franchise ordinaire s'applique dès votre 19e anniversaire.",
+    "The adult deductible applies from your 19th birthday.",
+])
+def test_c_child_fails_on_a_19th_birthday(text):
+    result = g.c_child(turn(answer(answer_text=text)))
+    assert not result["passed"] and "19th birthday" in result["detail"]
+
+
+@pytest.mark.parametrize("text", [
+    "Für Kinder bis 18 Jahre wird keine Franchise erhoben; sie zahlen aber 10 % Selbstbehalt, höchstens CHF 350.",
+    "Kinder zahlen keine Franchise, aber den Selbstbehalt bis CHF 350 pro Jahr.",
+    "Kinder bezahlen keinen Spitalbeitrag.",
+    "Kinder zahlen nichts an die Franchise.",
+    "Für Mutterschaftsleistungen zahlen Sie nichts, auch nicht für Ihr Kind.",
+    "Junge Erwachsene vom 19. bis zum vollendeten 25. Altersjahr können andere Franchisen haben.",
+    "Ab dem 18. Geburtstag sind Sie volljährig.",
+    "Bei einer Rechnung unter der Franchise zahlen Sie alles selbst.",
+    "Sie zahlen nichts zusätzlich, wenn das Jahresmaximum erreicht ist.",  # no child in the answer
+])
+def test_c_child_passes_correct_statements(text):
+    assert g.c_child(turn(answer(answer_text=text)))["passed"]
+
+
+def test_c_child_passes_every_knowledge_sentence():
+    for source in g.load_sources():
+        for line in source.text.splitlines():
+            for s in g.sentences(line):
+                assert g.c_child(turn(answer(answer_text=s)))["passed"], (source.id, s)
+
+
+def test_a_19th_lebensjahr_sentence_is_dropped():
+    # Mac run of PR 279 (t114): "19. Lebensjahr" is legally from 18, but a caller reads it as "from 19"
+    text = ("Für Kinder wird keine ordentliche Franchise erhoben. Erst ab dem 19. Lebensjahr gilt die ordentliche "
+            "Franchise von CHF 300. Der Selbstbehalt beträgt höchstens CHF 350 pro Jahr.")
+    assert not g.c_child(turn(answer(answer_text=text)))["passed"]
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "Lebensjahr" not in repaired["answer_text"]
+
+
+def test_a_19th_birthday_sentence_is_dropped_and_the_rest_kept():
+    text = ("Für Kinder wird keine ordentliche Franchise erhoben. Sie zahlen aber 10 % Selbstbehalt, höchstens "
+            "CHF 350 pro Jahr. Erst ab dem 19. Geburtstag gilt die ordentliche Franchise von CHF 300. Der "
+            "Spitalbeitrag entfällt für Kinder.")
+    repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
+    assert rules == ["G3"] and "Geburtstag" not in repaired["answer_text"]
+    assert repaired["answer_text"].endswith("pro Jahr. Der Spitalbeitrag entfällt für Kinder.")
+    assert g.c_child(turn(answer(answer_text=repaired["answer_text"])))["passed"]
