@@ -301,9 +301,9 @@ describe('Voicebot', () => {
       ],
     };
     await ask(fixture, root);
-    expect(root().querySelector('.sources')!.textContent).toContain('Sources');
+    expect(root().querySelector('.sources-btn')!.textContent?.trim()).toBe('Sources (1)');
     expect(root().textContent).toContain('Calculated by the calculator');
-    expect(root().querySelector('.listen')?.textContent).toMatch(/Listen|Stop/);
+    expect(root().querySelector('.listen:not(.sources-btn)')?.textContent).toMatch(/Listen|Stop/);
     expect(root().querySelector('.shell')!.getAttribute('lang')).toBe('en');
     expect(root().querySelector('.calc-row.total')?.textContent).toContain('370');
   });

@@ -407,6 +407,8 @@ const TEXTS = {
       'Le sue conversazioni sono salvate solo su questo dispositivo, così può riprenderle più tardi. Può eliminarle in qualsiasi momento.',
   },
   en: {
+    close: 'Close',
+    noLink: 'No link',
     calcTitle: 'Calculation (CHF)',
     calcNote: 'Calculated by the calculator, not by the language model.',
     summaryTitle: 'Summary to take along',
