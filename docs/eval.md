@@ -130,6 +130,24 @@ speaker). The JSON from `--out` has `dialect_kept` per case (`null` for other la
 | pending | | apertus-v1-5-70b | | | | | | Baseline needs a run with `.env` (gateway key): `uv run python -m src.answer_eval --out results/answer-run.json`. 4 Dec E2E by hand: of 6 Swiss German questions only `explain` came back in dialect. |
 | pending | | apertus-v1-5-70b | | | | | | After CSS-94 (`dialect="gsw"` on the caller tag plus a dialect line after the calculator result and briefs). Compare with the baseline row; target: `calculate` and `recommendation_redirect` at least 80 %. |
 
+## Extractor skip A/B (CSS-99)
+
+The extractor skip (CSS-60, came with the streaming change CSS-95) is **on by default**: `calculator_inputs()` in
+`src/answer.py` does not call the 8B when the caller's words, earlier turns and the context bar have no digit and
+no number word, and the turn asks nothing about paying. Without an amount said the extractor could only return
+"no calculation" or "amount not said", so the skip should change no result. Unit tests (`tests/test_answer.py`,
+CSS-99): number words DE/FR/IT, amounts only in history or only in the context bar still call the 8B; plain
+DE/FR/IT explanations skip it; T1–T10 never skip it. A/B on the same commit:
+
+```
+ANSWER_SKIP_EXTRACTOR=0 uv run --group search python -m src.answer_eval --out results/skip-off.json
+ANSWER_SKIP_EXTRACTOR=1 uv run --group search python -m src.answer_eval --out results/skip-on.json
+uv run python -m src.eval_compare results/skip-off.json results/skip-on.json
+```
+
+If T1–T10 drop below 10/10 or the text set drops with the skip on, set the default to off and list the cases.
+No A/B run yet (needs the gateway key).
+
 ## Synthetic text test set
 
 80 invented text cases (DE, written Swiss German, FR, IT) with expected route, behaviour, amounts,
