@@ -6,6 +6,7 @@ import {
   OnDestroy,
   ViewEncapsulation,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -152,7 +153,9 @@ export class Voicebot implements OnDestroy {
   private meterTimer?: ReturnType<typeof setInterval>;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
-  private readonly textInput = viewChild<ElementRef<HTMLInputElement>>('textInput');
+  private readonly textInput = viewChild<ElementRef<HTMLTextAreaElement>>('textInput');
+  /** The text field holds more than one line: rounder corners instead of a pill (CSS-107). */
+  protected readonly multiline = signal(false);
 
   constructor() {
     this.player.onSpeaking = (on) => {
@@ -164,6 +167,11 @@ export class Voicebot implements OnDestroy {
       this.messages();
       const el = this.scroller()?.nativeElement;
       if (el) queueMicrotask(() => (el.scrollTop = el.scrollHeight));
+    });
+    // Grow the text field with its text after every draft change, typed or set in code (CSS-107).
+    afterRenderEffect(() => {
+      this.draft();
+      this.fitTextField();
     });
   }
 
@@ -313,6 +321,26 @@ export class Voicebot implements OnDestroy {
 
   protected closeAbout(): void {
     this.view.set('chat');
+  }
+
+  /** Height follows the text up to the CSS max-height (5 lines); beyond that the field scrolls. */
+  private fitTextField(): void {
+    const el = this.textInput()?.nativeElement;
+    if (!el) return;
+    el.style.height = 'auto';
+    const max = parseFloat(getComputedStyle(el).maxHeight) || Infinity;
+    const full = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    el.style.height = `${Math.max(48, Math.min(full, max))}px`;
+    el.classList.toggle('scroll', full > max);
+    this.multiline.set(full > 48);
+  }
+
+  /** Enter sends, Shift+Enter adds a new line; never send mid IME composition. */
+  protected onEnter(event: Event): void {
+    const e = event as KeyboardEvent;
+    if (e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    void this.submitText();
   }
 
   /** Header back arrow: leaves the transparency screen first, otherwise tells the host app. */

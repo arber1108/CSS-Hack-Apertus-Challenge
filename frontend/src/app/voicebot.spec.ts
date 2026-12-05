@@ -123,7 +123,7 @@ describe('Voicebot', () => {
 
   it('removes a selected PDF without losing the drafted question', async () => {
     const { fixture, backend, root } = await setup();
-    const question = root().querySelector<HTMLInputElement>('.input-row input[type=text]')!;
+    const question = root().querySelector<HTMLTextAreaElement>('.input-row textarea')!;
     question.value = 'Wie hoch ist der Selbstbehalt?';
     question.dispatchEvent(new Event('input'));
     const input = root().querySelector<HTMLInputElement>('input[accept="application/pdf,.pdf"]')!;
@@ -137,6 +137,24 @@ describe('Voicebot', () => {
     expect(root().querySelector('.selected-pdf')).toBeNull();
     expect(question.value).toBe('Wie hoch ist der Selbstbehalt?');
     expect(backend.calls).toEqual([]);
+  });
+
+  it('sends with Enter and keeps a new line with Shift+Enter (CSS-107)', async () => {
+    const { fixture, backend, root } = await setup();
+    const field = root().querySelector<HTMLTextAreaElement>('.input-row textarea')!;
+    field.value = 'Erste Zeile';
+    field.dispatchEvent(new Event('input'));
+    const shift = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true });
+    field.dispatchEvent(shift);
+    await fixture.whenStable();
+    expect(shift.defaultPrevented).toBe(false);
+    expect(backend.calls).toEqual([]);
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    field.dispatchEvent(enter);
+    await fixture.whenStable();
+    expect(enter.defaultPrevented).toBe(true);
+    expect(backend.calls).toEqual([{ kind: 'text', text: 'Erste Zeile' }]);
+    expect(field.value).toBe('');
   });
 
   it('sends a suggestion as text', async () => {
@@ -421,7 +439,7 @@ describe('Voicebot', () => {
     await fixture.whenStable();
     await new Promise((r) => setTimeout(r));
     expect(backend.calls.length).toBe(calls);
-    expect(root().querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('Schon an die Franchise angerechnet: CHF ');
+    expect(root().querySelector<HTMLTextAreaElement>('.input-row textarea')!.value).toBe('Schon an die Franchise angerechnet: CHF ');
   });
 
   it('offers the allowed Franchises when the named one does not exist (G10-R1)', async () => {
