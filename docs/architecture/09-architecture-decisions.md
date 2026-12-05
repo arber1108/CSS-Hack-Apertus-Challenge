@@ -424,6 +424,13 @@
   `chart-curve.spec.ts`.
   Interactive (CSS-85): a cost slider and tap / drag on the chart; only the costs move, the Franchise stays
   fixed, so the chart never offers a Franchise choice (G1).
+- **Hospital stay and interactive bar (CSS-87, Arber 5 Dec):** of the backlog scenarios the hospital stay was
+  built first (builds on the bar, frequent question). The calculator adds the Spitalbeitrag (CHF 15 per
+  chargeable day, KVV Art. 104) when the caller names a stay; the days and the exemptions (child, education up
+  to 25, maternity) are read **by rule** from the caller's words (`src/hospital.py`), not by the 8B, because
+  they decide an amount (G4). The bar shows it as its own block. The bar is interactive like the curve: sliders
+  for the bill amount and the days, recomputed in the widget from the `*_vorher` balances with the
+  calculator's formula; the Franchise stays fixed (G1).
 
 ## AD19 — "Einfacher erklären" as a style flag
 

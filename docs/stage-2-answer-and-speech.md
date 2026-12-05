@@ -118,9 +118,33 @@ the same values the text and the `calculation` table use. `franchise + selbstbeh
   "franchise_offen": 0,       // Franchise still open this year after this bill
   "selbstbehalt_offen": 650,  // Selbstbehalt still open up to the cap after this bill
   "max_selbstbehalt": 700,    // annual cap (350 for children)
-  "kind": false
+  "kind": false,
+  "satz": 0.1,                      // CSS-87 slider inputs: Selbstbehalt rate
+  "franchise_offen_vorher": 300,    // Franchise still open before this bill
+  "selbstbehalt_offen_vorher": 700  // Selbstbehalt still open before this bill
 }
 ```
+
+**Hospital stay (CSS-87).** When the caller names a hospital stay ("5 Tage im Spital", "3 Nächte"), the
+days come from the caller's words by rule (`src/hospital.py`, never from Apertus) and the calculator adds the
+Spitalbeitrag: CHF 15 per chargeable day (the exit day is free, so "5 Tage" are 4 days; nights count as they
+are), no cap, not counted towards Franchise or Selbstbehalt (KVV Art. 104, `law-kvv-art-93-103-104`). None is due
+for children (`is_child`), young adults up to 25 in education ("ich studiere", "in Ausbildung", an age over 25
+cancels it) and maternity. The chart then carries four more keys and
+`franchise + selbstbehalt + spitalbeitrag + versicherung = rechnung`; the calculation table gets a row
+"Spitalbeitrag" after the Selbstbehalt:
+
+```json
+{ "rechnung": 8000, "franchise": 300, "selbstbehalt": 700, "versicherung": 6940, "selbst_bezahlt": 1060, "...": "...",
+  "spitalbeitrag": 60, "spital_tage": 4, "spital_tagesbeitrag": 15,
+  "spital_befreit": null }           // or "kind", "ausbildung", "mutterschaft" (then spitalbeitrag 0)
+```
+
+The widget draws the Spitalbeitrag as its own block with a note on the exceptions (Figma 6b, 6c). **Interactive
+(CSS-87, Figma 6a):** a slider under the bar changes the bill amount, a second one the hospital days; the bar,
+the legend and «Sie zahlen selbst» are recomputed in the browser with the calculator's formula from the
+`*_vorher` values. Only the bill and the days move: the Franchise and what was already paid stay fixed (G1).
+Manual test `uv run python -m manual_tests.chart_split`.
 
 **`curve`** (route `explain` and the question is about Franchise / Selbstbehalt, CSS-84 explainer
 curve "costs in the year → paid yourself"). Parameters only; the widget computes
