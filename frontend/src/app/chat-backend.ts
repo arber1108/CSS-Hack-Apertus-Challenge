@@ -18,6 +18,9 @@ export interface SttResult {
   personal_data_detected: boolean;
   confidence: number;
   needs_repeat: boolean;
+  /** CSS-161: ask the caller "Stimmt das?" before answering (low confidence or a spoken amount). */
+  needs_confirmation?: boolean;
+  confirm_reason?: 'low_confidence' | 'amounts' | null;
   model: string;
   duration_s: number;
   latency_ms: number;
