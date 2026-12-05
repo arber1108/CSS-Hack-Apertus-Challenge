@@ -200,7 +200,8 @@ location are fixed when it is, and recorded here.
 machine checks in `src/guardrails.py` before it is shown (output check, flow step 7): C-REC
 (recommendation), C-MED (medical advice, emergency wording), C-SRC (cited IDs exist, were
 retrieved, URL matches), C-PREM (never ties the Selbstbehalt or "both" kinds of cost sharing to a
-lower premium, CSS-134), C-NUM (every amount from the calculator, a cited source or the caller),
+lower premium, CSS-134), C-HALF (never gives young adults in education the children's half
+Selbstbehalt cap, CSS-143), C-NUM (every amount from the calculator, a cited source or the caller),
 C-ASM (assumptions on calculations), C-PII (no personal data or caller name), C-BIND (no binding
 promise), C-NEXT (refusals give a next step), C-HAND (referral with contact and summary, nothing
 "forwarded"), C-CLAR (exactly one targeted question), C-LANG (answer language = caller language),
