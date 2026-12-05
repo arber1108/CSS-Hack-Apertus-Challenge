@@ -961,6 +961,10 @@ def _timed(steps: list[dict], name: str, fn: Callable[..., Any]) -> Callable[...
     return wrapper
 
 
+# CSS-133: experimental Swiss German answers for every German turn. Off unless ANSWER_DIALECT=gsw.
+ANSWER_DIALECT = os.environ.get("ANSWER_DIALECT", "").strip().lower()
+DIALECT_MODES = ("gsw",)
+
 # A turn this short ("Ja", "800", "Nei") carries no dialect markers: the caller's last turn decides.
 _SHORT_TURN_WORDS = 3
 
@@ -989,6 +993,7 @@ def respond(
     on_text: Callable[[str], None] | None = None,
     stream: StreamCall | None = None,
     on_reset: Callable[[], None] | None = None,
+    dialect_mode: str | None = None,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
@@ -1008,6 +1013,8 @@ def respond(
         raise ValueError("text must not be empty")
     if style is not None and style not in STYLES:
         raise ValueError("unknown style")
+    if dialect_mode is not None and dialect_mode not in DIALECT_MODES:
+        raise ValueError("unknown dialect mode")
     detected = "en" if detect_english(text) else detect_language(text)
     if detected and base_language(language) != detected:
         language = detected
@@ -1015,6 +1022,10 @@ def respond(
     lang = base_language(language)
     # CSS-92: a caller who writes Swiss German gets the Swiss German fixed replies (one neutral variant).
     dialect = caller_dialect(text, language, history) if lang == "de" else False
+    # CSS-133 (experiment, off by default): `dialect_mode="gsw"` or ANSWER_DIALECT=gsw answers every German
+    # turn in Swiss German, like a caller who writes Swiss German (CSS-92/94). Every check still runs.
+    if lang == "de" and (dialect_mode or ANSWER_DIALECT) == "gsw":
+        dialect = True
     steps: list[dict] = []
     record: dict[str, Any] = {"calculator_output": None, "retrieved_sources": None, "router": None,
                               "timings": steps}
@@ -1166,5 +1177,5 @@ def respond_for_eval(text: str, language: str | None = None, history: Sequence[M
     return respond(text, language, history, style=style)
 
 
-__all__ = ["Llm", "calculation_table", "with_empathy", "calculator_inputs", "parse_json", "recent_history", "respond",
+__all__ = ["ANSWER_DIALECT", "DIALECT_MODES", "Llm", "calculation_table", "with_empathy", "calculator_inputs", "parse_json", "recent_history", "respond",
            "respond_for_eval"]

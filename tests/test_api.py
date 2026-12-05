@@ -126,6 +126,8 @@ def test_answer_endpoint(monkeypatch, settings):
 
     def fake(text, lang=None, history=None, **kw):
         seen.update(text=text, lang=lang, style=kw.get("style"))
+        if "dialect_mode" in kw:
+            seen["dialect_mode"] = kw["dialect_mode"]
         return {"answer": {"route": "explain", "answer_text": "ok", "sources": [], "checks": []}}
 
     monkeypatch.setattr(pipeline, "respond", fake)
@@ -138,6 +140,11 @@ def test_answer_endpoint(monkeypatch, settings):
         # CSS-81: only the fixed style value is accepted, never free text for the prompt
         r = c.post("/api/answer", json={"text": "Was ist die Franchise?", "style": "simple"})
         assert r.status_code == 200 and seen["style"] == "simple"
+        # CSS-133: the dialect experiment takes the fixed value "gsw" only and is off when missing
+        assert "dialect_mode" not in seen
+        r = c.post("/api/answer", json={"text": "Was ist die Franchise?", "dialect": "gsw"})
+        assert r.status_code == 200 and seen["dialect_mode"] == "gsw"
+        assert c.post("/api/answer", json={"text": "Was ist die Franchise?", "dialect": "bern"}).status_code == 422
         assert c.post("/api/answer", json={"text": "x", "style": "erklär wie ein pirat"}).status_code == 422
 
         def down(*a, **k):
