@@ -699,3 +699,35 @@ def test_extractor_skip_keeps_the_official_cases(monkeypatch):
     cases = data["cases"] if isinstance(data, dict) else data
     official = [c for c in cases if c.get("source") == "official"]
     assert len(official) == 10 and not any(skip_extractor(c["input"]) for c in official)
+
+
+# --- CSS-101: token cap of the 70B call and empty replies in the timings -----------------------
+def test_answer_max_tokens_from_env(monkeypatch):
+    from src import answer as pipeline
+
+    sent = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "{\"answer_text\": \"ok\"}"}}]}
+
+    monkeypatch.setattr(pipeline.httpx, "post", lambda url, json, headers, timeout: sent.append(json) or Reply())
+    for key, value in {"LLM_BASE_URL": "http://gw", "LLM_NAME": "apertus-70b", "LLM_API_KEY": "k",
+                       "ANSWER_MAX_TOKENS": "350"}.items():
+        monkeypatch.setenv(key, value)
+    llm_ = pipeline.Llm.from_env()
+    llm_.json_call([{"role": "user", "content": "x"}], {}, False)
+    llm_.json_call([{"role": "user", "content": "x"}], {}, True)
+    assert [p["max_tokens"] for p in sent] == [350, 700]  # the 8B extractor keeps 700
+
+
+def test_empty_answer_reply_is_marked_in_the_timings():
+    from src.answer import _timed
+
+    steps = []
+    _timed(steps, "llm", lambda m, s, f: {})([{"content": "x"}], {}, False)
+    _timed(steps, "llm", lambda m, s, f: {"a": 1})([{"content": "x"}], {}, False)
+    assert steps[0]["empty"] is True and "empty" not in steps[1]

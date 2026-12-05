@@ -130,6 +130,7 @@ read from a `.env` file in the repo root.
 | `ROUTER_MIN_CONFIDENCE`, `ROUTER_MIN_MARGIN` | `0.6`, `0.3` | added by us | Below these the router asks back; first guesses until tuned ([router-evaluation.md](../router-evaluation.md)) |
 | `ROUTER_TIMEOUT_S`, `ROUTER_HISTORY_TURNS` | `20`, `6` | added by us | Timeout of one router call; turns of history shown to it |
 | `ANSWER_HISTORY_EXCHANGES` | `5` | added by us | Earlier exchanges (user + bot) the answer pipeline shows Apertus (AD8, CSS-27); `0` turns it off |
+| `ANSWER_MAX_TOKENS` | `700` | added by us | Token cap of the 70B answer call (the 8B extractor keeps 700); a reply cut off by it counts as `empty` in the timings (CSS-101) |
 | `ANSWER_SKIP_EXTRACTOR` | `0` | added by us | `1` = skip the 8B calculator extractor (about 2 s) when no turn has an amount, a number word or a cost question (CSS-99). Off until the A/B eval in [eval.md](../eval.md#extractor-skip-ab-css-99) shows no loss |
 | `ROUTER_RECOMMENDATION_RULES` | `true` | added by us | Deterministic recommendation pre-check before the router model (G1) |
 | `ROUTER_MEDICAL_RULES` | `true` | added by us | Deterministic medical pre-check before the router model (G2) |
