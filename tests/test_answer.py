@@ -930,3 +930,29 @@ def test_t8_input_rule_reply_follows_the_dialect():
     assert gsw["answer_text"] != inp.reply and gsw["route"] == "clarify"
     assert [s["id"] for s in gsw["sources"]] == [s["id"] for s in de["sources"]]
     assert failed(gsw) == [], failed(gsw)
+
+
+# CSS-125: the router model asks back although the Franchise and the bill are known.
+def test_router_clarify_with_bar_franchise_and_bill_calculates():
+    from src.profile import Profile
+
+    child_calc = {"needs_calculation": True, "bill": 600, "deductible": 100, "deductible_used": None,
+                  "copay_used": None, "is_child": True}
+    good = {**GOOD_T2, "answer_text": "Sie zahlen die Franchise von CHF 100 und 10 % von CHF 500, das sind CHF 50. "
+                                      "Zusammen CHF 150, die Versicherung CHF 450.",
+            "sources": ["bag-kostenbeteiligung"]}
+    record = respond("Kosten 600", "de", profile=Profile(deductible=100, is_child=True), llm=llm(child_calc, good),
+                     router=router("clarify"))
+    assert record["router"]["overridden"] == "amounts_known"
+    assert record["calculator_output"]["insured_pays"] == "150.00"
+
+
+def test_router_clarify_with_only_the_franchise_asks_for_the_bill():
+    answer = respond("meine Franchise ist 2500", "de", llm=llm(), router=router("clarify"))["answer"]
+    assert answer["route"] == "clarify" and "Wie hoch ist die Rechnung" in answer["answer_text"]
+    assert "Wie hoch ist Ihre Franchise" not in answer["answer_text"]
+
+
+def test_router_abstain_without_amounts_still_asks():
+    answer = respond("Was zahle ich?", "de", llm=llm(), router=router("clarify", abstain=True))["answer"]
+    assert answer["route"] == "clarify"
