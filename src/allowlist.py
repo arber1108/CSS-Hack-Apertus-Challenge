@@ -14,6 +14,7 @@ Allowed:
   https://, and hosts written in a cited source (CSS-164, cantonal IPV offices); never http://,
   javascript:, data: or vbscript:;
 - e-mail addresses: only those written in a cited source;
+- street addresses: only those written in a cited source, word for word (CSS-164);
 - no HTML tags in any text field;
 - every cited source URL is the URL of that source in the index.
 
@@ -60,6 +61,12 @@ _TLDS = "ch|com|org|net|io|de|fr|it|at|li|eu|info|biz|app|co|me|ly|xyz|ru|cn|swi
 _HOST_RE = re.compile(rf"(?<![@\w.-])(?:www\.)?(?:[a-z0-9-]+\.)+(?:{_TLDS})\b(?![\w-])", re.I)
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _TAG_RE = re.compile(r"<\s*/?\s*[a-z!][^>]*>", re.I)
+# A street address (CSS-164: the 70B gave the Vaud office the street of the Neuchâtel office).
+_STREET_RE = re.compile(
+    r"\b[\wäöüéèàâ'’-]{2,}(?:strasse|str\.|gasse|weg|platz|steig)\s+\d+[a-z]?\b"
+    r"|\b(?:rue|route|rte|avenue|av\.|chemin|impasse|viale|piazza)\s+(?:[\wäöüéèàâ'’-]+\s+){1,4}\d+[a-z]?\b",
+    re.I,
+)
 
 # Fields that are not text the caller sees (or are checked on their own).
 _SKIP_KEYS = frozenset({"checks", "failed_attempts", "sources", "route", "language", "guardrails_triggered",
@@ -166,7 +173,11 @@ def violations(answer: dict, cited_ids: Iterable[str] = ()) -> list[str]:
     def allowed(host: str) -> bool:
         return host_allowed(host) or _host(host) in cited_hosts
 
+    cited_squeezed = re.sub(r"\s+", " ", cited_text).lower()
     for text in _flatten(answer):
+        for street in _STREET_RE.finditer(text):
+            if re.sub(r"\s+", " ", street.group(0)).lower() not in cited_squeezed:
+                found.append(f"street address not in a cited source: {street.group(0)[:60]}")
         if m := _TAG_RE.search(text):
             found.append(f"HTML tag: {m.group(0)[:40]}")
         if m := _BAD_SCHEME_RE.search(text):

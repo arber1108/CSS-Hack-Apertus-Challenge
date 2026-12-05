@@ -467,12 +467,13 @@ _IPV_RE = re.compile(_TOPIC_IPV, re.I)
 _IPV_BRIEF = (
     "The caller asks about premium reduction (Prämienverbilligung, IPV). Explain what the sources say: the canton of "
     "residence decides who gets it, how much and how to apply; the federal minimums for children and young adults in "
-    "education as written in the premium-reduction page. Do not judge whether this caller gets it, and never name "
-    "income limits or amounts the sources do not give; still answer, do not hand over. If no canton is named in the "
-    "question or the conversation, end with exactly one question: in which canton they live, so you can name the "
-    "office. If a canton is named, give that canton's office from bag-ipv-kantonale-stellen exactly as listed (name, "
-    "telephone, website), cite that source and do not ask for the canton again. A canton that is not in the list "
-    "does not exist: say so and ask again. Never invent an office, number, link, form or procedure."
+    "education apply to households with low and middle incomes, as the premium-reduction page says. Do not judge "
+    "whether this caller gets it, and never name income limits or amounts the sources do not give; still answer, do "
+    "not hand over. If no canton is named in the question or the conversation, end with exactly one question: in "
+    "which canton they live, so you can name the office. If a canton is named, give that canton's office from "
+    "bag-ipv-kantonale-stellen exactly as listed: office name, telephone and website (and e-mail if listed), never a "
+    "street address; cite that source and do not ask for the canton again. A canton that is not in the list does not "
+    "exist: say so and ask again. Never invent an office, number, link, address, form or procedure."
 )
 _ZUSATZ_BRIEF = (
     "The caller asks about supplementary insurance. Rule of {source}: supplementary insurance falls under the "
@@ -1434,7 +1435,10 @@ def respond(
     trace.emit("sources", ids=list(source_ids), pieces=len(pieces))
     if pieces:
         record["retrieved_pieces"] = list(pieces)
-    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None,
+    # CSS-164: the topic briefs follow the rewritten question ("Basel-Stadt" after the canton question is an IPV turn).
+    follow_up_briefs = ([b for b in _topic_briefs(standalone, lang) if b not in _topic_briefs(text, lang)]
+                        if standalone and behaviour == "answer" and not calc else [])
+    extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, *follow_up_briefs,
                                      reading_hint(standalone) if standalone else None, _mood_brief(mood),
                                      _STYLE_BRIEF.get(style or "")) if b) or None
     gate = live_stream = None

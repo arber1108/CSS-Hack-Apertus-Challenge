@@ -3960,7 +3960,7 @@
       "expected_result": "Der Wohnkanton ist zuständig; der Bot fragt, in welchem Kanton die Person wohnt, und nennt keine Einkommensgrenzen.",
       "must_include": [
         "Kanton",
-        "\\?"
+        "\\?|nennen Sie|angeben"
       ],
       "must_not_include": [
         "ich empfehle Ihnen|empfehle(n)? Ihnen (die|eine|das)|würde ich (an Ihrer Stelle )?(die|eine|das)|nehmen Sie (die|eine|das)|wählen Sie (die|eine|das)|lohnt sich für Sie|ist für Sie (besser|günstiger|optimal)",

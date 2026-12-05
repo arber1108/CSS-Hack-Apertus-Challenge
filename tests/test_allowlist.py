@@ -195,3 +195,14 @@ def test_office_contacts_are_refused_without_the_cited_list():
 def test_cited_list_does_not_allow_other_hosts():
     text = "Mehr unter www.asb-bs.ch.evil.example oder https://ipv-rechner.example.com."
     assert violations(_answer(text, route="answer", sources=(IPV,)), [IPV])
+
+
+def test_street_address_must_be_written_in_a_cited_source():
+    # Mac run of PR 316: the Vaud office with the street of the Neuchâtel office.
+    text = ("Adressez-vous à l'Office vaudois de l'assurance-maladie, Rue de Tivoli 28, 1014 Lausanne, "
+            "téléphone 021 557 47 47.")
+    assert any("Rue de Tivoli 28" in f for f in violations(_answer(text, route="answer", sources=(IPV,)), [IPV]))
+    assert violations(_answer("Telefon 021 557 47 47, 1014 Lausanne.", route="answer", sources=(IPV,)), [IPV]) == []
+    bag = "bag-praemienverbilligung"
+    assert violations(_answer("BAG, Schwarzenburgstrasse 157, Bern.", route="answer", sources=(bag,)), [bag]) == []
+    assert violations(_answer("BAG, Hauptstrasse 1, Bern.", route="answer", sources=(bag,)), [bag])
