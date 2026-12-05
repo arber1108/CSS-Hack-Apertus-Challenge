@@ -32,6 +32,9 @@ The backend serves the built widget at `http://localhost:8000/widget/`
 <script type="module" src="https://<backend>/widget/main.js"></script>
 
 <css-voicebot lang="de" api-base="https://<backend>"></css-voicebot>
+
+<!-- optional, on the page that opens the assistant: the list of past chats (CSS-66) -->
+<css-voicebot-history lang="de"></css-voicebot-history>
 ```
 
 | Attribute / event | Meaning |
@@ -39,6 +42,8 @@ The backend serves the built widget at `http://localhost:8000/widget/`
 | `lang` | `de` (default), `fr`, `it`. The user can switch in the header too. |
 | `api-base` | URL of the FastAPI backend. Empty = same origin. Other origins must be listed in the backend's `CORS_ORIGINS`. |
 | `terms-url`, `privacy-url` | Links in the consent banner (CSS-38). Empty = the banner shows a placeholder text instead. Only http(s). |
+| `save-chats` | `on` (default): past chats are saved in this browser only (`localStorage`, key `css-voicebot:chats:v1`) after consent (CSS-66, arc42 AD16). `off`: memory only, nothing saved. |
+| `chat-id` | Id of a saved chat to open and continue (from the `open-chat` event below). Empty or unknown = a new chat. |
 | `dismiss` (event) | The back arrow was pressed. The host decides what to do (close a modal, navigate back). |
 
 The element fills its parent's height, so give the container a height (e.g. a full-screen Ionic page).
@@ -52,15 +57,29 @@ so it is asked again every time the widget opens.
 limits work, and that nothing is stored. It needs no consent because nothing is sent. The header's back
 arrow returns to the chat from there instead of firing `dismiss`.
 
-**Demo page** (`src/index.html`, Figma screen 1, CSS-59): `/widget/` first shows a mock of the myCSS bill
-view (public sample bill "Lea", franchise 2'500) with an assistant card. "Assistent starten" or the mic
-button opens a fresh widget; its back arrow closes it, so each open starts a new conversation with the
+**Past chats** (CSS-66): after "Accept", each finished answer saves the chat in the browser only
+(`src/app/chat-store.ts`), never on the server and never in a cookie (at most 20 chats, none older than
+30 days; a question flagged as personal data is saved as a placeholder). The assistant has no list of its
+own. The second element, `<css-voicebot-history>`, shows them on the host page: the 3 newest, and after
+"Alle anzeigen" all of them in groups with a search field (words in the title or in any message, case and
+accents ignored, `src/app/chat-search.ts`), delete one and delete all. It renders nothing when the browser
+blocks storage.
+
+| `<css-voicebot-history>` | Meaning |
+| --- | --- |
+| `lang` | `de` (default), `fr`, `it`. |
+| `open-chat` (event) | A chat was picked; `event.detail` is its id. Open `<css-voicebot chat-id="…">` with it. |
+| `expanded-change` (event) | The list was unfolded (`event.detail === true`) or folded. Unfolded it fills its container's height and scrolls inside, so give it the room (the demo page hides its greeting). |
+
+**Demo page** (`src/index.html`, Figma screens 1 to 1d, CSS-59 / CSS-66): `/widget/` first shows a mock of a
+myCSS "Support" page with the start card and the past chats. "Neues Gespräch starten" opens a fresh widget,
+a chat from the list opens the widget with that chat; its back arrow closes it. Every open shows the
 consent banner. `/widget/#assistant` opens the widget directly (e.g. for the live demo).
 
 Theme via CSS custom properties on the element, e.g. `css-voicebot { --vb-primary: #003a70; }`; all tokens
 (colours, spacing, radii, shadows, `--vb-font`) are listed in `docs/design-standards.md` and at the top of
-`src/app/voicebot.css`. No CDN, no external fonts: Nunito Sans (OFL 1.1) is inlined in `main.js`, so the bundle
-is self-contained (~273 kB, ~97 kB gzip).
+`src/app/tokens.css`. No CDN, no external fonts: Nunito Sans (OFL 1.1) is inlined in `main.js`, so the bundle
+is self-contained (~302 kB, ~104 kB gzip).
 
 In an Angular host, add `CUSTOM_ELEMENTS_SCHEMA` to the component that uses the tag, and load
 `main.js` once (e.g. as a script in `angular.json` or with a dynamic `import()`).
@@ -72,7 +91,11 @@ Ionic / iOS: the microphone needs `NSMicrophoneUsageDescription` in the app's In
 
 | File | What |
 | --- | --- |
-| `src/main.ts` | Registers `<css-voicebot>` and picks the backend (`CHAT_BACKEND`) |
+| `src/main.ts` | Registers `<css-voicebot>` and `<css-voicebot-history>`, picks the backend (`CHAT_BACKEND`) |
+| `src/app/tokens.css` | Design tokens (`--vb-*`) and base rules, shared by both elements |
+| `src/app/chat-store.ts` | `ChatStore`: past chats in `localStorage` (CSS-66) |
+| `src/app/chat-history.*` | The chat history element: recent chats, unfolded list, search, delete |
+| `src/app/chat-search.ts` | Search in the saved chats, in the browser only |
 | `src/app/voicebot.*` | The chat component: header with language switch, messages, mic, upload, text input |
 | `src/app/chat-backend.ts` | `ChatBackend` interface: the one seam to the server |
 | `src/app/stt-backend.ts` | Current implementation: `POST /api/stt`, transcription as reply |

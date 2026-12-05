@@ -115,7 +115,7 @@
     <div class="card summary">
       <p class="card-label primary">{{ t().aboutSovTitle }}</p>
       <p>{{ t().aboutSovText }}</p>
-      <p class="note">{{ t().aboutPrivacy }}</p>
+      <p class="note">{{ saving() ? t().aboutPrivacySaved : t().aboutPrivacy }}</p>
     </div>
     <button type="button" class="btn secondary" (click)="closeAbout()">{{ t().aboutBack }}</button>
     <p class="disclaimer about-disclaimer">
@@ -372,7 +372,7 @@
   } @else if (!consented()) {
     <div class="consent" role="dialog" aria-modal="false" aria-labelledby="consent-title" aria-describedby="consent-text">
       <h2 id="consent-title">{{ t().consentTitle }}</h2>
-      <p id="consent-text">{{ t().consentText }}</p>
+      <p id="consent-text">{{ t().consentText }}@if (saving()) { {{ t().consentSaving }} }</p>
       <p class="legal-links">
         @if (link(termsUrl()); as href) {
           <a [href]="href" target="_blank" rel="noopener noreferrer">{{ t().terms }}</a>

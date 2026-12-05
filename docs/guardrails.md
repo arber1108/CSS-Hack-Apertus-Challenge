@@ -241,17 +241,23 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   (CSS-27), and the server keeps nothing after the answer. Logs hold route, router label and
   confidence, triggered rules, check results, source IDs and latency per turn, never the
   transcript, the history or the answer text (`turn_log()` in `src/api/main.py`). The summary to
-  take along (G9) is shown on screen only, never saved.
+  take along (G9) is never saved on the server.
+- **Saved chats in the browser (CSS-66) [decided 4 Dec, Alperen]:** past chats are saved only in the
+  user's browser (`localStorage`, never a cookie, so nothing is sent to the server), and only after
+  consent; at most 20 chats and 30 days; delete one or all in the chat history (`<css-voicebot-history>`); its search runs in the browser only. A question flagged as
+  personal data is saved as a placeholder, never in its wording
+  ([AD16](architecture/09-architecture-decisions.md#ad16--past-chats-saved-in-the-browser-only)).
+  `save-chats="off"` turns saving off.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
   when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
-  DE/FR/IT; acceptance kept in memory only; "Decline" keeps the chat locked and shows contacts
-  and static facts with sources, nothing is sent) **[done 4 Dec]**. CSS-57 is a demo for the two
-  synthetic challenge PDFs: the UI asks users to select only these, and the server requires their
-  synthetic-document header and expected layout. It reads the file in memory without storing it.
-  Real bills, photos, scans and other
-  PDFs remain forbidden. The model sees only labelled amounts and the question, never names,
-  addresses, identifiers or service rows from the PDF. This narrow demo does not decide whether
-  real bill uploads are acceptable; CSS-18 and a new team decision are needed for that.
+  DE/FR/IT; acceptance kept in memory only; the text says chats are saved on this device (CSS-66);
+  "Decline" keeps the chat locked and shows contacts and static facts with sources, nothing is sent)
+  **[done 4 Dec]**. CSS-57 permits only the two synthetic challenge PDFs for the demo: the UI asks
+  users to select only these, and the server requires their synthetic-document header and expected
+  layout. It reads each file in memory without storing it. Real bills, photos, scans and other PDFs
+  remain forbidden. The model sees only labelled amounts and the question, never names, addresses,
+  identifiers or service rows from the PDF. This narrow demo does not decide whether real bill
+  uploads are acceptable; CSS-18 and a new team decision are needed for that.
 - **Enforcement:** L0 `detect_personal_data` on the transcript → route `handover` (or a G6
   sentence prepended to the answer) and redact the matched spans **before** the text reaches
   Apertus, the logs or the handover summary. Runtime logs keep route, check results and latency,
