@@ -10,7 +10,7 @@ its source file. **[verify]** = not yet backed by a source in the knowledge base
 | Legal basis | KVG Art. 64; KVV Art. 93, 103, 104 | `law-kvg-art-64`, `law-kvv-art-93-103-104` |
 | Ordinary deductible (Franchise), adults | CHF 300 per calendar year | `bag-kostenbeteiligung`, `law-kvv-art-93-103-104` |
 | Selectable deductibles, adults | between CHF 300 and CHF 2500; higher deductible, lower premium. Only the deductible changes the premium: the co-payment (Selbstbehalt) is fixed by law and does not (CSS-134) | `bag-faq-praemien-kosten`, `bag-wahlfranchisen`, `css-kostenbeteiligung` |
-| Deductible, children and youth up to 18 | CHF 0 (ordinary), selectable up to CHF 600 | `bag-faq-praemien-kosten` |
+| Deductible, children and youth up to 18 | CHF 0 (ordinary), selectable up to CHF 600 | `priminfo-franchise-faktoren`, `law-kvv-art-93-103-104` (KVV Art. 93) |
 | Maximum cost sharing, adult with CHF 300 deductible | CHF 1'000 per calendar year (300 + 700), plus hospital contribution; medicines with 40 % co-payment can raise the amount actually paid beyond this limit | `priminfo-faq-kostenbeteiligung` (DE), `bag-selbstbehalt-arzneimittel` (question 7) |
 | Insurer-specific models | CSS Multimed: ordinary co-payment cap CHF 400 for adults, CHF 200 for children; medicine and family rules need individual review. The bot checks the model before naming a cap | `css-multimed-kostenbeteiligung` (pages 1–2) |
 | Co-payment (Selbstbehalt) | 10 % of the costs **above** the deductible | `bag-kostenbeteiligung` |

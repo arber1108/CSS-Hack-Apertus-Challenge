@@ -46,8 +46,8 @@ CONTACT_SOURCE_IDS = frozenset({
     "notfall-144", "notfall-fr-144", "notfall-it-144",
 })
 # Hosts the fixed replies name without a source URL (myCSS app on my.css.ch, the CSS website), and
-# priminfo.ch: the BAG names it "der einzig offizielle Prämienrechner des BAG" and links www.priminfo.ch
-# (bag.admin.ch, "Vorsicht bei Prämienrechnern: priminfo.ch nutzen"); the 70B writes it instead of priminfo.admin.ch.
+# priminfo.ch: the BAG writes "Priminfo ist der einzige offizielle Prämienrechner des Bundes" and links www.priminfo.ch
+# (bag-faq-praemien-kosten); the 70B writes it instead of priminfo.admin.ch.
 EXTRA_HOSTS = frozenset({"css.ch", "my.css.ch", "priminfo.ch"})
 
 # A phone number: Swiss (+41 / 0041 / 0, then 8 or 9 more digits in groups: 058 277 77 77, 0844 277 277)
