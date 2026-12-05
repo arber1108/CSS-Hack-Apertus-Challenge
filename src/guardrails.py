@@ -724,10 +724,15 @@ def c_pii(turn: Turn) -> dict:
     names = turn.caller_names or caller_names(turn.transcript)
     handover = turn.answer.get("handover") or {}
     cited = _cited_ids(turn.answer)
-    for label, text in (("answer", _text(turn.answer)), ("summary", handover.get("summary_for_caller", ""))):
+    # CSS-163: the case facts on the handover card count like the summary.
+    facts = " ".join(str(f) for f in handover.get("facts") or [])
+    for label, text, allow in (("answer", _text(turn.answer), True),
+                               ("summary", handover.get("summary_for_caller", ""), True),
+                               ("summary facts", facts, False)):
         # CSS-164: an office number written in a cited source (the cantonal IPV offices) is not personal data;
-        # any other number still counts, and C-ALLOW refuses a number that is in no source.
-        if hit := _pii_in(strip_allowed_phones(text, cited), names, turn.transcript or ""):
+        # any other number still counts, and C-ALLOW refuses a number that is in no source. The facts are built
+        # from the caller's words, not from a source, so no phone number in them is let through.
+        if hit := _pii_in(strip_allowed_phones(text, cited) if allow else text, names, turn.transcript or ""):
             return _result("C-PII", "G6", False, f"personal data in {label}: {hit}")
     return _result("C-PII", "G6", True)
 
@@ -1054,6 +1059,28 @@ def _drop_unasked_extras(checked: dict, kwargs: dict) -> dict | None:
 _LABEL_PAREN = re.compile(r"\s*\((?:quellen?|sources?|fonti|fonte)\s*:[^)]*\)", re.I)
 
 
+# CSS-175 (t141, "Basel-Stadt" after the canton question): "Sie können das Gesuch online auf der kantonalen Website
+# oder per Post einreichen." No cited source says how to apply in a canton: the BAG list gives offices and contacts
+# only. A sentence about applying that names a channel (online, by post, a form, a portal) which no cited source
+# writes is dropped, in an answer about premium reduction only. "Internet www..." and "Kontaktformular" (St. Gallen)
+# are written in the list, so they stay.
+_IPV_SOURCES = frozenset({"bag-ipv-kantonale-stellen", "bag-praemienverbilligung", "bag-fr-reduction-des-primes"})
+_IPV_TOPIC = re.compile(r"verbillig|\bipv\b|subside|r[ée]duction (?:des|de) primes?|riduzion\w* (?:dei|del) premi|sussid"
+                        r"|premium reduction", re.I)
+_APPLY = re.compile(r"einreich|eingereicht|beantrag|antrag|gesuch|anmeld|d[ée]pos|demande|inoltr|present|domand|richiest"
+                    r"|\bappl(?:y|ies|ication)\b|submit", re.I)
+_CHANNEL = re.compile(r"\bonline\b|\bper\s+(?:post|brief|posta)\b|\bpostalisch\w*|\bauf dem postweg\b|\w*formular\w*"
+                      r"|\w*portal\w*|\ben ligne\b|\bpar\s+(?:la\s+)?(?:poste|courrier)\b|\bformulaire\b|\bmodul[oi]\b"
+                      r"|\bby\s+(?:post|mail|letter)\b|\b(?:application\s+)?form\b", re.I)
+
+
+def _invented_channel(sentence: str, cited_text: str) -> bool:
+    """A sentence about applying that names a channel no cited source writes (CSS-175)."""
+    if not _APPLY.search(sentence):
+        return False
+    return any(re.sub(r"\s+", " ", m.group(0)).lower() not in cited_text for m in _CHANNEL.finditer(sentence))
+
+
 def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
     """The draft without source labels and wrong already-paid sentences, and the rules that were repaired."""
     text = _text(draft)
@@ -1065,6 +1092,11 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
     bill_caller = _bill_caller(kwargs.get("transcript") or "")
     child_answer = bool(_CHILD.search(kwargs.get("transcript") or ""))
     maternity_asked = bool(_MATERNITY.search(kwargs.get("transcript") or ""))
+    cited = _cited_ids(draft)
+    ipv_answer = bool(_IPV_SOURCES.intersection(cited) or _IPV_TOPIC.search(text)
+                      or _IPV_TOPIC.search(kwargs.get("transcript") or ""))
+    texts = _source_texts()
+    cited_text = re.sub(r"\s+", " ", " ".join(texts.get(c, "") for c in cited)).lower()
     rules: list[str] = []
     stripped = _LABEL_PAREN.sub("", text)
     if stripped != text:
@@ -1104,6 +1136,9 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
                 continue
             # CSS-160: the 70B repeated these in both drafts (Mac run, t121 and t122); drop the sentence, keep the answer
             if _month_error(sentence, capped) or _young_cap_error(sentence) or _both_error(sentence):
+                rules.append("G3")
+                continue
+            if ipv_answer and _invented_channel(sentence, cited_text):
                 rules.append("G3")
                 continue
             if _line_error(sentence, bill_caller):

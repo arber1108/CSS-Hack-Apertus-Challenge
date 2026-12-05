@@ -50,6 +50,7 @@ from src.dialect import is_swiss_german
 from src.follow_up import reading_hint, standalone_question
 from src.emotion import CONFUSED, DISTRESSED, FRUSTRATED, NEUTRAL, Mood, caller_turns, detect as detect_mood
 from src.guardrails import all_numbers, answer_with_fallback, check_answer, detect_language
+from src.handover_summary import case_facts
 from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
 from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
@@ -393,6 +394,14 @@ def stated_rate(text: str) -> int | None:
 # sits in a 222-character piece. Short pages with a hit also go in whole (`_WHOLE_PAGE_CHARS`).
 _CORE = {"de": "bag-kostenbeteiligung", "fr": "bag-fr-participation-aux-couts", "it": "priminfo-it-faq-partecipazione-costi"}
 _WHOLE_PAGE_CHARS = 3000
+_EDGE_TOPIC_PAGES = {
+    "priminfo-faq-kostenbeteiligung": re.compile(
+        r"behandlung.{0,70}(?:dezember|januar|jahreswechsel)|"
+        r"(?:dezember|januar).{0,70}behandlung|mitten im jahr.{0,60}(?:kasse|versicher)", re.I),
+    "bag-selbstbehalt-arzneimittel": re.compile(
+        r"(?:medikament|arzneimittel).{0,100}(?:700|900|40|siebenhundert|neunhundert)|"
+        r"(?:700|900|40|siebenhundert|neunhundert).{0,100}(?:medikament|arzneimittel)", re.I),
+}
 # Large sources that only matter for their topic (together ~33k characters, a third of the prompt).
 _ON_TOPIC = {
     "bag-selbstbehalt-arzneimittel": re.compile(
@@ -473,7 +482,8 @@ _IPV_BRIEF = (
     "which canton they live, so you can name the office. If a canton is named, give that canton's office from "
     "bag-ipv-kantonale-stellen exactly as listed: office name, telephone and website (and e-mail if listed), never a "
     "street address; cite that source and do not ask for the canton again. A canton that is not in the list does not "
-    "exist: say so and ask again. Never invent an office, number, link, address, form or procedure."
+    "exist: say so and ask again. Never invent an office, number, link, address, form or procedure, and never name "
+    "a channel to apply (online, by post, a form or portal): the sources give none; name the office to ask instead."
 )
 _ZUSATZ_BRIEF = (
     "The caller asks about supplementary insurance. Rule of {source}: supplementary insurance falls under the "
@@ -517,7 +527,21 @@ def _topic_briefs(text: str, lang: str | None) -> list[str]:
         briefs.append(_PREMIUM_BRIEF.format(source=_CORE.get(source_language(lang or "de"), _CORE["de"])))
     elif _COST_SHARING_RE.search(text):
         briefs.append(_NO_PREMIUM_BRIEF)
-    if lang in _SWITCH_SOURCE and _SWITCH_RE.search(text):
+    if lang == "de" and _EDGE_TOPIC_PAGES["priminfo-faq-kostenbeteiligung"].search(text):
+        if re.search(r"behandlung|dezember|januar", text, re.I):
+            briefs.append("For a treatment across December and January, the treatment date decides which calendar year applies, even when there is one bill. Cite priminfo-faq-kostenbeteiligung. Do not decide the caller's own bill.")
+        elif re.search(r"mitten im jahr", text, re.I):
+            briefs.append("For an insurer change during the same calendar year, already charged Franchise and Selbstbehalt are counted by the new insurer. Mention confirmation from the previous insurer. Cite priminfo-faq-kostenbeteiligung; do not discuss the ordinary November cancellation deadline.")
+    if lang == "de" and _EDGE_TOPIC_PAGES["bag-selbstbehalt-arzneimittel"].search(text):
+        if re.search(r"unmöglich|ausgeschlossen|kann nicht sein", text, re.I):
+            briefs.append("This is a yes/no question about whether a paid amount above CHF 700 is impossible. Start with 'Nein' and state that actual paid copayment above CHF 700 is possible for certain covered medicines with a 40 percent copayment. The amount credited toward the annual cap can be lower than the amount paid. CHF 900 paid alone does not establish that the credited cap is reached. This answer needs no 25 percent figure: do not mention 25 percent or use 'davon' to describe the credited share. Do not discuss the Franchise. Cite bag-selbstbehalt-arzneimittel and suggest asking the insurer for the credited balance, without claiming a particular app displays it or judging a personal bill.")
+        else:
+            briefs.append("For certain covered medicines, both percentages use the MEDICINE PRICE as their base: the insured person pays 40 percent of the medicine price; 25 percent of that same medicine price is credited toward the CHF 700 annual cap. It is false to say 25 percent OF THE AMOUNT PAID is credited. Therefore actual paid copayment may exceed CHF 700. Only when the credited cap reaches CHF 700 does further medicine copayment stop; the insurer continues covering its share. Cite bag-selbstbehalt-arzneimittel and suggest asking the insurer for the credited balance, without judging a personal bill.")
+    if lang == "de" and re.search(r"spitalbeitrag", text, re.I) and re.search(r"maximum|aufgebraucht|erreicht", text, re.I):
+        briefs.append("The hospital contribution is separate from the already reached Franchise and Selbstbehalt cap. Do not say the caller still owes those already exhausted amounts. Cite the hospital contribution source and mention exemptions without assuming the caller's stay length.")
+    if lang == "de" and re.search(r"(?:zwei|mehrere) kinder", text, re.I) and re.search(r"(?:selben|gleichen) kasse|versicherer", text, re.I):
+        briefs.append("For several children in one family with the same insurer, cite KVV Art. 93(3): their joint cost sharing cannot exceed twice the maximum for one child with an electable deductible and copayment. If different child deductibles were chosen, the insurer sets the maximum. KVG Art. 64(4) gives the ordinary general rule, but CHF 300 Franchise plus CHF 700 copayment is NOT a universal family cap when electable child deductibles are involved. Do not present those two amounts as the family maximum. Cite law-kvg-art-64 and law-kvv-art-93-103-104.")
+    if lang in _SWITCH_SOURCE and _SWITCH_RE.search(text) and not re.search(r"mitten im jahr.{0,60}(?:kasse|versicher)", text, re.I):
         briefs.append(_SWITCH_CANCEL.format(source=_SWITCH_SOURCE[lang]))
         if _MODEL_RE.search(text):
             briefs.append(_SWITCH_MODEL.format(source=_SWITCH_SOURCE[lang]))
@@ -587,8 +611,9 @@ def select_context(text: str, lang: str, history: Sequence[Message] | None = Non
             core = _CORE.get(lang, _CORE["de"])
             # The contact page: a handover cites it (certainty.safe_reply); without it C-SRC fails (A19, t099).
             contact = _CONTACT_SOURCE.get(lang, _CONTACT_SOURCE["de"])
+            edge = [sid for sid, pattern in _EDGE_TOPIC_PAGES.items() if lang == "de" and pattern.search(text)]
             ids = list(dict.fromkeys([*retrieval.source_ids_of(pieces), *_ALWAYS, core, contact,
-                                      *topic_pages(text, lang)]))
+                                      *topic_pages(text, lang), *edge]))
             return ids, pieces
     return select_sources(text, lang), ()
 
@@ -603,7 +628,7 @@ def _system_prompt(source_ids: tuple[str, ...], pieces: tuple[str, ...] = ()) ->
     if pieces:  # retrieval: the found sections; always-sources, core pages and short pages with a hit whole
         whole = [s for s in _sources() if s.id in source_ids
                  and (s.id in _ALWAYS or s.id in _CORE.values() or s.id in _TOPIC_PAGES
-                      or len(s.text) <= _WHOLE_PAGE_CHARS)]
+                      or s.id in _EDGE_TOPIC_PAGES or len(s.text) <= _WHOLE_PAGE_CHARS)]
         whole_ids = {s.id for s in whole}
         # Same order as the full context (alphabetical by id: bag-… first), pieces in page order. In the eval
         # (21:00) bag-kostenbeteiligung, then listed last, was not cited in 11 cases (63/80 with retrieval against
@@ -781,6 +806,13 @@ def latest_franchise(turns: Sequence[str]) -> int | None:
     """The Franchise the caller named last: newest turn first, first mention in that turn (a later one
     in the same turn is usually the part already paid: "Franchise 2'500, davon 500 schon bezahlt")."""
     for turn in reversed(turns):
+        # A clear self-correction in the same turn supersedes its first Franchise amount.
+        # Keep the ordinary first-mention rule for "Franchise 2'500, davon 500 bezahlt".
+        if paired_amounts(turn, "franchise") and (correction := re.search(
+                r"\b(?:nein|moment|eigentlich)\b.{0,25}", turn, re.I)):
+            corrected = [a for a in extract_amounts(correction.group()) if a in _FRANCHISE_VALUES]
+            if corrected:
+                return int(corrected[0])
         for amount in paired_amounts(turn, "franchise"):
             if amount in _FRANCHISE_VALUES:
                 return int(amount)
@@ -849,6 +881,27 @@ def calculator_inputs(text: str, llm: JsonCall, history: Sequence[Message] = (),
             data = {**data, "deductible_used": None, "copay_used": None}
     if profile and profile.is_child:
         data = {**data, "is_child": True}
+    # A short reply can fill the bill slot only when the last bot turn explicitly
+    # asked for the bill. Earlier bot amounts never become calculator inputs.
+    last_bot = next((t.get("content", "") for t in reversed(history) if t.get("role") == "assistant"), "")
+    current_amounts = extract_amounts(text) or list(all_numbers(text))
+    if (len(current_amounts) == 1 and re.search(r"wie hoch.{0,30}rechn", last_bot, re.I)
+            and not paired_amounts(text, "franchise") and _PAID_CUE.search(text)):
+        data = {**data, "bill": current_amounts[0], "needs_calculation": True}
+    # "Franchise 1'000. Davon sind 750 angerechnet" names the used portion, not
+    # another bill. Use this explicit role even when the 8B leaves the slot empty.
+    counted = None
+    for turn in reversed([*earlier_turns, text]):
+        counted = re.search(r"\bdavon\s+(?:sind|wurden|ist|wurde)\s+(?:CHF\s*)?"
+                            r"(\d[\d'’ ]*)\s+(?:Franken\s+)?angerechnet\b", turn, re.I)
+        if counted is None:
+            counted = re.search(r"\b(?:sind|wurden|ist|wurde)\s+(?:CHF\s*)?"
+                                r"(\d[\d'’ ]*)\s+davon\s+angerechnet\b", turn, re.I)
+        if counted:
+            break
+    if counted:
+        used = Decimal(re.sub(r"['’ ]", "", counted.group(1)))
+        data = {**data, "deductible_used": int(used) if used == int(used) else float(used)}
     # CSS-138: the 8B put the Franchise into the bill (or the bill into the Franchise, fixed above): the
     # amount the caller tied to "Kosten", "Rechnung", "bill" ... wins when it differs. CSS-140: the newest
     # turn that names one counts, so "Rechnung 1000", then "Ich habe eigentlich 1500" keeps the bill 1000.
@@ -1260,9 +1313,18 @@ def respond(
         trace.emit("stop", stage="router" if passed_input else "input", route=answer.get("route"),
                    rules=list(answer.get("guardrails_triggered") or []), clarify_kind=answer.get("clarify_kind"),
                    reason=(answer.get("handover") or {}).get("reason"))
-        record["answer"] = {**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
-                                           mood, lang, dialect), "chart": None}
+        record["answer"] = with_facts({**with_empathy(check_answer(answer, None, record["calculator_output"], text, language),
+                                                      mood, lang, dialect), "chart": None})
         return record
+
+    def with_facts(answer: dict) -> dict:
+        # CSS-163: the handover card lists the case facts (topic, Franchise, bill, split), built in code
+        # from this turn and checked by C-PII (src/handover_summary.py); nothing is stored or logged.
+        if not answer.get("handover"):
+            return answer
+        facts = case_facts(answer, text=text, history=recent_history(history), profile=profile,
+                           calc=record["calculator_output"])
+        return {**answer, "handover": {**answer["handover"], "facts": facts}}
 
     passed_input = False
     trace.emit("input", lang=lang, dialect=dialect, mood=mood.state)
@@ -1300,6 +1362,24 @@ def respond(
         return done(_clarify(_fixed("clarify", template("clarify_unclear", lang, dialect), lang, language, [], ["G10"]),
                              "unclear"))
     behaviour = "no_recommendation" if check_recommendation(text) else None
+    # These questions supply amounts but explicitly deny the context needed for
+    # a personal split. Do not let the router's amounts_known override calculate.
+    if behaviour is None and lang == "de":
+        if (re.search(r"selbstbehalt.{0,100}(?:weiss|weiß).{0,12}nicht", text, re.I)
+                and re.search(r"(?:wie viel|wieviel|was).{0,30}(?:zahl|wäre)", text, re.I)):
+            reply = "Wie viel Selbstbehalt wurde Ihnen dieses Kalenderjahr bereits angerechnet?"
+            return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "amounts"))
+        if re.search(r"letztes jahr", text, re.I) and re.search(r"\bjetzt\b", text, re.I) \
+                and re.search(r"(?:weiss|weiß) nicht|ob ich die neue", text, re.I):
+            reply = "Welche Rechnung und welches Behandlungsjahr meinen Sie jetzt?"
+            return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "amounts"))
+        if re.search(r"ihr anteil", text, re.I) and re.search(r"oder war das|was muss ich davon", text, re.I):
+            reply = "Was bedeuten die Beträge bei «Ihr Anteil» und oben auf der Abrechnung?"
+            return done(_clarify(_fixed("clarify", reply, lang, language, (), ["G10"]), "amounts"))
+        if re.search(r"unfall", text, re.I) and re.search(r"weiss nicht.{0,50}versicherung", text, re.I):
+            reply = "Wird diese Rechnung über die Grundversicherung (OKP) oder über die Unfallversicherung (UVG) abgerechnet?"
+            return done(_clarify(_fixed("clarify", reply, lang, language,
+                                        ["bag-selbstbehalt-arzneimittel"], ["G10"]), "unclear"))
     if behaviour is None and source_language(lang) in _MIXED_BILL_SOURCE and is_mixed_bill(text):
         return done(_clarify(_fixed("clarify", template("clarify_mixed_bill", lang, dialect), lang, language,
                                     [_MIXED_BILL_SOURCE[source_language(lang)]], ["G8", "G13"]), "amounts"))
@@ -1438,9 +1518,16 @@ def respond(
     # CSS-164: the topic briefs follow the rewritten question ("Basel-Stadt" after the canton question is an IPV turn).
     follow_up_briefs = ([b for b in _topic_briefs(standalone, lang) if b not in _topic_briefs(text, lang)]
                         if standalone and behaviour == "answer" and not calc else [])
+    pronoun_brief = None
+    if (re.search(r"\bden schon voll\b", text, re.I)
+            and any("Selbstbehalt" in t.get("content", "") for t in history if t.get("role") == "user")):
+        pronoun_brief = ("Here 'den' refers to the Selbstbehalt. In the ordinary cost-sharing model, "
+                         "reaching its annual cap means the Franchise was already exhausted. Explain that "
+                         "further covered ordinary services have no usual copayment, while a separate "
+                         "hospital contribution or special rules can still matter.")
     extra = "\n\n".join(b for b in (_REEXPLAIN_BRIEF if reexplain else None, *follow_up_briefs,
                                      reading_hint(standalone) if standalone else None, _mood_brief(mood),
-                                     _STYLE_BRIEF.get(style or "")) if b) or None
+                                     _STYLE_BRIEF.get(style or ""), pronoun_brief) if b) or None
     gate = live_stream = None
     if on_text and stream:
         live_stream = _timed_stream(steps, stream)
@@ -1474,7 +1561,7 @@ def respond(
     own_franchise = latest_franchise([text])
     if own_franchise is None and profile:
         own_franchise = profile.deductible
-    record["answer"] = {**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)}
+    record["answer"] = with_facts({**answer, "chart": chart_for(answer, calc, args, text, own_franchise, child)})
     return record
 
 

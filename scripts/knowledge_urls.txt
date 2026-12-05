@@ -14,7 +14,6 @@ bag-praemien-kostenbeteiligung  de  https://www.bag.admin.ch/de/krankenversicher
 bag-selbstbehalt-arzneimittel   de  https://www.bag.admin.ch/de/differenzierter-selbstbehalt-bei-arzneimitteln  Selbstbehalt 10 % / erhöhter Selbstbehalt bei Arzneimitteln
 bag-faq-praemien-kosten         de  https://www.bag.admin.ch/de/praemien-und-kosten-antworten-auf-haeufige-fragen  Häufige Fragen, Versicherungsmodelle, Links zu priminfo.ch
 bag-wichtigste-in-kuerze        de  https://www.bag.admin.ch/de/krankenversicherung-das-wichtigste-in-kuerze  Grundlagen der Grundversicherung
-css-berechnung-kostenbeteiligung  de  https://consent-rm1.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf  Rechenbeispiele; Behandlungsdatum massgebend, Art. 103 Abs. 3 KVV (Frage 6)
 
 # CSS-23/CSS-49 (4 Dec 2026): maternity exemption, the change from 1 Jan 2027, medicines, IT/FR originals.
 # Catalogue with reasons for every page: docs/knowledge-sources.md. 2027 changes are named in the topic.

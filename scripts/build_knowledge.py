@@ -96,6 +96,13 @@ def load_url_list(path: Path | None = None) -> list[dict[str, str]]:
 # The script keeps them as they are and only lists them in index.json.
 CURATED: list[dict[str, str]] = [
     {
+        "id": "css-berechnung-kostenbeteiligung",
+        "url": "https://www.css.ch/content/dam/css/de/documents/privatkunden/richtig-versichert/96_d_berechnung_kostenbeteiligung.pdf",
+        "lang": "de",
+        "topic": "Behandlungsdatum und ambulantes Rechenbeispiel in der Grundversicherung",
+        "curated": True,
+    },
+    {
         "id": "law-kvg-art-64",
         "url": "https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de#art_64",
         "lang": "de",

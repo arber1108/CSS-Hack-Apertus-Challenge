@@ -44,6 +44,8 @@ export interface Handover {
   summary: string;
   contact: string;
   reason?: string;
+  /** Case facts for staff (CSS-163): topic, Franchise, bill, split; built in Python, Standard German. */
+  facts?: string[];
 }
 
 /** One numbered point of a list in the answer (Figma "Factor Row"), e.g. the factors of G1. */

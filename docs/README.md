@@ -8,6 +8,7 @@ Architecture documentation for this submission.
 | `architecture/build.sh` | Concatenates the sections into one document, for PDF export. |
 | `diagrams/` | Diagram images and sources, referenced from the arc42 sections. |
 | `scope.md` | Agreed scope: CSS rules, must-haves mapped to the 10 test cases, extras, out of scope, pitch note on sovereign speech output. |
+| `features.md` | Feature overview for the pitch (German): everything built, grouped by benefit, with evidence, challenge check, demo moments and honest limits. |
 | `flow.md` | Input flow of one customer turn (diagram + rationale): guardrails, router, retrieval, calculator, output check. |
 | `setup-inference.md` | Step-by-step setup of inference access (Keera Gateway, `.env`, hello-world test, troubleshooting). Start here after cloning. |
 | `resources.md` | Hackathon resources and credits (CSCS/Keera, Hugging Face, ElevenLabs, Edit with Ava), Apertus v1.5 facts and the model rules. |
@@ -32,6 +33,10 @@ Architecture documentation for this submission.
 `../technical_report.md` is the submitted write-up and is capped at six pages,
 so it stays a summary. The detail lives here, and the report links to it.
 The challenge description recommends arc42 for the architecture documentation.
+The longer report tables (building blocks, dependencies, all eval results, limitations) are in
+`report-details.md`. Rebuild the PDF after every report change:
+`uv run --no-project --with markdown --with weasyprint python scripts/build_report_pdf.py`
+(macOS needs `brew install pango`; it prints the page count).
 
 Write a thing once. If it is in the report, link to the section here rather than
 restating it.

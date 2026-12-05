@@ -951,3 +951,38 @@ def test_a_birth_date_sentence_next_to_the_cap_is_dropped():
             "0844 277 277.")
     repaired, rules = g._drop_label_and_paid({"answer_text": text}, {})
     assert rules == ["G3"] and "naissance" not in repaired["answer_text"] and "350" in repaired["answer_text"]
+
+
+IPV_LIST = "bag-ipv-kantonale-stellen"
+IPV_PAGE = "bag-praemienverbilligung"
+
+
+def test_ipv_answer_drops_an_invented_way_to_apply():
+    # CSS-175, Mac test of PR 323 (t141, "Basel-Stadt" after the canton question).
+    text = ("In Basel-Stadt ist das Amt für Sozialbeiträge, Prämienverbilligung, zuständig: Telefon 061 267 87 11, "
+            "Internet www.asb.bs.ch. Sie können das Gesuch online auf der kantonalen Website oder per Post einreichen. "
+            "Ob Sie Anspruch haben, entscheidet der Kanton.")
+    draft = {"answer_text": text, "sources": [{"id": IPV_LIST}, {"id": IPV_PAGE}]}
+    repaired, rules = g._drop_label_and_paid(draft, {"transcript": "Basel-Stadt"})
+    assert "online" not in repaired["answer_text"] and "per Post" not in repaired["answer_text"]
+    assert "061 267 87 11" in repaired["answer_text"] and "entscheidet der Kanton" in repaired["answer_text"]
+    assert rules == ["G3"]
+    for other in ("Vous pouvez déposer la demande en ligne ou par courrier auprès de l'office.",
+                  "Può presentare la domanda online o per posta all'ufficio cantonale.",
+                  "You can apply online or by post at the cantonal office.",
+                  "Den Antrag stellen Sie mit dem Antragsformular der Gemeinde."):
+        assert g._invented_channel(other, "telefon internet www.asb.bs.ch"), other
+
+
+def test_ipv_answer_keeps_what_the_sources_write():
+    # The list writes "Internet www..." and, for St. Gallen, "Kontaktformular"; the BAG page says the request goes to
+    # the cantonal office. None of this is dropped.
+    text = ("Die Prämienverbilligung beantragen Sie bei der SVA St. Gallen über das Kontaktformular, Telefon "
+            "071 282 61 91, Internet www.svasg.ch/ipv. Das Gesuch ist bei der zuständigen kantonalen Behörde "
+            "einzureichen.")
+    draft = {"answer_text": text, "sources": [{"id": IPV_LIST}, {"id": IPV_PAGE}]}
+    repaired, rules = g._drop_label_and_paid(draft, {"transcript": "St. Gallen"})
+    assert repaired["answer_text"] == text and rules == []
+    # Outside premium reduction the repair does nothing (a Franchise change is told to the insurer in writing).
+    other = {"answer_text": "Den Antrag für den Wechsel senden Sie per Post bis 30. November. Er gilt ab 1. Januar."}
+    assert g._drop_label_and_paid(other, {"transcript": "Wie wechsle ich die Franchise?"}) == (other, [])

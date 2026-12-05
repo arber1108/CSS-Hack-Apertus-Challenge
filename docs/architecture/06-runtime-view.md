@@ -31,6 +31,15 @@ The scenarios below are paths through this flow: 6.1 is the `answer` path, 6.2 t
 6.3 the `clarify` path, 6.4 the paths without a reliable answer (rare; handover to people only in
 medical emergencies).
 
+**CSS-169 edge cases.** Before routing or calculating, narrowly scoped input checks ask for the
+missing context when the caller explicitly leaves the insurance branch, credited copayment,
+bill label or treatment year unclear. A single amount in a follow-up fills the bill slot only
+when the preceding bot turn asked for that bill. Explicit corrections and already credited
+deductible amounts override an 8B extraction mistake; all arithmetic still runs in Python.
+For matching year-switch and medicine questions, retrieval includes the relevant source page
+and the 70B gets a short topic brief. These additions do not add an output check or replace
+the free answer with a fixed answer path.
+
 **Tone (G15, CSS-65, AD13).** Right after the input guardrails, `src/emotion.py` reads the turn and the
 caller's earlier turns (no model call) and returns `neutral`, `confused`, `frustrated` or
 `distressed`. The state does not change the route. It adds a brief to the answer call (simpler or
@@ -119,7 +128,8 @@ get a kind fixed reply with the rule (CSS-108).
 Case 10 and the rare cases: code, not the model, sets `handover`. Personal data in the question (an
 insurance number) or a request for data held by staff gets a fixed reply: the bot has no access to personal
 statements, repeats nothing, names customer service (0844 277 277) and myCSS and shows a summary to
-take along on screen (G9). It forwards nothing and stores nothing (AD10). The same happens for other topics
+take along on screen (G9), with the case facts built in code (topic, Franchise, bill, calculator split;
+`src/handover_summary.py`, CSS-163) and the buttons Kopieren and Drucken. It forwards nothing and stores nothing (AD10). The same happens for other topics
 (`src/out_of_scope.py`) and when the certainty gate (`src/certainty.py`) is not sure: no source, router
 unsure, calculator input missing, post-checks failing twice, or the model says `not_covered`. Medical
 emergencies get the CSS medical line and 144 as options (for a child also the Kids Line), no advice (G2).

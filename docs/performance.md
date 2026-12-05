@@ -183,5 +183,11 @@ Per server instance (M2 Pro, MLX), from the measurements above:
 | Widget download | 383 kB once (130 kB compressed), then cached | a CDN-free static file; negligible next to the audio |
 
 Put together: for voice, TTS is the scarcest local resource per instance (about 3.5 spoken answers per
-minute), then STT on CPU; for text, only the Apertus gateway matters. CSS-75 can multiply these by its
-assumed peak turns per minute.
+minute), then STT on CPU; for text, only the Apertus gateway matters.
+
+What this changes in the 1 million users sizing ([scalability/one-million-users.md](scalability/one-million-users.md)):
+the container memory estimate of 8 to 10 GB with TTS is confirmed (7.8 to 8.0 GB measured on the Mac);
+the TTS speed it calls "the least known number" is now measured for one stream on an M2 Pro (1.7 times
+real time, first audio 0.28 s); and its 70B time of 4.9 s per call was measured at 04:30, while at
+10:00 the shared gateway gave 7.1 s, so about 1.5 times as many 70B calls are in flight at the same
+load when the gateway is busy.

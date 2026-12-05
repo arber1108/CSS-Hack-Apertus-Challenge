@@ -84,6 +84,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/router.md` | Router module: Python and HTTP interface, config (8B / 70B switch), how to run the demo page; evaluation in `docs/router-evaluation.md` |
 | `docs/guardrails.md` | Rules every answer must follow (G1 to G15), checks and test cases |
+| `docs/data-protection.md` | Swiss data protection law on storing conversations (CSS-18): what the prototype stores today, what a product would need, sources |
 | `docs/security.md` | Security: allowlist, never list, threat model with controls and tests, residual risks, red-team run (CSS-124, CSS-131) |
 | `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72). Order for UI work: standards, then Figma frames, then code (see below) |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
@@ -150,6 +151,14 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Small commits, messages in the Conventional Commits format (see Git workflow). Do not rename
   or move template files.
 - Domain questions: look them up in `docs/domain.md` / `src/knowledge/`, not from memory.
+- **Clarify open design decisions before you implement a feature (CSS-36).** Before writing code,
+  list what the ticket and the person have not settled: design choices with their trade-offs, and
+  points the team could disagree on. Give each two or three concrete options or examples and your
+  recommendation, and ask the person who asked for the feature, all questions in one message. Do
+  not ask again what the ticket, this file or arc42 §9 already decide. Bug fixes and docs need no
+  questions. This is not an approval gate: if nobody answers in time, go on with your
+  recommendations, say which ones you took, and record them (arc42 §9 for architecture, otherwise
+  the PR description). The UI flow below still needs no OK between Figma and code.
 
 ## UI changes: standards first, Figma second, code third (mandatory)
 

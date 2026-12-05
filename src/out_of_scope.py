@@ -42,6 +42,18 @@ STRONG_TOPICS = ("supplementary", "accident")
 # source ends in the safe reply of src/certainty.py. The patterns stay for `is_mixed_bill` and logs.
 ANSWERED_TOPICS = frozenset({"supplementary", "premium", "contract"})
 
+# CSS-172: handing in a bill is done by the caller in myCSS or with customer service, never by the bot.
+# Part of the own_bill topic; CSS-174: it also picks the "submit a bill" summary instead of "status of a bill".
+_SUBMIT_BILL = (
+    r"(rechnung|rächnig|beleg|quittung)\w* (\w+\s){0,3}(ein\s?(reichen|gereicht|schicken|gschickt|sende)|"
+    r"(ii|ih)\s?(reiche|greicht|schicke)|hoch\s?laden|uploaden|schicken|senden|weiterleiten)|"
+    r"(einreichen|einschicken|ii?reiche|ihreiche) (\w+\s){0,3}(rechnung|rächnig|beleg|quittung)|"
+    r"(reiche|reichen|reicht|schicke|schicken|schickt) (\w+\s){0,3}(rechnung|rächnig|beleg|quittung)\w* ein\b|"
+    r"(envoyer|soumettre|transmettre|d[ée]poser|faire parvenir) (\w+\s){0,2}(facture|d[ée]compte|justificatif)\w*|"
+    r"(inviare|inoltrare|presentare|caricare) (\w+\s){0,2}(fattur|ricevut)\w*|"
+    r"(submit|send( in)?|upload|hand in|file) (\w+\s){0,2}(bills?|invoices?|receipts?|claims?)\b"
+)
+
 _TOPIC_PATTERNS: dict[str, str] = {
     "supplementary": (
         r"zusatz\s?versicher\w*|zuesatz\s?versicher\w*|zusatzversichrig|zuesatz\w*|spitalzusatz\w*|"
@@ -81,7 +93,8 @@ _TOPIC_PATTERNS: dict[str, str] = {
         r"remboursement\w*|rembours[ée]\w*|rappel de paiement|poursuite\w*|"
         r"rimbors\w*|sollecito|esecuzione|"
         r"refund\w*|reimburse\w*|reminder|debt collection|status of my (bill|claim|invoice)|"
-        r"(bill|invoice|claim) (has )?(not|still not) (been )?(paid|received)"
+        r"(bill|invoice|claim) (has )?(not|still not) (been )?(paid|received)|"
+        + _SUBMIT_BILL
     ),
     "contract": (
         r"kündig\w*|kündung|kassenwechsel|(kasse|krankenkasse|versicherung|versicherer|chrankekasse)n? "
@@ -100,6 +113,7 @@ _TOPIC_PATTERNS: dict[str, str] = {
     ),
 }
 _TOPIC_RE = {topic: re.compile(rf"\b(?:{p})", re.IGNORECASE) for topic, p in _TOPIC_PATTERNS.items()}
+_SUBMIT_RE = re.compile(rf"\b(?:{_SUBMIT_BILL})", re.IGNORECASE)
 
 # Words of the bot's own topic: with one of these, only strong topics fire.
 _IN_SCOPE = re.compile(
@@ -138,6 +152,16 @@ def check_out_of_scope(text: str) -> ScopeHit | None:
             continue
         return ScopeHit(topic, tuple(dict.fromkeys(w.lower() for w in found)))
     return None
+
+
+def mentions_bill_submission(text: str) -> bool:
+    """The caller wants to hand in a bill ("Kann ich meine Rechnung einreichen?", CSS-172, CSS-174)."""
+    return bool(_SUBMIT_RE.search(text))
+
+
+def is_bill_submission(hit: ScopeHit) -> bool:
+    """An own_bill hit where the caller wants to hand in a bill, not ask about one (CSS-174)."""
+    return hit.topic == "own_bill" and any(mentions_bill_submission(word) for word in hit.matched)
 
 
 _BASIC = re.compile(
@@ -202,6 +226,15 @@ _EXTRA = {
         "en": "You can also see your statements in the myCSS app.",
     },
 }
+# CSS-174: handing in a bill. Sources: css-kontakt-medizinischer-rat ("in myCSS: Rechnungen einreichen"),
+# css-fr-contact ("dans myCSS : transmettre des factures"), css-it-contatto ("in myCSS: inoltrare fatture").
+_SUBMIT_EXTRA = {
+    "de": "Rechnungen können Sie selbst in myCSS einreichen.",
+    "gsw": "Rächnige chönd Si sälber i myCSS iireiche.",
+    "fr": "Vous pouvez transmettre vous-même vos factures dans myCSS.",
+    "it": "Può inoltrare lei stesso le fatture in myCSS.",
+    "en": "You can submit bills yourself in myCSS.",
+}
 _OUTRO = {
     "de": "Unten finden Sie eine kurze Zusammenfassung Ihrer Frage, die Sie dort nennen können.",
     "gsw": "Une finded Si e churzi Zämefassig vo Ihrere Frag, wo Si dete chönd nänne.",
@@ -255,6 +288,13 @@ SUMMARY: dict[str, dict[str, str]] = {
         "en": "I have a question about a complaint, a legal matter or taxes.",
     },
 }
+# CSS-174: the summary when the caller wants to hand in a bill (topic own_bill), not ask about its status.
+SUBMIT_SUMMARY: dict[str, str] = {
+    "de": "Ich möchte eine Rechnung einreichen.",
+    "fr": "J'aimerais transmettre une facture.",
+    "it": "Vorrei inoltrare una fattura.",
+    "en": "I would like to submit a bill.",
+}
 
 # Sources that back the contact data (same as the safe templates) plus priminfo for premiums.
 _CONTACT_SOURCE = {"de": "css-kontakt-medizinischer-rat", "fr": "css-fr-contact", "it": "css-it-contatto"}
@@ -262,16 +302,19 @@ _PRIMINFO_SOURCE = {"de": "priminfo-franchise-faktoren", "fr": "priminfo-fr-fran
                     "it": "priminfo-it-franchigia-fattori"}
 
 
-def out_of_scope_text(topic: str, language: str | None, dialect: bool = False) -> str:
+def out_of_scope_text(topic: str, language: str | None, dialect: bool = False, submit: bool = False) -> str:
     """The fixed out-of-scope wording (guardrails.md section 6) with the channel for this topic.
 
     `dialect=True` (the caller writes Swiss German, src/dialect.py) gives the Swiss German text for
-    German (CSS-91). SUMMARY stays standard German: customer service staff reads it."""
+    German (CSS-91). SUMMARY stays standard German: customer service staff reads it.
+    `submit=True` (CSS-174, an own_bill hit for handing in a bill) names myCSS as the place to hand it in."""
     lang = base_language(language)
     if dialect and lang == "de":
         lang = "gsw"
     parts = [_INTRO[lang], _CONTACT[lang]]
-    if topic in _EXTRA:
+    if submit:  # CSS-174: handing in a bill names myCSS as the place to do it
+        parts.append(_SUBMIT_EXTRA[lang])
+    elif topic in _EXTRA:
         parts.append(_EXTRA[topic][lang])
     parts.append(_OUTRO[lang])
     return " ".join(parts)
@@ -282,16 +325,17 @@ def out_of_scope_reply(hit: ScopeHit, language: str | None, dialect: bool = Fals
     lang = base_language(language)
     src = source_language(lang)
     source_ids = [_CONTACT_SOURCE[src]] + ([_PRIMINFO_SOURCE[src]] if hit.topic == "premium" else [])
+    submit = is_bill_submission(hit)
     return {
         "route": "handover",
         "language": language or "de",
-        "answer_text": out_of_scope_text(hit.topic, lang, dialect),
+        "answer_text": out_of_scope_text(hit.topic, lang, dialect, submit),
         "calculation": [],
         "assumptions": [],
         "sources": [_source(i) for i in source_ids],
         "uncertainty": None,
         "handover": {
-            "summary_for_caller": SUMMARY[hit.topic][lang],
+            "summary_for_caller": SUBMIT_SUMMARY[lang] if submit else SUMMARY[hit.topic][lang],
             "contact": HANDOVER_CONTACT,
             "reason": "out_of_scope",
             "topic": hit.topic,

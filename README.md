@@ -97,7 +97,7 @@ uv run uvicorn src.api.main:app --port 8000
 ```
 
 Open http://localhost:8000: it redirects to the chat widget at `/widget/` (needs the built `frontend/`, `uv run python -m manual_tests.chat_widget` builds it; the widget has no audio file upload). Without a build, `/` shows the plain record page, which is also at `/record` (click to record, or upload an audio file).
-`GET /health` shows the active speech and voice model, `POST /api/stt` returns the transcript JSON. The answers need `LLM_*` in `.env` (`POST /api/answer`, `POST /api/answer/stream`; spoken answers `POST /api/tts`; see `AGENTS.md` "Stack and commands").
+`GET /health` shows the active speech and voice model, `POST /api/stt` returns the transcript JSON. The answers need `LLM_*` in `.env` (`POST /api/answer`, `POST /api/answer/stream`; spoken answers `POST /api/tts`; see `AGENTS.md` "Stack and commands"). Answer fields, including the `chart` schema: `docs/stage-2-answer-and-speech.md` §6 and §6.1.
 
 - The speech model downloads into the Hugging Face cache on the first start, and the server
   is ready once it is loaded. Which copy depends on the laptop:

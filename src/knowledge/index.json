@@ -332,9 +332,9 @@
     "topic": "Mutterschaft: befreit ab 13. SSW bis 31.12.2026, ab 1.1.2027 ab erstem Tag der Schwangerschaft (Frage 3, 5, 6)",
     "retrieved_at": "2026-12-04",
     "format": "html",
-    "sha256": "6ac2185a38fb17da",
+    "sha256": "ce22a61ece77bf7c",
     "file": "bag-mutterschaft.md",
-    "chars": "18794"
+    "chars": "18791"
   },
   {
     "id": "bag-fr-maternite",
@@ -344,9 +344,9 @@
     "topic": "Maternité: exemption de la participation aux coûts, changement au 1.1.2027 (Frage 3)",
     "retrieved_at": "2026-12-04",
     "format": "html",
-    "sha256": "00451e4bdc62baf2",
+    "sha256": "068675262300fbdc",
     "file": "bag-fr-maternite.md",
-    "chars": "19843"
+    "chars": "19840"
   },
   {
     "id": "bag-kostendaempfung-paket-2",
@@ -380,9 +380,9 @@
     "topic": "Quote-part 10 % / 40 % pour les médicaments (FR, Frage 5)",
     "retrieved_at": "2026-12-04",
     "format": "html",
-    "sha256": "b309329fae8a5ab0",
+    "sha256": "0f2b02de2abcca02",
     "file": "bag-fr-quote-part-medicaments.md",
-    "chars": "17388"
+    "chars": "17385"
   },
   {
     "id": "bag-it-aliquota-medicamenti",
@@ -392,9 +392,9 @@
     "topic": "Aliquota percentuale 10 % / 40 % sui medicamenti (IT, Frage 5)",
     "retrieved_at": "2026-12-04",
     "format": "html",
-    "sha256": "a1844c761b6c8175",
+    "sha256": "5e3731092658e81a",
     "file": "bag-it-aliquota-medicamenti.md",
-    "chars": "18885"
+    "chars": "18881"
   },
   {
     "id": "bag-zusatzversicherungen",
@@ -524,6 +524,7 @@
     "topic": "Prämienverbilligung (IPV): zuständige kantonale Stelle pro Kanton mit Adresse, Telefon, E-Mail, Internet",
     "retrieved_at": "2026-12-05",
     "format": "manual",
+    "sha256": "55a27d58e0acfe3a",
     "note": "Text of the BAG PDF «Für die Prämienverbilligung zuständige Stellen», dated September 2026, downloaded 5 Dec 2026 (PDF sha256 55a27d58e0acfe3a…). One line per canton, wording unchanged; street, PO box and icons left out (the 70B mixed up streets of two cantons, CSS-164). Only offices and contacts: no income limits or amounts (CSS-164).",
     "file": "bag-ipv-kantonale-stellen.md"
   }

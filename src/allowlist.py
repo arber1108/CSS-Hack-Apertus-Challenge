@@ -14,7 +14,7 @@ Allowed:
   https://, and hosts written in a cited source (CSS-164, cantonal IPV offices); never http://,
   javascript:, data: or vbscript:;
 - e-mail addresses: only those written in a cited source;
-- street addresses: only those written in a cited source, word for word (CSS-164);
+- street addresses and PO boxes: only those written in a cited source, word for word (CSS-164, CSS-173);
 - no HTML tags in any text field;
 - every cited source URL is the URL of that source in the index.
 
@@ -46,8 +46,8 @@ CONTACT_SOURCE_IDS = frozenset({
     "notfall-144", "notfall-fr-144", "notfall-it-144",
 })
 # Hosts the fixed replies name without a source URL (myCSS app on my.css.ch, the CSS website), and
-# priminfo.ch: the BAG names it "der einzig offizielle Prämienrechner des BAG" and links www.priminfo.ch
-# (bag.admin.ch, "Vorsicht bei Prämienrechnern: priminfo.ch nutzen"); the 70B writes it instead of priminfo.admin.ch.
+# priminfo.ch: the BAG writes "Priminfo ist der einzige offizielle Prämienrechner des Bundes" and links www.priminfo.ch
+# (bag-faq-praemien-kosten); the 70B writes it instead of priminfo.admin.ch.
 EXTRA_HOSTS = frozenset({"css.ch", "my.css.ch", "priminfo.ch"})
 
 # A phone number: Swiss (+41 / 0041 / 0, then 8 or 9 more digits in groups: 058 277 77 77, 0844 277 277)
@@ -64,7 +64,9 @@ _TAG_RE = re.compile(r"<\s*/?\s*[a-z!][^>]*>", re.I)
 # A street address (CSS-164: the 70B gave the Vaud office the street of the Neuchâtel office).
 _STREET_RE = re.compile(
     r"\b[\wäöüéèàâ'’-]{2,}(?:strasse|str\.|gasse|weg|platz|steig)\s+\d+[a-z]?\b"
-    r"|\b(?:rue|route|rte|avenue|av\.|chemin|impasse|viale|piazza)\s+(?:[\wäöüéèàâ'’-]+\s+){1,4}\d+[a-z]?\b",
+    r"|\b(?:rue|route|rte|avenue|av\.|chemin|impasse|viale|piazza)\s+(?:[\wäöüéèàâ'’-]+\s+){1,4}\d+[a-z]?\b"
+    # CSS-173: a PO box the canton list does not give ("Postfach, 4058 Basel").
+    r"|\b(?:postfach|case postale|casella postale|po box|p\.o\. box)\b(?:\s+\d+)?",
     re.I,
 )
 

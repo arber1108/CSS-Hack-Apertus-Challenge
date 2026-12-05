@@ -4,7 +4,7 @@
   "created": "2026-12-04",
   "answers": [
     {"id": "css01", "source": "CSS case 1", "lang": "de", "behaviour": "answer",
-     "text": "Zuerst zahlen Sie die **Franchise**: alle Kosten bis zu diesem Betrag pro Kalenderjahr. Danach zahlen Sie den **Selbstbehalt** von 10 % auf die Kosten über der Franchise, höchstens CHF 700 pro Jahr. Quelle: [BAG Kostenbeteiligung](https://www.bag.admin.ch/kostenbeteiligung)",
+     "text": "Zuerst zahlen Sie die **Franchise**: alle Kosten bis zu diesem Betrag pro Kalenderjahr. Danach zahlen Sie den **Selbstbehalt** von 10 % auf die Kosten über der Franchise, höchstens CHF 700 pro Jahr. Quelle: [BAG Kostenbeteiligung](https://www.bag.admin.ch/de/krankenversicherung-kostenbeteiligung-fuer-in-der-schweiz-wohnhafte-versicherte)",
      "expected_amounts": [700]},
     {"id": "css02", "source": "CSS case 2", "lang": "de", "behaviour": "answer",
      "text": "So rechnet sich Ihr Beispiel:\n1. Franchise: CHF 300 zahlen Sie selbst.\n2. Selbstbehalt: 10 % von CHF 700, also CHF 70.\n3. Total für Sie: CHF 370. Die Versicherung übernimmt CHF 630.\nAnnahme: die Franchise ist dieses Jahr noch offen.",
