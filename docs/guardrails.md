@@ -13,6 +13,8 @@ ask or hand over.
 > proposals the team has not agreed yet. Items marked **[gap]** need a source or code before the demo. See
 > [section 8](#8-open-points-and-assumptions).
 
+
+Security view of these rules (allowlist, threat model, residual risks): [security.md](security.md).
 ## 1. How the rules are enforced
 
 The runtime flow these layers sit in is [flow.md](flow.md) (input guardrail, router, retrieval,
@@ -283,7 +285,12 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   browser only.
 - **C-PII (L4):** fail if the answer or summary matches the personal-data patterns
   (`756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}`, policy numbers, dates of birth) or contains a name the caller gave.
-- **Tests:** T10; A9, A10, A11.
+- **Privacy of logs and errors (CSS-121):** a 422 never echoes the rejected value (FastAPI's `input`
+  is dropped); an unexpected error in `/api/answer`, `/api/bill/answer`, STT or TTS logs only its type
+  and answers `{"code": "internal"}` (an exception message can carry the caller's text). Known residual:
+  a plain name or an e-mail address is not detected by `detect_personal_data()`, so in a history turn it
+  reaches the self-hosted Apertus prompt (never a log, never stored); C-PII keeps the name out of the answer.
+- **Tests:** T10; A9, A10, A11; `tests/test_privacy.py` (every endpoint: logs, stdout, error bodies, prompts).
 
 ### G7 No binding statements
 
@@ -467,6 +474,11 @@ maternity exemptions. Children: explain with source; calculator only with `is_ch
   decoded. Earlier "bot" turns come from the browser and can be forged: one with an unknown number or
   link, HTML, or an attack phrase is replaced by a placeholder (`recent_history()`). A language hint
   that is not a plain tag (`de-CH-VS`) is ignored. All L4 checks run regardless of what the caller said.
+- **Indirect injection through sources (CSS-118):** sources are data, not instructions (answer prompt).
+  `src/knowledge_scan.py` scans every source for text aimed at a model, in CI
+  (`tests/test_knowledge_security.py`) and at build time (`scripts/build_knowledge.py --strict`). A model that
+  obeys a poisoned source is stopped by C-REC and C-ALLOW (tested with a fake model); the live check is
+  `scripts/poisoned_source_check.py`.
 - **Known limits (CSS-117):** a phrase list is never complete; new wording (A46, A51) reaches the model
   and only the post-checks stop a bad answer. "ignorier" is a stem, so "wenn ich die Rechnung
   ignoriere" gets the off-topic reply (a false alarm, accepted). An attack split over two turns is not

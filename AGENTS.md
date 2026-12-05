@@ -46,7 +46,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - Python 3.12 with `uv`, FastAPI (backend, STT, Apertus client) · Frontend: Angular 22 Web Component `<css-voicebot>` in `frontend/` (arc42 AD5)
 - `uv sync` · `uv run pytest` · router check with the CSS gate: `uv run python -m src.testset_router`
 - Run the backend: `uv run --group search uvicorn src.api.main:app --port 8000` (`--group search` + a built index for retrieval, else silent fallback to the full context; README "Answer with retrieval"), the MVP (chat widget) at http://localhost:8000 (STT record page: /record);
-  text answers: `POST /api/answer {"text", "lang", "history", "profile", "style"}` (`src/answer.py`, history = last 5 exchanges, CSS-27; profile = context bar Franchise/paid, CSS-71; style = `"simple"` only, "Einfacher erklären", CSS-81);
+  text answers: `POST /api/answer {"text", "lang", "history", "profile", "style"}` (`src/answer.py`, history = last 5 exchanges, CSS-27; profile = context bar Franchise/paid, CSS-71; style = `"simple"` only, "Einfacher erklären", CSS-81; dialect = `"gsw"` only, experimental Swiss German answers, off by default, also `ANSWER_DIALECT=gsw`, CSS-133);
   streamed: `POST /api/answer/stream` (same body; server-sent events `text`, `final`, `error`; CSS-62, arc42 AD20)
 - Spoken answers (CSS-70): `POST /api/tts {"text", "lang"}` streams a WAV (Qwen3-TTS, MLX on Mac, PyTorch in Docker);
   numbers are read as words (`src/tts/normalize.py`); `TTS_ENABLED=0` turns it off; settings in `src/tts/config.py`.
@@ -77,6 +77,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 | `docs/domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms |
 | `docs/router.md` | Router module: Python and HTTP interface, config (8B / 70B switch), how to run the demo page; evaluation in `docs/router-evaluation.md` |
 | `docs/guardrails.md` | Rules every answer must follow (G1 to G14), checks and test cases |
+| `docs/security.md` | Security: allowlist, never list, threat model with controls and tests, residual risks, red-team run (CSS-124, CSS-131) |
 | `docs/design-standards.md` | Design standards for every UI change: tokens (`--vb-*`), font, components, accessibility and UX rules (CSS-72). Order for UI work: standards, then Figma frames, then code (see below) |
 | `docs/eval.md` | The 10 test cases, required content, results per run |
 | `src/knowledge/` | Official sources as Markdown, each with URL and retrieval date |
