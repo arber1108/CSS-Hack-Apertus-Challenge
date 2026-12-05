@@ -265,7 +265,7 @@ def route(
             ),
             rule={"name": "recommendation", "matched": list(rec.matched), "reply": None},
         )
-    if config.input_rules and (inp := check_inputs(text)):
+    if config.input_rules and (inp := check_inputs(text, history)):
         want = config.explain if explain is None else explain
         return RouterResult(
             label="clarify",
