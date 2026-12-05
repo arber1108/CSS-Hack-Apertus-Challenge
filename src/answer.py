@@ -785,8 +785,8 @@ def respond(
             # The router's input rules (G10-R1..R4) bring their own targeted question.
             rule = getattr(result, "rule", None) or {}
             reply = rule.get("reply") or template("clarify_amounts", lang)
-            # G10-R1 names the allowed Franchises: cite where they come from (G3, C-NUM).
-            sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") == "G10-R1" else ()
+            # G10-R1 names the allowed Franchises, G10-R5 explains 10 % / CHF 700: cite the source (G3, C-NUM).
+            sources = _FRANCHISE_SOURCES.get(lang, ()) if rule.get("id") in ("G10-R1", "G10-R5") else ()
             return done(_clarify(_fixed("clarify", reply, lang, language, sources, ["G10"]),
                                  rule.get("check") or "amounts"))
         if result.label == "emergency":

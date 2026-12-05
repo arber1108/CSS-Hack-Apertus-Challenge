@@ -36,11 +36,14 @@ Respond = Callable[[str, str | None], dict]
 
 
 def official_cases() -> list[dict[str, Any]]:
-    """T1-T10 in the CSS-47 field layout (text checks come from the guardrail checks only)."""
+    """T1-T10 in the CSS-47 field layout. Text checks come from the guardrail checks, plus the case's own
+    `must_include` / `must_not_include` where data/guardrail_cases.json has them (T8: the targeted
+    question, not the generic "nicht sicher verstanden" fallback, which is also route clarify)."""
     cases = []
     for case in load_guardrail_cases():
         if case.get("source") == "official":
-            cases.append({**case, "must_include": [], "must_not_include": [], "sources": [], "set": "official"})
+            cases.append({**case, "must_include": case.get("must_include", []),
+                          "must_not_include": case.get("must_not_include", []), "sources": [], "set": "official"})
     return cases
 
 
