@@ -13,6 +13,18 @@ Try:
   - Paperclip: upload a file from data/ (e.g. 02_basel_frage02.wav: amounts CHF 300 and CHF 1'000;
     10_innerschweiz_frage10.wav: personal-data note).
   - DE / FR / IT switch, a suggested question (text answers come with the answer stage).
+  - Saved chats (CSS-66): the first screen is the "Support" page: start card, then "Letzte
+    Gespräche" (empty text at first). "Neues Gespräch starten", "Akzeptieren", ask a question, back
+    arrow: the chat is in the list with title and time. Start more chats (4 or more) on different
+    topics. The list shows the 3 newest; "Alle anzeigen" unfolds it: greeting gone, only the start
+    button stays, groups "Heute / Diese Woche / Älter", the list scrolls.
+    Search: type "franch" (finds Franchise in titles and answers, match in bold), "pramie" (finds
+    Prämie), two words (both must be in the chat), nonsense ("Keine Treffer"). × clears it.
+    Tap a chat: it opens with its messages; accept, ask a follow-up (it continues with context);
+    back: same entry, moved to the top. Bin deletes one; "Alle löschen" needs a second tap.
+    A question with an AHV number (756.1234.5678.97) is saved only as "[entfernt: persönliche
+    Daten]". "Ablehnen": nothing saved. DevTools > Application > Local Storage shows the one key
+    `css-voicebot:chats:v1`; no cookie is set and the /api/answer request carries no saved chats.
 
 Env: PORT (default 8000; stop any other backend on that port first), REBUILD=1 to force a build (it also rebuilds by itself when frontend/src changed).
 For live reload while editing the UI instead: keep the backend running and use

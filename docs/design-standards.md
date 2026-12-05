@@ -1,11 +1,11 @@
 # Design standards (CSS-72)
 
-One look for the widget `<css-voicebot>` and the demo page. **Every UI change follows this file.**
+One look for the widget `<css-voicebot>`, the chat history `<css-voicebot-history>` and the demo page. **Every UI change follows this file.**
 It is the written summary of the Figma board, so nobody has to open Figma to follow it.
 
 - Figma, standards board: <https://www.figma.com/design/jb4s369vYfRzSKUw7T4pWd> (variables, text styles, 39 components)
 - Figma, screens: <https://www.figma.com/design/UENbv5HfrsezBQmFrNfgmh> ("myCSS Voicebot – Mobile Board")
-- Code: tokens are CSS custom properties in the `:host` block of `frontend/src/app/voicebot.css`
+- Code: tokens are CSS custom properties in the `:host` block of `frontend/src/app/tokens.css` (shared by both elements)
 
 The style leans on the public look of css.ch (navy text, warm white surfaces, pill buttons, light
 headings). It is a concept in that style, not a copy of CSS screens, and uses public material only.
@@ -95,7 +95,9 @@ Screen padding 16, gap between chat rows 12, padding inside cards 16.
 | Input / composer | White bar. Text field: pill, 48 px, border-strong; then audio-file button; then mic (field empty) or send (text typed) | empty, focus (focus colour, 2 px), filled, disabled |
 | Bubble | Radius 16, one 4 px corner towards the speaker. User: primary, right. Bot: white with border, left, 32 px avatar on primary-tint | user, bot, pending (dots + step text), error (error-tint, error border and text), live transcript |
 | Card | White, radius 16, border, padding 16, card shadow, Caption Strong label | calculation (result row on primary-tint, tabular numbers), factors (numbered), summary (primary-tint, primary border), not sure (warning-tint, warning border, icon) |
-| List row | White, radius 12, border, min 56 px, title + optional sub-line, chevron | default, hover, pressed. Used for suggestions, handover options, later the chat list (CSS-66) |
+| List row | White, radius 12, border, min 56 px, title + optional sub-line, chevron | default, hover, pressed. Used for suggestions and handover options |
+| Chat row (CSS-66) | A list row for one past chat: white, radius 12, border, min 64 px. Title Body Strong/15 on at most 2 lines, sub-line Caption/12 muted (date, or date · snippet on one line with the search word in Caption Strong). Trailing: chevron (opens the chat) or a 44 px delete button in error red | Trailing = Chevron, Trailing = Delete; hover (background), pressed (surface-alt) |
+| Search field (CSS-66) | Pill, 48 px, border-strong, 20 px search icon, Body/15, placeholder muted; a clear button (×) when filled | empty, focus / filled (focus colour, 2 px) |
 | Consent banner | White sheet at the bottom, Heading/17, secondary + primary button | |
 | Header | White, 56 px: back (44 px), title + subtitle, info button, language switch | |
 
@@ -125,4 +127,7 @@ One own outline set: 24 px grid, stroke 1.75, round caps and joins, no fill, inl
    replies. A new answer type is a new card.
 4. **Composer** always visible in the chat. Only the listening panel replaces it while recording.
 5. **Voice first:** the start screen shows the large mic. After the first message the mic sits in the composer.
-6. **Honest states:** pending, error and not sure each have their own component; facts never appear without sources.
+6. **Past chats (CSS-66)** live on the page that opens the assistant, not in the assistant: a card "Letzte Gespräche" with the
+   3 newest chat rows and "Alle anzeigen". Unfolded, the card fills the screen under the start button: search field, rows grouped
+   by Heute / Diese Woche / Älter (only this part scrolls), and a foot line with the device note and "Alle löschen" (second tap confirms).
+7. **Honest states:** pending, error and not sure each have their own component; facts never appear without sources.

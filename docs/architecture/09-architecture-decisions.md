@@ -20,6 +20,7 @@
 | AD12 | Spoken answers with Qwen3-TTS 0.6B CustomVoice (open weights, Apache-2.0, self-hosted): MLX on the Mac, PyTorch in Docker; Standard German, French and Italian only, **no dialect voice** (Samuel, 4 Dec); numbers to words before TTS; the voice is an add-on behind `TTS_ENABLED` (CSS-70) | accepted | 2026-12-04 | First audio after ~0.3 s on the Mac, about 2x faster than real time; all amounts in the 21 test answers survive TTS -> STT (§10); Docker image grows by the weights and PyTorch; CPU-only TTS is slow |
 | AD14 | Context bar (CSS-71): the widget lets the caller pick adult/child, the Franchise (fixed steps) and the amount already paid this year; it is sent as `profile` with each question and kept in browser memory only. The pipeline reads it like the caller's own words (router input rules, calculator inputs, answer prompt); what the caller says in the current turn wins, and the widget fills the bar from what the caller says. The Selbstbehalt is not selectable (fixed by law) | accepted | 2026-12-04 | Saves the clarifying question for the Franchise (G10-R4) and makes multi-turn calculations stable. Not stored or logged (AD10); `turn_log` stays a whitelist |
 | AD15 | UI design standards (CSS-72): one token set (`--vb-*`) in the style of the public css.ch look; font **Nunito Sans** (OFL 1.1) inlined in the widget bundle instead of CSS's Museo Sans, whose licence does not allow bundling | accepted | 2026-12-04 | One consistent look that agents can follow from `docs/design-standards.md`; no CDN or font request at runtime; bundle +41 kB; the look is close to CSS but not identical |
+| AD16 | Saved chats (CSS-66): past chats are kept **in the user's browser only** (`localStorage`, key `css-voicebot:chats:v1`), after consent, at most 20 chats and 30 days, with delete one / delete all; questions flagged as personal data are saved as a placeholder. **Partly supersedes AD10** (chat memory no longer gone when the page closes); the server side of AD10 is unchanged | accepted | 2026-12-04 | Users can reopen and continue a chat; nothing new reaches the server (no cookie, no endpoint, logs unchanged); the chat sits in plain text on the device, so it is readable by anyone using that browser profile until deleted |
 
 ## AD1 — 70B as default model, 8B as fast option, no thinking variants
 
@@ -330,10 +331,58 @@
 - **Decision (Alperen, 4 Dec):** Nunito Sans, one variable woff2 (latin subset, 31 kB) inlined as a data
   URL in `main.js` and registered by `frontend/src/app/font.ts`. Colours, spacing, radii, shadows,
   components and accessibility rules are fixed as tokens in `docs/design-standards.md`, mirrored as
-  Figma variables and as `--vb-*` custom properties in `voicebot.css`.
+  Figma variables and as `--vb-*` custom properties in `tokens.css`.
 - **Consequences:** same look on every device, still one script tag to embed and no extra font
   request. The bundle grows by about 41 kB. A host with a strict `font-src` policy must allow `data:`.
   CSS can swap in Museo Sans with its own licence by overriding `--vb-font`.
+
+## AD16 — Past chats saved in the browser only
+
+- **Context:** users want to see their past chats, reopen one and continue it, like the chat list
+  in Claude Desktop (CSS-66, asked by Alperen). AD10 keeps the chat only in browser memory, so it is
+  gone when the page closes. The server must still store and see no conversation (AD10, hard
+  rule 4). CSS-18 (Swiss law on storing conversations) is still open.
+- **Options considered:**
+  - *Cookies (first idea):* the browser sends every cookie to our server with each request, so
+    saved chats would reach the backend and any proxy log on every call, which breaks AD10. A
+    cookie holds about 4 KB, and one answer with sources is often larger.
+  - *Server-side storage per user:* needs login, a Swiss data store, retention, encryption and a
+    deletion process (the "new decision" AD10 names for logged-in myCSS users). Too much for the
+    prototype and against AD10.
+  - *`IndexedDB`:* stays in the browser and holds more, but needs an async API or a library for a
+    few kB of JSON.
+  - *`localStorage`:* chosen. Stays in the browser, is never sent to the server, holds several MB
+    per origin, synchronous and dependency-free.
+- **Decision (Alperen, 4 Dec, CSS-66):**
+  - The widget saves each chat after every finished answer, in `localStorage` under the key
+    `css-voicebot:chats:v1` (prefix so it does not collide with the host app, e.g. myCSS on the same
+    origin). Behind one interface, `ChatStore` (`frontend/src/app/chat-store.ts`), so the storage can
+    be swapped; the attribute `save-chats="off"` turns it off (memory only, as under AD10).
+  - Saving starts only after "Accept" in the consent banner (CSS-38), whose text now says that chats
+    are saved on this device. With "Decline" nothing is saved and no saved chat is shown.
+  - What is saved: finished exchanges (question and answer with sources, calculation, factors and
+    the summary to take along). Pending and failed turns are left out. A question the bot flagged as
+    personal data (STT flag or the G6 handover) is saved as a placeholder
+    (`[entfernt: persönliche Daten]`), never in its original wording.
+  - Limits: at most 20 chats, none older than 30 days; older ones are removed when the list is read
+    or a chat is saved. If the storage is full, the oldest chats are dropped.
+  - The list of past chats is its own element, `<css-voicebot-history>`, on the page that opens the
+    assistant (Figma screens 1 to 1d): the 3 newest chats, unfolded all of them in groups (today,
+    this week, older) with a search field. The assistant itself has no list; the page opens it with
+    `chat-id` to continue a chat. Both elements share the `ChatStore`; a `window` event
+    (`css-voicebot:chats-changed`) keeps the list fresh.
+  - Search (`chat-search.ts`) runs in the browser only: every word of the query must be in the chat
+    (title or any message), case and accents are ignored, beginnings and parts of words match, title
+    hits rank above text hits, then newest first. No index, no library: at most 20 chats.
+  - The user can delete one chat or all chats (second click confirms) in the unfolded list, where a
+    note says that chats are saved only on this device.
+  - Continuing an old chat sends only the last 5 exchanges with each question, as before (AD8).
+- **Consequences:** nothing changes on the server: no new endpoint, no cookie, `turn_log()`
+  unchanged. The summary to take along (G9) is now saved in the browser as part of the chat
+  (it holds no personal data, C-PII). The chats are plain text on the device: anyone with access to
+  that browser profile can read them until they are deleted or expire. That is the reason for the
+  consent text, the 30-day limit and the delete buttons. To be revisited when CSS-18 reports on the
+  law, and for myCSS (logged-in users on shared devices may need it off: `save-chats="off"`).
 
 ---
 

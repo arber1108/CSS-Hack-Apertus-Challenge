@@ -1,0 +1,38 @@
+/* Chat history <css-voicebot-history> (CSS-66). Tokens and base rules: tokens.css. Components "Chat Row" and "Search Field" (docs/design-standards.md). */
+:host { display: block; min-height: 0; }
+h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+
+.card { display: flex; flex-direction: column; gap: var(--vb-space-12); max-height: 100%; padding: var(--vb-space-16); background: var(--vb-surface); border: 1px solid var(--vb-border); border-radius: var(--vb-radius-lg); box-shadow: var(--vb-shadow-card); }
+.card.expanded { height: 100%; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--vb-space-8); flex: none; }
+.head h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
+.toggle { display: inline-flex; align-items: center; gap: var(--vb-space-4); min-height: var(--vb-size-tap); margin: -10px 0; padding: 0; border: 0; background: none; border-radius: var(--vb-radius-sm); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--vb-accent); }
+.empty { font-size: 13px; line-height: 18px; color: var(--vb-text-muted); }
+.note { font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
+
+.rows { display: flex; flex-direction: column; gap: var(--vb-space-8); }
+.row { position: relative; display: flex; align-items: center; min-height: 64px; background: var(--vb-surface); border: 1px solid var(--vb-border); border-radius: var(--vb-radius-md); }
+.row:hover { background: var(--vb-background); }
+.row:active { background: var(--vb-surface-alt); }
+.open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px var(--vb-space-12); border: 0; background: none; border-radius: var(--vb-radius-md); text-align: left; }
+.title { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.meta { max-width: 100%; font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
+.meta.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta strong { font-weight: 600; color: var(--vb-text); }
+.chevron { margin: 0 var(--vb-space-12) 0 0; color: var(--vb-text-muted); pointer-events: none; }
+.delete { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vb-size-tap); height: var(--vb-size-tap); margin-right: var(--vb-space-4); border: 0; background: none; border-radius: 50%; color: var(--vb-error); }
+.delete:hover { background: var(--vb-error-tint); }
+
+.search { flex: none; display: flex; align-items: center; gap: var(--vb-space-8); min-height: 48px; padding: 0 var(--vb-space-4) 0 var(--vb-space-16); background: var(--vb-surface); border: 1px solid var(--vb-border-strong); border-radius: var(--vb-radius-pill); color: var(--vb-text-muted); }
+.search:focus-within, .search.filled { border-color: var(--vb-focus); box-shadow: inset 0 0 0 1px var(--vb-focus); }
+.search input { flex: 1; min-width: 0; height: 46px; border: 0; background: none; outline: none; font: inherit; color: var(--vb-text); appearance: none; }
+.search input::placeholder { color: var(--vb-text-muted); opacity: 1; }
+.search input::-webkit-search-cancel-button { display: none; }
+.clear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; background: none; border-radius: 50%; color: var(--vb-primary); }
+
+.list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--vb-space-8); margin: 0 calc(-1 * var(--vb-space-4)); padding: 0 var(--vb-space-4) var(--vb-space-4); }
+.group { font-size: 12px; line-height: 16px; color: var(--vb-text-muted); }
+.rows + .group { margin-top: var(--vb-space-4); }
+.foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--vb-space-12); }
+.delete-all { min-height: var(--vb-size-tap); margin: -10px 0; padding: 0; border: 0; background: none; border-radius: var(--vb-radius-sm); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--vb-error); white-space: nowrap; }

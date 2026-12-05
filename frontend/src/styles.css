@@ -6,7 +6,7 @@ html, body { margin: 0; height: 100%; background: #f2f2ed; }
   .phone { border-radius: 32px; overflow: hidden; box-shadow: 0 8px 24px rgb(0 50 125 / .16); }
 }
 
-/* Entry view (Figma screen 1, CSS-59): mock of the myCSS bill page. Tokens as in the widget (voicebot.css). */
+/* Entry view (Figma screens 1 to 1d, CSS-59 / CSS-66): mock of a myCSS Support page. Tokens as in the widget (voicebot.css). */
 .entry {
   --primary: #00327d; --primary-hover: #002660; --tint: #e6ecf4; --surface: #fff; --surface-alt: #f2f2ed; --text: #00327d; --muted: #4d70a4; --line: #e0e0d8; --focus: #006ba8;
   --shadow-card: 0 1px 4px rgb(0 50 125 / .08); --shadow-floating: 0 8px 24px rgb(0 50 125 / .16);
@@ -25,30 +25,17 @@ html, body { margin: 0; height: 100%; background: #f2f2ed; }
 .body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .greeting h1 { font-size: 22px; line-height: 28px; font-weight: 300; }
 .greeting p { color: var(--muted); margin-top: 2px; }
-.bill { background: var(--surface); border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shadow-card); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.bill-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.bill-head h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
-.bill-head p { font-size: 12px; line-height: 16px; color: var(--muted); margin-top: 2px; }
-.badge { background: var(--tint); color: var(--primary); font-size: 12px; line-height: 16px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
-.row { display: flex; gap: 12px; align-items: center; padding: 6px 8px; }
-.row span:first-child { flex: 1; }
-.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.row.total { background: var(--tint); border-radius: 8px; font-weight: 700; }
-.row.total .num { color: var(--primary); }
-.row.muted { color: var(--muted); }
-.progress { display: flex; flex-direction: column; gap: 6px; }
-.progress-label { font-size: 12px; line-height: 16px; font-weight: 600; }
-.track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.used { width: 48%; height: 100%; border-radius: 4px; background: var(--primary); } /* 1'200 of 2'500 */
-.progress-note { font-size: 12px; line-height: 16px; color: var(--muted); }
 .assistant-card { background: var(--primary); color: #fff; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .assistant-row { display: flex; gap: 12px; align-items: flex-start; }
 .assistant-row h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
 .assistant-row p { font-size: 13px; line-height: 18px; margin-top: 2px; }
 .icon-badge { flex: none; width: 40px; height: 40px; border-radius: 20px; background: rgb(255 255 255 / .18); display: grid; place-items: center; }
 .entry .start { min-height: 48px; border: 0; border-radius: 999px; background: var(--surface); color: var(--primary); font-size: 15px; line-height: 20px; font-weight: 600; }
-.fab { position: absolute; right: 16px; bottom: 80px; width: 56px; height: 56px; border: 0; border-radius: 28px; background: var(--primary); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-floating); }
-.fab svg { width: 26px; height: 26px; }
+.entry css-voicebot-history { display: block; flex: none; }
+/* List unfolded (Figma 1b): no greeting, the start card is only its button, the list fills the rest and scrolls. */
+.entry.history-open .greeting, .entry.history-open .assistant-row { display: none; }
+.entry.history-open .body { overflow: hidden; }
+.entry.history-open css-voicebot-history { flex: 1; min-height: 0; }
 .tabs { flex: none; display: flex; justify-content: space-between; height: 64px; padding: 0 12px; background: var(--surface); border-top: 1px solid var(--line); }
 .tabs span { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); }
 .tabs .active { color: var(--primary); }
