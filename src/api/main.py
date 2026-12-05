@@ -26,7 +26,7 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import anyio.to_thread
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
@@ -239,11 +239,14 @@ class ProfileIn(BaseModel):
 
 
 class AnswerRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    # At least one character that is not a space (CSS-122: "   " reached respond() and gave a 500).
+    text: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     lang: str | None = Field(default=None, max_length=16)  # UI language or detected dialect; the text's own language wins
     # Earlier turns, [{"role": "user"|"assistant", "content": ...}], kept in the browser (CSS-27, CSS-30).
     # The pipeline uses the last 5 exchanges; the cap only bounds the request.
-    history: list[dict[str, str]] | None = Field(default=None, max_length=40)
+    # Each value at most 4,000 characters (CSS-122): 40 turns of any size made the body unbounded; the
+    # pipeline keeps only 600 characters per turn anyway (src/answer.py, recent_history()).
+    history: list[dict[str, Annotated[str, Field(max_length=4000)]]] | None = Field(default=None, max_length=40)
     # Context bar of the widget (CSS-71): {"deductible", "paid", "is_child"}. Kept in the browser,
     # never stored or logged here (CSS-30).
     profile: ProfileIn | None = None
