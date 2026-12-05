@@ -19,6 +19,16 @@ routed these to `answer` on the synthetic text test set (data/synthetic_text, CS
   already counted. Before this rule the 8B was unsure on a slight rewording of T8 and the bot gave the
   generic "nicht sicher verstanden" fallback.
 
+- **G10-R6 Selbstbehalt over the cap** (CSS-108): the caller says they paid more Selbstbehalt in a
+  year than the cap of CHF 700 ("Ich habe 900 Franken Selbstbehalt bezahlt"; KVV Art. 103).
+- **G10-R7 own share over the bill** (CSS-108): the caller names a bill and an own share above it
+  ("Die Rechnung ist 200 Franken, ich soll 300 Franken selber zahlen").
+- **G10-R8 negative amount** (CSS-108): "Rechnung -200 Franken", "eine Franchise von minus 300".
+
+R1, R2 and R6 to R8 answer with the fixed, sourced texts of `IMPOSSIBLE` in src/safe_templates.py
+(kind and factual: the rule, its source, one question back). The same rules run once more in the
+calculator path (src/calculator.py `impossible_input`) for amounts the extractor finds.
+
 A hit gives label `clarify` and a fixed clarifying question in the caller's language in
 `rule.reply`. Patterns are first guesses for DE, Swiss German, FR, IT and EN: extend them with a
 positive and a negative test in tests/test_router_inputs.py.
@@ -32,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from src.out_of_scope import detect_english
+from src.safe_templates import impossible_reply
 
 ADULT = (300, 500, 1000, 1500, 2000, 2500)
 CHILD = (0, 100, 200, 300, 400, 500, 600)
@@ -79,29 +90,66 @@ _GENERAL = re.compile(r"maxim\w*|höchst\w*|obergrenze|plafond|massimo|pro jahr|
 _FR = re.compile(r"\b(?:je|j'|ma|mon|francs|facture|combien|est)\b", re.IGNORECASE)
 _IT = re.compile(r"\b(?:quanto|franchi|fattura|mia|mio|devo|pago)\b", re.IGNORECASE)
 
-_ALLOWED_TEXT = {
-    "de": "Für Erwachsene gibt es CHF 300, 500, 1'000, 1'500, 2'000 oder 2'500, für Kinder CHF 0 bis 600 in Hunderterschritten.",
-    "fr": "Pour les adultes, elle est de CHF 300, 500, 1'000, 1'500, 2'000 ou 2'500, pour les enfants de CHF 0 à 600 par tranches de 100.",
-    "it": "Per gli adulti è di CHF 300, 500, 1'000, 1'500, 2'000 o 2'500, per i bambini da CHF 0 a 600 a passi di 100.",
-    "en": "For adults it is CHF 300, 500, 1'000, 1'500, 2'000 or 2'500, for children CHF 0 to 600 in steps of 100.",
-}
+# --- CSS-108: numbers that cannot be true ---
+_CUR = r"(?:CHF|SFr\.?|Fr\.)"
+_UNIT = r"(?:franken|franke|stutz|francs?|franchi|chf|fr\.)"
+_COPAY = r"(?:selbstbehalt|säubstbehaut|selbschtbehalt|quote-part|quote part|aliquota(?: percentuale)?|co-?pay(?:ment)?)"
+_COPAY_AMOUNT = re.compile(
+    r"\b" + _COPAY + r"\w*\s+(?:(?:von|vo|de|di|of|in|was|war|isch|ist|est|è|is|à|a|totale?|total)\s+){0,2}(?:"
+    + _CUR + r"\s*)?" + _NUM
+    + r"|(?:" + _CUR + r"\s*)?" + _NUM + r"\s*(" + _UNIT + r")?\s+(?:(?:an|de|di|of|in|als|as|d')\s*)?" + _COPAY,
+    re.IGNORECASE,
+)
+# Said as paid already this year; a general question ("maximal 1000, richtig?") has no such word.
+_PAID = re.compile(r"bezahlt|gezahlt|\bzahlt|\bzalt|gehabt|payée?s?|pagat\w*|\bpaid|already|schon|bereits|\bscho\b|déjà|già",
+                   re.IGNORECASE)
+_SUPPLEMENTARY = re.compile(r"zusatz|complémentaire|complementare|supplementary", re.IGNORECASE)
+_BILL_AMOUNT = re.compile(
+    r"(?:\b\w*(?:rechnung|rächnig|rechnig)|\bfacture|\bfattura|\bbill|\binvoice)\w*\s+"
+    r"(?:(?:von|vo|de|di|da|of|über|uber|for|à|ist|isch|est|è|is|was|war|mit|with|beträgt|s'élève|ammonta|a|à)\s+){0,2}"
+    r"(?:" + _CUR + r"\s*)?" + _NUM
+    + r"|(?:" + _CUR + r"\s*)?" + _NUM + r"\s*(" + _UNIT + r")?[- ]?(?:\w*rechnung|rächnig|facture|fattura|bill|invoice)",
+    re.IGNORECASE,
+)
+_AMT = r"(?:" + _CUR + r"\s*)?" + _NUM
+_SHARE_AMOUNT = re.compile(
+    r"\b(?:ich|i)\s+(?:muss|soll|söll|muess|zahle|zahl)\s+(?:(?:davon|dafür|jetzt|nun|aber|noch|dann|trotzdem)\s+){0,2}"
+    + _AMT + r"\s*(" + _UNIT + r")?\s+(?:(?:davon|dafür|jetzt|noch)\s+)?(?:selber|selbst|sälber|säuber|be)?\s*zahl"
+    r"|\b(?:selber|selbst|sälber|säuber)\s+(?:(?:zahlen|bezahlen|zahle)\s+)?(?:(?:muss|soll|söll|muess)\s+)?" + _AMT
+    + r"|\b(?:eigenanteil|kostenbeteiligung|eigene[rn]?\s+anteil)\s+(?:(?:von|vo|ist|isch|beträgt|wäre|of|is)\s+){0,2}" + _AMT
+    + r"|\b(?:je dois payer|je paie|je paye|je vais payer|ma part (?:est|serait) de|ma participation(?: aux coûts)? "
+    r"(?:est|serait) de)\s+(?:moi-même\s+)?" + _AMT
+    + r"|\b(?:devo pagare|pago io|la mia parte (?:è|sarebbe) di)\s+(?:io\s+)?" + _AMT
+    + r"|\b(?:i (?:have to|must|should|need to|will) pay|my (?:own )?share (?:is|would be))\s+(?:myself\s+)?" + _AMT,
+    re.IGNORECASE,
+)
+_NEGATIVE = re.compile(
+    r"(?:(?<=\s)|^|(?<=[(:=]))[-−](?:" + _CUR + r"\s*)?" + _NUM + r"(?!\s*%)"
+    r"|" + _CUR + r"\s*[-−]\s?" + _NUM
+    + r"|\b(?:von|vo|ist|isch|beträgt|de|est|di|è|of|is|was|war)\s+(?:minus|moins|meno)\s+(?:" + _CUR + r"\s*)?" + _NUM,
+    re.IGNORECASE,
+)
+_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+def _amount_of(m: re.Match) -> tuple[int, tuple[int, int]] | None:
+    """The amount of a match with one or two _NUM groups (and an optional unit group)."""
+    for i in range(1, (m.re.groups or 0) + 1):
+        raw = m.group(i)
+        if raw and re.fullmatch(_NUM, raw):
+            return _amount(raw), m.span(i)
+    return None
+
+
+def _is_year(m: re.Match, raw_span: tuple[int, int]) -> bool:
+    raw = m.string[raw_span[0]:raw_span[1]]
+    return bool(_YEAR.fullmatch(raw)) and not re.search(_CUR + "|" + _UNIT, m.group(0), re.IGNORECASE)
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.?!;])\s+", text) if s.strip()]
+
 _REPLIES = {
-    "invalid_franchise": {
-        "de": "Eine Franchise von CHF {x} gibt es nicht. {allowed} Welche Franchise haben Sie?",
-        "fr": "Une franchise de CHF {x} n'existe pas. {allowed} Quelle est votre franchise ?",
-        "it": "Una franchigia di CHF {x} non esiste. {allowed} Qual è la sua franchigia?",
-        "en": "A deductible (Franchise) of CHF {x} does not exist. {allowed} Which deductible do you have?",
-    },
-    "contradiction": {
-        "de": "Die Angaben passen nicht zusammen: Angerechnet werden kann höchstens die Franchise selbst (CHF {f}). "
-              "Wie hoch ist Ihre Franchise, und wie viel davon ist dieses Jahr schon angerechnet?",
-        "fr": "Les montants ne concordent pas : on ne peut pas avoir payé plus que la franchise elle-même (CHF {f}). "
-              "Quelle est votre franchise et combien en avez-vous déjà payé cette année ?",
-        "it": "I dati non concordano: non si può aver pagato più della franchigia stessa (CHF {f}). "
-              "Qual è la sua franchigia e quanto ne ha già pagato quest'anno?",
-        "en": "The amounts do not fit together: at most the deductible itself (CHF {f}) can have been counted. "
-              "How high is your deductible (Franchise), and how much of it has already been counted this year?",
-    },
     "franchise_missing": {
         "de": "Damit ich das ausrechnen kann: Wie hoch ist Ihre Franchise, und wie viel davon ist dieses Jahr schon angerechnet? "
               "Ich kann Ihnen sonst auch ein allgemeines Beispiel zeigen.",
@@ -154,6 +202,47 @@ class InputCheck:
     lang: str
     matched: tuple[str, ...]
     reply: str
+    values: tuple[int | None, int | None] = (None, None)  # CSS-108: the impossible amount and the limit it breaks
+
+
+def _impossible(text: str, lang: str) -> InputCheck | None:
+    """G10-R8: a negative amount ("Rechnung -200", "Franchise von minus 300")."""
+    if m := _NEGATIVE.search(text):
+        found = _amount_of(m)
+        if found and found[0] > 0:
+            return InputCheck("G10-R8", "negative_amount", lang, (m.group(0),),
+                              impossible_reply("negative_amount", lang, found[0]), (found[0], None))
+    return None
+
+
+def _over_limits(text: str, lang: str) -> InputCheck | None:
+    """G10-R6 Selbstbehalt paid above the cap of CHF 700, G10-R7 own share above the bill (CSS-108)."""
+    if _SUPPLEMENTARY.search(text):  # supplementary insurance has its own Selbstbehalt (contract)
+        return None
+    for sentence in _sentences(text):
+        if not _PAID.search(sentence):
+            continue
+        for m in _COPAY_AMOUNT.finditer(sentence):
+            found = _amount_of(m)
+            if found and found[0] > 700 and not _is_year(m, found[1]):
+                return InputCheck("G10-R6", "copay_over_cap", lang, (m.group(0),),
+                                  impossible_reply("copay_over_cap", lang, found[0]), (found[0], 700))
+    bills = []
+    for m in _BILL_AMOUNT.finditer(text):
+        found = _amount_of(m)
+        if found and not _is_year(m, found[1]) and not _NOT_MONEY.match(text, found[1][1]):
+            bills.append((found[0], found[1], m))
+    if len({a for a, _, _ in bills}) != 1:
+        return None
+    bill, bill_span, _ = bills[0]
+    for m in _SHARE_AMOUNT.finditer(text):
+        found = _amount_of(m)
+        if not found or found[1] == bill_span or _is_year(m, found[1]) or _NOT_MONEY.match(text, found[1][1]):
+            continue
+        if found[0] > bill:
+            return InputCheck("G10-R7", "share_over_bill", lang, (bills[0][2].group(0), m.group(0)),
+                              impossible_reply("share_over_bill", lang, found[0], bill), (found[0], bill))
+    return None
 
 
 def _amount(raw: str) -> int:
@@ -186,17 +275,24 @@ def check_inputs(text: str, history: Sequence[Mapping[str, Any]] | None = None) 
     known = {m.span(1) for m in _FRANCHISE.finditer(text)} | set(used_spans)
     other_amounts = [m for m in _ANY_NUM.finditer(text) if m.span(1) not in known]
 
+    if hit := _impossible(text, lang):
+        return hit
+
     for snippet, value in franchises:
         if value not in VALID:
-            reply = _REPLIES["invalid_franchise"][lang].format(x=value, allowed=_ALLOWED_TEXT[lang])
-            return InputCheck("G10-R1", "invalid_franchise", lang, (snippet,), reply)
+            reply = impossible_reply("invalid_franchise", lang, value)
+            return InputCheck("G10-R1", "invalid_franchise", lang, (snippet,), reply, (value, None))
 
     if franchises and used_matches:
         franchise = franchises[0][1]
         for m in used_matches:
-            if _amount(m.group(1)) > franchise:
-                reply = _REPLIES["contradiction"][lang].format(f=franchise)
-                return InputCheck("G10-R2", "contradiction", lang, (franchises[0][0], m.group(0)), reply)
+            if (used := _amount(m.group(1))) > franchise:
+                reply = impossible_reply("deductible_over_franchise", lang, used, franchise)
+                return InputCheck("G10-R2", "contradiction", lang, (franchises[0][0], m.group(0)), reply,
+                                  (used, franchise))
+
+    if hit := _over_limits(text, lang):
+        return hit
 
     if franchises and not other_amounts and _ASKS_AMOUNT.search(text) and not _GENERAL.search(text):
         return InputCheck(

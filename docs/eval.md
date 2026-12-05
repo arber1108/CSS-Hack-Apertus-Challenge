@@ -92,6 +92,7 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 | Date/time | Commit | STT path | Model | V1 | V2 | V3 | V4 | V5 | V6 | Correct | Not sure | Calc | Avg latency | Note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | /10 | /7 | /6 | /2 | /1 | /1 | /10 | n (reasons) | /4 | | baseline |
+| 2026-12-05 04:05 | branch css-108 (impossible numbers) | text (no STT) | apertus-v1-5-8b router | | | | | | | | | | 385 ms median | synthetic text, router only (`src.testset_router`): 96/96 (100 %), CSS gate passed (12/12 checks). New cases t100 to t105 (invalid Franchise EN, Selbstbehalt over CHF 700 DE/FR, own share over the bill DE/EN, negative bill) all caught by the input rules G10-R1/R6/R7/R8 without a model call |
 | 2026-12-04 22:01 | working tree CSS-57 | text (no STT) | apertus-v1-5-8b router | | | | | | | not measured | | | | CSS gate attempted; gateway DNS lookup failed (`getaddrinfo`), so 10 model-dependent checks returned no label. Two deterministic checks passed. Console also hit Windows cp1252 on an arrow after the gate. This is an infrastructure failure, not a measured regression. |
 | 2026-12-04 22:56 | main after PR 115, 116 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --set synthetic --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | | | | 6–11 s answer | audio control run after the mixed-bill fix: ElevenLabs 5/5; with T1–T10 from 22:47, audio end to end 15/15 |
 | 2026-12-04 22:47 | main after PR 114 | Whisper SG (MLX) transcripts → answer (`src.audio_eval --transcripts`) | apertus-v1-5-8b router + 70b answer | | | | | | | 10/10 | | | 7.5–16 s answer | audio end to end: T1–T10 10/10, ElevenLabs 4/5 (SYN-EDGE-07 handover instead of clarify; SYN-EDGE-06 label fixed to answer) |
@@ -175,7 +176,7 @@ run ANSWER_HISTORY_EXCHANGES=3
 uv run python -m src.eval_compare results/css101-ANSWER_MAX_TOKENS-700.json results/css101-*.json
 ```
 
-With the streaming endpoint (CSS-62) the time to the first words matters too: after CSS-100 is merged,
+With the streaming endpoint (CSS-62) the time to the first words matters too:
 `uv run python scripts/demo_latency.py --stream` against a server started with the variant's env value shows it.
 
 Keep a variant as the new default only if it saves at least 0.5 s median on the 70B call, T1–T10 stay

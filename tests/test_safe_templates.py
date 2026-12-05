@@ -89,3 +89,42 @@ def test_dialect_flag():
     assert template("handover", "fr", dialect=True) == TEMPLATES["handover"]["fr"]
     assert template("handover", "en", dialect=True) == TEMPLATES["handover"]["en"]
     assert base_language("gsw") == "de"  # unchanged: gsw is never a key for sources
+
+
+# --- CSS-108: impossible numbers ----------------------------------------------------------------
+from src.knowledge_base import load_sources as _load  # noqa: E402
+from src.safe_templates import IMPOSSIBLE, IMPOSSIBLE_SOURCES, impossible_reply, impossible_sources, swiss_amount  # noqa: E402
+
+IMPOSSIBLE_TEXTS = [(kind, lang, text) for kind, by_lang in IMPOSSIBLE.items() for lang, text in by_lang.items()]
+
+
+@pytest.mark.parametrize("kind", IMPOSSIBLE)
+def test_impossible_has_de_fr_it_en_and_sources(kind):
+    assert set(IMPOSSIBLE[kind]) == {"de", "gsw", "fr", "it", "en"}
+    assert set(IMPOSSIBLE_SOURCES[kind]) == {"de", "fr", "it"}
+
+
+@pytest.mark.parametrize("kind, lang, text", IMPOSSIBLE_TEXTS)
+def test_impossible_rules_are_in_the_cited_sources(kind, lang, text):
+    """Every fixed amount (not the caller's {x}/{limit}) is in a cited source; it ends with a question."""
+    cited = " ".join(s.text for s in _load() if s.id in impossible_sources(kind, "de" if lang == "gsw" else lang))
+    cited = re.sub(r"(?<=\d)[ '’](?=\d{3})", "", cited)
+    rules = re.sub(r"(?:art\.|Art\.) [\d ]+(?:(?:und|et|e|and) \d+)?", "", text.replace("{x}", "").replace("{limit}", ""))
+    for amount in re.findall(r"\d[\d']*", rules):
+        if amount == "0":  # children: "keine Franchise" in the sources
+            continue
+        assert re.search(rf"\b{amount.replace(chr(39), '')}\b", cited), f"{kind}/{lang}: {amount}"
+    assert text.rstrip().endswith("?") and "{x}" in text
+    assert len(text.split()) <= 70
+
+
+def test_impossible_reply_formats_the_callers_numbers():
+    assert "CHF 350 " in impossible_reply("invalid_franchise", "de", 350)
+    assert "CHF 1'250 " in impossible_reply("copay_over_cap", "en-GB", "1250")
+    text = impossible_reply("share_over_bill", "fr", 300, 200)
+    assert "CHF 200" in text and "CHF 300" in text
+    assert swiss_amount(-200) == "200" and swiss_amount("12.5") == "12.50"
+    assert impossible_sources("copay_over_cap", "en") == impossible_sources("copay_over_cap", "de")
+    assert "gits" in impossible_reply("invalid_franchise", "de", 350, dialect=True)
+    assert "gibt es" in impossible_reply("invalid_franchise", "fr", 350, dialect=True) or "n'existe" in \
+        impossible_reply("invalid_franchise", "fr", 350, dialect=True)

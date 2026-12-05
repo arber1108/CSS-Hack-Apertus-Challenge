@@ -14,6 +14,11 @@ Legal basis (see src/knowledge/law-*.md):
   not counted towards Franchise or Selbstbehalt; none for children, young adults up to 25 in
   education and maternity. Only when the caller names a hospital stay (`hospital_days`).
 
+Impossible inputs (CSS-108): `impossible_input` names the first value that cannot be true (a
+Franchise that does not exist, a Selbstbehalt above the annual cap, an own share above the bill,
+a negative amount). `calculate` raises `ImpossibleInput` for it and `run_tool` returns its kind, so
+the bot answers with the fixed, sourced template of src/safe_templates.py instead of calculating.
+
 Out of scope on purpose (the bot names the source instead of calculating):
 40 % co-payment on certain medicines, insurer-specific models (e.g. CSS Multimed cap CHF 400),
 several children of one family.
@@ -78,6 +83,78 @@ class CostSplit:
         })
 
 
+@dataclass(frozen=True)
+class Impossible:
+    """One input that cannot be true (CSS-108). `kind` picks the template in src/safe_templates.py."""
+
+    kind: str  # "invalid_franchise" | "deductible_over_franchise" | "copay_over_cap" | "share_over_bill" | "negative_amount"
+    value: Decimal  # the amount the caller gave
+    limit: Decimal | None = None  # the Franchise, the cap or the bill it breaks
+    is_child: bool = False
+
+    def as_dict(self) -> dict:
+        return {"kind": self.kind, "value": str(self.value), "limit": None if self.limit is None else str(self.limit),
+                "is_child": self.is_child}
+
+
+class ImpossibleInput(ValueError):
+    """A ValueError that says which input is impossible, so the bot can explain it kindly."""
+
+    def __init__(self, message: str, impossible: Impossible):
+        super().__init__(message)
+        self.impossible = impossible
+
+
+def _decimal(value: Decimal | float | int | str | None, name: str) -> Decimal | None:
+    if value is None:
+        return None
+    try:
+        amount = Decimal(str(value))
+    except Exception as error:  # noqa: BLE001 - any parse error is a bad input
+        raise ValueError(f"{name} ist kein Betrag: {value!r}") from error
+    if not amount.is_finite():
+        raise ValueError(f"{name} ist kein Betrag: {value!r}")
+    return amount
+
+
+def impossible_input(
+    *,
+    bill: Decimal | float | int | str | None = None,
+    deductible: Decimal | float | int | str | None = None,
+    deductible_used: Decimal | float | int | str | None = None,
+    copay_used: Decimal | float | int | str | None = None,
+    own_share: Decimal | float | int | str | None = None,
+    is_child: bool = False,
+) -> Impossible | None:
+    """The first value that cannot be true under KVG Art. 64 / KVV Art. 93 and 103, or None.
+
+    Order: negative amounts, Franchise, Franchise used, Selbstbehalt cap, own share above the bill.
+    """
+    values = {
+        "bill": _decimal(bill, "Rechnungsbetrag"),
+        "deductible": _decimal(deductible, "Franchise"),
+        "deductible_used": _decimal(deductible_used, "Bereits angerechnete Franchise"),
+        "copay_used": _decimal(copay_used, "Bereits bezahlter Selbstbehalt"),
+        "own_share": _decimal(own_share, "Eigener Anteil"),
+    }
+    for amount in values.values():
+        if amount is not None and amount < 0:
+            return Impossible("negative_amount", amount, is_child=is_child)
+    franchise = values["deductible"]
+    if franchise is not None and franchise not in (DEDUCTIBLES_CHILD if is_child else DEDUCTIBLES_ADULT):
+        return Impossible("invalid_franchise", franchise, is_child=is_child)
+    used = values["deductible_used"]
+    if used is not None and franchise is not None and used > franchise:
+        return Impossible("deductible_over_franchise", used, franchise, is_child)
+    cap = COPAY_CAP_CHILD if is_child else COPAY_CAP_ADULT
+    if values["copay_used"] is not None and values["copay_used"] > cap:
+        return Impossible("copay_over_cap", values["copay_used"], cap, is_child)
+    share, bill_ = values["own_share"], values["bill"]
+    if share is not None and bill_ is not None and share > bill_:
+        return Impossible("share_over_bill", share, bill_, is_child)
+    return None
+
+
 def _money(value: Decimal | float | int | str, name: str) -> Decimal:
     try:
         amount = Decimal(str(value))
@@ -93,6 +170,22 @@ def _money(value: Decimal | float | int | str, name: str) -> Decimal:
 def _chf(amount: Decimal) -> str:
     """CHF 1'200.00 style, as on CSS bills."""
     return f"CHF {amount.quantize(CENT, ROUND_HALF_UP):,.2f}".replace(",", "'")
+
+
+def _message(found: Impossible) -> str:
+    """German error text for logs and the tool result (the caller sees the template instead)."""
+    if found.kind == "negative_amount":
+        return f"Ein Betrag darf nicht negativ sein: {found.value}"
+    if found.kind == "invalid_franchise":
+        allowed = DEDUCTIBLES_CHILD if found.is_child else DEDUCTIBLES_ADULT
+        who = "Kinder" if found.is_child else "Erwachsene"
+        options = ", ".join(str(int(v)) for v in sorted(allowed))
+        return f"Franchise {found.value} ist für {who} nicht möglich (erlaubt: {options})"
+    if found.kind == "deductible_over_franchise":
+        return "Die bereits angerechnete Franchise ist höher als die Franchise"
+    if found.kind == "copay_over_cap":
+        return f"Der bereits bezahlte Selbstbehalt ist höher als das Maximum von {_chf(found.limit)}"
+    return "Der eigene Anteil ist höher als die Rechnung"
 
 
 def calculate(
@@ -113,21 +206,14 @@ def calculate(
     Raises ValueError for inputs the law does not allow; the bot turns that into a
     clarifying question instead of guessing.
     """
+    if found := impossible_input(bill=bill, deductible=deductible, deductible_used=deductible_used,
+                                 copay_used=copay_used, is_child=is_child):
+        raise ImpossibleInput(_message(found), found)
     bill_ = _money(bill, "Rechnungsbetrag")
     deductible_ = _money(deductible, "Franchise")
     deductible_used_ = _money(deductible_used, "Bereits angerechnete Franchise")
     copay_used_ = _money(copay_used, "Bereits bezahlter Selbstbehalt")
-
-    allowed = DEDUCTIBLES_CHILD if is_child else DEDUCTIBLES_ADULT
-    if deductible_ not in allowed:
-        who = "Kinder" if is_child else "Erwachsene"
-        options = ", ".join(str(int(v)) for v in sorted(allowed))
-        raise ValueError(f"Franchise {deductible} ist für {who} nicht möglich (erlaubt: {options})")
-    if deductible_used_ > deductible_:
-        raise ValueError("Die bereits angerechnete Franchise ist höher als die Franchise")
     cap = COPAY_CAP_CHILD if is_child else COPAY_CAP_ADULT
-    if copay_used_ > cap:
-        raise ValueError(f"Der bereits bezahlte Selbstbehalt ist höher als das Maximum von {_chf(cap)}")
 
     if hospital_exempt is not None and hospital_exempt not in HOSPITAL_EXEMPT:
         raise ValueError(f"Unbekannte Ausnahme vom Spitalbeitrag: {hospital_exempt!r}")
@@ -289,5 +375,7 @@ def run_tool(arguments: dict) -> dict:
     """Execute a tool call from Apertus; errors come back as text for a clarifying question."""
     try:
         return calculate(**arguments).as_dict()
+    except ImpossibleInput as error:
+        return {"error": str(error), "impossible": error.impossible.as_dict()}
     except (TypeError, ValueError) as error:
         return {"error": str(error)}

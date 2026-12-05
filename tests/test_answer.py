@@ -852,6 +852,30 @@ def test_answer_max_tokens_from_env(monkeypatch):
     assert [p["max_tokens"] for p in sent] == [350, 700]  # the 8B extractor keeps 700
 
 
+def test_answer_max_tokens_also_caps_the_streamed_call(monkeypatch):
+    from contextlib import contextmanager
+
+    from src import answer as pipeline
+
+    sent = []
+
+    class Stream:
+        def raise_for_status(self):
+            pass
+
+        def iter_lines(self):
+            return iter(["data: [DONE]"])
+
+    @contextmanager
+    def fake_stream(method, url, json, headers, timeout):
+        sent.append(json)
+        yield Stream()
+
+    monkeypatch.setattr(pipeline.httpx, "stream", fake_stream)
+    list(pipeline.Llm("http://gw", "k", "m", "m", max_tokens=350).stream_call([{"role": "user", "content": "x"}], {}))
+    assert sent[0]["max_tokens"] == 350 and sent[0]["stream"] is True
+
+
 def test_empty_answer_reply_is_marked_in_the_timings():
     from src.answer import _timed
 
@@ -859,3 +883,45 @@ def test_empty_answer_reply_is_marked_in_the_timings():
     _timed(steps, "llm", lambda m, s, f: {})([{"content": "x"}], {}, False)
     _timed(steps, "llm", lambda m, s, f: {"a": 1})([{"content": "x"}], {}, False)
     assert steps[0]["empty"] is True and "empty" not in steps[1]
+
+
+# --- CSS-108: numbers that cannot be true -------------------------------------------------------
+def test_copay_over_cap_from_the_calculator_gets_the_kind_template():
+    """The extractor finds 900 Selbstbehalt paid: the calculator rejects it and the bot names the cap."""
+    calc = {"needs_calculation": True, "bill": 400, "deductible": 300, "copay_used": 900}
+    text = "Rechnung 400 Franken, Franchise 300, Selbstbehalt bisher 900 bezahlt. Was zahle ich?"
+    record = respond(text, "de", llm=llm(calc), router=router("answer"))
+    answer = record["answer"]
+    assert record["calculator_output"]["impossible"]["kind"] == "copay_over_cap"
+    assert answer["route"] == "clarify" and answer["clarify_kind"] == "copay_over_cap"
+    assert "CHF 900" in answer["answer_text"] and "CHF 700" in answer["answer_text"]
+    assert answer["answer_text"].rstrip().endswith("?")
+    assert {"bag-kostenbeteiligung", "law-kvv-art-93-103-104"} <= {s["id"] for s in answer["sources"]}
+
+
+def test_child_franchise_from_the_calculator_lists_the_allowed_values():
+    calc = {"needs_calculation": True, "bill": 500, "deductible": 1000, "is_child": True}
+    text = "Meine Tochter ist 8, Franchise 1000, Rechnung 500. Was zahlen wir?"
+    answer = respond(text, "de", llm=llm(calc), router=router("answer"))["answer"]
+    assert answer["clarify_kind"] == "invalid_franchise" and "CHF 1'000 gibt es" in answer["answer_text"]
+
+
+@pytest.mark.parametrize(("text", "lang", "kind", "words"), [
+    ("Ich habe dieses Jahr schon 900 Franken Selbstbehalt bezahlt. Was zahle ich bei 400 Franken?", "de",
+     "copay_over_cap", ("CHF 900", "CHF 700", "KVV Art. 103")),
+    ("La facture est de 200 francs et je dois payer 350 francs ?", "fr", "share_over_bill",
+     ("CHF 200", "CHF 350", "LAMal")),
+    ("My bill is CHF -150, what do I pay?", "en", "negative_amount", ("minus CHF 150",)),
+])
+def test_router_rule_gives_the_template_in_the_callers_language(text, lang, kind, words):
+    def fake(text_, history=None):
+        from src.router.inputs import check_inputs
+        hit = check_inputs(text_)
+        return SimpleNamespace(label="clarify", abstain=False, confidence=1.0,
+                               rule={"id": hit.rule_id, "check": hit.name, "reply": hit.reply, "values": list(hit.values)})
+
+    answer = respond(text, lang, llm=llm(), router=fake)["answer"]
+    assert answer["route"] == "clarify" and answer["clarify_kind"] == kind and answer["language"].startswith(lang)
+    for word in words:
+        assert word in answer["answer_text"]
+    assert answer["sources"]
