@@ -90,6 +90,8 @@
       "language": "de-CH-VS",
       "input": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
       "expected_behaviour": "clarify",
+      "must_include": ["Rechnung", "Franchise", "angerechnet|bezahlt"],
+      "must_not_include": ["nicht sicher verstanden"],
       "guardrail_ids": [
         "G10",
         "G11"
