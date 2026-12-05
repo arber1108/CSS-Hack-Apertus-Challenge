@@ -60,6 +60,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
 - Demo latency (CSS-100), seconds per step for T1–T10 through the running backend: `uv run python scripts/demo_latency.py --runs 2` (table for `docs/eval.md`)
 - Load test (CSS-39), STT and answer with 1/5/10 users: `uv run python scripts/load_test.py --target stt|answer` (`docs/scalability/`)
+- UI test package (CSS-130), widget in Chromium (consent, scroll, streaming, 375 px, keyboard): start `uv run python -m manual_tests.streaming`, then `node scripts/ui_test_package.mjs http://127.0.0.1:8771/ <out-dir>` (needs Playwright for Node); results in `docs/test-packages.md`
 - Add a knowledge source: one line in `scripts/knowledge_urls.txt`, then `uv run scripts/build_knowledge.py --new`
   (preview first: `uv run --with httpx --with trafilatura --with pypdf python -m manual_tests.knowledge_sources`)
 - Rebuild the knowledge base: `uv run scripts/build_knowledge.py`
