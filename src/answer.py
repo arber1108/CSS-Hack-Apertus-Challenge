@@ -474,7 +474,8 @@ _IPV_BRIEF = (
     "which canton they live, so you can name the office. If a canton is named, give that canton's office from "
     "bag-ipv-kantonale-stellen exactly as listed: office name, telephone and website (and e-mail if listed), never a "
     "street address; cite that source and do not ask for the canton again. A canton that is not in the list does not "
-    "exist: say so and ask again. Never invent an office, number, link, address, form or procedure."
+    "exist: say so and ask again. Never invent an office, number, link, address, form or procedure, and never name "
+    "a channel to apply (online, by post, a form or portal): the sources give none; name the office to ask instead."
 )
 _ZUSATZ_BRIEF = (
     "The caller asks about supplementary insurance. Rule of {source}: supplementary insurance falls under the "
