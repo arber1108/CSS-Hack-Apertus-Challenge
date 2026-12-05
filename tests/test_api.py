@@ -368,3 +368,50 @@ def test_stream_final_event_has_step_timings(monkeypatch, settings):
         assert final["steps"] == {"router": 0.4} and "Lea" not in json.dumps(final["steps"])
     finally:
         app.state.stt = None
+
+
+# CSS-171: provisional transcript while recording
+def post_partial(client, data: bytes):
+    return client.post("/api/stt/partial", files={"audio": ("q.webm", data, "audio/webm")})
+
+
+@pytest.fixture
+def partial_client(settings):
+    from dataclasses import replace
+
+    def make(backend):
+        app.state.stt = SttService(backend, replace(settings, partial=True))
+        return TestClient(app)
+
+    yield make
+    app.state.stt = None
+
+
+class LangBackend(FakeBackend):
+    def transcribe(self, audio, language):
+        self.language_hint = language
+        return super().transcribe(audio, language)
+
+
+def test_partial_returns_text_only(partial_client):
+    backend = LangBackend("Ich ha e Franchise vo dreihundert Franke")
+    c = partial_client(backend)
+    r = c.post("/api/stt/partial", files={"audio": ("q.webm", wav_bytes(2.0), "audio/webm")}, data={"lang": "de"})
+    assert r.status_code == 200
+    assert r.json() == {"text": "Ich ha e Franchise vo dreihundert Franke"}
+    assert backend.language_hint == "de"  # Swiss German is not detected as French on short clips
+
+
+def test_partial_is_skipped_while_the_model_is_busy(partial_client):
+    import threading
+
+    backend = FakeBackend("egal")
+    backend._lock = threading.Lock()
+    c = partial_client(backend)
+    with backend._lock:  # another caller's final transcription is running
+        r = post_partial(c, wav_bytes(2.0))
+    assert r.status_code == 409
+
+
+def test_partial_is_off_by_default(client):
+    assert post_partial(client(FakeBackend("x")), wav_bytes(2.0)).status_code == 404

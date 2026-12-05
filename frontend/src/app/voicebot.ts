@@ -26,6 +26,8 @@ import { CostCurve } from './chart-curve';
 import { Contact, contacts, infoCards } from './offline-info';
 import { QuickReply, quickReplies, quickReplyCaption } from './quick-replies';
 import { Recorder } from './recorder';
+import { EndOfSpeech } from './end-of-speech';
+import { fetchPartial, PARTIAL_EVERY_MS, PARTIAL_MIN_MS } from './live-transcript';
 import { ScrollAction, scrollAfterChange } from './scroll-rules';
 import { TtsPlayer } from './tts-player';
 import { HANDOVER_CLOCK, copyText, printSummary, serviceOpen, summaryText } from './handover-card';
@@ -183,6 +185,15 @@ export class Voicebot implements OnDestroy {
   /** Level bars and timer while recording (CSS-69). */
   protected readonly levels = signal<number[]>(BAR_SHAPE.map(() => 0.15));
   protected readonly recordTime = signal('0:00');
+  /** CSS-171: provisional transcript while recording. Shown only, never sent. */
+  protected readonly liveText = signal('');
+  /** The latest words only, so the panel stays three lines at most on a phone. */
+  protected readonly liveTail = computed(() => tail(this.liveText(), LIVE_MAX_CHARS));
+  private endOfSpeech?: EndOfSpeech;
+  private partialAbort?: AbortController;
+  private partialAt = 0;
+  private partialOff = false;
+  private stopping = false;
   private waitTimer?: ReturnType<typeof setInterval>;
   private meterTimer?: ReturnType<typeof setInterval>;
 
@@ -361,6 +372,9 @@ export class Voicebot implements OnDestroy {
 
   private startMeter(): void {
     this.stopMeter();
+    // After stopMeter, which clears both (CSS-171).
+    this.endOfSpeech = new EndOfSpeech();
+    this.partialAt = performance.now();
     let phase = 0;
     this.meterTimer = setInterval(() => {
       const level = this.recorder.level();
@@ -368,12 +382,39 @@ export class Voicebot implements OnDestroy {
       // Each bar follows the level with its own shape and a small wobble, so it looks like a voice.
       this.levels.set(BAR_SHAPE.map((k, i) => Math.max(0.12, Math.min(1, level * k * (0.8 + 0.2 * Math.sin(phase + i))))));
       this.recordTime.set(formatSeconds(this.recorder.elapsed(), 0));
+      // CSS-171: a clear pause after the question ends the recording by itself (Fertig still works).
+      if (this.endOfSpeech?.update(level, performance.now())) {
+        void this.stopRecording();
+        return;
+      }
+      this.askPartial();
     }, 80);
+  }
+
+  /** CSS-171: at most one provisional request in flight, every PARTIAL_EVERY_MS. Results after Stop are dropped. */
+  private askPartial(): void {
+    const now = performance.now();
+    if (this.partialOff || this.partialAbort || this.recorder.elapsed() * 1000 < PARTIAL_MIN_MS) return;
+    if (now - this.partialAt < PARTIAL_EVERY_MS) return;
+    const snap = this.recorder.snapshot();
+    if (!snap) return;
+    this.partialAt = now;
+    const ctrl = (this.partialAbort = new AbortController());
+    void fetchPartial(this.apiBase(), snap.audio, snap.filename, this.activeLang(), ctrl.signal).then((r) => {
+      if (ctrl.signal.aborted || this.mode() !== 'listening') return;
+      this.partialAbort = undefined;
+      if (r === 'off') this.partialOff = true;
+      else if (r !== 'skip' && r.text) this.liveText.set(r.text);
+    });
   }
 
   private stopMeter(): void {
     clearInterval(this.meterTimer);
     this.meterTimer = undefined;
+    this.endOfSpeech = undefined;
+    this.partialAbort?.abort();
+    this.partialAbort = undefined;
+    this.liveText.set('');
     this.levels.set(BAR_SHAPE.map(() => 0.15));
     this.recordTime.set('0:00');
   }
@@ -501,9 +542,11 @@ export class Voicebot implements OnDestroy {
   }
 
   protected async stopRecording(): Promise<void> {
-    if (this.mode() !== 'listening') return;
+    // `stopping`: an auto-stop (CSS-171) and a tap on «Fertig» at the same moment must not stop twice.
+    if (this.mode() !== 'listening' || this.stopping) return;
+    this.stopping = true;
     this.stopMeter();
-    const rec = await this.recorder.stop();
+    const rec = await this.recorder.stop().finally(() => (this.stopping = false));
     this.mode.set('idle');
     if (!rec) return;
     const label = formatSeconds(rec.seconds);
@@ -511,6 +554,8 @@ export class Voicebot implements OnDestroy {
   }
 
   protected cancelRecording(): void {
+    // A stop is already finishing (auto-stop or «Fertig»): cancelling now would cut its last slice off.
+    if (this.stopping) return;
     this.recorder.cancel();
     this.stopMeter();
     this.mode.set('idle');
@@ -957,6 +1002,17 @@ export function dayPart(hour: number): 0 | 1 | 2 {
 
 /** Seconds per status line while an answer loads. */
 const STEP_SECONDS = 3;
+const LIVE_MAX_CHARS = 140;
+
+/** CSS-171: the end of `text`, cut at a word, with "…" in front when it was longer. */
+export function tail(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(t.length - max);
+  const space = cut.indexOf(' ');
+  return '… ' + (space > 0 ? cut.slice(space + 1) : cut);
+}
+
 /** Relative height of each level bar while recording: high in the middle, low at the edges. */
 const BAR_SHAPE = [0.45, 0.7, 0.95, 1.15, 0.95, 0.7, 0.45];
 
