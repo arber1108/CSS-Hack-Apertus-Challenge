@@ -48,10 +48,20 @@ MAX_ITEM_WORDS = 25
 _ABBREV = re.compile(r"\b(Art|Abs|Nr|bzw|ca|vgl|z\.\s?B|u\.\s?a|inkl|evtl|Fr|resp|max|min|ev|etc|p\.\s?ex|ecc|e\.\s?g|i\.\s?e|approx|incl)\.", re.I)
 
 
+# An ordinal number is no sentence end: "Ab dem 18. Lebensjahr ..." split after "18." and a repair kept "Ab dem 18."
+# (Mac re-test of PR 364). After an article or preposition, or before a month, Lebensjahr, Geburtstag or a lowercase word.
+_ORDINAL = re.compile(
+    r"\b(?i:dem|den|der|des|zum|zur|vom|am|im|ab|bis|seit|le|la|du|au|il|al|dal|del|the)\s+\d{1,2}\.(?=\s)"
+    r"|\b\d{1,2}\.(?=\s+(?:Lebensjahr|Altersjahr|Geburtstag|Kalenderjahr|Woche|Schwangerschaftswoche|Januar|Februar|"
+    r"März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|[a-zäöüàéèâêîôûç]))"
+)
+
+
 def sentences(text: str) -> list[str]:
-    """Split on . ? ! followed by a space or the end; abbreviations and 1'000.50 do not split."""
+    """Split on . ? ! followed by a space or the end; abbreviations, ordinals ("dem 18.") and 1'000.50 do not split."""
     # Every dot of an abbreviation is guarded: "z. B." split after "z." before (CSS-176 re-test, a repair kept "B. CHF 500").
     guarded = _ABBREV.sub(lambda m: m.group(0).replace(".", "․"), text or "")
+    guarded = _ORDINAL.sub(lambda m: m.group(0).replace(".", "․"), guarded)
     parts = re.split(r"(?<=[.?!])\s+", guarded.strip())
     return [p.replace("․", ".").strip() for p in parts if p.strip()]
 
@@ -1098,6 +1108,14 @@ def _drop_unasked_extras(checked: dict, kwargs: dict) -> dict | None:
 _LABEL_PAREN = re.compile(r"\s*\((?:quellen?|sources?|fonti|fonte)\s*:[^)]*\)", re.I)
 
 
+@lru_cache(maxsize=1)
+def _id_paren() -> re.Pattern[str]:
+    """Source IDs in brackets in the text the caller sees: "(bag-faq-praemien-kosten)", "(law-kvg-art-64, ...)"
+    (Mac re-test of PR 364). The IDs belong in `sources`; the brackets are dropped like a "Quelle:" label."""
+    ids = "|".join(sorted((re.escape(i) for i in _index()), key=len, reverse=True))
+    return re.compile(r"[ \t]*[(\[]\s*(?:" + ids + r")(?:\s*[,;/]\s*(?:" + ids + r"))*\s*[)\]]", re.I)
+
+
 # CSS-175 (t141, "Basel-Stadt" after the canton question): "Sie können das Gesuch online auf der kantonalen Website
 # oder per Post einreichen." No cited source says how to apply in a canton: the BAG list gives offices and contacts
 # only. A sentence about applying that names a channel (online, by post, a form, a portal) which no cited source
@@ -1137,7 +1155,7 @@ def _drop_label_and_paid(draft: dict, kwargs: dict) -> tuple[dict, list[str]]:
     texts = _source_texts()
     cited_text = re.sub(r"\s+", " ", " ".join(texts.get(c, "") for c in cited)).lower()
     rules: list[str] = []
-    stripped = _LABEL_PAREN.sub("", text)
+    stripped = _id_paren().sub("", _LABEL_PAREN.sub("", text))
     if stripped != text:
         rules.append("G3")
     # CSS-153: the 70B kept writing "Erst ab dem 19. Geburtstag gilt die ordentliche Franchise" in both drafts. No

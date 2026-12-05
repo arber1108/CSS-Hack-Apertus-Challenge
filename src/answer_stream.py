@@ -23,7 +23,7 @@ import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 
-from src.guardrails import Turn, c_bind, c_child, c_doc, c_half, c_hand, c_lang, c_line, c_med, c_num, c_paid, c_pii, c_prem, c_rec
+from src.guardrails import Turn, _id_paren, c_bind, c_child, c_doc, c_half, c_hand, c_lang, c_line, c_med, c_num, c_paid, c_pii, c_prem, c_rec
 
 # (messages, schema) -> text chunks of the model's reply. Replace in tests.
 StreamCall = Callable[[list[dict[str, str]], dict], Iterable[str]]
@@ -103,6 +103,8 @@ class SentenceGate:
         if self.stopped:
             return
         ready = text.strip() if complete else complete_part(text)
+        # Source IDs in brackets are not shown live either; the final answer drops them too (Mac re-test of PR 364).
+        ready = _id_paren().sub("", ready).strip()
         if self.max_factor_lines is not None:
             ready = _cap_lines(ready, self.max_factor_lines)
         if not ready or ready == self.shown:

@@ -83,6 +83,13 @@ soll ich, empfehlen, besser) and no hit of the recommendation rule (`is_premium_
 (`reason: "premium_question_not_recommendation"`); the answer explains that only the Franchise and the model
 change the premium (CSS-134).
 
+The same for `clarify` on an age question (5 Dec, Alperen's widget test): "Ab welchem Alter kann ich die
+Versicherung meiner Eltern übernehmen?" came back `clarify` (91 %) or abstained. A question about the age from which
+a caller manages their own insurance or pays the adult cost sharing, in DE, Swiss German, FR, IT or EN, with no
+amount besides the age (`is_age_question`, `src/age_question.py`), becomes `answer`
+(`reason: "age_question_not_clarify"`). `src/answer.py` does the same on the rewritten question, also when the
+context bar adds a Franchise to the router text, and gives the 70B the age pages and a brief.
+
 A cost question that only mentions an illness ("Ich bin krank, was kostet der Arzt?", "Medikament,
 40 %") is **not** a hit: symptom words together with a cost word and no "what should I do" phrase go
 on to the model. "What should I do" does not include a modal followed by a pay verb with only "the

@@ -25,6 +25,7 @@ from typing import Any
 
 import httpx
 
+from src.age_question import is_age_question
 from src.router.config import RouterConfig
 from src.router.errors import RouterError
 from src.router.inputs import check_inputs
@@ -62,7 +63,7 @@ class RouterResult:
     confidence: float  # probability of raw_label
     margin: float  # gap between the two most likely labels
     abstain: bool  # True: the router was unsure, label is "clarify"
-    reason: str | None  # "low_confidence" | "small_margin" | "no_logprobs" | "smalltalk_topic_rule" | a pre-check rule | None
+    reason: str | None  # "low_confidence" | "small_margin" | "no_logprobs" | "smalltalk_topic_rule" | "age_question_not_clarify" | a pre-check rule | None
     model: str
     latency_ms: int
     # What a caller needs to read the result without knowing the thresholds.
@@ -335,6 +336,10 @@ def route(
         # CSS-166 (A37): "Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?" asks
         # how the premium works, not what to choose: the answer step explains it with its sources.
         label, abstain, reason = "answer", False, "premium_question_not_recommendation"
+    if label == "clarify" and raw_label in ("answer", "clarify") and is_age_question(text):
+        # 5 Dec: "Ab welchem Alter kann ich die Versicherung meiner Eltern übernehmen?" came back `clarify` (91 %) or
+        # abstained. The age rules are in the sources (src/age_question.py): the answer step explains them.
+        label, abstain, reason = "answer", False, "age_question_not_clarify"
     if label == "smalltalk" and _SMALLTALK_TOPIC.search(text):
         label, reason = not_smalltalk(probs), "smalltalk_topic_rule"
     explanation = None
