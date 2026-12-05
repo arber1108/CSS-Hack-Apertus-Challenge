@@ -3,6 +3,7 @@ export class Recorder {
   private recorder?: MediaRecorder;
   private stream?: MediaStream;
   private chunks: Blob[] = [];
+  private sliced = false;
   private startedAt = 0;
   private audioCtx?: AudioContext;
   private analyser?: AnalyserNode;
@@ -29,7 +30,11 @@ export class Recorder {
     this.recorder = new MediaRecorder(this.stream, mimeType ? { mimeType } : undefined);
     this.chunks = [];
     this.recorder.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
-    this.recorder.start();
+    // CSS-171: webm in 1 s slices, so the audio so far can be sent for a provisional transcript.
+    // Safari's mp4 keeps one piece (no provisional text there), so its final file does not change.
+    this.sliced = this.recorder.mimeType.includes('webm');
+    if (this.sliced) this.recorder.start(1000);
+    else this.recorder.start();
     this.startedAt = performance.now();
     this.connectMeter(this.stream);
   }
@@ -60,6 +65,13 @@ export class Recorder {
       this.recorder.stop();
     }
     this.release();
+  }
+
+  /** CSS-171: the audio recorded so far (webm only), for a provisional transcript. Stays in memory. */
+  snapshot(): { audio: Blob; filename: string } | null {
+    const rec = this.recorder;
+    if (!this.sliced || !rec || rec.state !== 'recording' || !this.chunks.length) return null;
+    return { audio: new Blob(this.chunks, { type: rec.mimeType || 'audio/webm' }), filename: 'partial.webm' };
   }
 
   /** Seconds since the recording started. */
@@ -108,5 +120,6 @@ export class Recorder {
     this.stream = undefined;
     this.recorder = undefined;
     this.chunks = [];
+    this.sliced = false;
   }
 }

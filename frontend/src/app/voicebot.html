@@ -533,7 +533,15 @@
         }
       </div>
       <p class="listening-title">{{ t().listening }} <span class="rec-time" [attr.aria-label]="t().recording">{{ recordTime() }}</span></p>
+      @if (liveTail(); as live) {
+        <!-- CSS-171: provisional text, not announced on every update (aria-live off inside the status). -->
+        <div class="live" aria-live="off">
+          <span class="live-label">{{ t().liveLabel }}</span>
+          <p class="live-text">{{ live }}</p>
+        </div>
+      }
       <p class="hint">{{ t().listeningHint }}</p>
+      <p class="hint">{{ t().autoStop }}</p>
       <button type="button" class="done-btn" (click)="stopRecording()">
         <span class="square" aria-hidden="true"></span>{{ t().done }}
       </button>

@@ -191,6 +191,10 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .meter { display: flex; align-items: center; gap: 4px; height: 36px; margin-top: 14px; }
 .meter i { width: 5px; height: 36px; border-radius: 3px; background: var(--vb-error); opacity: .85; transform-origin: center; transition: transform 80ms linear; }
 .hint { margin: 0; font-size: 13px; color: var(--vb-text-muted); text-align: center; }
+/* CSS-171: provisional transcript while recording, the latest words only. */
+.live { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: var(--vb-space-12) var(--vb-space-16); border: 1px dashed var(--vb-border); border-radius: var(--vb-radius-md); background: var(--vb-surface); }
+.live-label { font-size: 12px; font-weight: 600; color: var(--vb-text-muted); }
+.live-text { margin: 0; font-size: 15px; line-height: 1.4; color: var(--vb-text-muted); overflow-wrap: anywhere; }
 .done-btn { width: 100%; min-height: 48px; border: 0; border-radius: var(--vb-radius-pill); background: var(--vb-error); color: var(--vb-on-primary); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .square { width: 12px; height: 12px; background: var(--vb-on-primary); border-radius: 2px; }
 .link-btn { border: 0; background: none; color: var(--vb-accent); font-weight: 600; min-height: var(--vb-size-tap); }
