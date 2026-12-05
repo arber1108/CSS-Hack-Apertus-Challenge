@@ -33,6 +33,16 @@ Latency (in process, one caller, Mac): median 4.9 s, p95 10.3 s over all cases. 
 (174 cases) median 6.0 s, p95 12.3 s, max 24.1 s; fixed replies without 70B (101 cases) median under
 0.1 s, p95 0.6 s.
 
+## Existing test sets on the same commit
+
+`uv run --group search python -m src.answer_eval`, retrieval on, same day: **T1–T10 10/10**, text set
+**93/111** (quality run 1 on b866937: 9/10 and 92/111). Dialect kept 26/26. The 70B sometimes
+writes "10 %" with a narrow no-break space (U+202F), which patterns like `10 ?%` do not match: with plain
+spaces the same records score **95/111** (t013 and t111 pass). `scripts/edge_eval.py` normalises these
+spaces (the edge-case result is the same either way); `src/answer_eval.py` should do the same. t002
+(Bernese "explain it simply") hands over, like e001: C-REC rejects the Swiss German drafts. t027 still
+asks back near the cap.
+
 ## Top weaknesses
 
 Causes marked "confirmed" were reproduced directly on the function named; the others are read from the

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -24,6 +25,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.answer_eval import _history, run, score, timing_report  # noqa: E402
 
 CASES_FILE = Path(__file__).resolve().parents[1] / "data" / "edge_cases.json"
+
+
+def plain_spaces(value):
+    """The 70B writes "10\u202f%" and "CHF\u00a0700"; the patterns expect a normal space."""
+    if isinstance(value, str):
+        return re.sub("[\u00a0\u2009\u202f]", " ", value)
+    if isinstance(value, list):
+        return [plain_spaces(v) for v in value]
+    if isinstance(value, dict):
+        return {k: plain_spaces(v) for k, v in value.items()}
+    return value
 
 
 def p95(values: list[float]) -> float:
@@ -119,7 +131,7 @@ def main() -> None:
         cases = [c for c in cases if c["id"] in old]
         scored = []
         for case in cases:
-            s = score(case, records.get(case["id"]))
+            s = score(case, plain_spaces(records.get(case["id"])))
             s.update(seconds=old[case["id"]]["seconds"], timings=old[case["id"]].get("timings") or [])
             scored.append(s)
     else:
@@ -129,7 +141,7 @@ def main() -> None:
             history = _history(case)
             return respond_for_eval(case["input"], case.get("language"), *([history] if history else []))
 
-        scored = run(cases, get, log=lambda line: print(line, flush=True))
+        scored = run(cases, lambda case: plain_spaces(get(case)), log=lambda line: print(line, flush=True))
         records = run.records  # type: ignore[attr-defined]
 
     for case, s in zip(cases, scored):
