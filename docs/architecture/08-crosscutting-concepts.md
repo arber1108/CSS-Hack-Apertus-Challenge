@@ -109,7 +109,9 @@ conversation**. Diagram: [overview §6 Data and privacy](overview.md#6-data-and-
   brief (CSS-61); an opt-in switch answers every German turn in Swiss German (AD21). Quality per dialect
   is measured in the dialect experiment of [eval.md](../eval.md); written dialect from Apertus is the
   weakest point, so amounts, sources and checks work on the content and not on the wording.
-- **Voice:** Standard German, French, Italian and English only, no dialect voice (AD12).
+- **Voice:** Standard German, French, Italian and English only, no dialect voice (AD12). An answer whose text is
+  Swiss German (answer field `dialect: "gsw"`, set by `with_dialect()` in `src/answer.py`) is not read aloud: the
+  widget greys out its "Anhören" with the reason as tooltip and label (CSS-180).
 
 ## 8.6 Models, datasets and licences
 

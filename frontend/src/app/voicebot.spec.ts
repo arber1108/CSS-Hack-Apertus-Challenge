@@ -210,6 +210,41 @@ describe('Voicebot', () => {
     [play, stop, start].forEach((s) => s.mockRestore());
   });
 
+  it('greys out "Anhören" for an answer in Mundart and does not read it aloud (CSS-180)', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'D Franchise isch dr Betrag, wo du zerscht sälber zahlsch.', speech: 'D Franchise isch dr Betrag, wo du zerscht sälber zahlsch.', lang: 'de', dialect: 'gsw' };
+    await askSuggestion(fixture, root);
+    expect(play).not.toHaveBeenCalled();
+    const btn = root().querySelector<HTMLButtonElement>('.answer-actions .listen:not(.sources-btn)')!;
+    expect(btn.textContent?.trim()).toBe('Anhören');
+    expect(btn.classList).toContain('no-voice');
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
+    expect(btn.getAttribute('title')).toBe('Vorlesen auf Mundart noch nicht verfügbar');
+    expect(btn.getAttribute('aria-label')).toBe('Anhören: Vorlesen auf Mundart noch nicht verfügbar');
+    btn.click();
+    await fixture.whenStable();
+    expect(play).not.toHaveBeenCalled();
+    expect(btn.getAttribute('aria-pressed')).toBeNull();
+    play.mockRestore();
+  });
+
+  it('keeps "Anhören" working for a Standard German answer after a Mundart one (CSS-180)', async () => {
+    const play = vi.spyOn(TtsPlayer.prototype, 'play').mockResolvedValue();
+    const { fixture, backend, root } = await setup();
+    backend.reply = { text: 'Das isch dr Selbstbehalt.', speech: 'Das isch dr Selbstbehalt.', lang: 'de', dialect: 'gsw' };
+    await askSuggestion(fixture, root);
+    backend.reply = { text: 'Die Franchise ist 300 Franken.', speech: 'Die Franchise ist 300 Franken.', lang: 'de' };
+    await (fixture.componentInstance as unknown as Voicebot).send({ kind: 'text', text: 'Und die Franchise?' }, 'Und die Franchise?', 'text');
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledWith('Die Franchise ist 300 Franken.', 'de', expect.any(String));
+    const buttons = [...root().querySelectorAll<HTMLButtonElement>('.answer-actions .listen:not(.sources-btn)')];
+    expect(buttons.map((b) => b.classList.contains('no-voice'))).toEqual([true, false]);
+    expect(buttons[1].getAttribute('aria-disabled')).toBeNull();
+    play.mockRestore();
+  });
+
   it('stops the recording by itself after a pause once the caller has spoken (CSS-171)', async () => {
     const start = vi.spyOn(Recorder.prototype, 'start').mockResolvedValue();
     const stop = vi.spyOn(Recorder.prototype, 'stop').mockResolvedValue(null);
@@ -722,7 +757,7 @@ describe('Voicebot Mundart switch (CSS-133, Figma 9b/9c)', () => {
     sw.click();
     await fixture.whenStable();
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(sw.textContent).toContain('Vorlesen bleibt Hochdeutsch');
+    expect(sw.textContent).toContain('Vorlesen gibt es dafür noch nicht'); // CSS-180: no Swiss German voice
     root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
     await fixture.whenStable();
     await askSuggestion(fixture, root);

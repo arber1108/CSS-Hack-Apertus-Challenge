@@ -53,6 +53,9 @@
 .listen svg { width: 16px; height: 16px; }
 .listen:hover { border-color: var(--vb-primary); }
 .listen.playing { background: var(--vb-primary); border-color: var(--vb-primary); color: var(--vb-on-primary); }
+/* CSS-180: "Anhören" under a Mundart answer (no Swiss German voice): disabled look, 50 % (design standards). */
+.listen.no-voice { opacity: 0.5; cursor: not-allowed; }
+.listen.no-voice:hover { border-color: var(--vb-border); }
 .listen.playing svg { fill: currentColor; animation: vb-pulse 1.2s ease-in-out infinite; }
 @keyframes vb-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .listen.playing svg { animation: none; } }

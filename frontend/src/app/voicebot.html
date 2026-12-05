@@ -291,7 +291,14 @@
             </div>
             @if (!m.pending && ((m.reply?.speech && !m.reply?.error) || m.reply?.sources?.length)) {
               <div class="answer-actions">
-                @if (m.reply?.speech && !m.reply?.error) {
+                @if (m.reply?.speech && !m.reply?.error && noVoice(m)) {
+                  <!-- CSS-180: no Swiss German voice. aria-disabled (not disabled) keeps it focusable, so the reason is heard. -->
+                  <button type="button" class="listen no-voice" aria-disabled="true" [attr.title]="t().listenNoDialect"
+                          [attr.aria-label]="t().listen + ': ' + t().listenNoDialect">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7" /></svg>
+                    {{ t().listen }}
+                  </button>
+                } @else if (m.reply?.speech && !m.reply?.error) {
                   <button type="button" class="listen" [class.playing]="playingId() === m.id" (click)="toggleListen(m)"
                           [attr.aria-pressed]="playingId() === m.id"
                           [attr.aria-label]="playingId() === m.id ? t().listenStop : t().listen">

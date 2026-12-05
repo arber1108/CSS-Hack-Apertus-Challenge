@@ -93,7 +93,9 @@ Out of scope for the calculator, and the answer must say so when relevant: child
 }
 ```
 
-Every answer also carries `chart` (CSS-82), `null` unless one of the cases in §6.1 applies.
+Every answer also carries `chart` (CSS-82), `null` unless one of the cases in §6.1 applies, and `dialect` (CSS-180):
+`"gsw"` when the answer text is Swiss German (`is_swiss_german`, the same check as the "dialect kept" eval), whether the
+caller wrote Swiss German (CSS-92), the Mundart switch was on (CSS-133) or Apertus answered in Mundart on its own, else `null`. There is no Swiss German voice, so the widget greys out "Anhören" for it (§7).
 
 A `clarify` answer also carries `clarify_kind`, what the question asks for (CSS-58): `amounts` (Franchise and what is already counted), `invalid_franchise`, `contradiction`, `bill_missing`, `franchise_missing` (router input rules G10-R1 to R4), `unclear` (router not sure) or `off_topic` (G14). The widget shows matching quick-reply chips under the question (Figma screen 4, `frontend/src/app/quick-replies.ts`); a chip either sends a full sentence the caller sees in their bubble, or puts the start of an amount into the text field. Manual test: `uv run python -m manual_tests.quick_replies`.
 
@@ -193,7 +195,7 @@ Answers are short: at most about 6 sentences before the calculation table. Plain
 - **Interface:** `POST /api/tts {"text", "lang"}` streams a WAV (mono 16-bit, 24 kHz) sentence by sentence; the widget reads each answer aloud as soon as it is on screen (Samuel, 4 Dec), every bot answer has an "Anhören"/"Stopp" button to replay or stop it, and `stopAudio()` for barge-in (CSS-64). Stop cancels the synthesis on the server, so the next play starts at once. Code: `src/tts/`, `frontend/src/app/tts-player.ts`.
 - **What is spoken:** `answer_text` only, plus the handover sentence. Sources and the calculation table stay on screen.
 - **Numbers:** converted to words first (`src/tts/normalize.py`: "CHF 1'000" to "tausend Franken", "10 %" to "zehn Prozent", dates, years, phone numbers digit by digit); links and markdown are not read. Loan words are respelled so the German voice says them the German way ("Franchise" to "Franschiese", picked by Samuel 4 Dec). Checked by a round trip TTS -> STT on `data/synthetic_tts/answers.json`.
-- **Language:** the language the answer is written in (German voice for German and Swiss German answers), French and Italian voices for French and Italian.
+- **Language:** the language the answer is written in (German voice for German answers), French, Italian and English voices for those. An answer in Swiss German (`dialect: "gsw"`, §6) is not read aloud: its "Anhören" is greyed out with the reason "Vorlesen auf Mundart noch nicht verfügbar" (CSS-180).
 - **Same voice on every play:** sampling with a fixed seed (`TTS_SEED`, 42) and temperature 0.3 (`TTS_TEMPERATURE`); at the model default 0.9 each play sounded like another speaker.
 - **Tempo:** 1.15 times the model pace (`TTS_SPEED`), pitch unchanged (WSOLA time stretch, `src/tts/stretch.py`, streamed). The model ignores "speak faster" instructions (same length with and without, tested 4 Dec).
 - **Guardrails apply before TTS:** only text that passed the guardrails ([guardrails.md](guardrails.md)) is spoken.

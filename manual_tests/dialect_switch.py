@@ -1,4 +1,5 @@
-"""Manual test page for the experimental "Mundart (experimentell)" switch (CSS-133, Figma 9b/9c).
+"""Manual test page for the experimental "Mundart (experimentell)" switch (CSS-133, Figma 9b/9c) and the
+greyed-out "Anhören" under Swiss German answers (CSS-180).
 
 Run: uv run python -m manual_tests.dialect_switch
 Builds the widget if needed (npm) and opens http://127.0.0.1:<PORT>/?dialect=1: the real <css-voicebot>
@@ -15,6 +16,14 @@ Try:
   - FR / IT / EN switch: the card is translated and says only German answers change.
   - Reload: the switch is off again (kept in this window only, nothing stored).
   - Narrow window (about 320 px) and 200 % text: the sub-line wraps, the switch keeps its size.
+  CSS-180 (no Swiss German voice):
+  - Switch on, ask "Was ist die Franchise?": the answer is Swiss German, "Anhören" under it is greyed out
+    (50 %), nothing is read aloud, a click does nothing; hovering shows "Vorlesen auf Mundart noch nicht
+    verfügbar", and Tab to it: a screen reader says "Anhören: Vorlesen auf Mundart noch nicht verfügbar".
+  - Switch off, ask again: "Anhören" is normal (this page has no voice, so it goes back to idle at once).
+  - Switch off, type Swiss German ("Was isch d Franchise und wie vill muess i zahle?"): greyed out again,
+    as for a caller who writes Swiss German (CSS-92).
+  - The sub-line of the switch says Mundart answers cannot be read aloud yet (no "Vorlesen bleibt Hochdeutsch").
 
 Env: PORT (default 8772), REBUILD=1 to force a widget build, NO_BROWSER=1.
 """
@@ -29,6 +38,9 @@ from http.server import ThreadingHTTPServer
 from manual_tests.chat_widget import build, needs_build
 from manual_tests.mvp_cards import fake_answer
 from manual_tests.sources import Handler as SourcesHandler
+from src.dialect import is_swiss_german
+
+SWISS_ANSWER = "D Franchise isch dr Betrag, wo Si jedes Johr zersch sälber zahled. Erscht dänn zahlt d Versicherig."
 
 
 class Handler(SourcesHandler):
@@ -45,7 +57,10 @@ class Handler(SourcesHandler):
         if dialect not in (None, "gsw"):
             self._send(422, b'{"detail": "dialect"}', "application/json")
             return
-        answer = fake_answer(str(body.get("text", "")))
+        text = str(body.get("text", ""))
+        answer = fake_answer(text)
+        if dialect == "gsw" or is_swiss_german(text):  # CSS-180: as the server marks a Swiss German answer
+            answer = {**answer, "answer_text": SWISS_ANSWER, "dialect": "gsw"}
         answer = {**answer, "answer_text": f"[dialect={dialect or '–'}] " + answer["answer_text"]}
         self._send(200, json.dumps(answer, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
