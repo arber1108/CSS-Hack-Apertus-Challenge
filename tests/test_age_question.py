@@ -26,7 +26,9 @@ PHRASINGS = {
            "Ab welchem Alter muss mein Kind die normale Franchise für Erwachsene zahlen?",
            "Wann kann ich die Krankenkasse meiner Eltern übernehmen?",
            "Bis wann bin ich bei meinen Eltern versichert?",
-           "Wenn ich 18 werde, muss ich dann eine eigene Versicherung haben?"],
+           "Wenn ich 18 werde, muss ich dann eine eigene Versicherung haben?",
+           # Mac re-test of PR 364: no age word, but the same question and the same rules.
+           "Kann ich die Police meiner Eltern auf meinen Namen umschreiben lassen?"],
     "gsw": ["Ab wellem Alter chan ich d Versicherig vo mine Eltere übernäh?",
             "Wie alt muess i si, dass i mini Krankekasse sälber cha übernäh?",
             "Ab wenn chan ich d Versicherig vo mine Eltere übernäh?"],
@@ -201,10 +203,10 @@ def test_a_router_clarify_asks_for_amounts_only_on_a_cost_question(text, kind, k
 
 @pytest.mark.parametrize("abstain", [False, True])
 @pytest.mark.parametrize("text,lang", [
-    ("Kann ich die Police meiner Eltern auf meinen Namen umschreiben lassen?", "de"),
     ("Wie funktioniert das mit dem Vertrag eigentlich genau bei euch?", "de"),
-    ("Est-ce que je peux mettre le contrat de mes parents à mon nom ?", "fr"),
-    ("Can I move my parents' policy to my own name?", "en"),
+    ("Kann ich bei der CSS meine Adresse selber im Vertrag ändern?", "de"),
+    ("Est-ce que je peux changer mon adresse moi-même dans mon contrat ?", "fr"),
+    ("Can I get my insurance documents sent by email instead?", "en"),
 ])
 def test_a_real_question_without_amounts_goes_to_the_answer_step(monkeypatch, text, lang, abstain):
     monkeypatch.setenv("RETRIEVAL", "off")
@@ -260,6 +262,9 @@ def test_the_brief_keeps_to_the_wording_the_checks_accept():
     assert "Geburtstag" in _AGE_BRIEF and "no 'Geburtstag'" in _AGE_BRIEF
     assert "usually the parents" not in _AGE_BRIEF
     assert "already insured" in _AGE_BRIEF and "Never write that the insurance is transferred" in _AGE_BRIEF
+    assert "never point to another insurer" in _AGE_BRIEF
+    for text in ("Est-ce que je peux mettre le contrat de mes parents à mon nom ?", "Can I move my parents' policy to my own name?"):
+        assert is_age_question(text), text
     assert any("from what age they can take over" in b for b in _topic_briefs(WIDGET_TURNS[2], "de"))
     # Premium reductions have their own brief and pages.
     ipv = "Bis zu welchem Alter bekomme ich in Ausbildung Prämienverbilligung bei der Krankenkasse meiner Eltern?"

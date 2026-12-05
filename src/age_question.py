@@ -55,6 +55,16 @@ _INSURANCE = re.compile(
     r"insur|policy|deductible|co-?pay|parents?'?",
     re.I,
 )
+# Taking over the parents' insurance, without an age word (Mac re-test of PR 364: "Kann ich die Police meiner Eltern
+# auf meinen Namen umschreiben lassen?" said the policy cannot be transferred and pointed to "a insurer of your
+# choice"). The same rules answer it: the caller is already insured and pays and manages it themselves from 18.
+_TAKE_OVER = re.compile(
+    r"\b(?:übernehm\w*|übernäh\w*|umschreib\w*|überschreib\w*|auf\s+(?:meinen|mine[nm]?|mich)\b|"
+    r"reprendre|transf[ée]r\w*|à\s+mon\s+nom|prendere\s+in\s+carico|intestar\w*|a\s+mio\s+nome|"
+    r"take\s+over|transfer\w*|(?:my\s+own|in\s+my)\s+name)",
+    re.I,
+)
+_PARENTS = re.compile(_OWN_PARENTS + r"|\bparents'", re.I)
 # A bill, "how much" or an amount in words besides the age: a cost question ("Ich bin 19 Jahre alt und habe eine
 # Arztrechnung bekommen. Wie viel Franchise muss ich zahlen?"), left to the router and the amounts question.
 _COST = re.compile(
@@ -69,7 +79,8 @@ def is_age_question(text: str | None) -> bool:
     cost sharing, without an amount to calculate ("Ab welchem Alter kann ich die Versicherung meiner Eltern
     übernehmen?", "À partir de quel âge ...", "How old do I have to be ...")."""
     text = text or ""
-    if not _AGE.search(text) or not _INSURANCE.search(text):
+    take_over = bool(_TAKE_OVER.search(text) and _PARENTS.search(text))
+    if not (_AGE.search(text) or take_over) or not _INSURANCE.search(text):
         return False
     # Ages are not amounts: what is left after the age phrases must hold no number, bill or "how much".
     return not _COST.search(_AGE.sub(" ", text))

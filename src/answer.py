@@ -625,7 +625,7 @@ _AGE_BRIEF = (
     "the rules for adults apply: Franchise from CHF 300, at most CHF 700 Selbstbehalt per year (cite {core} for these "
     "amounts). "
     "(4) For starting to pay the premiums and manage the insurance themselves, name the CSS customer service as the "
-    "next step (cite {contact}). "
+    "next step (cite {contact}); never point to another insurer or to 'an insurer of your choice'. "
     "Write the age as 'mit 18 Jahren' / 'bis 18 Jahre' ('à 18 ans', 'a 18 anni', 'at 18'): no ordinal with a dot, "
     "no 'Geburtstag', 'birthday', 'anniversaire' or 'compleanno', never '19. Altersjahr' or 'ab 19 Jahren', and never "
     "tie the CHF 350 to the end of a month or a day. Do not tell the caller what to choose ('wählen Sie ...')."
