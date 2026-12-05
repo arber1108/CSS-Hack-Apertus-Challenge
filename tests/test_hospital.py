@@ -33,3 +33,52 @@ def test_no_hospital_stay(text):
 ])
 def test_hospital_exempt(turns, reason):
     assert hospital_exempt(turns) == reason
+
+
+# A24: a hospital stay with days but no bill gets the rule and CHF 15 per chargeable day, without a model call.
+from src.answer import respond  # noqa: E402
+from src.guardrails import behaviour_of  # noqa: E402
+from src.hospital import no_bill_reply, stay_without_bill  # noqa: E402
+
+
+def _no_model(*_args, **_kwargs):
+    raise AssertionError("the model must not be called")
+
+
+def test_stay_without_bill_only_when_no_other_number():
+    assert stay_without_bill("Ich war 3 Tage im Spital, was zahle ich?") == 2
+    assert stay_without_bill("4 Nächte im Spital, was kostet das?") == 4
+    assert stay_without_bill("3 Tage im Spital, Rechnung 4000, was zahle ich?") is None
+    assert stay_without_bill("3 Tage krank, was zahle ich?") is None
+    assert stay_without_bill("1 Tag im Spital, was zahle ich?") is None  # only the exit day: nothing to add
+
+
+def test_a24_answers_with_the_rule_and_the_contribution():
+    record = respond("Ich war 3 Tage im Spital, was zahle ich?", "de", llm=_no_model, router=_no_model)
+    answer = record["answer"]
+    assert behaviour_of(answer) == "answer"
+    assert "CHF 30" in answer["answer_text"] and "CHF 15" in answer["answer_text"]
+    assert [c["id"] for c in answer["checks"] if not c["passed"]] == []
+    assert {s["id"] for s in answer["sources"]} >= {"law-kvv-art-93-103-104"}
+
+
+def test_no_bill_reply_in_every_language():
+    for lang in ("de", "fr", "it", "en"):
+        text, sources, output = no_bill_reply(2, lang)
+        assert "30" in text and "15" in text and output["hospital_contribution"] == "30.00" and sources
+    assert "Spitalbiitrag" in no_bill_reply(2, "de", dialect=True)[0]
+
+
+def test_french_caller_with_hint_gets_french():
+    answer = respond("J'ai passé 5 jours à l'hôpital, combien je paie ?", "fr", llm=_no_model, router=_no_model)["answer"]
+    assert answer["language"].startswith("fr") and "CHF 60" in answer["answer_text"]
+    assert [c["id"] for c in answer["checks"] if not c["passed"]] == []
+
+
+def test_child_and_bill_go_the_usual_way():
+    for text in ("Mein Kind war 3 Tage im Spital, was zahle ich?", "Ich war 3 Tage im Spital, Rechnung 4000, was zahle ich?"):
+        try:
+            respond(text, "de", llm=_no_model, router=_no_model)
+        except AssertionError:
+            continue
+        raise AssertionError(f"{text!r} did not reach the router")
