@@ -18,6 +18,7 @@ Architecture documentation for this submission.
 | `domain.md` | Domain rules with sources, behaviours, handover channels, DE/FR/IT terms. |
 | `router.md`, `router-evaluation.md` | The router module (interface, config) and its measurements. |
 | `eval.md` | The 10 CSS test cases, required content and the results table per run. |
+| `performance.md` | Time per stage (STT, router, search, 70B, checks, TTS), start, memory, CPU, widget size; top 3 bottlenecks and numbers for scaling (CSS-79). |
 | `test-packages.md` | Pass/fail per case of the quality test packages (CSS-125 to CSS-130). |
 | `knowledge-sources.md`, `source-verification.md` | Source catalogue of the knowledge base and the fact check of its key statements (German). |
 | `file-upload.md` | The synthetic sample bill PDF demo (CSS-57). |

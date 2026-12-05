@@ -266,6 +266,8 @@ apertus-v1-5-70b / 8b via the gateway, `demo_latency.py --runs 2`, plain `POST /
 The 70B call is the whole wait; router, 8B and search together stay under 1 s. T2 is the outlier in both runs
 (~15 s): its first draft fails a check and the 70B writes it again (two answer calls in the in-process eval too).
 
+Per-stage medians and p95 including STT, TTS, memory and start times (CSS-79, 5 Dec ~10:00, 70B median 7.1 s at that hour): [performance.md](performance.md).
+
 ## Time to first word with streaming (CSS-97)
 
 `uv run python scripts/stream_latency.py --url http://localhost:8000 --synthetic 10` against a running backend.
