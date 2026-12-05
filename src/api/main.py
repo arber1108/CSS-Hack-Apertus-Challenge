@@ -30,9 +30,10 @@ from typing import Literal
 
 import anyio.to_thread
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, Field
@@ -177,6 +178,15 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    """422 without the rejected value (CSS-121): FastAPI echoes `input`, which can be the caller's text."""
+    detail = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in error.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
 if WIDGET.is_dir():  # only after `npm run build` in frontend/
     app.mount("/widget", StaticFiles(directory=WIDGET, html=True), name="widget")
 
@@ -217,8 +227,8 @@ def speech_to_text(request: Request, audio: UploadFile = File(...)) -> SttResult
         return stt.transcribe(data)
     except AudioError as e:
         raise _error(422, e.code) from None
-    except Exception:
-        log.exception("STT failed")  # no audio or transcript in logs
+    except Exception as error:
+        log.error("STT failed: %s", type(error).__name__)  # type only: no audio or transcript in logs (CSS-121)
         raise _error(503, "stt_unavailable") from None
 
 
@@ -301,6 +311,9 @@ def answer(body: AnswerRequest, response: Response) -> dict:
         # Only the error type: a model error message can echo the caller's words (CSS-30).
         log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
         raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
+    except Exception as error:  # CSS-121: an unhandled error would put its message (caller text) in the server log
+        log.error("answer failed: %s latency_ms=%d", type(error).__name__, (time.perf_counter() - start) * 1000)
+        raise HTTPException(500, detail={"code": "internal"}) from None
     latency_ms = round((time.perf_counter() - start) * 1000)
     record["style"] = body.style
     log.info("answer %s", json.dumps(turn_log(record, latency_ms), ensure_ascii=False))
@@ -411,6 +424,9 @@ async def answer_sample_bill(request: Request) -> dict:
         log.error("bill answer failed: %s latency_ms=%d", type(error).__name__,
                   round((time.perf_counter() - start) * 1000))
         raise HTTPException(502, detail={"code": "llm_unavailable"}) from None
+    except Exception as error:  # CSS-121: type only, never the message
+        log.error("bill answer failed: %s", type(error).__name__)
+        raise HTTPException(500, detail={"code": "internal"}) from None
     log.info("bill answer %s", json.dumps(turn_log(record, round((time.perf_counter() - start) * 1000)),
                                     ensure_ascii=False))
     return record["answer"]
@@ -448,8 +464,8 @@ def text_to_speech(body: TtsRequest, request: Request) -> StreamingResponse:
             # the old answer. cancel() also wakes the abandoned reader thread.
             while (chunk := await anyio.to_thread.run_sync(synthesis.next_chunk, abandon_on_cancel=True)) is not None:
                 yield chunk
-        except Exception:
-            log.exception("TTS failed")  # no text in logs; the stream just ends
+        except Exception as error:
+            log.error("TTS failed: %s", type(error).__name__)  # type only, no text in logs (CSS-121); the stream ends
         finally:
             synthesis.cancel()
 
