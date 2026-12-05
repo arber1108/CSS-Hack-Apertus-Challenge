@@ -349,9 +349,18 @@ Each rule: what the bot does, what it never does, the machine check, and the tes
   `save-chats="off"` turns saving off.
 - **Consent and uploads (CSS-38):** the caller accepts the terms of use and privacy policy
   when opening the chatbot (widget banner with "Accept" and both links, placeholder texts,
-  DE/FR/IT; acceptance kept in memory only; the text says chats are saved on this device (CSS-66);
+  DE/FR/IT; the text says chats are saved on this device (CSS-66);
   "Decline" keeps the chat locked and shows contacts and static facts with sources, nothing is sent)
-  **[done 4 Dec]**. CSS-57 permits only the two synthetic challenge PDFs for the demo: the UI asks
+  **[done 4 Dec]**. **Remembered consent (CSS-165, 5 Dec):** "Accept" is stored in the user's
+  browser only (`localStorage` key `css-voicebot:consent:v1`, never a cookie, never sent to the
+  server) as `{"version", "acceptedAt"}`, nothing else (no user id). It counts while `version`
+  equals `CONSENT_VERSION` (`frontend/src/app/i18n.ts`, bumped whenever the consent texts change, so
+  everyone is asked again) and for at most 12 months; otherwise the banner shows as before.
+  "Decline" stores nothing, so the next chat asks again. Blocked or corrupt storage counts as no
+  consent; the consent then lives in memory for that visit only. Withdraw at any time with
+  "Zustimmung widerrufen" on the transparency screen ("So arbeitet der Assistent"): it deletes the
+  record and all saved chats, resets the chat and shows the banner again. The consent texts are
+  still placeholders. CSS-57 permits only the two synthetic challenge PDFs for the demo: the UI asks
   users to select only these, and the server requires their synthetic-document header and expected
   layout. It reads each file in memory without storing it. Real bills, photos, scans and other PDFs
   remain forbidden. The model sees only labelled amounts and the question, never names, addresses,

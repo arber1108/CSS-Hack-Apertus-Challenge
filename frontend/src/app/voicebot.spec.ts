@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend, ChatContext } from './chat-backend';
 import { CHAT_STORE, ChatStore, LocalChatStore, SavedChat } from './chat-store';
+import { CONSENT_KEY, CONSENT_STORE, ConsentStore, LocalConsentStore } from './consent-store';
 import { MemoryStorage } from './memory-storage.testing';
 import { Recorder } from './recorder';
 import { TtsPlayer } from './tts-player';
@@ -23,6 +24,7 @@ async function setup(
   accept = true,
   inputs: Record<string, string> = {},
   store: ChatStore = new LocalChatStore(new MemoryStorage()),
+  consentStore: ConsentStore = new LocalConsentStore(new MemoryStorage()),
 ) {
   const backend = new FakeBackend();
   TestBed.configureTestingModule({
@@ -30,6 +32,7 @@ async function setup(
     providers: [
       { provide: CHAT_BACKEND, useValue: backend },
       { provide: CHAT_STORE, useValue: store },
+      { provide: CONSENT_STORE, useValue: consentStore },
     ],
   });
   const fixture = TestBed.createComponent(Voicebot);
@@ -594,6 +597,74 @@ describe('Voicebot consent banner (CSS-38)', () => {
     TestBed.resetTestingModule();
     const it_ = await setup('it', false);
     expect(it_.root().querySelector('.accept-btn')?.textContent).toContain('Accetto');
+  });
+});
+
+describe('Voicebot remembered consent (CSS-165, Figma 9d)', () => {
+  it('a second open after Accept shows no banner, and nothing about consent goes to the backend', async () => {
+    const storage = new MemoryStorage();
+    const consent = new LocalConsentStore(storage);
+    await setup('de', true, {}, undefined, consent);
+    expect(JSON.parse(storage.getItem(CONSENT_KEY)!).version).toBeTruthy();
+
+    TestBed.resetTestingModule();
+    const { fixture, backend, root } = await setup('de', false, {}, undefined, consent);
+    expect(root().querySelector('.consent')).toBeNull();
+    expect(root().querySelector('.input-row')).not.toBeNull();
+    await askSuggestion(fixture, root);
+    expect(backend.calls.length).toBe(1);
+    const sent = JSON.stringify([backend.calls, backend.contexts]);
+    expect(sent).not.toContain('acceptedAt');
+    expect(sent).not.toContain(CONSENT_KEY);
+  });
+
+  it('Decline writes nothing, so the next open asks again', async () => {
+    const storage = new MemoryStorage();
+    const consent = new LocalConsentStore(storage);
+    const { fixture, root } = await setup('de', false, {}, undefined, consent);
+    root().querySelector<HTMLButtonElement>('.decline-btn')!.click();
+    await fixture.whenStable();
+    expect(storage.length).toBe(0);
+
+    TestBed.resetTestingModule();
+    const again = await setup('de', false, {}, undefined, consent);
+    expect(again.root().querySelector('.consent .accept-btn')).not.toBeNull();
+  });
+
+  it('has no withdraw button before consent', async () => {
+    const { fixture, root } = await setup('de', false);
+    root().querySelector<HTMLButtonElement>('.consent .about-link')!.click();
+    await fixture.whenStable();
+    expect(root().querySelector('.about')).not.toBeNull();
+    expect(root().querySelector('.withdraw-btn')).toBeNull();
+  });
+
+  it('withdraw on the transparency screen deletes consent and saved chats, resets the chat and shows the banner', async () => {
+    const storage = new MemoryStorage();
+    const consent = new LocalConsentStore(storage);
+    const { fixture, backend, root, store } = await setup('de', true, {}, undefined, consent);
+    backend.reply = { text: 'Antwort' };
+    await askSuggestion(fixture, root);
+    expect(store.list().length).toBe(1);
+
+    root().querySelector<HTMLButtonElement>('.header .about-link')!.click();
+    await fixture.whenStable();
+    const btn = root().querySelector<HTMLButtonElement>('.about .withdraw-btn')!;
+    expect(btn.textContent).toContain('Zustimmung widerrufen');
+    expect(root().querySelector('#withdraw-hint')?.textContent).toContain('gespeicherten Gespräche');
+    btn.click();
+    await fixture.whenStable();
+
+    expect(storage.getItem(CONSENT_KEY)).toBeNull();
+    expect(store.list()).toEqual([]);
+    expect(root().querySelector('.about')).toBeNull();
+    expect(root().querySelectorAll('.row.user').length).toBe(0);
+    expect(root().querySelector('.consent .accept-btn')).not.toBeNull();
+    expect(root().querySelector('.input-row')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const again = await setup('de', false, {}, undefined, consent);
+    expect(again.root().querySelector('.consent .accept-btn')).not.toBeNull();
   });
 });
 
@@ -1189,7 +1260,11 @@ describe('Voicebot saved chats (CSS-66)', () => {
       const backend = new StreamingBackend();
       TestBed.configureTestingModule({
         imports: [Voicebot],
-        providers: [{ provide: CHAT_BACKEND, useValue: backend }, { provide: CHAT_STORE, useValue: new LocalChatStore(new MemoryStorage()) }],
+        providers: [
+          { provide: CHAT_BACKEND, useValue: backend },
+          { provide: CHAT_STORE, useValue: new LocalChatStore(new MemoryStorage()) },
+          { provide: CONSENT_STORE, useValue: new LocalConsentStore(new MemoryStorage()) },
+        ],
       });
       const fixture = TestBed.createComponent(Voicebot);
       await fixture.whenStable();

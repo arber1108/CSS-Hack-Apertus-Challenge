@@ -136,7 +136,7 @@ the Mac with the real backend (`uv run python -m manual_tests.chat_widget`).
 |---|---|---|---|
 | 1 | First open | consent banner with Accept and links; nothing sent before Accept | pass: banner 1, links 3, suggestions disabled true, requests 0 |
 | 2 | Decline | no request reaches /api/answer | pass: requests 0; locked chat shows contacts and fact cards |
-| 3 | Accept | banner gone; after reload it is back (decision CSS-38: every open asks) | pass: gone true, back after reload true |
+| 3 | Accept | banner gone; after reload it stays gone (CSS-165: "Accept" is remembered in this browser for 12 months; before CSS-165 every open asked) | pass (re-run on the CSS-165 branch, 5 Dec): gone true, stays gone after reload true |
 | 4 | Long answer | view at the start of the answer, not its end | pass: answer top 16 px in a 415 px chat, answer 554 px |
 | 5 | Two long answers | each time the start of the new answer is visible | pass: answer tops 16, 16 px |
 | 6 | Streaming | text sentence by sentence, final replaces it without flicker | pass: 2 streamed states, only growing true, final keeps the start true |
@@ -149,6 +149,7 @@ the Mac with the real backend (`uv run python -m manual_tests.chat_widget`).
 | 13 | Reload | the open transcript is cleared (lives only in the browser) | pass: user messages after reload 0 (saved chats stay in "Letzte Gespräche", CSS-66) |
 | 14 | Keyboard only | Tab reaches chip, input, PDF, send/mic; Enter sends | pass: reached mic, input, pdf, chip, suggestion; Enter sent true |
 | 15 | Confirm a spoken question (CSS-161, CSS-162) | Dialect audio with an amount ("Rechnig tuusig Franke, Franchise drüühundert"): card «Ich habe verstanden» with the transcript, CHF 1’000 / CHF 300 and Ja / Korrigieren; nothing reaches /api/answer before a tap. Ja: the 370 / 630 answer. Korrigieren: the text is editable, Senden answers the corrected question like a typed one. A question without an amount and with a sure transcript gets no card. Fake STT: `uv run python -m manual_tests.confirm_transcript` | open: hand test on the Mac with the real backend |
+| 16 | Consent stays after reload / withdraw (CSS-165, by hand) | Accept, reload: no banner. Decline, reload: banner again. Info button "So arbeitet der Assistent" → card "Ihre Zustimmung" → "Zustimmung widerrufen": banner shows again, chat empty, "Letzte Gespräche" empty, DevTools → Application → Local Storage has no `css-voicebot:consent:v1`; reload: banner. Network tab: no extra request or header about consent | headless Chromium at 390 px against the fake streaming backend (5 Dec): pass (Decline + reload: banner, nothing stored; Accept + reload: no banner; record older than 12 months, other version or corrupt value + reload: banner; withdraw: banner, storage empty, chat empty; reload: banner; 2 `/api` requests, none with consent data). By hand on the Mac: open (`uv run python -m manual_tests.widget_polish`, http://127.0.0.1:8769/); widget unit tests pass (`voicebot.spec.ts`, `consent-store.spec.ts`) |
 
 Notes:
 
@@ -158,7 +159,10 @@ Notes:
   Before a demo, wait until `/health` shows `"tts_status": "ready"`, or read one answer aloud once.
 - The script needs Playwright for Node. Without a global install, run it with `NODE_PATH` pointing at a
   `node_modules` that has `playwright` (for example after `npm i --no-save playwright` in `frontend/`).
-- Case 3: the consent banner comes back after a reload on purpose (CSS-38: every open asks).
+- Case 3: until CSS-165 the consent banner came back after a reload on purpose (CSS-38: every open
+  asked). Since CSS-165 "Accept" is remembered in `localStorage` (versioned, 12 months) and the banner
+  stays gone; `scripts/ui_test_package.mjs` case 3 checks this since CSS-165. Re-run of the whole
+  package on the CSS-165 branch (fake streaming backend, 5 Dec): cases 1 to 7 and 10 to 14 pass, as before.
 - Case 6: the fake streams two sentences for "franchise"; the final answer keeps the streamed start.
 - Case 13: the open conversation is cleared on reload; finished chats stay in "Letzte Gespräche" in this
   browser only (CSS-66, localStorage, AD16).

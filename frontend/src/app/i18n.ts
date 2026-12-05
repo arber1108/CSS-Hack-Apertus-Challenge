@@ -3,6 +3,13 @@ export type Lang = 'de' | 'fr' | 'it' | 'en';
  *  English by itself when an answer comes back in English. */
 export const LANGS: Lang[] = ['de', 'fr', 'it', 'en'];
 
+/**
+ * Version of the consent texts (CSS-165): `consentText`, `terms`/`privacy` and their placeholders or
+ * the linked documents. A stored "Accept" counts only for this version. Whoever changes these texts
+ * must bump this date, so every user is asked again.
+ */
+export const CONSENT_VERSION = '2026-12-05';
+
 /** UI texts. Bot wording follows the Figma mockup (CSS-12) and docs/stage-1-speech-to-text.md §8. */
 const TEXTS = {
   de: {
@@ -84,6 +91,7 @@ const TEXTS = {
     modelUnavailable: 'Apertus ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.',
     micDenied: 'Ich komme leider nicht an Ihr Mikrofon. Kein Problem: Tippen Sie Ihre Frage einfach unten ein.',
     offline: 'Da hat etwas nicht geklappt, ich erreiche den Server gerade nicht. Versuchen Sie es bitte gleich noch einmal.',
+    // Consent texts: changing them (any language) means bumping CONSENT_VERSION above (CSS-165).
     consentTitle: 'Bevor Sie starten',
     consentText:
       'Der Assistent beantwortet allgemeine Fragen zur Kostenbeteiligung. Bitte nennen Sie keine persönlichen Daten. Mit «Akzeptieren» stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu.',
@@ -97,6 +105,12 @@ const TEXTS = {
     declinedSource: 'Quelle',
     declinedHint: 'Der Chat ist gesperrt, bis Sie zustimmen.',
     consentAgain: 'Doch zustimmen und chatten',
+    consentStoredTitle: 'Ihre Zustimmung',
+    consentStoredText:
+      'Sie haben den Nutzungsbedingungen und der Datenschutzerklärung zugestimmt. Dieser Browser merkt sich das höchstens 12 Monate.',
+    consentWithdraw: 'Zustimmung widerrufen',
+    consentWithdrawHint:
+      'Löscht die Zustimmung und alle gespeicherten Gespräche in diesem Browser. Danach fragen wir wieder.',
     terms: 'Nutzungsbedingungen',
     privacy: 'Datenschutzerklärung',
     termsPlaceholder: 'Platzhalter: Hier stehen später die Nutzungsbedingungen der CSS für den Assistenten.',
@@ -257,6 +271,12 @@ const TEXTS = {
     declinedSource: 'Source',
     declinedHint: 'Le chat reste bloqué tant que vous n’avez pas accepté.',
     consentAgain: 'Accepter et discuter',
+    consentStoredTitle: 'Votre consentement',
+    consentStoredText:
+      'Vous avez accepté les conditions d’utilisation et la protection des données. Ce navigateur s’en souvient pendant 12 mois au maximum.',
+    consentWithdraw: 'Retirer le consentement',
+    consentWithdrawHint:
+      'Supprime le consentement et toutes les conversations enregistrées dans ce navigateur. Nous vous le redemanderons ensuite.',
     terms: 'Conditions d’utilisation',
     privacy: 'Protection des données',
     termsPlaceholder: 'Texte provisoire : les conditions d’utilisation de la CSS pour l’assistant figureront ici.',
@@ -415,6 +435,12 @@ const TEXTS = {
     declinedSource: 'Fonte',
     declinedHint: 'La chat resta bloccata finché non accetta.',
     consentAgain: 'Accetto e inizio la chat',
+    consentStoredTitle: 'Il suo consenso',
+    consentStoredText:
+      'Ha accettato le condizioni d’uso e la protezione dei dati. Questo browser lo ricorda per al massimo 12 mesi.',
+    consentWithdraw: 'Revocare il consenso',
+    consentWithdrawHint:
+      'Cancella il consenso e tutte le conversazioni salvate in questo browser. Poi glielo chiederemo di nuovo.',
     terms: 'Condizioni d’uso',
     privacy: 'Protezione dei dati',
     termsPlaceholder: 'Testo provvisorio: qui figureranno le condizioni d’uso della CSS per l’assistente.',
@@ -573,6 +599,11 @@ const TEXTS = {
     declinedSource: 'Source',
     declinedHint: 'The chat stays locked until you agree.',
     consentAgain: 'Agree and chat after all',
+    consentStoredTitle: 'Your consent',
+    consentStoredText:
+      'You accepted the terms of use and the privacy policy. This browser remembers it for at most 12 months.',
+    consentWithdraw: 'Withdraw consent',
+    consentWithdrawHint: 'Deletes your consent and all saved chats in this browser. We will then ask again.',
     terms: 'Terms of use',
     privacy: 'Privacy policy',
     termsPlaceholder: 'Placeholder: the CSS terms of use for the assistant will be here.',
