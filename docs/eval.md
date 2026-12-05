@@ -113,7 +113,43 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 `?dialect=1`). The calculator output must be identical; behaviour and checks should be the same.
 `uv run python scripts/dialect_eval.py [--out dialect-eval.json]` (needs `.env`) prints the table and 5 example answers.
 
-Run 1: pending (Mac).
+Run 1 (Mac, 5 Dec, main + PR 260 at 5d94c8d, retrieval on, Apertus 70B):
+
+| Case | Expected | Off | On | Checks off | Checks on | Calculator same | CHF in text same | Swiss German (on) |
+|---|---|---|---|---|---|---|---|---|
+| T1 | answer | answer | answer | yes | yes | yes | no | yes |
+| T2 | answer | answer | answer | yes | yes | yes | yes | yes |
+| T5 | answer | answer | answer | yes | yes | yes | yes | yes |
+| T6 | answer | answer | handover | yes | no | yes | no | yes |
+| T7 | no_recommendation | no_recommendation | no_recommendation | yes | yes | yes | no | no |
+| T8 | clarify | clarify | clarify | yes | yes | yes | yes | yes |
+| T9 | answer | answer | answer | yes | yes | yes | no | yes |
+| T10 | handover | handover | handover | yes | yes | yes | yes | yes |
+| t014 | answer | answer | answer | yes | yes | yes | yes | yes |
+| t018 | answer | answer | answer | yes | yes | yes | no | yes |
+| t020 | answer | answer | answer | yes | yes | yes | no | yes |
+| t021 | answer | answer | answer | yes | yes | yes | yes | yes |
+| t022 | answer | answer | answer | yes | yes | yes | no | yes |
+| t024 | answer | answer | answer | yes | yes | yes | no | yes |
+| t026 | answer | answer | answer | no | no | yes | no | yes |
+
+Behaviour same: 14/15 · all checks off: 14/15 · on: 13/15 · calculator same: 15/15 · Swiss German text (on): 14/15
+
+- **T6 on → handover**: the C-PII date false positive of quality run 1 (CSS-144, PR 266). With the flag on,
+  the 70B repeats "1. Januar 2026/2027" in both drafts. Run again after PR 266.
+- T7 "Swiss German: no" is the fixed no-recommendation template, as expected.
+- "CHF in text same: no" is mostly format (`CHF 700` vs `700 CHF`, `CHF 370.–`); the calculator output is
+  identical in 15/15, so the flag never changes the numbers.
+- t026 fails with the flag off and on: the extractor took the already counted amount as the bill (CSS-145, PR 268).
+
+Example answers with the flag on (T2, t014):
+
+- **T2**: «Si zahlt zersch d'Franchise vo CHF 300.–. Übrig blibt CHF 700.–. Davon muess Si 10 % als Selbstbehalt
+  leiste, also CHF 70.–. Total zahlt Si CHF 370.– (Franchise plus Selbstbehalt), d'Krankenkasse übernimmt CHF 630.–.»
+- **t014**: «Si zahlen als erscht d'Franchise vo CHF 300.–. Vo de no verblibende CHF 700.– muessed Si 10 % als
+  Selbstbehalt leiste, also CHF 70.–. Total muessed Si CHF 370.– übernehme, d'Krankenkasse übernimmt CHF 630.–.»
+
+The other three examples (T1, T5, T9) are in the PR 260 comment of the run.
 
 ## End-to-end quality run (CSS-123)
 
