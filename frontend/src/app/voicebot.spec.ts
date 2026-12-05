@@ -680,7 +680,7 @@ describe('Voicebot interaction polish (CSS-69)', () => {
   });
 
   describe('context bar (CSS-71)', () => {
-    const pill = (root: () => ShadowRoot) => root().querySelectorAll<HTMLButtonElement>('.ctx-pill')[1];
+    const pill = (root: () => ShadowRoot) => root().querySelector<HTMLButtonElement>('.ctx-pill')!;
     const bar = (root: () => ShadowRoot) => root().querySelector('.ctx-chips-row')!;
 
     it('is hidden until consent', async () => {
@@ -691,7 +691,32 @@ describe('Voicebot interaction polish (CSS-69)', () => {
     it('starts empty', async () => {
       const { root } = await setup();
       expect(pill(root).textContent).toContain('–');
-      expect(root().querySelectorAll('.ctx-pill').length).toBe(2);
+      expect(root().querySelectorAll('.ctx-pill').length).toBe(1); // CSS-110: one chip
+      expect(pill(root).textContent).not.toContain('Kind');
+    });
+
+    it('has one Franchise chip; adult or child is picked inside the panel (CSS-110)', async () => {
+      const { fixture, backend, root } = await setup();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('false');
+      expect(pill(root).getAttribute('aria-controls')).toBe('ctx-panel');
+      expect(root().querySelector('.ctx')!.getAttribute('aria-label')).toBeTruthy();
+      pill(root).click();
+      await fixture.whenStable();
+      expect(pill(root).getAttribute('aria-expanded')).toBe('true');
+      expect(root().querySelector('#ctx-panel .segmented')).not.toBeNull();
+      expect(root().querySelectorAll('#ctx-panel .ctx-tile').length).toBe(6);
+      root().querySelectorAll<HTMLButtonElement>('.segmented button')[1].click();
+      await fixture.whenStable();
+      [...root().querySelectorAll<HTMLButtonElement>('.ctx-tile')].find((b) => b.textContent?.trim() === '100')!.click();
+      await fixture.whenStable();
+      // Escape closes the card and gives the focus back to the chip.
+      root().querySelector('#ctx-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(root().querySelector('#ctx-panel')).toBeNull();
+      expect(root().activeElement).toBe(pill(root));
+      expect([...pill(root).querySelectorAll('span, strong')].map((e) => e.textContent?.trim())).toEqual(['Franchise', '100', '· Kind']);
+      await askSuggestion(fixture, root);
+      expect(backend.contexts[0].profile).toEqual({ deductible: 100, paid: 0, is_child: true });
     });
 
     it('sends the picked Franchise and paid amount with the question', async () => {

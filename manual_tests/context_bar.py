@@ -6,7 +6,8 @@ no gateway). The fake reads the `profile` the widget sends and calculates with t
 (src/calculator.py), so you see at once whether the bar's values arrive.
 
 Check by hand:
-  1. Accept the banner: below the header two chips appear: "Erwachsen" and "Franchise –".
+  1. Accept the banner: below the header one chip appears: "Franchise –" (CSS-110; a child shows
+     "Franchise 100 · Kind"). Escape in the open card closes it and focuses the chip.
   2. Tap "Franchise": a card opens with Erwachsen / Kind bis 18, Franchise tiles (Kind: 0 to 600), the note that
      the Selbstbehalt is fixed (10 %, max. 700 / 350). Pick 2'500: a ring (paid of Franchise + cap) and a slider
      "schon selbst bezahlt" (0 to 3'200) appear; the ring fills blue (Franchise), then orange (Selbstbehalt).
