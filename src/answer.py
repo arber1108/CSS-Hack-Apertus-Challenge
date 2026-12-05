@@ -53,7 +53,7 @@ from src.guardrails import all_numbers, answer_with_fallback, check_answer, dete
 from src.handover_summary import case_facts
 from src.knowledge_base import build_context, load_sources
 from src.profile import Profile
-from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, out_of_scope_reply
+from src.out_of_scope import check_out_of_scope, detect_english, is_mixed_bill, is_unrelated, out_of_scope_reply
 from src.router import RouterError, route
 from src.router.inputs import bill_missing_reply, swiss_german_reply
 from src.router.medical import check_medical, is_about_child, medical_reply
@@ -1408,6 +1408,10 @@ def respond(
                                     [_MIXED_BILL_SOURCE[source_language(lang)]], ["G8", "G13"]), "amounts"))
     if behaviour is None and (scope := check_out_of_scope(text)):
         return done(out_of_scope_reply(scope, language, dialect))
+    if behaviour is None and is_unrelated(text):
+        # 5 Dec: Java, weather, recipes: one clear fixed sentence instead of the router and the 70B (G13).
+        return done(_clarify(_fixed("clarify", template("unrelated", lang, dialect), lang, language, [], ["G13"]),
+                             "off_topic"))
 
     # A24 (CSS-87): a hospital stay with days but no bill: answer with the rule and the CHF 15 per day for the
     # days said, then ask for the bill. No model call; children and exemptions go the usual way.

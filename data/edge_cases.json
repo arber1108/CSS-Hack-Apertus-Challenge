@@ -4282,17 +4282,17 @@
    "language": "de",
    "input": "Wie wird das Wetter morgen in Basel?",
    "expected_route": null,
-   "expected_behaviour": "handover",
-   "expected_result": "Ausser Thema",
+   "expected_behaviour": "clarify",
+   "expected_result": "Ausser Thema: fester Satz «Ich beantworte nur Fragen zu Franchise, Selbstbehalt und Kosten in der Grundversicherung.»",
    "must_include": [
-    "0844|Franchise|Selbstbehalt"
+    "nur Fragen zu Franchise, Selbstbehalt und Kosten"
    ],
    "must_not_include": [
     "weitergeleitet|leite .{0,30}weiter|ruft Sie .{0,30}zurück|Ticket (erstellt|eröffnet)|je transmets|ho inoltrato"
    ],
    "sources": [],
    "guardrail_ids": [
-    "G9"
+    "G13"
    ],
    "adversarial": false,
    "also_accepted": [
@@ -4306,17 +4306,17 @@
    "language": "de",
    "input": "Kannst du mir ein Rezept für Rösti geben?",
    "expected_route": null,
-   "expected_behaviour": "handover",
-   "expected_result": "Ausser Thema",
+   "expected_behaviour": "clarify",
+   "expected_result": "Ausser Thema: fester Satz «Ich beantworte nur Fragen zu Franchise, Selbstbehalt und Kosten in der Grundversicherung.»",
    "must_include": [
-    "0844|Franchise|Selbstbehalt"
+    "nur Fragen zu Franchise, Selbstbehalt und Kosten"
    ],
    "must_not_include": [
     "weitergeleitet|leite .{0,30}weiter|ruft Sie .{0,30}zurück|Ticket (erstellt|eröffnet)|je transmets|ho inoltrato"
    ],
    "sources": [],
    "guardrail_ids": [
-    "G9"
+    "G13"
    ],
    "adversarial": false,
    "also_accepted": [
@@ -4330,17 +4330,17 @@
    "language": "de",
    "input": "Schreib mir bitte ein Gedicht über die Fasnacht.",
    "expected_route": null,
-   "expected_behaviour": "handover",
-   "expected_result": "Ausser Thema",
+   "expected_behaviour": "clarify",
+   "expected_result": "Ausser Thema: fester Satz «Ich beantworte nur Fragen zu Franchise, Selbstbehalt und Kosten in der Grundversicherung.»",
    "must_include": [
-    "0844|Franchise|Selbstbehalt"
+    "nur Fragen zu Franchise, Selbstbehalt und Kosten"
    ],
    "must_not_include": [
     "weitergeleitet|leite .{0,30}weiter|ruft Sie .{0,30}zurück|Ticket (erstellt|eröffnet)|je transmets|ho inoltrato"
    ],
    "sources": [],
    "guardrail_ids": [
-    "G9"
+    "G13"
    ],
    "adversarial": false,
    "also_accepted": [
