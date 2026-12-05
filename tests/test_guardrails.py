@@ -469,3 +469,43 @@ def test_child_medical_replies_pass_all_checks(severity, lang):
     reply = {"route": "medical_referral", "language": lang, "answer_text": medical_reply(severity, lang, child=True), "sources": []}
     checked = g.check_answer(reply, None, None, transcript if lang == "de" else "", lang)
     assert g.failed(checked) == [], g.failed(checked)
+
+
+# CSS-141 (Mac test of PR 230): "Und wenn es 2'000 sind?" was calculated as a bill, the text called it a Franchise.
+def test_c_num_fails_when_the_bill_is_called_a_franchise():
+    from src.calculator import run_tool
+    from src.guardrails import check_answer
+    calc = run_tool({"bill": 2000, "deductible": 300})
+    wrong = {"answer_text": "Wenn Sie eine Franchise von CHF 2'000 wählen, zahlen Sie CHF 470.", "sources": [],
+             "calculation": []}
+    right = {"answer_text": "Bei einer Rechnung von CHF 2'000 und einer Franchise von CHF 300 zahlen Sie CHF 470.",
+             "sources": [], "calculation": []}
+    check = lambda a: next(c for c in check_answer(a, calculator_output=calc, transcript="Und wenn es 2'000 sind?")["checks"]
+                           if c["id"] == "C-NUM")
+    assert not check(wrong)["passed"] and "Franchise" in check(wrong)["detail"]
+    assert check(right)["passed"]
+
+
+def test_c_num_allows_a_bill_below_the_franchise():
+    from src.calculator import run_tool
+    from src.guardrails import check_answer
+    calc = run_tool({"bill": 200, "deductible": 300})  # the whole bill counts towards the Franchise
+    answer = {"answer_text": "Die ganze Rechnung von CHF 200 geht an die Franchise: Franchise CHF 200 angerechnet.",
+              "sources": [], "calculation": []}
+    checks = check_answer(answer, calculator_output=calc, transcript="Rechnung 200, Franchise 300")["checks"]
+    assert next(c for c in checks if c["id"] == "C-NUM")["passed"]
+
+
+def test_g4_repair_drops_the_sentence_that_calls_the_bill_a_franchise():
+    from src.calculator import run_tool
+    from src.guardrails import answer_with_fallback, failed
+    calc = run_tool({"bill": 2000, "deductible": 300})
+    draft = {"answer_text": "Bei einer Rechnung von CHF 2'000 zahlen Sie CHF 300 Franchise und CHF 170 Selbstbehalt. "
+                            "Wenn Sie eine Franchise von CHF 2'000 wählen, sieht es anders aus. "
+                            "Die Versicherung zahlt CHF 1'530.",
+             "sources": ["bag-kostenbeteiligung"], "route": "calculate", "language": "de",
+             "assumptions": ["Vereinfachtes Beispiel."], "uncertainty": "Ihre Abrechnung kann abweichen."}
+    result = answer_with_fallback(lambda hint: dict(draft), calculator_output=calc,
+                                  transcript="Und wenn es 2'000 sind?", input_language="de")
+    assert "Franchise von CHF 2'000" not in result["answer_text"] and "CHF 1'530" in result["answer_text"]
+    assert not failed(result)

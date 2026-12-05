@@ -1054,3 +1054,28 @@ def test_router_clarify_with_only_the_franchise_asks_for_the_bill():
 def test_router_abstain_without_amounts_still_asks():
     answer = respond("Was zahle ich?", "de", llm=llm(), router=router("clarify", abstain=True))["answer"]
     assert answer["route"] == "clarify"
+
+
+# CSS-141 (Mac test of PR 230): the calculator steps are German, so French answers said "Selbstbehalt".
+@pytest.mark.parametrize("language, text, expected", [
+    ("fr", "Vous payez la franchise de CHF 300 et le Selbstbehalt de CHF 50.",
+     "Vous payez la franchise de CHF 300 et la quote-part de CHF 50."),
+    ("fr", "Le Selbstbehalt (quote-part) est de 10 %.", "La quote-part est de 10 %."),
+    ("fr", "Montant du Selbstbehalt : CHF 50", "Montant de la quote-part : CHF 50"),
+    ("it", "Paga la franchigia e il Selbstbehalt di CHF 50.", "Paga la franchigia e l'aliquota di CHF 50."),
+    ("it", "Selbstbehalt: CHF 50", "Aliquota: CHF 50"),
+    ("de", "Sie zahlen CHF 50 Selbstbehalt.", "Sie zahlen CHF 50 Selbstbehalt."),
+    ("en", "The Selbstbehalt (co-payment) is 10 %.", "The Selbstbehalt (co-payment) is 10 %."),
+])
+def test_copay_word_in_the_answer_language(language, text, expected):
+    from src.answer import local_terms
+    assert local_terms(text, language) == expected
+
+
+def test_french_calculation_answer_has_no_german_copay_word():
+    fake = llm({"needs_calculation": True, "bill": 800, "deductible": 300}, {"answer_text": "Vous payez CHF 300 de franchise et CHF 50 de Selbstbehalt, donc CHF 350. "
+                                          "L'assurance paie CHF 450.", "sources": ["bag-kostenbeteiligung"],
+                           "not_covered": False})
+    answer = respond("Facture de 800 francs, franchise 300, combien je paie ?", "fr", llm=fake,
+                     router=router("answer"))["answer"]
+    assert "Selbstbehalt" not in answer["answer_text"] and "quote-part" in answer["answer_text"]
