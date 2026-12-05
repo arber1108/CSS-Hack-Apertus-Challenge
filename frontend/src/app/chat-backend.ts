@@ -48,6 +48,34 @@ export interface Factor {
   text: string;
 }
 
+/** Chart data of an answer (stage-2 §6.1, CSS-82). Numbers come from src/chart.py, never the LLM. */
+export interface SplitChart {
+  type: 'split';
+  rechnung: number;
+  franchise: number;
+  selbstbehalt: number;
+  versicherung: number;
+  selbst_bezahlt: number;
+  franchise_gewaehlt: number;
+  franchise_offen: number;
+  selbstbehalt_offen: number;
+  max_selbstbehalt: number;
+  kind: boolean;
+}
+
+export interface CurveChart {
+  type: 'curve';
+  franchise: number;
+  satz: number;
+  max_selbstbehalt: number;
+  kosten_bis_max: number;
+  max_selbst_bezahlt: number;
+  beispiel: boolean;
+  kind: boolean;
+}
+
+export type ChartData = SplitChart | CurveChart;
+
 /** What the bot shows for one turn. */
 export interface BotReply {
   /** Text of the bot bubble. */
@@ -63,6 +91,8 @@ export interface BotReply {
   route?: string;
   /** Calculator table (Figma screen 5). */
   calculation?: CalcStep[];
+  /** Chart under the answer (CSS-83 split bar, CSS-84 curve); null = no chart. */
+  chart?: ChartData | null;
   /** Note under the table, e.g. "Vereinfachtes Beispiel …". */
   uncertainty?: string | null;
   /** List points taken out of the answer text (Figma screen 6). */
