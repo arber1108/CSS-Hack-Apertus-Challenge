@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BotReply, CHAT_BACKEND, ChatBackend, ChatContext } from './chat-backend';
+import { CHAT_STORE, ChatStore, LocalChatStore, SavedChat } from './chat-store';
+import { MemoryStorage } from './memory-storage.testing';
 import { Recorder } from './recorder';
 import { TtsPlayer } from './tts-player';
 import { ChatMessage, Voicebot, dayPart, recentHistory } from './voicebot';
@@ -16,11 +18,19 @@ class FakeBackend implements ChatBackend {
   }
 }
 
-async function setup(lang = 'de', accept = true, inputs: Record<string, string> = {}) {
+async function setup(
+  lang = 'de',
+  accept = true,
+  inputs: Record<string, string> = {},
+  store: ChatStore = new LocalChatStore(new MemoryStorage()),
+) {
   const backend = new FakeBackend();
   TestBed.configureTestingModule({
     imports: [Voicebot],
-    providers: [{ provide: CHAT_BACKEND, useValue: backend }],
+    providers: [
+      { provide: CHAT_BACKEND, useValue: backend },
+      { provide: CHAT_STORE, useValue: store },
+    ],
   });
   const fixture = TestBed.createComponent(Voicebot);
   fixture.componentRef.setInput('lang', lang);
@@ -32,7 +42,7 @@ async function setup(lang = 'de', accept = true, inputs: Record<string, string> 
     root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
     await fixture.whenStable();
   }
-  return { fixture, backend, root };
+  return { fixture, backend, root, store };
 }
 
 async function askSuggestion(fixture: { whenStable(): Promise<unknown> }, root: () => ShadowRoot) {
@@ -357,7 +367,7 @@ describe('Voicebot transparency screen (CSS-59, Figma screen 9)', () => {
     expect(root().querySelector('.about-title')?.textContent).toContain('So arbeitet der Assistent');
     expect(root().querySelectorAll('.about .factor').length).toBe(4);
     expect(root().textContent).toContain('Apertus');
-    expect(root().textContent).toContain('nicht gespeichert');
+    expect(root().textContent).toContain('Der Server speichert kein Gespräch');
     expect(root().querySelector('.footer')).toBeNull();
     root().querySelector<HTMLButtonElement>('.about .btn.secondary')!.click();
     await fixture.whenStable();
@@ -535,5 +545,93 @@ describe('Voicebot interaction polish (CSS-69)', () => {
       expect(bar(root).textContent).toContain('2’500');
       expect(root().querySelector('.ctx-toast')?.textContent).toContain('Aus dem Gespräch');
     });
+  });
+});
+
+describe('Voicebot saved chats (CSS-66)', () => {
+  const saved: SavedChat = {
+    id: 'old',
+    title: 'Was ist die Franchise?',
+    lang: 'de',
+    createdAt: 5,
+    updatedAt: Date.now(),
+    messages: [
+      { id: 1, from: 'user', text: 'Was ist die Franchise?' },
+      { id: 2, from: 'bot', text: 'Der Betrag, den Sie zuerst selber zahlen.', reply: { text: 'Der Betrag, den Sie zuerst selber zahlen.' } },
+    ],
+  };
+
+  it('saves the chat in the browser after a finished answer and says so in the consent text', async () => {
+    const { fixture, backend, root, store } = await setup('de', false);
+    expect(root().querySelector('#consent-text')?.textContent).toContain('nur auf diesem Gerät gespeichert');
+    root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
+    await fixture.whenStable();
+    backend.reply = { text: 'Antwort' };
+    await askSuggestion(fixture, root);
+
+    const chats = store.list();
+    expect(chats.length).toBe(1);
+    expect(chats[0].messages.map((m) => m.from)).toEqual(['user', 'bot']);
+    expect(chats[0].title).toBe(chats[0].messages[0].text);
+
+    await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> }).submitText('Und dann?');
+    await fixture.whenStable();
+    expect(store.list().length).toBe(1);
+    expect(store.list()[0].messages.length).toBe(4);
+  });
+
+  it('saves nothing with save-chats="off" and does not mention saving', async () => {
+    const { fixture, backend, root, store } = await setup('de', false, { saveChats: 'off' });
+    expect(root().querySelector('#consent-text')?.textContent).not.toContain('gespeichert');
+    root().querySelector<HTMLButtonElement>('.accept-btn')!.click();
+    await fixture.whenStable();
+    backend.reply = { text: 'Antwort' };
+    await askSuggestion(fixture, root);
+    expect(store.list()).toEqual([]);
+  });
+
+  it('saves a question flagged as personal data only as a placeholder', async () => {
+    const { fixture, backend, root, store } = await setup();
+    backend.reply = { text: 'Bitte keine persönlichen Daten.', personalDataDetected: true };
+    await askSuggestion(fixture, root);
+    expect(store.list()[0].messages[0].text).toBe('[entfernt: persönliche Daten]');
+  });
+
+  it('does not save a failed answer', async () => {
+    const { fixture, backend, root, store } = await setup();
+    backend.reply = { text: 'Fehler', error: true };
+    await askSuggestion(fixture, root);
+    expect(store.list()).toEqual([]);
+  });
+
+  it('opens a saved chat by chat-id, continues it with its history and saves under the same id', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save(saved);
+    const { fixture, backend, root } = await setup('de', true, { chatId: 'old' }, store);
+    expect(root().querySelector('.user .bubble')?.textContent).toContain('Was ist die Franchise?');
+    expect(root().querySelectorAll('.suggestion').length).toBe(0);
+
+    backend.reply = { text: 'Zweite Antwort' };
+    await (fixture.componentInstance as unknown as { submitText(t: string): Promise<void> }).submitText('Und der Selbstbehalt?');
+    await fixture.whenStable();
+
+    expect(backend.contexts[0].history).toEqual([
+      { role: 'user', content: 'Was ist die Franchise?' },
+      { role: 'assistant', content: 'Der Betrag, den Sie zuerst selber zahlen.' },
+    ]);
+    const chats = store.list();
+    expect(chats.map((c) => c.id)).toEqual(['old']);
+    expect(chats[0].createdAt).toBe(5);
+    expect(chats[0].messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('starts a new chat for an unknown chat-id, and "Neues Gespräch" saves under a new id', async () => {
+    const store = new LocalChatStore(new MemoryStorage());
+    store.save(saved);
+    const { fixture, backend, root } = await setup('de', true, { chatId: 'gone' }, store);
+    expect(root().querySelectorAll('.suggestion').length).toBe(3);
+    backend.reply = { text: 'Antwort' };
+    await askSuggestion(fixture, root);
+    expect(store.list().length).toBe(2);
   });
 });

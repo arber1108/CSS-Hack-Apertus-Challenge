@@ -56,13 +56,15 @@ FROM ${PYTHON_IMAGE} AS embed-weights
 COPY --from=uv /uv /uvx /usr/local/bin/
 ENV UV_PYTHON_DOWNLOADS=never
 # bge-m3 for the hybrid search (AD11, arc42 8.6). Dense model only: the ONNX copy, the ColBERT and
-# sparse heads and the images are not needed. TODO: pin the revision to a commit like the others.
+# sparse heads and the images are not needed (one --exclude per pattern: further words would be
+# read as file names to download). TODO: pin the revision to a commit like the others.
 ARG EMBED_MODEL_REPO=BAAI/bge-m3
 ARG EMBED_MODEL_REVISION=main
 RUN --mount=type=cache,target=/root/.cache/uv \
     uvx --from "huggingface-hub==2.5.0" hf download "$EMBED_MODEL_REPO" \
         --revision "$EMBED_MODEL_REVISION" --local-dir /models/embed \
-        --exclude "onnx/*" "imgs/*" "colbert_linear.pt" "sparse_linear.pt" "*.onnx" \
+        --exclude "onnx/*" --exclude "imgs/*" --exclude "colbert_linear.pt" \
+        --exclude "sparse_linear.pt" --exclude "*.onnx" \
     && rm -rf /models/embed/.cache
 
 # --- deps ----------------------------------------------------------------------------------
