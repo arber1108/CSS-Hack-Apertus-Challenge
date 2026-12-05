@@ -940,6 +940,7 @@ def respond(
     style: str | None = None,
     on_text: Callable[[str], None] | None = None,
     stream: StreamCall | None = None,
+    on_reset: Callable[[], None] | None = None,
 ) -> dict:
     """Answer one caller turn. Returns {"answer", "calculator_output", "retrieved_sources", "router"}.
 
@@ -951,7 +952,8 @@ def respond(
     answer prompt, every check still runs. With `on_text` and `stream` (CSS-62, arc42 AD20) the
     first 70B draft is passed on sentence by sentence while it is written, each sentence only after the
     sentence checks (src/answer_stream.py); the returned answer is always the fully checked one. Fixed
-    replies never call `on_text`. Raises RouterError when Apertus is not
+    replies never call `on_text`. When a draft fails a check and the 70B writes a second one (not
+    streamed), `on_reset` is called first so the client can clear the text and say so (CSS-98). Raises RouterError when Apertus is not
     reachable (the HTTP endpoint answers 502).
     """
     if not text or not text.strip():
@@ -1084,6 +1086,9 @@ def respond(
 
     def generate(hint: str | None) -> dict:
         live = (live_stream, gate) if gate and live_stream and not attempts else None  # only the first draft
+        if gate and attempts and on_reset:  # CSS-98: the second 70B call; the streamed text is withdrawn
+            gate.stopped = True
+            on_reset()
         attempts.append(hint)
         return _draft(text, lang, language, behaviour, calc, call, hint, source_ids, history, pieces, extra, live,
                       dialect)

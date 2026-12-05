@@ -85,7 +85,7 @@ export class AnswerChatBackend implements ChatBackend {
       if (onPartial && !streamed) res = await post('/api/answer');
       if (!res.ok) return { text: t.offline, error: true };
       if (!streamed) return toAnswerReply((await res.json()) as AnswerResult);
-      const final = await readAnswerStream(res, onPartial!);
+      const final = await readAnswerStream(res, onPartial!, ctx.onReset);
       return final ? toAnswerReply(final) : { text: t.offline, error: true };
     } catch {
       return { text: t.offline, error: true };
@@ -96,9 +96,14 @@ export class AnswerChatBackend implements ChatBackend {
 /**
  * Reads the server-sent events of `POST /api/answer/stream` (CSS-62, arc42 AD20): each `text` event
  * holds the whole answer so far and goes to `onPartial`; the one `final` event is the fully checked
- * answer. Returns null when the stream ends without it (`error` event, or the connection was cut).
+ * answer. A `reset` event (CSS-98: a draft failed a check and is written again) goes to `onReset`.
+ * Returns null when the stream ends without it (`error` event, or the connection was cut).
  */
-export async function readAnswerStream(res: Response, onPartial: (text: string) => void): Promise<AnswerResult | null> {
+export async function readAnswerStream(
+  res: Response,
+  onPartial: (text: string) => void,
+  onReset?: () => void,
+): Promise<AnswerResult | null> {
   const reader = res.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder();
@@ -115,6 +120,7 @@ export async function readAnswerStream(res: Response, onPartial: (text: string) 
       return;
     }
     if (event === 'text' && typeof payload.text === 'string') onPartial(payload.text);
+    else if (event === 'reset') onReset?.();
     else if (event === 'final' && payload.answer) final = payload.answer;
   };
   for (;;) {
