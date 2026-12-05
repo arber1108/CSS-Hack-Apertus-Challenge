@@ -14,8 +14,13 @@ Check by hand:
   3. Type "Rechnung 800, was zahle ich?": the table uses the bar's Franchise and paid amount; the bubble
      shows which profile arrived. Without a Franchise in the bar the bot asks for it (clarify).
   4. Type "Meine Franchise ist 300, davon schon 200 bezahlt. Rechnung 1000?": the caller's words win,
-     and afterwards the Franchise chip shows 300 (card: 200 paid), glows green and a green note "Aus dem Gespräch übernommen" appears.
-  5. Reload the page: the bar is empty again (nothing stored).
+     and the Franchise chip shows 300 (read before sending, CSS-112) (card: 200 paid), glows green and a green note "Aus dem Gespräch übernommen" appears.
+  5. CSS-112/135/136, the bar fills from the chat only when the caller states their own Franchise:
+     "Soll ich die Franchise 2500 nehmen?" and "was wäre wenn ich Franchise 500 hätte": no change.
+     Bar adult 300, "Franchise 400": no change (400 exists only for children); "Mein Kind hat Franchise 100":
+     switches to child 100. Bar 300, "Ich habe eigentlich 1500": switches to 1'500 and this answer uses it.
+     Empty bar, "Rechnung 800, was zahle ich?" (bot asks for the Franchise), then "CHF 500": the bar shows 500.
+  6. Reload the page: the bar is empty again (nothing stored).
 
 Env: PORT (default 8770), REBUILD=1, NO_BROWSER=1.
 """

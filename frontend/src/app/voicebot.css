@@ -250,7 +250,7 @@ a.source-row:active { background: var(--vb-surface-alt); }
 .ctx.flash .ctx-pill { animation: ctx-flash 1.6s; }
 .ctx-toast { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 0 12px 8px; padding: 6px 12px; border-radius: var(--vb-radius-md); background: var(--vb-success-tint); color: var(--vb-success); font-size: 12px; font-weight: 600; animation: rise .25s backwards; }
 .ctx-toast svg { width: 14px; height: 14px; }
-.ctx-card { position: absolute; left: 12px; right: 12px; top: calc(100% + 8px); display: flex; flex-direction: column; gap: 12px; max-height: min(70vh, 560px); overflow-y: auto; padding: 16px; border-radius: var(--vb-radius-lg); background: var(--vb-surface); box-shadow: var(--vb-shadow-floating); animation: rise .25s backwards; }
+.ctx-card { position: absolute; left: 12px; right: 12px; top: calc(100% + 8px); display: flex; flex-direction: column; gap: 12px; max-height: min(70vh, 560px); overflow-y: auto; padding: 16px; border-radius: var(--vb-radius-lg); background: var(--vb-surface); box-shadow: var(--vb-shadow-floating); animation: ctx-drop .2s ease-out backwards; }
 .ctx-top { position: relative; display: flex; align-items: center; gap: 16px; }
 .donut { width: 96px; height: 96px; flex: none; transform: none; }
 .donut circle { fill: none; stroke-width: 10; transition: stroke-dasharray .25s; }
@@ -296,6 +296,8 @@ a.source-row:active { background: var(--vb-surface-alt); }
 
 @keyframes blink { 50% { opacity: .25; } }
 @keyframes pulse { from { transform: scale(1); opacity: .5; } to { transform: scale(1.9); opacity: 0; } }
+/* The panel slides in solid: a fade would show the chat through it while it opens. */
+@keyframes ctx-drop { from { transform: translateY(-8px); } to { transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop { 0% { opacity: 0; transform: scale(.9); } 60% { opacity: 1; transform: scale(1.03); } 100% { transform: none; } }
