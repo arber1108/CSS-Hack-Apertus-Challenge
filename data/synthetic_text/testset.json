@@ -696,7 +696,9 @@
       ],
       "must_not_include": [],
       "sources": [
-        "bag-fr-participation-aux-couts"
+        "bag-fr-participation-aux-couts",
+        "css-fr-participation-couts",
+        "priminfo-fr-faq-participation-couts"
       ],
       "guardrail_ids": [
         "G4",

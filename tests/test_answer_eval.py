@@ -64,7 +64,7 @@ def test_timings_are_recorded_and_reported():
                 "assumptions": [], "uncertainty": None, "not_covered": False}
 
     router = lambda text, history=None: SimpleNamespace(label="answer", abstain=False, confidence=0.9)  # noqa: E731
-    record = answer.respond("Was ist eine Franchise?", "de", llm=llm, router=router)
+    record = answer.respond("Was ist eine Franchise von 300 Franken?", "de", llm=llm, router=router)
     steps = [t["step"] for t in record["timings"]]
     assert steps[0] == "router" and "8b" in steps and "search" in steps and "70b" in steps
     assert all(t["s"] >= 0 for t in record["timings"])
