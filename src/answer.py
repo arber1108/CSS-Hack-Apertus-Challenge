@@ -889,7 +889,7 @@ def respond(
     answer is in English and cites the German sources). `profile` holds the settings picked in the
     widget's context bar (CSS-71, src/profile.py). `style` is None or one of STYLES: "simple" re-explains
     the same question in plain words (CSS-81, "Einfacher erklären"); it only adds a fixed brief to the
-    answer prompt, every check still runs. With `on_text` and `stream` (CSS-62, arc42 AD19) the
+    answer prompt, every check still runs. With `on_text` and `stream` (CSS-62, arc42 AD20) the
     first 70B draft is passed on sentence by sentence while it is written, each sentence only after the
     sentence checks (src/answer_stream.py); the returned answer is always the fully checked one. Fixed
     replies never call `on_text`. Raises RouterError when Apertus is not

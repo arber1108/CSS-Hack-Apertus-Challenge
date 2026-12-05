@@ -291,7 +291,7 @@ def _sse(event: str, data: dict) -> str:
 
 @app.post("/api/answer/stream", response_class=StreamingResponse)
 def answer_stream(body: AnswerRequest) -> StreamingResponse:
-    """Like /api/answer, but the text arrives while the 70B writes it (CSS-62, arc42 AD19).
+    """Like /api/answer, but the text arrives while the 70B writes it (CSS-62, arc42 AD20).
 
     Server-sent events: `text` {"text"} = the answer so far (complete sentences only, each after the
     sentence checks of src/answer_stream.py; the text replaces the earlier one), then exactly one

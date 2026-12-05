@@ -1,4 +1,4 @@
-"""Manual test page for the streamed answer in the widget (CSS-96, CSS-98, arc42 AD19).
+"""Manual test page for the streamed answer in the widget (CSS-96, CSS-98, arc42 AD20).
 
 Run: uv run python -m manual_tests.streaming
 Builds the widget if needed (npm) and opens http://127.0.0.1:<PORT>/: the real <css-voicebot> widget

@@ -78,7 +78,7 @@ export class AnswerChatBackend implements ChatBackend {
     const post = (path: string) =>
       this.fetchFn(`${ctx.apiBase}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
     try {
-      // CSS-96: with onPartial the answer is streamed (server-sent events, arc42 AD19). A backend
+      // CSS-96: with onPartial the answer is streamed (server-sent events, arc42 AD20). A backend
       // without the stream endpoint (404) gets the plain request instead.
       let res = await post(onPartial ? '/api/answer/stream' : '/api/answer');
       const streamed = onPartial && res.status !== 404;
@@ -94,7 +94,7 @@ export class AnswerChatBackend implements ChatBackend {
 }
 
 /**
- * Reads the server-sent events of `POST /api/answer/stream` (CSS-62, arc42 AD19): each `text` event
+ * Reads the server-sent events of `POST /api/answer/stream` (CSS-62, arc42 AD20): each `text` event
  * holds the whole answer so far and goes to `onPartial`; the one `final` event is the fully checked
  * answer. Returns null when the stream ends without it (`error` event, or the connection was cut).
  */
