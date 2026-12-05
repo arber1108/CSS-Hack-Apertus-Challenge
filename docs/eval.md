@@ -230,7 +230,7 @@ t099, plus t013 and t073, which fail the same pattern in both runs); t004 passes
 three are differences in the 70B wording, not in the extractor (none of them has an amount). **Result: no case
 lost to the skip, 16 fewer 8B calls (~0.3 s each); the default stays on.**
 
-## Shorter 70B call (CSS-101)
+## Shorter 70B call: how to run (CSS-101)
 
 Knobs, one at a time on the same commit: `ANSWER_MAX_TOKENS` (70B answer call, default 700),
 `RETRIEVAL_TOP_K` (default 5), `ANSWER_HISTORY_EXCHANGES` (default 5). A 70B reply without a JSON object
@@ -252,26 +252,7 @@ With the streaming endpoint (CSS-62) the time to the first words matters too:
 Keep a variant as the new default only if it saves at least 0.5 s median on the 70B call, T1–T10 stay
 10/10 and the text set stays at or above the baseline. Variant (d), shortening `src/prompts/answer.md`
 and `correctness_prompt()`, is not tried yet: it changes guardrail wording and needs its own run.
-### Run 2026-12-05 (Alperen's Mac, branch at 9d6cdf9, retrieval on, real gateway)
-
-All 115 cases in process (`src.answer_eval`), one variant at a time, compared with `src.eval_compare`. Other
-runs shared the Mac, so absolute times are noisy.
-
-| Run | T1–T10 | Text set | 70B calls | 70B s median / max | Total s median / max | Empty 70B replies |
-|---|---|---|---|---|---|---|
-| baseline (`ANSWER_MAX_TOKENS=700`) | 10/10 | 92/105 | 77 (5 cases with 2) | 5.6 / 9.7 | 5.1 / 17.4 | 0 |
-| `ANSWER_MAX_TOKENS=350` | 9/10 | 91/105 | 78 (6 with 2) | 5.7 / 9.3 | 4.8 / 19.3 | 4 |
-| `RETRIEVAL_TOP_K=4` | 10/10 | 92/105 | 82 (10 with 2) | 6.1 / 12.9 | 5.0 / 25.6 | 0 |
-| `RETRIEVAL_TOP_K=3` | 10/10 | 93/105 | 82 (10 with 2) | 7.1 / 11.6 | 6.2 / 22.1 | 0 |
-| `ANSWER_HISTORY_EXCHANGES=3` | 10/10 | 94/105 | 75 (3 with 2) | 6.3 / 15.9 | 5.5 / 28.2 | 0 |
-
-- 350 tokens: 4 cut-off replies; T2, t015, t019, t025 fall back to `handover` (calculation answers are the longest). Loses a CSS case.
-- `RETRIEVAL_TOP_K` 4 / 3: no gain on the 70B call (the main page and the always-sources go in whole, so the prompt barely shrinks) and more second drafts.
-- History 3: no measurable effect; the eval cases have few turns.
-
-**Decision:** no variant saves at least 0.5 s median without losing a case, so all defaults stay (700 tokens,
-top-k 5, 5 exchanges). The knobs stay for later tuning. The 70B call (about 5–6 s, about 27k-character prompt)
-remains the bottleneck; streaming (CSS-62) is the lever for the felt wait.
+Results: "Shorter 70B call: results (CSS-101)" above.
 
 ## Synthetic text test set
 
