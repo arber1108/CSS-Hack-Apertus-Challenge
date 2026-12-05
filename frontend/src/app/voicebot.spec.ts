@@ -1010,6 +1010,20 @@ describe('Voicebot saved chats (CSS-66)', () => {
       expect(root().textContent).not.toContain('Die Franchise ist ein fester Betrag.');
     });
 
+    it('clears the streamed text and says it checks again after a reset (CSS-98)', async () => {
+      const { fixture, backend, root } = await streamSetup();
+      backend.contexts.at(-1)!.onReset!();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(root().querySelector('.bubble.streaming')).toBeNull();
+      expect(root().querySelector('.bubble.pending')?.textContent).toContain('Ich prüfe die Antwort nochmals');
+      expect(root().textContent).not.toContain('Die Franchise ist ein fester Betrag.');
+      backend.reply = { text: 'Die Franchise ist ein fester Betrag pro Jahr.', route: 'explain' };
+      await settle(fixture, backend);
+      expect(root().querySelector('.bubble.pending')).toBeNull();
+      expect([...root().querySelectorAll('.row.bot .bubble')].at(-1)?.textContent?.trim()).toBe('Die Franchise ist ein fester Betrag pro Jahr.');
+    });
+
     it('shows the offline text when the stream fails', async () => {
       const { fixture, backend, root } = await streamSetup();
       backend.reply = { text: 'Server down', error: true };

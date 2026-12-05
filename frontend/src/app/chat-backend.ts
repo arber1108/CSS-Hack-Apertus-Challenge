@@ -139,6 +139,8 @@ export interface ChatContext {
    * reply is the fully checked answer and always replaces that text. Not set: plain `POST /api/answer`.
    */
   onPartial?: (text: string) => void;
+  /** CSS-98: the streamed text is withdrawn because the answer is written again; the final reply follows. */
+  onReset?: () => void;
 }
 
 export interface HistoryTurn {

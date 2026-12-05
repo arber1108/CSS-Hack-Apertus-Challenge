@@ -37,6 +37,8 @@ export interface ChatMessage {
   pending?: boolean;
   /** CSS-96: the answer so far while it is streamed; the checked answer replaces it at the end. */
   partial?: string;
+  /** CSS-98: a draft failed a check and is written again; the status line says so until the answer. */
+  checking?: boolean;
   reply?: BotReply;
   /** Thumbs up/down under an answer (CSS-69). Kept in this window only, never sent or stored. */
   feedback?: 'up' | 'down';
@@ -282,6 +284,7 @@ export class Voicebot implements OnDestroy {
    */
   protected pendingText(m: ChatMessage): string {
     const t = this.t();
+    if (m.checking) return t.checkingAgain;
     if (m.simpler) return t.simplifying;
     const steps = m.via === 'voice' || m.via === 'file' ? [t.transcribing, ...t.thinking] : t.thinking;
     return steps[Math.min(Math.floor(this.waited() / STEP_SECONDS), steps.length - 1)];
@@ -634,13 +637,14 @@ export class Voicebot implements OnDestroy {
         profile: toRequest(this.profile()),
         style: 'simple',
         onPartial: this.partialFor(pending.id),
+        onReset: this.resetFor(pending.id),
       });
     } catch {
       reply = { text: this.t().offline, error: true };
     }
     this.messages.update((all) =>
       all.map((x) => {
-        if (x.id === pending.id) return { ...x, text: reply.text, pending: false, partial: undefined, reply };
+        if (x.id === pending.id) return { ...x, text: reply.text, pending: false, partial: undefined, checking: undefined, reply };
         if (x.id === m.id) return { ...x, simplify: reply.error ? undefined : ('done' as const) };
         return x;
       }),
@@ -670,6 +674,7 @@ export class Voicebot implements OnDestroy {
         history,
         profile: toRequest(this.profile()),
         onPartial: this.partialFor(bot.id),
+        onReset: this.resetFor(bot.id),
       });
     } catch {
       reply = { text: this.t().offline, error: true };
@@ -678,7 +683,7 @@ export class Voicebot implements OnDestroy {
     }
     this.messages.update((list) =>
       list.map((m) => {
-        if (m.id === bot.id) return { ...m, text: reply.text, pending: false, partial: undefined, reply };
+        if (m.id === bot.id) return { ...m, text: reply.text, pending: false, partial: undefined, checking: undefined, reply };
         // Voice turns show what we understood in the user's own bubble, as in the mockup.
         if (m.id === user.id && (via === 'voice' || via === 'file') && reply.transcript) {
           return { ...m, text: reply.transcript };
@@ -703,6 +708,13 @@ export class Voicebot implements OnDestroy {
   private partialFor(id: number): ((text: string) => void) | undefined {
     if (NO_STREAM) return undefined;
     return (partial) => this.messages.update((list) => list.map((m) => (m.id === id && m.pending ? { ...m, partial } : m)));
+  }
+
+  /** CSS-98: clears the streamed text of bubble `id` and shows "Ich prüfe die Antwort nochmals …". */
+  private resetFor(id: number): (() => void) | undefined {
+    if (NO_STREAM) return undefined;
+    return () =>
+      this.messages.update((list) => list.map((m) => (m.id === id && m.pending ? { ...m, partial: undefined, checking: true } : m)));
   }
 
   private push(m: Omit<ChatMessage, 'id'>): ChatMessage {

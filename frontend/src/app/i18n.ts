@@ -63,6 +63,7 @@ const TEXTS = {
     simplify: 'Einfacher erklären',
     simplified: 'Einfacher erklärt',
     simplifying: 'Ich erkläre es einfacher …',
+    checkingAgain: 'Ich prüfe die Antwort nochmals …',
     close: 'Schliessen',
     noLink: 'Ohne Link',
     personalData:
@@ -206,6 +207,7 @@ const TEXTS = {
     simplify: 'Expliquer plus simplement',
     simplified: 'Expliqué plus simplement',
     simplifying: 'J’explique plus simplement …',
+    checkingAgain: 'Je vérifie encore une fois la réponse …',
     close: 'Fermer',
     noLink: 'Sans lien',
     personalData:
@@ -349,6 +351,7 @@ const TEXTS = {
     simplify: 'Spiega più semplice',
     simplified: 'Spiegato più semplice',
     simplifying: 'Lo spiego in modo più semplice …',
+    checkingAgain: 'Controllo di nuovo la risposta …',
     close: 'Chiudi',
     noLink: 'Senza link',
     personalData: 'Per favore non indichi dati personali come il numero d’assicurato o AVS.',
@@ -493,6 +496,7 @@ const TEXTS = {
     simplify: 'Explain more simply',
     simplified: 'Explained more simply',
     simplifying: 'I am explaining it more simply …',
+    checkingAgain: 'I am checking the answer again …',
     personalData: 'Please do not give personal data such as your insurance number or AHV number.',
     repeat: 'Sorry, I did not quite understand that. Could you say it again?',
     textNotYet:

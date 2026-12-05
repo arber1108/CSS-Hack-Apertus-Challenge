@@ -282,3 +282,27 @@ def test_answer_stream_error_event(monkeypatch, settings):
         assert r.text.strip() == 'event: error\ndata: {"code": "llm_unavailable"}'
     finally:
         app.state.stt = None
+
+
+def test_answer_stream_sends_reset_before_final(monkeypatch, settings):
+    """CSS-98: text, reset (second 70B call), final."""
+    from src import answer as pipeline
+
+    class FakeLlm:
+        json_call = stream_call = None
+
+    def fake(text, lang=None, history=None, **kw):
+        kw["on_text"]("Erster Satz.")
+        kw["on_reset"]()
+        return {"answer": {"route": "explain", "answer_text": "Neu.", "sources": [], "checks": []}}
+
+    monkeypatch.setattr(pipeline.Llm, "from_env", classmethod(lambda cls: FakeLlm()))
+    monkeypatch.setattr(pipeline, "respond", fake)
+    app.state.stt = SttService(FakeBackend(), settings)
+    try:
+        r = TestClient(app).post("/api/answer/stream", json={"text": "Was ist die Franchise?"})
+        names = [e.split("\n")[0] for e in r.text.split("\n\n") if e]
+        assert names == ["event: text", "event: reset", "event: final"]
+        assert "event: reset\ndata: {}" in r.text
+    finally:
+        app.state.stt = None

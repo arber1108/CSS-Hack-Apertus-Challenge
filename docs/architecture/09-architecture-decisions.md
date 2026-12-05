@@ -461,8 +461,10 @@
   HTTP: `POST /api/answer/stream`, events `text`, `final`, `error`; `POST /api/answer` is unchanged.
 - **Consequences:** the checks that need the whole JSON (C-SRC, C-LEN, C-ASM) only run at the end, so
   the caller may read sentences that are then replaced (by the trimmed answer, the regenerated one or
-  the handover template). The log line gets `first_text_ms` and nothing else (AD10). Time to first word
-  is measured in `docs/eval.md` (CSS-97).
+  the handover template). When the draft is written again (in 4 of 80 text-set cases, about +6 s), the
+  server first sends a `reset` event: the widget clears the streamed text and shows "Ich prüfe die
+  Antwort nochmals …" until `final` arrives (CSS-98); the second draft is not streamed. The log line
+  gets `first_text_ms` and nothing else (AD10). Time to first word is measured in `docs/eval.md` (CSS-97).
 
 ---
 

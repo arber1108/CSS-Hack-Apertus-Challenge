@@ -294,7 +294,8 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
     """Like /api/answer, but the text arrives while the 70B writes it (CSS-62, arc42 AD20).
 
     Server-sent events: `text` {"text"} = the answer so far (complete sentences only, each after the
-    sentence checks of src/answer_stream.py; the text replaces the earlier one), then exactly one
+    sentence checks of src/answer_stream.py; the text replaces the earlier one), `reset` {} = a draft
+    failed a check and the 70B writes it again: clear the text and wait (CSS-98), then exactly one
     `final` {"answer"} = the fully checked answer JSON of /api/answer, which replaces whatever was
     shown, or `error` {"code"}. Fixed replies (medical, handover, clarify) send only `final`.
     """
@@ -316,7 +317,7 @@ def answer_stream(body: AnswerRequest) -> StreamingResponse:
             llm = answer_pipeline.Llm.from_env()
             record = answer_pipeline.respond(body.text, body.lang, body.history, profile=profile,
                                              style=body.style, llm=llm.json_call, on_text=on_text,
-                                             stream=llm.stream_call)
+                                             stream=llm.stream_call, on_reset=lambda: events.put(("reset", {})))
             record["style"] = body.style
             latency_ms = round((time.perf_counter() - start) * 1000)
             info = {**turn_log(record, latency_ms), "first_text_ms": round(first[0] * 1000) if first else None}

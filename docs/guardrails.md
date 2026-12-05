@@ -27,7 +27,7 @@ that is code, not the model.
 | **L1 Router** | Apertus decision model, 8B or 70B by config (CSS-20, CSS-26), no Laya | Picks exactly one label (section 2), temperature 0, guided enum. Low confidence (logprobs) → `clarify` |
 | **L2 Prompt** | system prompt of the generation step | States the rules, the allowed sources and the calculator output; asks for the JSON answer format of stage 2 §6 |
 | **L3 Pre-generation code** | code | No retrieved source → no `answer`. Missing calculator inputs → `clarify`. The calculator is the only place amounts are computed |
-| **L4 Post-check** | code, `src/guardrails.py` (CSS-44) | Runs the machine checks C-xx on the draft. One failure → regenerate once with the failure named; second failure → safe template (section 6) |
+| **L4 Post-check** | code, `src/guardrails.py` (CSS-44) | Runs the machine checks C-xx on the draft. One failure → regenerate once with the failure named; second failure → safe template (section 6). Streamed answers (arc42 AD19): while the 70B writes, each sentence is shown only after the sentence checks C-REC, C-MED, C-BIND, C-PII, C-HAND, C-LANG, C-NUM; all checks run on the finished draft, and the checked answer replaces the streamed text (a regeneration first sends `reset`, CSS-98) |
 | **L5 Judge** | Apertus as judge, eval only for now | Semantic checks that regexes cannot do (is this a recommendation? is each sentence supported?). Not at runtime, to stay under the 8 s latency goal (A8). Fact-check call (CSS-35, `src/fact_check.py`): eval only, decided 4 Dec (arc42 AD9) |
 
 Every answer JSON carries `guardrails_triggered` (rules that changed the route, e.g. `G6`) and

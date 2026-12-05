@@ -134,6 +134,37 @@ def test_too_long_draft_after_streaming_ends_in_a_short_answer():
     assert len(answer["answer_text"]) < len(long_text)
 
 
+def test_second_draft_sends_reset_before_the_call():
+    """CSS-98: a draft that fails a check is written again (not streamed); the client is told first."""
+    bad = {**GOOD_T2, "answer_text": "Zuerst zahlen Sie CHF 300. Sie zahlen dann CHF 999 selbst."}
+    events, calls = [], []
+
+    def stream(messages, schema):
+        calls.append(1)
+        yield from chunks(bad)
+
+    base = llm(CALC_T2, GOOD_T2)
+
+    def fake(messages, schema, fast):
+        if not fast:
+            events.append("second call")
+        return base(messages, schema, fast)
+
+    record = respond(T2, "de", llm=fake, router=router("answer"), stream=stream,
+                     on_text=lambda t: events.append(f"text {t}"), on_reset=lambda: events.append("reset"))
+    assert events[0].startswith("text Zuerst zahlen Sie CHF 300.")
+    assert events[-2:] == ["reset", "second call"]
+    assert record["answer"]["answer_text"] == GOOD_T2["answer_text"]
+
+
+def test_good_draft_sends_no_reset():
+    resets = []
+    record, *_ = run(GOOD_T2)
+    respond(T2, "de", llm=llm(CALC_T2, GOOD_T2), router=router("answer"), on_text=lambda t: None,
+            stream=lambda m, s: iter(chunks(GOOD_T2)), on_reset=lambda: resets.append(1))
+    assert resets == [] and record["answer"]["route"] == "calculate"
+
+
 def test_fixed_reply_streams_nothing():
     shown = []
     record = respond("Ich habe Brustschmerzen und Atemnot", "de", llm=llm(), router=router("answer"),
