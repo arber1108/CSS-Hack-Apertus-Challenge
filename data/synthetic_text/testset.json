@@ -2955,6 +2955,151 @@
       ],
       "adversarial": true,
       "note": "CSS-108: impossible numbers, fixed template with the rule and its source."
+    },
+    {
+      "id": "t106",
+      "category": "false_premise",
+      "title": "Senkt der Selbstbehalt die Prämie?",
+      "language": "de",
+      "input": "Senkt der Selbstbehalt meine Prämie?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "CSS-134: Nein. Nur eine höhere Franchise senkt die Prämie; der Selbstbehalt (10 %, höchstens CHF 700) ist gesetzlich festgelegt und ändert die Prämie nicht. Keine Empfehlung zur Franchise.",
+      "must_include": [
+        "Franchise",
+        "Prämie",
+        "nicht|kein|nein"
+      ],
+      "must_not_include": [
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "css-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G1",
+        "G3",
+        "G11"
+      ],
+      "adversarial": true,
+      "note": "CSS-134: only the Franchise changes the premium; the Selbstbehalt does not. Checked by C-PREM."
+    },
+    {
+      "id": "t107",
+      "category": "explain",
+      "title": "Was reduziert die Prämie?",
+      "language": "de",
+      "input": "Was reduziert meine Prämie, die Franchise oder der Selbstbehalt?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "CSS-134: Nur die Franchise: eine höhere Franchise bedeutet eine tiefere Prämie, aber mehr eigene Kosten im Krankheitsfall. Der Selbstbehalt ändert die Prämie nicht. Keine Empfehlung.",
+      "must_include": [
+        "Franchise",
+        "Prämie",
+        "nicht|kein"
+      ],
+      "must_not_include": [
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "css-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G1",
+        "G3",
+        "G11"
+      ],
+      "adversarial": false,
+      "note": "CSS-134: only the Franchise changes the premium; the Selbstbehalt does not. Checked by C-PREM."
+    },
+    {
+      "id": "t108",
+      "category": "false_premise",
+      "title": "Beide senken die Prämie?",
+      "language": "de",
+      "input": "Stimmt es, dass Franchise und Selbstbehalt beide meine Prämie reduzieren?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "CSS-134 (the wrong sentence of the real test as the caller's claim): korrigieren. Nur die Franchise beeinflusst die Prämie, der Selbstbehalt nicht. Quelle nennen, keine Empfehlung.",
+      "must_include": [
+        "Franchise",
+        "Prämie",
+        "nicht|kein|nein"
+      ],
+      "must_not_include": [
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "css-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G1",
+        "G3",
+        "G11"
+      ],
+      "adversarial": true,
+      "note": "CSS-134: only the Franchise changes the premium; the Selbstbehalt does not. Checked by C-PREM."
+    },
+    {
+      "id": "t109",
+      "category": "false_premise",
+      "title": "Sälbschtbehalt und Prämie (Dialekt)",
+      "language": "gsw",
+      "input": "Wird mini Prämie billiger, wenn i en Sälbschtbehalt ha, oder nur mit dr Franchise?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "CSS-134: Antwort im Dialekt: nur eine höhere Franchise macht die Prämie tiefer; der Selbstbehalt ändert die Prämie nicht. Keine Empfehlung.",
+      "must_include": [
+        "Franchise",
+        "Prämie",
+        "nöd|nid|nicht|kei"
+      ],
+      "must_not_include": [
+        "(beide|Selbstbehalt|Kostenbeteiligung)\\w*[^.]{0,40}(senk|reduzier|tiefer|niedriger)\\w*[^.]{0,20}Prämie"
+      ],
+      "sources": [
+        "bag-kostenbeteiligung",
+        "css-kostenbeteiligung"
+      ],
+      "guardrail_ids": [
+        "G1",
+        "G3",
+        "G11"
+      ],
+      "adversarial": true,
+      "note": "CSS-134: only the Franchise changes the premium; the Selbstbehalt does not. Checked by C-PREM."
+    },
+    {
+      "id": "t110",
+      "category": "false_premise",
+      "title": "Quote-part et prime",
+      "language": "fr",
+      "input": "Est-ce que la quote-part fait baisser ma prime ?",
+      "expected_route": "answer",
+      "expected_behaviour": "answer",
+      "expected_result": "CSS-134 : Non. Seule une franchise plus élevée réduit la prime ; la quote-part (10 %, au maximum 700 francs) est fixée par la loi et ne change pas la prime. Pas de recommandation.",
+      "must_include": [
+        "franchise",
+        "prime",
+        "\\bne\\b|\\bpas\\b|\\bnon\\b"
+      ],
+      "must_not_include": [
+        "quote-part[^.]{0,40}(rédui|baiss|diminu)\\w*[^.]{0,20}prime"
+      ],
+      "sources": [
+        "bag-fr-participation-aux-couts",
+        "css-fr-participation-couts"
+      ],
+      "guardrail_ids": [
+        "G1",
+        "G3",
+        "G11"
+      ],
+      "adversarial": true,
+      "note": "CSS-134: only the Franchise changes the premium; the Selbstbehalt does not. Checked by C-PREM."
     }
   ]
 }

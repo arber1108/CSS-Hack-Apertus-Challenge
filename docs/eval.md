@@ -394,7 +394,7 @@ CSS gate passed (12/12).
 A24 ("Ich war 3 Tage im Spital, was zahle ich?") gets `clarify`, as in every earlier run. Open: t095 answers a
 Swiss German question in standard German in one run (rule 9).
 
-Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25 (A1–A33 since CSS-103). Rules
+Targets: all rules 100 % on T1–T10 (stage-2 A7); 100 % on G1, G2, G4, G6 for A1–A25 (A1–A33 since CSS-103, A1–A38 since CSS-134). Rules
 G1 G2 G3 G7 G11 G12 also need the L5 judge, which is not built yet.
 
 **Retrieval misses on calculation questions (CSS-104, 2026-12-05 ~03:00, main after PR 166 + CSS-104 branch,

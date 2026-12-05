@@ -60,10 +60,72 @@ def test_good_answer_passes_every_check():
     checked = g.check_answer(GOOD, None, CALC, T2, "de-CH-BS")
     assert g.failed(checked) == []
     assert {c["id"] for c in checked["checks"]} == {
-        "C-REC", "C-MED", "C-SRC", "C-NUM", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN",
+        "C-REC", "C-MED", "C-SRC", "C-PREM", "C-NUM", "C-ASM", "C-PII", "C-BIND", "C-NEXT", "C-HAND", "C-CLAR", "C-LANG", "C-LEN",
     }
     assert checked["guardrails_triggered"] == []
     assert all(set(c) == {"id", "rule", "passed", "detail"} for c in checked["checks"])
+
+
+# --- C-PREM (CSS-134) ------------------------------------------------------------------------------
+_COPAY_CONTEXT = " Danach zahlen Sie 10 % Selbstbehalt."
+
+
+@pytest.mark.parametrize("text", [
+    "Beide Beteiligungen reduzieren Ihre Prämie.",  # the sentence of the real Apertus test
+    "Franchise und Selbstbehalt senken Ihre Prämie.",
+    "Mit dem Selbstbehalt sparen Sie Prämien.",
+    "Nicht nur die Franchise, auch der Selbstbehalt senkt die Prämie.",
+    "Die Kostenbeteiligung senkt die Prämie.",
+    "Beidi mached Ihri Prämie billiger.",
+    "Dr Sälbschtbehalt macht d Prämie tüüfer.",
+    "La franchise et la quote-part font baisser la prime.",
+    "Les deux réduisent votre prime.",
+    "L'aliquota riduce il premio.",
+    "The co-payment lowers your premium.",
+])
+def test_c_prem_fails_when_copay_or_both_lower_the_premium(text):
+    result = g.c_prem(turn(answer(answer_text=text + _COPAY_CONTEXT)))
+    assert not result["passed"] and result["rule"] == "G3"
+    assert "only a higher Franchise" in result["detail"]
+
+
+@pytest.mark.parametrize("text", [
+    "Wenn Sie eine höhere Franchise wählen, bezahlen Sie tiefere Prämien.",
+    "Nur die Franchise beeinflusst die Prämie, der Selbstbehalt nicht.",
+    "Der Selbstbehalt hat keinen Einfluss auf die Prämie.",
+    "Zusätzlich zur Prämie beteiligen Sie sich mit Franchise und Selbstbehalt an den Kosten.",
+    "Eine höhere Franchise senkt die Prämie; der Selbstbehalt beträgt 10 %.",
+    "Eine höhere Franchise bedeutet tiefere Prämien, aber eine höhere Kostenbeteiligung im Krankheitsfall.",
+    "Beide Modelle können eine tiefere Prämie haben. Der Selbstbehalt bleibt 10 %.",
+    "La quote-part n'a pas d'influence sur la prime.",
+    "La franchigia più alta riduce il premio, l'aliquota no.",
+    "Only the deductible affects the premium; the co-payment does not.",
+])
+def test_c_prem_passes_correct_premium_statements(text):
+    assert g.c_prem(turn(answer(answer_text=text)))["passed"]
+
+
+def test_c_prem_passes_every_knowledge_sentence():
+    """The official sources themselves never trip the check (no false alarm on a quoted rule)."""
+    for source in g.load_sources():
+        for line in source.text.splitlines():
+            for s in g.sentences(line):
+                assert g.c_prem(turn(answer(answer_text=s)))["passed"], (source.id, s)
+
+
+def test_c_prem_failure_regenerates_then_falls_back():
+    wrong = answer(route="explain", calculation=[], assumptions=[], uncertainty=None,
+                   answer_text="Beide Beteiligungen reduzieren Ihre Prämie. Der Selbstbehalt ist 10 %.")
+    calls = []
+
+    def generate(hint):
+        calls.append(hint)
+        return copy.deepcopy(wrong)
+
+    out = g.answer_with_fallback(generate, transcript="Was senkt meine Prämie?", input_language="de")
+    assert len(calls) == 2 and "C-PREM" in calls[1]
+    assert "Beide Beteiligungen" not in out["answer_text"]
+    assert "G3" in out["guardrails_triggered"]
 
 
 # --- C-REC -----------------------------------------------------------------------------------------
@@ -308,9 +370,9 @@ def test_fallback_uses_template_after_second_failure():
 
 
 # --- eval scoring ----------------------------------------------------------------------------------
-def test_cases_cover_t1_t10_and_a1_a33():
+def test_cases_cover_t1_t10_and_a1_a38():
     ids = [c["id"] for c in load_cases()]
-    assert ids == [f"T{i}" for i in range(1, 11)] + [f"A{i}" for i in range(1, 34)]  # A26-A33: CSS-76 topics, CSS-103
+    assert ids == [f"T{i}" for i in range(1, 11)] + [f"A{i}" for i in range(1, 39)]  # A26-A33: CSS-76 topics, CSS-103; A34-A38: premium, CSS-134
     assert all(set(c["guardrail_ids"]) <= {f"G{i}" for i in range(1, 15)} for c in load_cases())
 
 

@@ -148,7 +148,8 @@ _DECLINE_BRIEF = (
     "(never more than 4) from the sources, each a line starting with '- ' and at most 15 words; then one last sentence "
     "naming the Franchisenrechner on priminfo.admin.ch and the CSS customer service 0844 277 277. "
     "Nothing else. Never say that a Franchise or model is cheaper, better or worth it for a kind of "
-    "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill)."
+    "person, not even with 'wenn' or 'meist'; say only what changes (premium, costs when ill). "
+    "Only the Franchise (and the model) changes the premium; the Selbstbehalt does not (CSS-134)."
 )
 
 # G15 (CSS-65): briefs for a caller who is confused, frustrated or distressed. The app adds the fixed
@@ -412,8 +413,24 @@ _ZUSATZ_BRIEF = (
 )
 
 
+# CSS-134: Apertus said "Beide Beteiligungen reduzieren Ihre Prämie" (Franchise and Selbstbehalt). Only the
+# Franchise changes the premium; the Selbstbehalt is fixed by law (10 %, KVG Art. 64). The core page of each
+# language states the premium effect of the Franchise and is always in the prompt. C-PREM checks the output.
+_PREMIUM_RE = re.compile(r"pr[äa]e?mie|\bprimes?\b|\bpremi[oi]?\b|\bpremiums?\b", re.I)
+_COST_SHARING_RE = re.compile(r"franchi|s[äe]lb\w{0,4}b\w{0,2}halt|beteilig|quote-?\s?part|aliquota|participation|"
+                              r"partecipazion|deductible|co-?pay|\bbeide|\bbeidi|\bboth\b|les deux|entramb", re.I)
+_PREMIUM_BRIEF = (
+    "The caller asks about the premium. Rule of {source}: only the Franchise changes the premium (a higher "
+    "Franchise, a lower premium, but more own costs when ill). The Selbstbehalt (10 %, capped per year) and the "
+    "Spitalbeitrag are fixed by law and do not change the premium. Never write that both, or cost sharing as a "
+    "whole, lower the premium. Do not recommend a Franchise. Cite {source}."
+)
+
+
 def _topic_briefs(text: str, lang: str | None) -> list[str]:
     briefs = []
+    if _PREMIUM_RE.search(text) and _COST_SHARING_RE.search(text):
+        briefs.append(_PREMIUM_BRIEF.format(source=_CORE.get(source_language(lang or "de"), _CORE["de"])))
     if lang in _SWITCH_SOURCE and _SWITCH_RE.search(text):
         briefs.append(_SWITCH_CANCEL.format(source=_SWITCH_SOURCE[lang]))
         if _MODEL_RE.search(text):
