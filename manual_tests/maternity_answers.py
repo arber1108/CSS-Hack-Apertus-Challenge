@@ -10,7 +10,9 @@ Q = [("Ich bin schwanger. Muss ich die Franchise zahlen, wenn ich krank bin?", "
      ("Ich bin schwanger, zahlt die Kasse den Geburtsvorbereitungskurs?", "de"),
      ("Ich hatte eine Fehlgeburt. Muss ich Franchise zahlen?", "de"),
      ("Ich bin seit meiner Geburt bei der CSS versichert. Wie hoch ist die Franchise?", "de"),
-     ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it")]
+     ("Parto per un anno all'estero, devo ancora pagare la franchigia?", "it"),
+     ("Il faut payer la franchise après un accident ?", "fr"),
+     ("Ho avuto un aborto spontaneo, pago la franchigia?", "it")]
 
 pick = {int(a) for a in sys.argv[1:]}  # e.g. "6 7 8"; none = all
 for number, (q, lang) in enumerate(Q, 1):
