@@ -21,8 +21,8 @@ the Mac with the real backend (`uv run python -m manual_tests.chat_widget`).
 | 5 | Two long answers | each time the start of the new answer is visible | pass: answer tops 16, 16 px |
 | 6 | Streaming | text sentence by sentence, final replaces it without flicker | pass: 2 streamed states, only growing true, final keeps the start true |
 | 7 | Streaming error | friendly error, input stays usable | pass: error text shown, input enabled true |
-| 8 | Read aloud | Standard German, can be stopped, no double play | needs TTS: by hand on the Mac |
-| 9 | Microphone | "Was ist die Franchise?" → text, then answer | needs STT: by hand on the Mac |
+| 8 | Read aloud | Standard German, can be stopped, no double play | pass (Mac, live backend, Qwen3-TTS on MLX): one `/api/tts` call with `lang: de`; Anhören turns into Stopp and back; a quick double press makes one request and the second press stops. Whether the voice sounds like Standard German still needs someone to listen |
+| 9 | Microphone | "Was ist die Franchise?" → text, then answer | open: needs a person speaking into the microphone |
 | 10 | No audio upload | no audio file button; PDF button only if kept | pass: audio inputs 0, PDF inputs 1 (kept, CSS-57) |
 | 11 | Bot name and avatar | shown (if CSS-115 done) | n/a: CSS-115 is not done (Backlog); the generic avatar shows |
 | 12 | Mobile 375 px | context bar does not overflow, input not hidden | pass: bar overflow 0 px, page overflow 0 px, input bottom 551/667 |
@@ -31,6 +31,12 @@ the Mac with the real backend (`uv run python -m manual_tests.chat_widget`).
 
 Notes:
 
+- Mac run 05:15 (branch with `main` merged locally): same results for cases 1 to 7 and 10 to 14.
+- Case 8: the very first read-aloud after a server start returned 503 (`tts_unavailable`), because Qwen3-TTS
+  still loads in the background at startup (`load_tts` in `src/api/main.py`); later calls took about 5 s.
+  Before a demo, wait until `/health` shows `"tts_status": "ready"`, or read one answer aloud once.
+- The script needs Playwright for Node. Without a global install, run it with `NODE_PATH` pointing at a
+  `node_modules` that has `playwright` (for example after `npm i --no-save playwright` in `frontend/`).
 - Case 3: the consent banner comes back after a reload on purpose (CSS-38: every open asks).
 - Case 6: the fake streams two sentences for "franchise"; the final answer keeps the streamed start.
 - Case 13: the open conversation is cleared on reload; finished chats stay in "Letzte Gespräche" in this
