@@ -10,7 +10,7 @@ export interface AnswerResult {
   sources?: { id?: string; title?: string; url?: string | null }[];
   calculation?: CalcStep[];
   uncertainty?: string | null;
-  handover?: { summary_for_caller?: string; contact?: string; reason?: string } | null;
+  handover?: { summary_for_caller?: string; contact?: string; reason?: string; facts?: string[] } | null;
   not_sure_reasons?: string[];
   clarify_kind?: string | null;
   chart?: ChartData | null;
@@ -141,6 +141,12 @@ export async function readAnswerStream(
   return final;
 }
 
+/** CSS-163: the case facts of the handover card, only when the server sent some. */
+function facts(list: unknown): { facts?: string[] } {
+  const kept = Array.isArray(list) ? list.filter((f): f is string => typeof f === 'string' && !!f.trim()) : [];
+  return kept.length ? { facts: kept } : {};
+}
+
 /** Answer JSON -> what the widget shows. Sources without a title are left out. */
 export function toAnswerReply(r: AnswerResult): BotReply {
   const sources: SourceRef[] = (r.sources ?? [])
@@ -156,7 +162,7 @@ export function toAnswerReply(r: AnswerResult): BotReply {
     uncertainty: r.uncertainty ?? null,
     factors,
     handover: h?.summary_for_caller || h?.contact
-      ? { summary: h.summary_for_caller ?? '', contact: h.contact ?? '', reason: h.reason }
+      ? { summary: h.summary_for_caller ?? '', contact: h.contact ?? '', reason: h.reason, ...facts(h.facts) }
       : null,
     notSure: r.not_sure_reasons ?? [],
     clarifyKind: r.clarify_kind ?? null,

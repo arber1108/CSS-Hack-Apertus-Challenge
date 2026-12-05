@@ -119,7 +119,8 @@ get a kind fixed reply with the rule (CSS-108).
 Case 10 and the rare cases: code, not the model, sets `handover`. Personal data in the question (an
 insurance number) or a request for data held by staff gets a fixed reply: the bot has no access to personal
 statements, repeats nothing, names customer service (0844 277 277) and myCSS and shows a summary to
-take along on screen (G9). It forwards nothing and stores nothing (AD10). The same happens for other topics
+take along on screen (G9), with the case facts built in code (topic, Franchise, bill, calculator split;
+`src/handover_summary.py`, CSS-163) and the buttons Kopieren and Drucken. It forwards nothing and stores nothing (AD10). The same happens for other topics
 (`src/out_of_scope.py`) and when the certainty gate (`src/certainty.py`) is not sure: no source, router
 unsure, calculator input missing, post-checks failing twice, or the model says `not_covered`. Medical
 emergencies get the CSS medical line and 144 as options (for a child also the Kids Line), no advice (G2).
