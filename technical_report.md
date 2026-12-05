@@ -196,7 +196,7 @@ checks and amounts are deterministic. Copy `.env.example` to `.env`, set `LLM_NA
 uv sync && uv run pytest                         # unit tests, no model calls
 uv run python -m src.testset_router              # CSS gate: the 10 cases
 uv run python -m src.answer_eval                 # end to end, T1-T10 + 137 cases
-uv run uvicorn src.api.main:app --port 8000      # app at http://localhost:8000
+uv run python -m src.start                       # builds what is missing, app at http://localhost:8000
 docker compose up --build                        # same app as one container
 ```
 

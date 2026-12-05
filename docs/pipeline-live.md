@@ -8,8 +8,8 @@ post-checks and the answer, with seconds per step. Made for the pitch and for de
 
 ```bash
 # real backend + real Apertus (.env), view on the side
-PIPELINE_TRACE=1 uv run --group search uvicorn src.api.main:app --port 8000
-# Windows PowerShell: $env:PIPELINE_TRACE="1"; uv run --group search uvicorn src.api.main:app --port 8000
+PIPELINE_TRACE=1 uv run uvicorn src.api.main:app --port 8000
+# Windows PowerShell: $env:PIPELINE_TRACE="1"; uv run uvicorn src.api.main:app --port 8000
 ```
 
 Then open http://localhost:8000/pipeline in one window and the widget (http://localhost:8000/widget/)

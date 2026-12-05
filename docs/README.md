@@ -26,6 +26,13 @@ Architecture documentation for this submission.
 | `stt/`, `tts/`, `scalability/` | Measurement results: speech to text, spoken answers, load test. |
 | `stage-2-answer-and-speech.md` | Spec for routing, answer generation, calculator and optional text to speech; guardrails live in `guardrails.md`. |
 | `personas.md` | The two personas (Lea, Marc): background, dialect, situation, goal, prior knowledge, pain points. |
+| `edge-case-eval.md`, `eval-css151-edge-cases.md` | Edge-case evaluation (275 synthetic cases, pass rate and latency per category) and the expert check of the CSS-151 edge cases (German). |
+| `voice-tests.md` | What the tests for voice in, text out cover (CSS-80). |
+| `pipeline-live.md` | The pipeline live view at `/pipeline` (AD25): how to start it and what it shows. |
+| `data-protection.md` | Swiss data protection law on storing conversations (CSS-18). |
+| `legal-check.md` | Legal check of the repository before the freeze (CSS-74). |
+| `pitch-script.md` | Pitch script with live demo (German). |
+| `report-details.md` | The longer report tables (building blocks, dependencies, eval results, limitations) the report links to. |
 | `ideal-dialogue.md` | Script of the ideal customer-bot conversation for the main scenario, mapped to the 10 test cases. Template for the prompt, the tests and the demo video. |
 
 ## How this relates to the technical report

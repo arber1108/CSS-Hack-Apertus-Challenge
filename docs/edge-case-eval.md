@@ -5,7 +5,7 @@ FR / IT / EN) against `main` at 4b2b1c0, 5 Dec 2026, Apertus 8B router and
 extractor plus 70B answer, retrieval on (BM25 + bge-m3), in process. Per case: answer text, behaviour,
 latency and reasons in `data/eval-runs/edge-cases-4b2b1c0.json`.
 
-    RETRIEVAL=on uv run --group search python scripts/edge_eval.py --out results/edge-run.json --markdown results/edge-report.md
+    RETRIEVAL=on uv run python scripts/edge_eval.py --out results/edge-run.json --markdown results/edge-report.md
     uv run python scripts/edge_eval.py --rescore results/edge-run.json   # after changing expectations
 
 The scoring is that of `src.answer_eval` (behaviour, required and forbidden text, calculator amounts);
@@ -35,7 +35,7 @@ Latency (in process, one caller, Mac): median 4.9 s, p95 10.3 s over all cases. 
 
 ## Existing test sets on the same commit
 
-`uv run --group search python -m src.answer_eval`, retrieval on, same day: **T1–T10 10/10**, text set
+`uv run python -m src.answer_eval`, retrieval on, same day: **T1–T10 10/10**, text set
 **93/111** (quality run 1 on b866937: 9/10 and 92/111). Dialect kept 26/26. The 70B sometimes
 writes "10 %" with a narrow no-break space (U+202F), which patterns like `10 ?%` do not match: with plain
 spaces the same records score **95/111** (t013 and t111 pass). `scripts/edge_eval.py` normalises these
