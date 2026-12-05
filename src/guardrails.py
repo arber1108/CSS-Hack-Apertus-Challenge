@@ -872,9 +872,10 @@ _STOP = {
     " quel quelle quels quelles combien comment pourquoi mon mes suis ai fait",
     "it": "il lo gli e è non lei suo sua io una di del della per con che sono può al alla le dei nel"
     " questo quanto"
-    # CSS-176 re-test: "Parto per un anno all'estero, devo ancora pagare la franchigia?" counted "un" and "la"
-    # for French only. They are Italian too; the other words are Italian only.
-    " la un ho devo ancora anche cosa perché quando dell nell dall sull",
+    # CSS-176 re-test: "Parto per un anno all'estero, devo ancora pagare la franchigia?" came out French ("un",
+    # "la"). Only words that are not French, German, Swiss German or English: "la" and "un" stay French only,
+    # because with "il" they turned French questions Italian ("Il faut payer la franchise après un accident ?").
+    " ho devo posso pago ancora anche cosa perché quando dell nell dall sull franchigia aliquota",
     # CSS-77. Only words that are not also German, Swiss German, French or Italian ("in", "is", "do", "my",
     # "will", "so" are left out: "Was mues i zahle", "my Franchise", "do isch").
     "en": "the you your what how does and of to it for this that are can if with which have has much pay"

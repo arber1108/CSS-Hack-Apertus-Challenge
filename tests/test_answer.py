@@ -1384,13 +1384,32 @@ def test_maternity_brief_names_the_contribution_to_birth_preparation():
     ("J'ai fait une fausse couche, je paie la franchise ?", "fr", "bag-fr-maternite"),
     ("Ho avuto un aborto spontaneo, pago la franchigia?", "it", "bag-mutterschaft"),
     ("I had a miscarriage, do I pay the deductible?", "en", "bag-mutterschaft"),
+    # CSS-176 second review: plural and other words for a miscarriage
+    ("Ich hatte einen Spontanabort, zahle ich Selbstbehalt?", "de", "bag-mutterschaft"),
+    ("J'ai fait deux fausses couches cette année, dois-je payer la franchise ?", "fr", "bag-fr-maternite"),
+    ("Ho avuto due aborti spontanei, pago la franchigia?", "it", "bag-mutterschaft"),
+    ("Ho abortito il mese scorso, pago la franchigia?", "it", "bag-mutterschaft"),
 ])
 def test_miscarriage_question_gets_the_rule_that_exempts_it(text, lang, source):
-    """CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise" contradicted the source."""
+    """CSS-176 re-test: "Bei einer Fehlgeburt zahlen Sie die ordentliche Franchise" contradicted the source.
+    The exemption is in the FAQ for 2027; until 31 December 2026 the week-13 rule applies (second review)."""
     from src.answer import _topic_briefs
     brief = " ".join(_topic_briefs(text, lang))
-    assert "linked to a miscarriage" in brief and "Never write that the ordinary Franchise" in brief
+    assert "linked to a miscarriage" in brief and "from 1 January 2027 the services directly linked" in brief
+    assert "until 31 December 2026 rule (2) applies" in brief and "never that it is always free" in brief
     assert f"Cite {source}" in brief
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("Wie hoch ist der Selbstbehalt für einen Labortest?", "de"),
+    ("Gilt der Labortarif auch für die Franchise?", "de"),
+    ("Ich bin auf dem Abort ausgerutscht, zahle ich die Franchise?", "de"),
+    ("Can I abort my deductible change?", "en"),
+])
+def test_abort_inside_other_words_is_no_pregnancy(text, lang):
+    """CSS-176 second review: "abort" without a boundary matched "Labortest"."""
+    from src.answer import maternity_source
+    assert maternity_source(text, lang) is None
 
 
 def test_pregnancy_question_without_a_miscarriage_gets_no_miscarriage_rule():
