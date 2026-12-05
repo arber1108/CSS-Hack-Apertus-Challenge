@@ -1,7 +1,7 @@
 export type Lang = 'de' | 'fr' | 'it' | 'en';
-/** Languages in the header switcher. English has no button: the UI switches to it when an answer
- *  comes back in English (CSS-77), so the header keeps the layout of the Figma frames. */
-export const LANGS: Lang[] = ['de', 'fr', 'it'];
+/** Languages in the header switcher (EN added on Samuel's request, CSS-77). The UI also switches to
+ *  English by itself when an answer comes back in English. */
+export const LANGS: Lang[] = ['de', 'fr', 'it', 'en'];
 
 /** UI texts. Bot wording follows the Figma mockup (CSS-12) and docs/stage-1-speech-to-text.md §8. */
 const TEXTS = {
@@ -547,7 +547,7 @@ export function safeLink(url: string | null | undefined): string | null {
 
 export function toLang(value: string | null | undefined): Lang {
   const v = (value ?? '').slice(0, 2).toLowerCase();
-  return ([...LANGS, 'en'] as string[]).includes(v) ? (v as Lang) : 'de';
+  return (LANGS as string[]).includes(v) ? (v as Lang) : 'de';
 }
 
 /** Swiss number format, e.g. 1'200. */

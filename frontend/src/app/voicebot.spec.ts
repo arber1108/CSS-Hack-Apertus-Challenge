@@ -67,6 +67,18 @@ describe('Voicebot', () => {
     expect(fr.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('has an EN button that switches the labels and sends English as the language (CSS-77)', async () => {
+    const { fixture, backend, root } = await setup();
+    const en = [...root().querySelectorAll<HTMLButtonElement>('.langs button')].find((b) => b.textContent?.trim() === 'EN')!;
+    en.click();
+    await fixture.whenStable();
+    expect(en.getAttribute('aria-pressed')).toBe('true');
+    expect(root().querySelector('.shell')!.getAttribute('lang')).toBe('en');
+    expect(root().textContent).toContain('Questions about cost sharing');
+    await askSuggestion(fixture, root);
+    expect(backend.contexts.at(-1)!.lang).toBe('en');
+  });
+
   it('takes the language from the lang attribute', async () => {
     const { root } = await setup('it');
     expect(root().querySelector('h1')?.textContent).toContain('Assistente');

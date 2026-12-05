@@ -12,7 +12,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
       </button>
     }
-    <div class="langs" role="group" aria-label="Sprache / Langue / Lingua">
+    <div class="langs" role="group" aria-label="Sprache / Langue / Lingua / Language">
       @for (l of LANGS; track l) {
         <button type="button" [class.active]="l === activeLang()" [attr.aria-pressed]="l === activeLang()"
                 (click)="setLang(l)">{{ l.toUpperCase() }}</button>
