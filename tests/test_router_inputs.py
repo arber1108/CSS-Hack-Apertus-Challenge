@@ -99,3 +99,11 @@ def test_franchise_missing_hits(text):
 )
 def test_franchise_missing_passes_through(text):
     assert check_inputs(text) is None
+
+
+def test_english_thousands_comma_is_one_amount():
+    """CSS-77: "CHF 1,000" is a thousand, not CHF 1 (which would be an invalid deductible)."""
+    text = "My deductible is CHF 1,000 and I have already paid 300 francs of it. How much of a 1,000 franc bill do I pay?"
+    assert check_inputs(text) is None
+    hit = check_inputs("My deductible is CHF 1,000 and I have already paid 1,200 francs of it.")
+    assert hit and hit.name == "contradiction"

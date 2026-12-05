@@ -29,7 +29,7 @@ ADULT = (300, 500, 1000, 1500, 2000, 2500)
 CHILD = (0, 100, 200, 300, 400, 500, 600)
 VALID = frozenset(ADULT + CHILD)
 
-_NUM = r"(\d{1,3}(?:['’ ]\d{3})+|\d+)"
+_NUM = r"(\d{1,3}(?:['’ ]\d{3})+|\d{1,3}(?:,\d{3})+(?!\d|,\d)|\d+)"  # English "1,000" too (CSS-77)
 _FILL = r"(?:[^\d\s.,;?!]+\s+){0,3}?"  # up to three words, no number, between keyword and amount
 _FRANCHISE = re.compile(r"\b(?:franchise|franchigia|franschise|deductible)\w*\s+" + _FILL + _NUM, re.IGNORECASE)
 _ANY_NUM = re.compile(r"\b" + _NUM + r"\b(?!\s*(?:%|prozent|pour ?cent|per ?cento))", re.IGNORECASE)
@@ -119,7 +119,7 @@ class InputCheck:
 
 
 def _amount(raw: str) -> int:
-    return int(re.sub(r"['’ ]", "", raw))
+    return int(re.sub(r"['’ ,]", "", raw))
 
 
 def _lang(text: str) -> str:
