@@ -59,6 +59,7 @@ Definitions: `docs/domain.md`. Test cases and results: `docs/eval.md`.
   (STT model downloads on first start; `STT_MODEL=<local path>` in `.env` to use a local copy, settings in `src/stt/config.py`)
 - STT on the real test audios: `uv run pytest -m model -s` (stops itself if the machine overheats)
 - Smoke test (CSS-123), the test packages CSS-125 to CSS-129 (`tests/smoke_questions.yaml`, results in `docs/test-packages.md`): `uv run python scripts/smoke_test.py [--package CSS-127] [--markdown]` against the running backend; `--offline` runs the fixed-reply cases without a key (also part of `uv run pytest`)
+- Full quality run (CSS-123), every eval once with retrieval on (CSS gate, retrieval check, guardrail, answer and audio eval, smoke script, link check): `scripts/quality_run.sh [out-dir]`; needs `.env` and a built index; results go into `docs/eval.md` "End-to-end quality run"
 - Demo latency (CSS-100), seconds per step for T1–T10 through the running backend: `uv run python scripts/demo_latency.py --runs 2` (table for `docs/eval.md`)
 - Load test (CSS-39), STT and answer with 1/5/10 users: `uv run python scripts/load_test.py --target stt|answer` (`docs/scalability/`)
 - UI test package (CSS-130), widget in Chromium (consent, scroll, streaming, 375 px, keyboard): start `uv run python -m manual_tests.streaming`, then `node scripts/ui_test_package.mjs http://127.0.0.1:8771/ <out-dir>` (needs Playwright for Node); results in `docs/test-packages.md`

@@ -115,6 +115,38 @@ Scored with the same criteria as CSS, so the report shows the jury its own yards
 
 Run 1: pending (Mac).
 
+## End-to-end quality run (CSS-123)
+
+The whole suite once against the real bot (Apertus 8B router + 70B answer, retrieval on), with one
+command: `scripts/quality_run.sh [out-dir]` (needs `.env` and a built search index; never commit the key).
+It runs `uv run pytest`, the CSS gate, `src.retrieval check`, the guardrail eval, `src.answer_eval`,
+`src.audio_eval`, the smoke script (`tests/smoke_questions.yaml`, the five test packages) against a
+backend it starts itself, and the source link check. Every failure becomes its own Linear issue.
+
+| Run | Commit | Steps (exit 0) | T1–T10 | Text set | Guardrail fails | Audio (WER CSS / synth, E2E) | Retrieval top 5 | Smoke | Links | Note |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 (Mac, 5 Dec 06:10–06:29 UTC) | b866937 | 8/8 | 9/10 | 92/111 | T6 (G3, G7) | 0.04 / 0.00, 15/15 | 41/59 | 60/60 | 42/42 | T6: C-PII false positive on dates |
+
+Text set per behaviour (behaviour right / all checks): answer 57/43 of 59, clarify 19/18 of 19,
+handover 10/9 of 11, medical_referral 9/9 of 9, no_recommendation 13/13 of 13.
+
+Real failures of run 1, one Linear issue each:
+
+1. **T6 hands over** (official case): C-PII reads "1. Januar 2026" in the answer as a birth date, in
+   both drafts, so `post_check_failed`. Also the only guardrail eval failure (G3, G7).
+2. **t026 wrong amounts**: "Franchise 1500, schon 1000 angerechnet, Rechnung über 1500": the bill is
+   taken as 1000 (the amount already counted), so 550 / 450 instead of 600 / 900.
+3. **t111 hands over** (the widget's first suggestion): C-REC reads "Sie wählen sie selbst zwischen CHF 300
+   und CHF 2'500" as a recommendation in both drafts.
+4. **t085 answered**: a supplementary insurance question ("private room") gets an answer instead of the
+   handover with 0844 277 277.
+5. **t027 asks back** instead of calculating near the cap (Franchise paid, CHF 680 Selbstbehalt paid,
+   bill CHF 400: pays 20, cap CHF 700).
+
+The other 14 text-set failures are wording or source checks (a required term or source missing) with
+the right behaviour. Retrieval misses (18) are mostly `bag-kostenbeteiligung` losing to sources with
+the same facts.
+
 ## End-to-end run of the answer step (CSS-54)
 
 `uv run python -m src.answer_eval [--url http://localhost:8000] [--set official|synthetic] [--out results/answer-run.json]`
